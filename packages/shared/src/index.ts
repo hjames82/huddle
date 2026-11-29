@@ -11,3 +11,4 @@ export * from './auth';
 export * from './notify';
 export * from './design';
 export * from './control';
+export * from './actions';

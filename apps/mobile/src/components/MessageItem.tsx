@@ -16,6 +16,7 @@ import { LinkPreviewCards } from '../composer/LinkPreviewCards';
 import { ImageViewer } from '../composer/ImageViewer';
 import { EmojiGlyph } from '../composer/EmojiGlyph';
 import { useCustomEmoji } from '../composer/customEmoji';
+import { IntentLabel, IntentPanel, ReceiptsLine } from '../actions';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -186,11 +187,16 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
             {author?.role === 'guest' ? <Tag label="Guest" /> : null}
             {author?.isBot ? <Tag label="App" /> : null}
             <Text style={{ color: t.muted, fontSize: 12 }}>{timeOf(m.createdAt)}</Text>
+            {m.intent ? <IntentLabel kind={m.intent.kind} closed={!!m.intent.closedAt} /> : null}
           </View>
+        ) : m.intent ? (
+          <IntentLabel kind={m.intent.kind} closed={!!m.intent.closedAt} />
         ) : null}
         {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
         <MessageRefs message={m} members={p.members} />
+        <IntentPanel m={m} />
+        <ReceiptsLine m={m} />
         {author?.isBot ? <ReminderActions messageId={m.id} /> : null}
         {m.previews?.length ? <LinkPreviewCards message={m} /> : null}
         {m.attachments.map((a) => (

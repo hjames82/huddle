@@ -46,7 +46,7 @@ describe('policy presets', () => {
     const { changes } = await owner.ok('GET', `/w/${w}/control/presets/client`);
     const keys = changes.map((c: any) => c.key);
     expect(keys).toEqual(expect.arrayContaining(['guestExpiryDays', 'messageRetentionDays', 'whoCanInvite', 'requireVerifiedEmail', 'recommend2fa']));
-    expect(keys).not.toContain('readReceiptsOnAnnouncements'); // not a setting in this build
+    expect(keys).not.toContain('allowReadReceipts'); // already on by default
     expect(changes.find((c: any) => c.key === 'messageRetentionDays')).toMatchObject({ fromLabel: 'Forever', toLabel: '365 days' });
 
     expect((await mem.req('GET', `/w/${w}/control/presets/client`)).status).toBe(403);

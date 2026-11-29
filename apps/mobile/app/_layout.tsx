@@ -55,6 +55,7 @@ function StoreBound() {
               <Stack.Screen name="search" options={{ headerShown: false, animation: 'fade' }} />
               <Stack.Screen name="threads" options={{ title: 'Threads' }} />
               <Stack.Screen name="later" options={{ title: 'Later' }} />
+              <Stack.Screen name="actions" options={{ title: 'Action items' }} />
               <Stack.Screen name="new-channel" options={{ title: 'New channel', presentation: 'modal' }} />
               <Stack.Screen name="new-dm" options={{ title: 'New message', presentation: 'modal' }} />
               <Stack.Screen name="browse" options={{ title: 'Browse channels', presentation: 'modal' }} />

@@ -17,6 +17,7 @@ import { CommandsProvider } from '../state/commands';
 import { EmojiProvider } from '../state/emoji';
 import { VerifyEmailBanner, WorkspaceGate } from '../components/Security';
 import { NotifyProvider } from '../state/notify';
+import { QuietHoursNotice } from '../components/actions/QuietHoursNotice';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -115,6 +116,7 @@ function ShellFrame({ workspaces, connected }: { workspaces: WorkspaceSummary[];
               </div>
             )}
             <VerifyEmailBanner />
+            <QuietHoursNotice />
             <Outlet />
           </main>
         </div>

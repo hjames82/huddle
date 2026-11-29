@@ -24,6 +24,7 @@ import type { CustomEmoji } from './composer';
 import type { AccessProblem, AccountSecurity, AuthProviders, LoginResult, SessionInfo, TwoFactorSetup, WorkspaceSecurityOverview } from './auth';
 import type { NotificationPrefs, PushStatus, TestNotificationResult } from './notify';
 import type { ApprovalRequest, ChannelRetention, DataSummary, HealthFixAction, HealthReport, NewApprovalRequest, PresetId, SettingChange } from './control';
+import type { ActionListItem, IntentKind, MessageMetaInput, ReceiptDetail, ReceiptSummary } from './actions';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -216,7 +217,7 @@ export class ApiClient {
       `/w/${wid}/channels/${cid}/messages${qs ? `?${qs}` : ''}`,
     );
   }
-  postMessage(wid: string, cid: string, b: { body: string; parentId?: string; attachmentIds?: string[] }) {
+  postMessage(wid: string, cid: string, b: { body: string; parentId?: string; attachmentIds?: string[] } & MessageMetaInput) {
     return this.request<{ message: Message }>('POST', `/w/${wid}/channels/${cid}/messages`, b);
   }
   editMessage(wid: string, mid: string, body: string) {
@@ -294,7 +295,7 @@ export class ApiClient {
     );
   }
   /** Reply in a thread, optionally also sending it to the channel. */
-  postReply(wid: string, cid: string, b: { body: string; parentId: string; attachmentIds?: string[]; alsoInChannel?: boolean }) {
+  postReply(wid: string, cid: string, b: { body: string; parentId: string; attachmentIds?: string[]; alsoInChannel?: boolean } & MessageMetaInput) {
     return this.request<{ message: Message }>('POST', `/w/${wid}/channels/${cid}/messages`, b);
   }
   /** Share (forward) a message into a channel or DM, with an optional comment. */
@@ -353,7 +354,7 @@ export class ApiClient {
   listScheduled(wid: string) {
     return this.request<{ scheduled: ScheduledMessage[] }>('GET', `/w/${wid}/scheduled`);
   }
-  scheduleMessage(wid: string, b: { channelId: string; parentId?: string | null; body: string; attachmentIds?: string[]; sendAt: string }) {
+  scheduleMessage(wid: string, b: { channelId: string; parentId?: string | null; body: string; attachmentIds?: string[]; sendAt: string } & MessageMetaInput) {
     return this.request<{ scheduled: ScheduledMessage }>('POST', `/w/${wid}/scheduled`, b);
   }
   updateScheduled(wid: string, id: string, b: { body?: string; sendAt?: string }) {
@@ -657,5 +658,37 @@ export class ApiClient {
   }
   dataSummary(wid: string) {
     return this.request<{ summary: DataSummary }>('GET', `/w/${wid}/control/data`);
+  }
+
+  // ---- actions (intent tags, action items, read receipts, quiet hours)
+  setIntent(wid: string, mid: string, b: { intent: IntentKind | null; assigneeIds?: string[]; dueAt?: string | null }) {
+    return this.request<{ message: Message }>('PUT', `/w/${wid}/messages/${mid}/intent`, b);
+  }
+  markActionDone(wid: string, mid: string, done: boolean) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/messages/${mid}/intent/done`, { done });
+  }
+  closeIntent(wid: string, mid: string, closed: boolean) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/messages/${mid}/intent/close`, { closed });
+  }
+  assignedToMe(wid: string) {
+    return this.request<{ items: ActionListItem[] }>('GET', `/w/${wid}/actions/assigned`);
+  }
+  waitingOnOthers(wid: string) {
+    return this.request<{ items: ActionListItem[] }>('GET', `/w/${wid}/actions/waiting`);
+  }
+  reportSeen(wid: string, messageIds: string[]) {
+    return this.request<{ recorded: number }>('POST', `/w/${wid}/receipts/seen`, { messageIds });
+  }
+  receiptSummaries(wid: string, messageIds: string[]) {
+    return this.request<{ summaries: ReceiptSummary[] }>('POST', `/w/${wid}/receipts/summary`, { messageIds });
+  }
+  receiptDetail(wid: string, mid: string) {
+    return this.request<{ receipts: ReceiptDetail }>('GET', `/w/${wid}/messages/${mid}/receipts`);
+  }
+  quietHours(wid: string) {
+    return this.request<{ state: 'pending' | 'applied' | 'custom' | null; notice: boolean; schedule: DndSchedule | null }>('GET', `/w/${wid}/quiet-hours`);
+  }
+  dismissQuietHoursNotice(wid: string) {
+    return this.request<void>('POST', `/w/${wid}/quiet-hours/notice`);
   }
 }

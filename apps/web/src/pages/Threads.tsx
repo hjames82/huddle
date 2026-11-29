@@ -230,8 +230,8 @@ function ThreadCard({ t, since, patch }: { t: ThreadSummary; since: string | nul
           parentId={t.threadId}
           placeholder="Reply…"
           variant="thread"
-          onSend={async (body, attachmentIds) => {
-            const r = await api.postReply(wid, t.channelId, { body, parentId: t.threadId, attachmentIds });
+          onSend={async (body, attachmentIds, meta) => {
+            const r = await api.postReply(wid, t.channelId, { body, parentId: t.threadId, attachmentIds, ...meta });
             hold.current = false;
             patch(t.threadId, (x) => ({
               ...x,

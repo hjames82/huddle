@@ -241,8 +241,8 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
               const mine = [...replies].reverse().find((r) => r.userId === me.userId);
               if (mine) setEditingId(mine.id);
             }}
-            onSend={async (body, attachmentIds) => {
-              const r = await api.postReply(wid, channel.id, { body, parentId: rootId, attachmentIds, alsoInChannel: alsoSend && canAlsoSend });
+            onSend={async (body, attachmentIds, meta) => {
+              const r = await api.postReply(wid, channel.id, { body, parentId: rootId, attachmentIds, alsoInChannel: alsoSend && canAlsoSend, ...meta });
               setReplies((l) => (l.some((x) => x.id === r.message.id) ? l : [...l, r.message]));
               setAlsoSend(false);
               holdRead.current = false;

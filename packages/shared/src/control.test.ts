@@ -70,7 +70,6 @@ describe('policy presets', () => {
     expect(POLICY_PRESETS.map((p) => p.id)).toEqual(['simple', 'company', 'client']);
     for (const p of POLICY_PRESETS)
       for (const k of Object.keys(p.settings)) {
-        if (k === 'readReceiptsOnAnnouncements') continue; // optional: only applied if the setting exists
         expect(Object.prototype.hasOwnProperty.call(D, k)).toBe(true);
       }
   });
@@ -79,7 +78,7 @@ describe('policy presets', () => {
     const client = findPreset('client')!;
     const changes = presetChanges(client, D);
     const keys = changes.map((c) => c.key);
-    expect(keys).not.toContain('readReceiptsOnAnnouncements');
+    expect(keys).not.toContain('allowReadReceipts'); // already on by default
     expect(keys).not.toContain('allowGuests'); // already on by default
     expect(keys).toEqual(expect.arrayContaining(['guestExpiryDays', 'messageRetentionDays', 'whoCanInvite', 'requireVerifiedEmail']));
     const inv = changes.find((c) => c.key === 'whoCanInvite')!;
@@ -89,8 +88,8 @@ describe('policy presets', () => {
   });
 
   it('includes settings from other features when they exist', () => {
-    const withReceipts = { ...D, readReceiptsOnAnnouncements: false };
-    expect(presetChanges(findPreset('client')!, withReceipts).map((c) => c.key)).toContain('readReceiptsOnAnnouncements');
+    const withoutReceipts = { ...D, allowReadReceipts: false };
+    expect(presetChanges(findPreset('client')!, withoutReceipts).map((c) => c.key)).toContain('allowReadReceipts');
   });
 
   it('applying a patch makes the settings match; a second application changes nothing', () => {

@@ -12,6 +12,7 @@ import { emit, kickFromWorkspace, onlineIn, rooms } from '../realtime';
 import { auditSecurityPolicy, authSettingsShape, checkSecurityPolicyChange } from './auth';
 import { sendInviteEmail } from '../lib/security';
 import { controlSettingsShape, inviteGuestExpiry } from '../lib/control';
+import { actionsSettingsShape } from './actions';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -35,6 +36,7 @@ const SettingsPatch = z
     largeChannelSize: z.number().int().min(2).max(100000),
     whoCanBroadcastInLargeChannels: Aud,
     ...controlSettingsShape,
+    ...actionsSettingsShape, // ---- actions
   })
   .partial()
   .strict();

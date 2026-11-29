@@ -4,6 +4,7 @@ import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { useAuth } from '../state/auth';
 import { useThreads } from '../state/threads';
+import { useAssignedCount } from '../pages/Actions';
 import { useMarkAllRead } from '../lib/useMarkAllRead';
 import { draftKey, useCommands } from '../state/commands';
 import { useNotify } from '../state/notify';
@@ -37,6 +38,7 @@ export function Sidebar() {
   const { openPreferences } = useNotify();
   const { openDialog } = useShell();
   const { unreadThreads } = useThreads();
+  const assigned = useAssignedCount();
   const markAllRead = useMarkAllRead();
   const actions = useSidebarActions();
   const s = workspace.settings;
@@ -165,6 +167,9 @@ export function Sidebar() {
               <NavItem to={`/w/${wid}/threads`} icon="threads" label="Threads" count={unreadThreads} bold={unreadThreads > 0} />
             </li>
           )}
+          <li>
+            <NavItem to={`/w/${wid}/actions`} icon="checkCircle" label="Assigned to me" count={assigned} />
+          </li>
           <li>
             <NavItem to={`/w/${wid}/drafts`} icon="send" label="Drafts & sent" count={laterCount} />
           </li>

@@ -131,6 +131,7 @@ export default function You() {
         <ListRow icon="layers" title="Sidebar sections" onPress={() => router.push('/sidebar-sections')} chevron />
 
         <SectionHeader>Your stuff</SectionHeader>
+        <ListRow icon="check-circle" title="Action items" subtitle="Assigned to me · Waiting on others" onPress={() => router.push('/actions')} chevron />
         <ListRow icon="bookmark" title="Later" subtitle="Saved messages" onPress={() => router.push('/later')} chevron />
         <ListRow
           icon="send"

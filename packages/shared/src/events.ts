@@ -4,6 +4,7 @@ import type { Draft, Ephemeral, Reminder, ScheduledMessage } from './commands';
 import type { UserGroup } from './people';
 import type { FocusPayload, NotificationPayload, NotificationPrefs } from './notify';
 import type { ApprovalRequest } from './control';
+import type { ReceiptSummary } from './actions';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -47,6 +48,9 @@ export interface ServerToClientEvents {
   // ---- control
   /** A request was created or decided (sent to the workspace's admins and to the requester). */
   'request.updated': (p: { workspaceId: string; request: ApprovalRequest }) => void;
+  // ---- actions
+  /** New "Seen by N of M" counts for a message that requested read receipts (sender's and admins' devices only). */
+  'receipts.updated': (p: { workspaceId: string; channelId: string; summary: ReceiptSummary }) => void;
 }
 
 export interface ClientToServerEvents {

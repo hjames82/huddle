@@ -14,6 +14,7 @@ import {
   type Channel,
   type FormatKind,
   type Member,
+  type MessageMetaInput,
   type Trigger,
   type UserGroup,
 } from '@huddle/shared';
@@ -35,6 +36,7 @@ import { fileBadge } from '../lib/files';
 import { Icon } from './ui/Icon';
 import { useConfirm } from './ui/Confirm';
 import { ChannelGlyph } from './shell/ChannelGlyph';
+import { useComposerActions } from './actions/ComposerActions';
 
 /** `#channel` / `:emoji:` autocomplete entries. */
 interface AutoItem {
@@ -53,7 +55,7 @@ interface Props {
   parentId?: string;
   placeholder: string;
   disabled?: string | null;
-  onSend: (body: string, attachmentIds: string[]) => Promise<void>;
+  onSend: (body: string, attachmentIds: string[], meta?: MessageMetaInput) => Promise<void>;
   /** After `/leave` succeeds. */
   onLeft?: () => void;
   /** ArrowUp in an empty composer edits your last message. */
@@ -311,13 +313,15 @@ export function Composer({
 
   /** What's typed → stored markup: `<@user>`, `<@&group>` and `<#channel>` tokens. */
   const encodeBody = () => encodeChannelLinks(encodeGroupMentions(encodeMentions(text.trim(), picked.current), groups), dir.channels);
+  // Intent tags, assignees, read receipts and respectful delivery (not for the inline edit composer).
+  const act = useComposerActions({ channelId, enabled: !editMode, encode: encodeBody, text });
 
   async function submit() {
-    const body = encodeBody();
+    const { body, meta } = act.enabled ? act.finalize(encodeBody()) : { body: encodeBody(), meta: undefined };
     if ((!body && files.length === 0) || sending || uploading) return;
     setSending(true);
     try {
-      if (files.length === 0 && extras.isCommand(body)) {
+      if (files.length === 0 && !meta?.intent && extras.isCommand(body)) {
         const r = await extras.runCommand(body);
         if (r.clear) {
           setText('');
@@ -327,10 +331,11 @@ export function Composer({
         return;
       }
       if (!(await confirmBroadcast(body, channels.find((c) => c.id === channelId), me.role, workspace.settings, ask))) return;
-      await onSend(body, files.map((f) => f.id));
+      await onSend(body, files.map((f) => f.id), meta);
       setText('');
       setFiles([]);
       picked.current = new Map();
+      act.reset();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -340,14 +345,15 @@ export function Composer({
   }
 
   async function scheduleSend(at: Date) {
-    const body = encodeBody();
+    const { body, meta } = act.finalize(encodeBody());
     if (!body && files.length === 0) return;
     setError(null);
     try {
-      await extras.schedule(at, body, files.map((f) => f.id));
+      await extras.schedule(at, body, files.map((f) => f.id), meta);
       setText('');
       setFiles([]);
       picked.current = new Map();
+      act.reset();
       setNotice(`Scheduled for ${formatWhen(at)}. Find it in Drafts & sent.`);
     } catch (e) {
       setError(errMsg(e));
@@ -490,7 +496,9 @@ export function Composer({
           ))}
         </ul>
       )}
+      {act.delivery(scheduleSend, submit, !canSend)}
       <div className="composer-box">
+        {act.chip}
         {showFmt && <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} />}
         {!showFmt && linkOpen && <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} linkOnly />}
         {files.length > 0 && (
@@ -590,6 +598,7 @@ export function Composer({
               <Icon name="slash" size={16} />
             </button>
           )}
+          {act.button}
           {barExtra}
           <div className="grow" />
           {picker && <EmojiPicker anchor={emojiBtn} onPick={insertEmoji} onClose={() => setPicker(false)} title="Insert emoji" />}
@@ -622,6 +631,7 @@ export function Composer({
           {error}
         </div>
       )}
+      {act.picker}
       {notice && (
         <div className="composer-notice" role="status">
           <Icon name="clock" size={14} /> {notice}

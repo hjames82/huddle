@@ -16,6 +16,7 @@ import { authRoutes, authTenantRoutes } from './routes/auth';
 import { installAuth } from './lib/auth';
 import { notifyRoutes } from './routes/notify';
 import { controlRoutes } from './routes/control';
+import { actionsRoutes } from './routes/actions';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -54,6 +55,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(composerRoutes);
           await w.register(authTenantRoutes);
           await w.register(controlRoutes); // presets, requests, guest expiry, retention, health, data
+          await w.register(actionsRoutes); // intent tags, action items, read receipts, quiet hours
         },
         { prefix: '/w/:wid' },
       );

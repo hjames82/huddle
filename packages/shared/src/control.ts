@@ -62,7 +62,7 @@ export const SETTING_LABELS: Record<string, string> = {
   whoCanManageUserGroups: 'Who can manage user groups',
   whoCanAddEmoji: 'Who can add custom emoji',
   whoCanDeleteMessages: 'Who can delete messages',
-  readReceiptsOnAnnouncements: 'Read receipts on announcement channels',
+  allowReadReceipts: 'Read receipts on important messages',
 };
 
 export function settingLabel(key: string): string {
@@ -137,7 +137,7 @@ export const POLICY_PRESETS: PolicyPreset[] = [
     settings: {
       allowGuests: true,
       guestExpiryDays: 30,
-      readReceiptsOnAnnouncements: true,
+      allowReadReceipts: true,
       messageRetentionDays: 365,
       whoCanInvite: 'admins',
       requireVerifiedEmail: true,

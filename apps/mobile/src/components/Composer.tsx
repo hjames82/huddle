@@ -35,6 +35,7 @@ import { EmojiGlyph } from '../composer/EmojiGlyph';
 import { noteEmojiUsed, useCustomEmoji } from '../composer/customEmoji';
 import { useChannelDirectory } from '../composer/channelDirectory';
 import { confirmBroadcast } from '../broadcast';
+import { useComposerActions } from '../actions';
 
 interface Props {
   channel: Channel;
@@ -225,14 +226,17 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
 
   /** What's typed → stored markup: `<@user>`, `<@&group>` and `<#channel>` tokens. */
   const encodeBody = () => encodeChannelLinks(encodeGroupMentions(fromEditable(text.trim(), state.members), groups), dir.channels);
+  // Intent tags, read receipts and respectful delivery (not while editing).
+  const encodedNow = useMemo(() => (text.trim() ? encodeBody() : ''), [text, state.members, groups, dir.channels]); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = useComposerActions({ channel, body: encodedNow, enabled: !editing });
 
   async function submit() {
-    const body = encodeBody();
+    const { body, meta } = editing ? { body: encodeBody(), meta: undefined } : act.finalize(encodeBody());
     if (!body && files.length === 0) return;
     setSending(true);
     setNotice(null);
     try {
-      if (!editing && files.length === 0 && extras.isCommand(body)) {
+      if (!editing && files.length === 0 && !meta?.intent && extras.isCommand(body)) {
         const r = await extras.runCommand(body);
         if (r.clear) setText('');
         if (r.left) onLeft?.();
@@ -247,11 +251,12 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         const attachmentIds = files.map((f) => f.id);
         const { message } =
           parentId && alsoInChannel
-            ? await api.postReply(ws.id, channel.id, { body, parentId, attachmentIds, alsoInChannel })
-            : await api.postMessage(ws.id, channel.id, { body, parentId, attachmentIds });
+            ? await api.postReply(ws.id, channel.id, { body, parentId, attachmentIds, alsoInChannel, ...meta })
+            : await api.postMessage(ws.id, channel.id, { body, parentId, attachmentIds, ...meta });
         actions.dispatch({ type: 'message', message });
         if (!channel.isMember) actions.refreshChannels().catch(() => {});
         onSent?.(message);
+        act.reset();
       }
       setText('');
       setFiles([]);
@@ -266,12 +271,13 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   const canSend = (text.trim().length > 0 || files.length > 0) && !sending && !uploading;
 
   async function scheduleSend(at: Date) {
-    const body = encodeBody();
+    const { body, meta } = act.finalize(encodeBody());
     if (!body && files.length === 0) return;
     try {
-      await extras.schedule(at, body, files.map((f) => f.id));
+      await extras.schedule(at, body, files.map((f) => f.id), meta);
       setText('');
       setFiles([]);
+      act.reset();
       setNotice(`${scheduledNotice(at)} · see Drafts & sent`);
     } catch (e) {
       Alert.alert('Could not schedule', errorMessage(e));
@@ -359,6 +365,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           </Pressable>
         </View>
       ) : null}
+      {act.delivery(scheduleSend, submit)}
       {formatOpen ? <FormatBar onPress={format} /> : null}
       {linkUrl !== null ? (
         <View style={[s.linkRow, { borderColor: t.borderStrong, backgroundColor: t.card }]}>
@@ -397,6 +404,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           {uploading ? <ActivityIndicator color={t.accentInk} /> : null}
         </ScrollView>
       ) : null}
+      {act.chips}
       <TextInput
         ref={input}
         value={text}
@@ -446,6 +454,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         <Pressable onPress={insertAt} accessibilityRole="button" accessibilityLabel="Mention someone" style={({ pressed }) => [s.tool, pressed && { backgroundColor: t.chip }]}>
           <Icon name="at-sign" size={20} color={t.muted} />
         </Pressable>
+        {act.button}
         <View style={{ flex: 1 }} />
         <Pressable
           onPress={submit}
@@ -467,6 +476,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           )}
         </Pressable>
       </View>
+      {act.sheets}
       <EmojiPickerSheet visible={emojiOpen} onClose={() => setEmojiOpen(false)} onPick={insertEmoji} />
       <ScheduleSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} tz={extras.tz} onSchedule={scheduleSend} />
       <ActionSheet

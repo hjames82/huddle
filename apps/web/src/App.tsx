@@ -15,6 +15,7 @@ import { ThreadsPage } from './pages/Threads';
 import { DraftsPage, RemindersPage } from './pages/Later';
 import { UnsubscribePage } from './pages/Unsubscribe';
 import { DmsPage } from './pages/Dms';
+import { ActionsPage } from './pages/Actions';
 import { AppearanceProvider } from './state/appearance';
 import { ToastProvider } from './components/ui/Toast';
 import { TooltipLayer } from './components/ui/Tooltip';
@@ -62,6 +63,7 @@ export function App() {
               <Route path="c/:cid/m/:mid" element={<ChannelView />} />
               <Route path="threads" element={<ThreadsPage />} />
               <Route path="dms" element={<DmsPage />} />
+              <Route path="actions" element={<ActionsPage />} />
               <Route path="activity" element={<ActivityPage />} />
               <Route path="saved" element={<SavedPage />} />
               <Route path="drafts" element={<DraftsPage />} />

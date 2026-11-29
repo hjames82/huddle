@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/Text';
-import { formatWhen, matchCommands, SCHEDULE_PRESETS, shortDate, splitCommand } from '@huddle/shared';
+import { formatWhen, matchCommands, SCHEDULE_PRESETS, shortDate, splitCommand, type MessageMetaInput } from '@huddle/shared';
 import { api } from '../api';
 import { useStore } from '../store';
 import { draftKey, useOptionalCommands } from '../commands';
@@ -86,8 +86,8 @@ export function useComposerExtras(o: { channelId: string; parentId?: string; ena
     const r = await cx!.runCommand(o.channelId, o.parentId ?? null, body);
     return { clear: r.ok, left: !!r.left };
   };
-  const schedule = (at: Date, body: string, attachmentIds: string[]) =>
-    api.scheduleMessage(state.workspace!.id, { channelId: o.channelId, parentId: o.parentId ?? null, body, attachmentIds, sendAt: at.toISOString() });
+  const schedule = (at: Date, body: string, attachmentIds: string[], meta?: MessageMetaInput) =>
+    api.scheduleMessage(state.workspace!.id, { channelId: o.channelId, parentId: o.parentId ?? null, body, attachmentIds, sendAt: at.toISOString(), ...meta });
 
   return { enabled, items, isCommand, runCommand, schedule, tz: cx?.tz ?? 'UTC' };
 }
