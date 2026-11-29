@@ -43,6 +43,11 @@ export interface ServerToClientEvents {
   notification: (p: NotificationPayload) => void;
   /** Your notification preferences changed on another device. */
   'notify.prefs': (p: { workspaceId: string; prefs: NotificationPrefs }) => void;
+  // ---- giphy (profiles)
+  /** Someone's extended profile changed (clients refetch it: field visibility differs per viewer). */
+  'profile.updated': (p: { workspaceId: string; userIds: string[] }) => void;
+  /** Admin changed the workspace's custom profile fields. */
+  'profileFields.updated': (p: { workspaceId: string }) => void;
 }
 
 export interface ClientToServerEvents {

@@ -15,6 +15,7 @@ import { composerRoutes } from './routes/composer';
 import { authRoutes, authTenantRoutes } from './routes/auth';
 import { installAuth } from './lib/auth';
 import { notifyRoutes } from './routes/notify';
+import { giphyRoutes } from './routes/giphy';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -40,6 +41,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(authRoutes); // sign-in, sessions, password, email, 2FA, Google
       await api.register(peopleRoutes); // profiles + /w/:wid groups, sidebar, search, files
       await api.register(notifyRoutes); // push devices, unsubscribe + /w/:wid notification prefs
+      await api.register(giphyRoutes); // GIF prefs + /w/:wid GIF proxy, extended profiles, profile fields
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {

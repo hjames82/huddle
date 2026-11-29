@@ -158,6 +158,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     saved: savedSet.has(r.id),
     sharedMessageId: r.shared_message_id ?? null,
     alsoInChannel: !!r.also_in_channel,
+    gif: r.gif ?? null,
     previews: previews.get(r.id) ?? [],
   }));
 }

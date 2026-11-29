@@ -10,3 +10,4 @@ export * from './composer';
 export * from './auth';
 export * from './notify';
 export * from './design';
+export * from './giphy';

@@ -612,4 +612,59 @@ export class ApiClient {
   emailUnsubscribe(token: string) {
     return this.request<{ workspaceName: string }>('POST', '/notify/unsubscribe', { token });
   }
+
+  // ---- giphy
+  /** Whether to show GIF UI in this workspace (the GIPHY key stays on the server). */
+  gifConfig(wid: string) {
+    return this.request<{ capability: import('./giphy').GifCapability }>('GET', `/w/${wid}/gifs/config`);
+  }
+  searchGifs(wid: string, q: string, o: { offset?: number; limit?: number } = {}) {
+    const p = new URLSearchParams({ q, offset: String(o.offset ?? 0), limit: String(o.limit ?? 24) });
+    return this.request<import('./giphy').GifPage>('GET', `/w/${wid}/gifs/search?${p}`);
+  }
+  trendingGifs(wid: string, o: { offset?: number; limit?: number } = {}) {
+    const p = new URLSearchParams({ offset: String(o.offset ?? 0), limit: String(o.limit ?? 24) });
+    return this.request<import('./giphy').GifPage>('GET', `/w/${wid}/gifs/trending?${p}`);
+  }
+  /** Post a GIF (optionally with a caption) to a channel or thread. */
+  postGif(wid: string, cid: string, b: { gif: import('./giphy').Gif; body?: string; parentId?: string | null; alsoInChannel?: boolean }) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/channels/${cid}/messages`, { ...b, body: b.body ?? '', parentId: b.parentId ?? undefined });
+  }
+  setGifPrefs(b: { autoplayGifs: boolean }) {
+    return this.request<{ user: User }>('PUT', '/me/gif-prefs', b);
+  }
+  listProfiles(wid: string) {
+    return this.request<{ profiles: import('./giphy').MemberProfile[] }>('GET', `/w/${wid}/profiles`);
+  }
+  getProfile(wid: string, uid: string) {
+    return this.request<{ profile: import('./giphy').MemberProfile }>('GET', `/w/${wid}/profiles/${uid}`);
+  }
+  /** Update your own profile, or (admins) someone else's manager, start date and fields. */
+  updateMemberProfile(wid: string, uid: string, b: import('./giphy').ProfileUpdate) {
+    return this.request<{ profile: import('./giphy').MemberProfile }>('PATCH', `/w/${wid}/profiles/${uid}`, b as Json);
+  }
+  uploadBanner(wid: string, form: FormData) {
+    return this.request<{ profile: import('./giphy').MemberProfile }>('POST', `/w/${wid}/profiles/me/banner`, form);
+  }
+  removeBanner(wid: string) {
+    return this.request<{ profile: import('./giphy').MemberProfile }>('DELETE', `/w/${wid}/profiles/me/banner`);
+  }
+  dismissProfileCompleteness(wid: string, dismissed = true) {
+    return this.request<void>('PUT', `/w/${wid}/profiles/me/completeness`, { dismissed });
+  }
+  listProfileFields(wid: string) {
+    return this.request<{ fields: import('./giphy').ProfileField[] }>('GET', `/w/${wid}/profile-fields`);
+  }
+  createProfileField(wid: string, b: Omit<import('./giphy').ProfileField, 'id' | 'workspaceId' | 'position'>) {
+    return this.request<{ field: import('./giphy').ProfileField }>('POST', `/w/${wid}/profile-fields`, b as Json);
+  }
+  updateProfileField(wid: string, id: string, b: Partial<Omit<import('./giphy').ProfileField, 'id' | 'workspaceId' | 'position'>>) {
+    return this.request<{ field: import('./giphy').ProfileField }>('PATCH', `/w/${wid}/profile-fields/${id}`, b as Json);
+  }
+  deleteProfileField(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/profile-fields/${id}`);
+  }
+  reorderProfileFields(wid: string, ids: string[]) {
+    return this.request<{ fields: import('./giphy').ProfileField[] }>('PUT', `/w/${wid}/profile-fields/order`, { ids });
+  }
 }

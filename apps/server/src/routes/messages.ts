@@ -12,6 +12,7 @@ import { afterPost, channelPage, emitRefs, withRefs } from './threads';
 import { resolveMentions } from '../lib/groups';
 import { scheduleUnfurl } from '../lib/unfurl';
 import { checkBroadcast, queueNotify } from '../lib/notify';
+import { validateGif } from '../lib/giphy';
 
 const MAX_BODY = 40_000;
 
@@ -52,11 +53,14 @@ export async function messageRoutes(app: FastifyInstance) {
         attachmentIds: z.array(z.string().uuid()).max(10).default([]),
         alsoInChannel: z.boolean().default(false),
         sharedMessageId: z.string().uuid().optional(),
+        gif: z.unknown().optional(),
       }),
       req.body,
     );
     const body = b.body.trim();
-    if (!body && b.attachmentIds.length === 0 && !b.sharedMessageId) throw badRequest('Message is empty');
+    // giphy: only GIPHY-hosted GIFs, and only where the workspace allows them.
+    const gif = b.gif === undefined || b.gif === null ? null : validateGif(t.settings, b.gif);
+    if (!body && b.attachmentIds.length === 0 && !b.sharedMessageId && !gif) throw badRequest('Message is empty');
     if (b.alsoInChannel && !b.parentId) throw badRequest('Only thread replies can also be sent to the channel');
     // You can only share what you can see.
     if (b.sharedMessageId) await loadMessage(t, b.sharedMessageId);
@@ -84,9 +88,9 @@ export async function messageRoutes(app: FastifyInstance) {
 
     const id = await tx(async (c) => {
       const row = await one(
-        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel, group_mentions)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, created_at`,
-        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel, groupMentions],
+        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel, group_mentions, gif)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, created_at`,
+        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel, groupMentions, gif ? JSON.stringify(gif) : null],
         c,
       );
       if (b.attachmentIds.length) {
