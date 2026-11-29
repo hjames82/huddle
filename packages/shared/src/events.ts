@@ -1,4 +1,5 @@
 import type { Channel, Member, Message, Reaction } from './types';
+import type { ChannelUnreadPayload, MessageRefsPayload, ThreadUpdatedPayload } from './threads';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -13,6 +14,13 @@ export interface ServerToClientEvents {
   'workspace.updated': (p: { workspaceId: string }) => void;
   typing: (p: { workspaceId: string; channelId: string; userId: string; parentId: string | null }) => void;
   presence: (p: { workspaceId: string; userId: string; online: boolean }) => void;
+  // ---- threads
+  /** Per-viewer quotes/link previews for a message (sent to each viewer's own devices). */
+  'message.refs': (p: MessageRefsPayload) => void;
+  /** Your follow/read state for a thread changed, or it got new replies. */
+  'thread.updated': (p: ThreadUpdatedPayload) => void;
+  /** A channel was marked unread from a message (syncs your devices). */
+  'channel.unread': (p: ChannelUnreadPayload) => void;
 }
 
 export interface ClientToServerEvents {

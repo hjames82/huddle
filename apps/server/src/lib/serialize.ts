@@ -122,6 +122,8 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     attachments: amap.get(r.id) ?? [],
     pinned: pinned.has(r.id),
     saved: savedSet.has(r.id),
+    sharedMessageId: r.shared_message_id ?? null,
+    alsoInChannel: !!r.also_in_channel,
   }));
 }
 

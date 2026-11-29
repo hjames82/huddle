@@ -1,4 +1,5 @@
 // Core domain types shared by server, web and mobile.
+import type { MessageRef, QuotedMessage } from './threads';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -163,6 +164,15 @@ export interface Message {
   attachments: Attachment[];
   pinned: boolean;
   saved?: boolean;
+  // ---- threads (sharing, permalinks, "also send to channel")
+  /** Id of the message this one shares (forwards), if any. */
+  sharedMessageId?: string | null;
+  /** Per-viewer resolution of `sharedMessageId` (REST and `message.refs` only, never in channel broadcasts). */
+  shared?: QuotedMessage | null;
+  /** Per-viewer previews of message links in the body that the viewer can see. */
+  unfurls?: MessageRef[];
+  /** A thread reply that was also sent to the channel timeline. */
+  alsoInChannel?: boolean;
 }
 
 export interface Invite {

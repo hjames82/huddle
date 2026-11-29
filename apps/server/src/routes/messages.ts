@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { canDeleteMessage, canEditMessage, canPostInChannel, extractMentions, hasBroadcast } from '@huddle/shared';
+import { canAlsoSendToChannel, canDeleteMessage, canEditMessage, canPostInChannel, extractMentions, hasBroadcast } from '@huddle/shared';
 import { one, pool, q, tx } from '../db';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { parse, z } from '../lib/validate';
@@ -8,6 +8,7 @@ import { addChannelMembers, loadChannel, loadMessage, requireFeature, type Tenan
 import { audit } from '../lib/audit';
 import { storage } from '../lib/storage';
 import { emit, rooms } from '../realtime';
+import { afterPost, channelPage, emitRefs, withRefs } from './threads';
 
 const MAX_BODY = 40_000;
 
@@ -25,19 +26,16 @@ export async function messageRoutes(app: FastifyInstance) {
     const t = req.tenant;
     const { cid } = req.params as { cid: string };
     await loadChannel(t, cid);
-    const { before, limit } = parse(
-      z.object({ before: z.string().uuid().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }),
+    const query = parse(
+      z.object({
+        before: z.string().uuid().optional(),
+        after: z.string().uuid().optional(),
+        around: z.string().uuid().optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(50),
+      }),
       req.query,
     );
-    const rows = await q(
-      `SELECT * FROM messages WHERE channel_id=$1 AND workspace_id=$2 AND parent_id IS NULL
-         AND ($3::uuid IS NULL OR created_at < (SELECT created_at FROM messages WHERE id=$3))
-       ORDER BY created_at DESC LIMIT $4`,
-      [cid, t.workspace.id, before ?? null, limit + 1],
-    );
-    const hasMore = rows.length > limit;
-    const page = rows.slice(0, limit).reverse();
-    return { messages: await hydrateMessages(page, t.userId), hasMore };
+    return channelPage(t, cid, query);
   });
 
   app.post('/channels/:cid/messages', async (req) => {
@@ -49,11 +47,16 @@ export async function messageRoutes(app: FastifyInstance) {
         body: z.string().max(MAX_BODY).default(''),
         parentId: z.string().uuid().optional(),
         attachmentIds: z.array(z.string().uuid()).max(10).default([]),
+        alsoInChannel: z.boolean().default(false),
+        sharedMessageId: z.string().uuid().optional(),
       }),
       req.body,
     );
     const body = b.body.trim();
-    if (!body && b.attachmentIds.length === 0) throw badRequest('Message is empty');
+    if (!body && b.attachmentIds.length === 0 && !b.sharedMessageId) throw badRequest('Message is empty');
+    if (b.alsoInChannel && !b.parentId) throw badRequest('Only thread replies can also be sent to the channel');
+    // You can only share what you can see.
+    if (b.sharedMessageId) await loadMessage(t, b.sharedMessageId);
     if (!channel.isMember) {
       // Posting in a public channel you're previewing joins it — one less step.
       if (channel.kind !== 'public' || t.role === 'guest') throw forbidden('Join the channel first');
@@ -70,6 +73,7 @@ export async function messageRoutes(app: FastifyInstance) {
       if (parent.parent_id) throw badRequest('Replies cannot have replies');
     }
     if (b.attachmentIds.length) requireFeature(t, 'fileUploads');
+    if (b.alsoInChannel && !canAlsoSendToChannel(t.role, channel)) throw forbidden('Only admins can post in this channel');
 
     // Only keep mentions of people who are actually in this workspace.
     const raw = extractMentions(body);
@@ -79,9 +83,9 @@ export async function messageRoutes(app: FastifyInstance) {
 
     const id = await tx(async (c) => {
       const row = await one(
-        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast)
-         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, created_at`,
-        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body)],
+        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, created_at`,
+        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel],
         c,
       );
       if (b.attachmentIds.length) {
@@ -107,7 +111,8 @@ export async function messageRoutes(app: FastifyInstance) {
       const parent = await messageById(t, b.parentId);
       if (parent) io?.to(rooms.ch(cid)).emit('message.updated', { message: { ...parent, saved: undefined } });
     }
-    return { message };
+    await afterPost(t, message, channel);
+    return { message: (await withRefs(t, [message]))[0] };
   });
 
   app.patch('/messages/:mid', async (req) => {
@@ -124,7 +129,8 @@ export async function messageRoutes(app: FastifyInstance) {
     await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body)]);
     const message = (await messageById(t, mid))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
-    return { message };
+    await emitRefs(t, message);
+    return { message: (await withRefs(t, [message]))[0] };
   });
 
   app.delete('/messages/:mid', async (req, reply) => {
@@ -167,7 +173,7 @@ export async function messageRoutes(app: FastifyInstance) {
     const rootId = msg.parent_id ?? msg.id;
     const root = await one(`SELECT * FROM messages WHERE id=$1`, [rootId]);
     const replies = await q(`SELECT * FROM messages WHERE parent_id=$1 ORDER BY created_at`, [rootId]);
-    const [parent, ...rest] = await hydrateMessages([root, ...replies], t.userId);
+    const [parent, ...rest] = await withRefs(t, await hydrateMessages([root, ...replies], t.userId));
     return { parent, replies: rest };
   });
 

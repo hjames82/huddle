@@ -17,6 +17,7 @@ import type {
   WorkspaceSummary,
   Audience,
 } from './types';
+import type { ThreadState, ThreadSummary } from './threads';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -253,5 +254,64 @@ export class ApiClient {
   }
   exportUrl(wid: string) {
     return `${this.opts.baseUrl}/api/w/${wid}/export`;
+  }
+
+  // ---- threads
+  /** One message the caller can see, with its channel (used to open permalinks). */
+  getMessage(wid: string, mid: string) {
+    return this.request<{ message: Message; channel: Channel }>('GET', `/w/${wid}/messages/${mid}`);
+  }
+  /** A page of channel history: before/after a message, or `around` one (limit before + limit after). */
+  listMessagePage(wid: string, cid: string, q: { before?: string; after?: string; around?: string; limit?: number }) {
+    const p = new URLSearchParams();
+    for (const k of ['before', 'after', 'around'] as const) if (q[k]) p.set(k, q[k]!);
+    if (q.limit) p.set('limit', String(q.limit));
+    return this.request<{ messages: Message[]; hasMore: boolean; hasMoreAfter: boolean }>(
+      'GET',
+      `/w/${wid}/channels/${cid}/messages?${p}`,
+    );
+  }
+  /** Reply in a thread, optionally also sending it to the channel. */
+  postReply(wid: string, cid: string, b: { body: string; parentId: string; attachmentIds?: string[]; alsoInChannel?: boolean }) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/channels/${cid}/messages`, b);
+  }
+  /** Share (forward) a message into a channel or DM, with an optional comment. */
+  shareMessage(wid: string, mid: string, b: { channelId: string; comment?: string }) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/channels/${b.channelId}/messages`, {
+      body: b.comment ?? '',
+      sharedMessageId: mid,
+    });
+  }
+  /** Mark a channel (or a thread, for replies) unread starting at this message. */
+  markUnreadFrom(wid: string, mid: string, scope?: 'channel' | 'thread') {
+    return this.request<{ lastReadAt: string; channelId: string; threadId: string | null }>(
+      'POST',
+      `/w/${wid}/messages/${mid}/unread`,
+      scope ? { scope } : {},
+    );
+  }
+  markAllRead(wid: string) {
+    return this.request<{ channelIds: string[] }>('POST', `/w/${wid}/read-all`);
+  }
+  listThreads(wid: string, q: { before?: string } = {}) {
+    return this.request<{ threads: ThreadSummary[]; unreadThreads: number; hasMore: boolean }>(
+      'GET',
+      `/w/${wid}/threads${q.before ? `?before=${encodeURIComponent(q.before)}` : ''}`,
+    );
+  }
+  unreadThreads(wid: string) {
+    return this.request<{ unreadThreads: number }>('GET', `/w/${wid}/threads/unread`);
+  }
+  getThreadState(wid: string, mid: string) {
+    return this.request<{ state: ThreadState }>('GET', `/w/${wid}/threads/${mid}`);
+  }
+  setFollowing(wid: string, mid: string, following: boolean) {
+    return this.request<{ state: ThreadState }>(following ? 'POST' : 'DELETE', `/w/${wid}/threads/${mid}/follow`);
+  }
+  markThreadRead(wid: string, mid: string) {
+    return this.request<{ state: ThreadState }>('POST', `/w/${wid}/threads/${mid}/read`);
+  }
+  markAllThreadsRead(wid: string) {
+    return this.request<void>('POST', `/w/${wid}/threads/read-all`);
   }
 }
