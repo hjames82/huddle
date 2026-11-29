@@ -23,6 +23,7 @@ import type { FileItem, FileTypeFilter, SearchTab, SidebarPrefs, SidebarSection,
 import type { CustomEmoji } from './composer';
 import type { AccessProblem, AccountSecurity, AuthProviders, LoginResult, SessionInfo, TwoFactorSetup, WorkspaceSecurityOverview } from './auth';
 import type { NotificationPrefs, PushStatus, TestNotificationResult } from './notify';
+import type { AiCapability, InboxResponse, SnoozePreset, SummaryResult, SummaryScope } from './inbox';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -611,5 +612,32 @@ export class ApiClient {
   }
   emailUnsubscribe(token: string) {
     return this.request<{ workspaceName: string }>('POST', '/notify/unsubscribe', { token });
+  }
+  // ---- inbox
+  /** Today: everything waiting for you, prioritised, plus snoozed items. */
+  inbox(wid: string) {
+    return this.request<InboxResponse>('GET', `/w/${wid}/inbox`);
+  }
+  inboxCount(wid: string) {
+    return this.request<{ count: number }>('GET', `/w/${wid}/inbox/count`);
+  }
+  /** Done (archive). DMs, threads and mentions are marked read; reminders are completed. */
+  inboxDone(wid: string, keys: string[]) {
+    return this.request<{ ok: true }>('POST', `/w/${wid}/inbox/done`, { keys });
+  }
+  /** Snooze until a preset (in your time zone) or an exact time. */
+  inboxSnooze(wid: string, keys: string[], when: { preset: SnoozePreset } | { until: string }) {
+    return this.request<{ snoozedUntil: string }>('POST', `/w/${wid}/inbox/snooze`, { keys, ...when });
+  }
+  /** Undo Done / Snooze. */
+  inboxRestore(wid: string, keys: string[]) {
+    return this.request<{ ok: true }>('POST', `/w/${wid}/inbox/restore`, { keys });
+  }
+  aiCapability(wid: string) {
+    return this.request<AiCapability>('GET', `/w/${wid}/ai`);
+  }
+  /** AI catch-up for a channel (unread, or the last 24h), a thread, or everything unread ("today"). */
+  summarize(wid: string, scope: SummaryScope) {
+    return this.request<SummaryResult>('POST', `/w/${wid}/ai/summarize`, scope);
   }
 }

@@ -4,6 +4,7 @@ import { runReminders } from './lib/reminders';
 import { runScheduledMessages } from './lib/scheduled';
 import { expireAvailability } from './lib/availability';
 import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/notify';
+import { runInboxSnoozes } from './lib/inbox';
 
 /** Enforce each workspace's message retention policy. Runs hourly. */
 export async function runRetention(): Promise<number> {
@@ -26,6 +27,7 @@ export async function runFrequent(app: FastifyInstance) {
   await expireAvailability().catch((e) => console.error('status expiry job failed', e));
   await runEmailDigests().catch((e) => console.error('notification email job failed', e));
   await checkPushReceipts().catch((e) => console.error('push receipts job failed', e));
+  await runInboxSnoozes().catch((e) => console.error('inbox snooze job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */

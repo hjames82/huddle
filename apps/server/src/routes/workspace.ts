@@ -35,6 +35,8 @@ const SettingsPatch = z
     defaultNotifyLevel: z.enum(['all', 'mentions', 'none']),
     largeChannelSize: z.number().int().min(2).max(100000),
     whoCanBroadcastInLargeChannels: Aud,
+    // ---- inbox
+    aiSummaries: z.boolean(),
   })
   .partial()
   .strict();

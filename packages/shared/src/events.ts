@@ -3,6 +3,7 @@ import type { ChannelUnreadPayload, MessageRefsPayload, ThreadUpdatedPayload } f
 import type { Draft, Ephemeral, Reminder, ScheduledMessage } from './commands';
 import type { UserGroup } from './people';
 import type { FocusPayload, NotificationPayload, NotificationPrefs } from './notify';
+import type { InboxUpdatedPayload } from './inbox';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -43,6 +44,9 @@ export interface ServerToClientEvents {
   notification: (p: NotificationPayload) => void;
   /** Your notification preferences changed on another device. */
   'notify.prefs': (p: { workspaceId: string; prefs: NotificationPrefs }) => void;
+  // ---- inbox (sent only to the user's own devices)
+  /** Today items were marked done / snoozed / restored, or a snooze ran out. */
+  'inbox.updated': (p: InboxUpdatedPayload) => void;
 }
 
 export interface ClientToServerEvents {
