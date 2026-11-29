@@ -54,6 +54,7 @@ button is only shown when the server will actually allow the action.
 **Accounts & security**
 - **Sign-in:** email & password, passwordless email link / 6-digit code, Google and Sign in with Apple (shown when configured; native on iOS), linking/unlinking providers, password reset by email, email confirmation.
 - **Two-factor authentication:** any authenticator app, QR setup, 10 recovery codes.
+- **Single sign-on & provisioning:** each workspace can connect its own SAML 2.0 or OpenID Connect identity provider (Okta, Microsoft Entra ID, Google Workspace…) after verifying its email domains by DNS. Email-first sign-in offers or requires *Continue with SSO* (web and mobile); owners choose optional / required for members (owners keep a break-glass password) / required for everyone, just-in-time accounts, and whether to trust the IdP's MFA. A setup wizard has a test sign-in that shows exactly what the IdP sent. SCIM 2.0 creates, updates and deactivates members and syncs user groups.
 - **Sessions:** see every signed-in device and sign any of them out; sign-out and password changes take effect immediately.
 
 **Easier to use**

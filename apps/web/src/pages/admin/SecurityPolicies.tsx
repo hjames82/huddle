@@ -41,7 +41,7 @@ export function SecurityPolicyRows({ value, onChange, readOnly = false }: { valu
   };
   // signin: methods the server doesn't offer (platform policy or not configured) can't be newly allowed.
   const offered = (m: SignInMethod) =>
-    !providers ? true : m === 'password' ? providers.password : m === 'email_link' ? !!providers.emailLink : m === 'google' ? providers.google : !!(providers.apple || providers.appleNative);
+    !providers ? true : m === 'password' ? providers.password : m === 'email_link' ? !!providers.emailLink : m === 'google' ? providers.google : m === 'sso' ? providers.sso !== false : !!(providers.apple || providers.appleNative);
   const unavailable = SIGN_IN_METHODS.filter((m) => !offered(m));
   const no2fa = security && !security.twoFactorEnabled;
 

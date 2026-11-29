@@ -256,3 +256,10 @@
     max-width: none;
   }
 }
+
+/* CopyField (apps/bits) is a column here, label on the left. */
+.sso-admin .copy-field,
+.sso-wizard .copy-field {
+  align-items: stretch;
+  text-align: left;
+}

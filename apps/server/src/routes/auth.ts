@@ -262,6 +262,7 @@ export async function authRoutes(app: FastifyInstance) {
       apple: on('apple') && a.configured,
       appleNative: on('apple') && a.nativeConfigured,
       emailLink: on('email_link'),
+      sso: on('sso'), // sso
     };
   });
 

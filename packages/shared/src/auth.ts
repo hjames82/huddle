@@ -104,6 +104,8 @@ export interface AuthProviders {
   appleNative?: boolean;
   /** "Email me a sign-in link". */
   emailLink?: boolean;
+  /** sso: workspaces may connect their own identity provider (platform policy). */
+  sso?: boolean;
 }
 
 /** A signed-in result, or "now enter your 2FA code". */

@@ -235,7 +235,8 @@ export function SignInPage() {
       setStep('choose');
     });
   };
-  const ssoHref = api.ssoSignInUrl({ email: email.trim(), platform: 'web', next });
+  // sso: without an explicit destination, land in the workspace whose SSO this is.
+  const ssoHref = api.ssoSignInUrl({ email: email.trim(), platform: 'web', next: params.get('next') || !sso ? next : `/w/${sso.workspaceId}` });
 
   const onPassword = (e: React.FormEvent) => {
     e.preventDefault();

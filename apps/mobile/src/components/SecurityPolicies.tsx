@@ -47,7 +47,7 @@ export function SecurityPolicySection({ value, onChange, readOnly = false }: { v
   const only = value.allowedSignInMethods.length === 1;
   // signin: methods the server doesn't offer (platform policy or not configured) can't be newly allowed.
   const offered = (m: SignInMethod) =>
-    !providers ? true : m === 'password' ? providers.password : m === 'email_link' ? !!providers.emailLink : m === 'google' ? providers.google : !!(providers.apple || providers.appleNative);
+    !providers ? true : m === 'password' ? providers.password : m === 'email_link' ? !!providers.emailLink : m === 'google' ? providers.google : m === 'sso' ? providers.sso !== false : !!(providers.apple || providers.appleNative);
   return (
     <>
       <SectionTitle>Security</SectionTitle>

@@ -50,7 +50,8 @@ const errorBody = (status: number, detail: string, scimType?: string) => ({ sche
 
 const base = (wid: string) => scimBaseUrl(config.apiPublicUrl, wid);
 const truthy = (v: unknown) => v === true || (typeof v === 'string' && v.toLowerCase() === 'true');
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+/** Attribute values as trimmed text, capped (names, ids, addresses — nothing we store is longer). */
+const str = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 500) : typeof v === 'number' ? String(v) : '');
 const isEmail = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
 
 // ---------------------------------------------------------------- filters

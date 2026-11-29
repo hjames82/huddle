@@ -290,7 +290,7 @@ server log.
 ### Sign-in methods: server and workspace policies
 
 - **Platform admin → Platform policies → Sign-in methods available on this server**: password, email
-  link, Google, Apple. A method that's off is hidden everywhere and refused by the server (existing
+  link, Google, Apple, single sign-on (workspaces' own identity providers, below). A method that's off is hidden everywhere and refused by the server (existing
   sessions stay valid). You can't switch off the method you're signed in with.
 - **Admin → Policies → Security & sign-up** (each workspace) can restrict further. **Defaults:** every
   method is allowed unless an admin restricts it. Workspaces that still had the old default
@@ -312,6 +312,102 @@ server log.
   balancer, each counts separately; move the counters to Redis (`apps/server/src/lib/ratelimit.ts`).
 - Moving to a new `JWT_SECRET` signs everyone out (it also protects stored 2FA secrets, so people
   with 2FA would need to set it up again). Keep the same `JWT_SECRET` when you move servers.
+
+### Single sign-on (SAML 2.0 / OpenID Connect) and SCIM provisioning
+
+Each workspace can connect its own identity provider (IdP). Owners set it up in **Admin → Security →
+Single sign-on**; admins can look. Nothing needs configuring on the server, but the API must be
+reachable at `API_PUBLIC_URL` (the IdP posts to it) and the web app at `APP_URL`.
+
+1. **Verify your domain.** Add `example.com` under *Verified domains*, publish the TXT record shown
+   (`huddle-verification=…`) at your DNS host on the domain itself, then press **Verify** (the
+   server looks it up; DNS can take a few minutes). Only addresses on verified domains can sign in
+   with SSO or be provisioned by SCIM, and a verified domain belongs to one workspace on the server.
+2. **Add an identity provider** (the wizard): pick SAML 2.0 or OpenID Connect, copy the values it
+   shows into your IdP, paste the IdP's details back, then **Test sign-in**. The test runs the real
+   flow and shows every attribute the IdP sent, plus what would happen to that person (existing
+   account, new account, not allowed) — nobody is signed in. Then switch the connection **on**.
+3. **Choose the policy**: *Optional* (SSO or any allowed method), *Required for members* (owners
+   keep their password as a break-glass way in when the IdP is down), or *Required for everyone*
+   (only once you've signed in with SSO yourself). People signed in another way are asked to sign in
+   with SSO before they can use the workspace. **Create accounts on first sign-in** (just-in-time
+   provisioning) adds new people from your verified domains as members — even on servers where
+   sign-up is invite-only. **Trust the identity provider's MFA** lets SSO sign-ins skip Huddle's own
+   2FA step and count as two-factor for *Require two-factor authentication*.
+
+On the sign-in page (web and mobile) people type their email first; a verified SSO domain gets
+**Continue with SSO** (or only that, when SSO is required). The app uses a browser auth session and
+the `huddle://auth` deep link, like Google sign-in. Disabled accounts, deactivated members and the
+platform's sign-in method policy (Platform policies → *Single sign-on*) still apply.
+`PLATFORM_ADMIN_EMAILS` works for SSO accounts too (SSO confirms the address).
+
+What Huddle checks: SAML responses must carry an assertion signed by the configured certificate
+(`@node-saml/node-saml` + `xml-crypto`; a signed Response alone is not enough), for our entity ID
+(audience) and ACS URL (Recipient), within NotBefore/NotOnOrAfter (3 minutes of clock skew), in
+answer to a request we sent (InResponseTo) unless you allow IdP-initiated sign-in, and each assertion
+only once. Encrypted assertions and single logout aren't supported. OpenID Connect uses the
+authorization code flow with PKCE, state and nonce; the ID token signature is checked against the
+issuer's JWKS (RS/PS/ES algorithms), with issuer, audience and expiry. The client secret is stored
+encrypted (see `SECRETS_KEY`). Requests to the IdP (discovery, keys, token) are protected like link
+previews: https on port 443 and public addresses only. For an IdP on your private network (or a test
+IdP) set `SSO_URL_ALLOW_HOSTS=idp.internal` (comma-separated). `SSO_DNS_SERVERS=1.1.1.1` (or
+`host:port`) makes domain verification use those resolvers instead of the system's.
+
+#### Okta (SAML)
+
+*Applications → Create App Integration → SAML 2.0*:
+- **Single sign-on URL**: the ACS URL from the wizard (`https://api.example.com/api/auth/sso/saml/<id>/acs`), *Use this for Recipient URL and Destination URL* ticked.
+- **Audience URI (SP Entity ID)**: the entity ID from the wizard (it's also the SP metadata URL).
+- **Name ID format**: EmailAddress; **Application username**: Email.
+- **Attribute statements**: `email` → `user.email`, `firstName` → `user.firstName`, `lastName` → `user.lastName`.
+- Leave *Response* unsigned or signed; the **Assertion** must be signed (Okta's default), SHA-256.
+- Copy the **Metadata URL**'s XML (*Sign On → SAML Signing Certificates → View IdP metadata*) into
+  the wizard. Assign people or groups to the app.
+
+Okta OIDC instead: *OIDC – OpenID Connect → Web Application*, sign-in redirect URI = the wizard's
+redirect URI (`https://api.example.com/api/auth/sso/oidc/callback`), grant type *Authorization
+Code*; issuer `https://<your-org>.okta.com`; paste the client ID and secret.
+
+**SCIM (Okta)**: in the same app, *General → App Settings → Provisioning: SCIM*. *Provisioning →
+Integration*: SCIM connector base URL = the **SCIM base URL** from Admin (`https://api.example.com/scim/v2/<workspace id>`),
+unique identifier field = `userName`, actions: Push New Users, Push Profile Updates, Push Groups;
+authentication mode **HTTP Header**, token = a token from **Generate token** (shown once). Then
+*To App*: enable Create Users, Update User Attributes, Deactivate Users.
+
+#### Microsoft Entra ID (SAML)
+
+*Enterprise applications → New application → Create your own → Non-gallery*, then *Single sign-on → SAML*:
+- **Identifier (Entity ID)**: the wizard's entity ID. **Reply URL (ACS URL)**: the wizard's ACS URL.
+- **Attributes & Claims**: keep the defaults (Entra sends `…/claims/emailaddress`, `givenname`,
+  `surname`, which Huddle reads without mapping); set *Unique User Identifier* to `user.mail` or
+  `user.userprincipalname` if your UPNs are email addresses on the verified domain.
+- **SAML Certificates**: signing option *Sign SAML assertion* (default) with SHA-256; download
+  **Federation Metadata XML** and upload it in the wizard.
+
+**SCIM (Entra)**: *Provisioning → Automatic*; Tenant URL = the SCIM base URL, Secret Token = a
+Huddle SCIM token; *Test Connection*, then map `userPrincipalName` (or `mail`) → `userName`,
+`Switch([IsSoftDeleted]…)` → `active`, and turn provisioning on. Entra's PATCH shapes (capitalised
+operations, string booleans, `emails[type eq "work"].value`) are supported.
+
+#### Google Workspace (SAML)
+
+*Admin console → Apps → Web and mobile apps → Add app → Add custom SAML app*:
+- Download the **IdP metadata** on the *Google Identity Provider details* step and upload it in the wizard.
+- **ACS URL** and **Entity ID**: from the wizard. **Name ID format**: EMAIL, **Name ID**: *Basic Information > Primary email*.
+- **Attribute mapping**: *Primary email* → `email`, *First name* → `firstName`, *Last name* → `lastName`.
+- Turn the app **ON for everyone** (or for an organisational unit). Google Workspace doesn't offer
+  SCIM to custom apps; use JIT provisioning (*Create accounts on first sign-in*) instead.
+
+#### SCIM reference
+
+`/scim/v2/<workspace id>/` serves `Users` (list with `filter=userName eq "…"`, `externalId eq`,
+`emails.value eq`; `startIndex`/`count` paging; get, create, replace, patch, delete),
+`Groups` (Huddle user groups: create, replace, patch members, rename, delete; `excludedAttributes=members`),
+`ServiceProviderConfig`, `ResourceTypes` and `Schemas`, with `application/scim+json` errors as
+RFC 7644 describes. `active=false` (and `DELETE`) deactivates the member and signs them out of the
+workspace on every device; their messages stay. Owners can't be deactivated through SCIM. Each token
+allows 600 requests a minute. Tokens are stored as SHA-256 hashes; revoke them in Admin. The last
+sync time and the last error appear in Admin, and every change is in the audit log.
 
 ---
 

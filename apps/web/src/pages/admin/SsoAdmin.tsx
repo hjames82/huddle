@@ -469,7 +469,7 @@ function ConnectionWizard({ state, id, onClose, onSaved }: { state: SsoAdminStat
 
   const idx = STEPS.findIndex((s) => s.id === step);
   return (
-    <Modal title={c ? `Set up ${c.name}` : 'Add an identity provider'} onClose={onClose} size="lg" subtitle={c ? SSO_PROTOCOL_LABELS[c.protocol] : 'Single sign-on'}>
+    <Modal className="sso-wizard" title={c ? `Set up ${c.name}` : 'Add an identity provider'} onClose={onClose} size="lg" subtitle={c ? SSO_PROTOCOL_LABELS[c.protocol] : 'Single sign-on'}>
       <ol className="sso-steps" aria-label="Steps">
         {STEPS.map((s, i) => (
           <li key={s.id} className={i === idx ? 'on' : i < idx ? 'done' : ''} aria-current={i === idx ? 'step' : undefined}>
@@ -740,3 +740,21 @@ function TestResultDialog({ id, onClose }: { id: string; onClose: () => void }) 
     </Modal>
   );
 }
+
+/** Audit log wording for SSO and SCIM entries (actor is empty for SCIM: the identity provider). */
+export const SSO_AUDIT_LABELS: Record<string, string> = {
+  'sso.connection_created': 'added an SSO identity provider',
+  'sso.connection_updated': 'changed an SSO identity provider',
+  'sso.connection_deleted': 'removed an SSO identity provider',
+  'sso.tested': 'ran an SSO test sign-in',
+  'sso.domain_added': 'claimed an email domain',
+  'sso.domain_verified': 'verified an email domain',
+  'sso.domain_updated': 'changed which identity provider a domain uses',
+  'sso.domain_removed': 'removed an email domain',
+  'sso.scim_token_created': 'created a SCIM token',
+  'sso.scim_token_revoked': 'revoked a SCIM token',
+  'sso.user_provisioned': 'created an account through SSO',
+  'scim.user_provisioned': 'provisioned a member (SCIM)',
+  'scim.user_updated': 'updated a member (SCIM)',
+  'scim.user_deleted': 'removed a member (SCIM)',
+};
