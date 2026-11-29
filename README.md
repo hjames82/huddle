@@ -39,6 +39,11 @@ button is only shown when the server will actually allow the action.
 - **Data in and out:** incoming webhooks per channel, the Events API (signed, retried, SSRF-protected), app slash commands in the `/` menu, and interactive messages with buttons and menus on web and mobile.
 - **Control:** Admin → Apps (scopes, who installed, last activity, turn off, uninstall, everyone's tokens, who can build/install apps), and a platform-wide "Allow third-party apps" switch.
 
+**Workflows** (Workflow Builder — see [docs/workflows.md](docs/workflows.md))
+- **Build without code:** a trigger (⚡ shortcut in a channel, someone joins a channel, an emoji reaction, a message matching a keyword or safe regex, a daily/weekly/monthly schedule in the workspace time zone, an incoming webhook, or any Events API event) plus steps — messages and DMs with `{{variables}}`, forms (person or whole channel), add to channel, reminders, reactions, topic, “Action needed” items, HTTP requests with encrypted secret headers, if/else, waits and Approve/Deny approvals. Templates, a visual step editor with a variable picker, test runs, versions, collaborators.
+- **Safe to run:** workflows act as their publisher (never more), post as the Workflows bot with the workflow’s name, and only fire in channels they’re added to. A durable Postgres queue (multi-instance, idempotent steps, delays survive restarts, retries for failed HTTP calls), loop protection and per-workflow rate limits. Run history with step-level details, Admin → Workflows, and mobile forms/shortcuts.
+- **Connect other tools:** Zapier, Make and n8n send data in through a workflow’s secret webhook URL and receive it through the HTTP request step (SSRF-protected).
+
 **Getting things done** (actions)
 - **Intent tags:** mark a message *FYI*, *Needs reply* or *Action needed* (composer flag button, or start it with `/fyi`, `/ask`, `/action`). The tag shows as a small coloured label.
 - **Action items:** assign people (default: whoever you mention), with an optional due date. Each assignee ticks their own *Done*; the sender sees "2 of 3 done" and who's outstanding; the sender or an admin can close it. *Needs reply* tracks whether the people you mentioned (or DM'd) replied, in the thread or the DM. Everything updates live. "Assigned to me" / "Waiting on others" collect them across conversations.

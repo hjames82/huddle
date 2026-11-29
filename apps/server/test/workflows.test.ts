@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import type { FastifyInstance } from 'fastify';
-import { definitionProblems, nextScheduleRun, regexProblem, renderTemplate, validateFormValues, WORKFLOW_LIMITS, type WorkflowDefinition } from '@huddle/shared';
+import { WORKFLOW_TEMPLATES, definitionProblems, nextScheduleRun, regexProblem, renderTemplate, validateFormValues, WORKFLOW_LIMITS, type WorkflowDefinition } from '@huddle/shared';
 import { one, pool, q } from '../src/db';
 import { setup, signup, workspaceWith, Client } from './helpers';
 import { settleTaps } from '../src/lib/apps/taps';
 import { processDueRuns, settleWorkflows, startRun } from '../src/lib/workflows/engine';
 import { runWorkflowJobs } from '../src/lib/workflows';
 import { matchesMessage } from '../src/lib/workflows/triggers';
+import { DefinitionSchema } from '../src/lib/workflows/schema';
+import { parse } from '../src/lib/validate';
 
 let app: FastifyInstance;
 
@@ -120,6 +122,13 @@ describe('shared helpers', () => {
     expect(bad[0].message).toMatch(/isn’t available at this step/);
     expect(regexProblem('(a+)+$')).toMatch(/Nested/);
     expect(regexProblem('deploy (api|web)')).toBeNull();
+  });
+
+  it('templates are valid definitions that only need channels chosen', () => {
+    for (const t of WORKFLOW_TEMPLATES) {
+      expect(() => parse(DefinitionSchema, t.definition), t.id).not.toThrow();
+      for (const p of definitionProblems(t.definition)) expect(p.message, t.id).toMatch(/channel/i);
+    }
   });
 
   it('computes schedules in the workspace time zone (DST aware)', () => {
@@ -406,6 +415,35 @@ describe('engine', () => {
     const todo = (await messages(owner, w, gen.id)).find((m) => m.body.startsWith('Set up a laptop'));
     expect(todo.intent).toMatchObject({ kind: 'action' });
     expect((await owner.ok('GET', `/w/${w}/actions/assigned`)).items.length).toBeGreaterThan(0);
+  });
+
+  it('test runs use the draft, as the editor; only editors can test', async () => {
+    const owner = await signup(app, 'own@wftest.test');
+    const bob = await signup(app, 'bob@wftest.test');
+    const w = await workspaceWith(app, owner, [bob]);
+    const gen = await channel(owner, w, 'general');
+    const wf = await build(owner, w, shortcut([{ id: 'x', type: 'send_message', channelId: gen.id, text: 'v1' }]));
+    await owner.ok('PATCH', `/w/${w}/workflows/${wf.id}`, { draft: shortcut([{ id: 'x', type: 'send_message', channelId: gen.id, text: 'draft v2 by {{trigger.user}}' }]) });
+    const t = await owner.ok('POST', `/w/${w}/workflows/${wf.id}/test`, { channelId: gen.id });
+    expect(t.run).toMatchObject({ status: 'succeeded', test: true });
+    expect((await messages(owner, w, gen.id)).map((m) => m.body)).toContain(`draft v2 by <@${owner.userId}>`);
+    expect((await bob.req('POST', `/w/${w}/workflows/${wf.id}/test`, { channelId: gen.id })).status).toBe(404);
+    // The published version is unchanged until publish.
+    expect((await owner.ok('GET', `/w/${w}/workflows/${wf.id}`)).workflow).toMatchObject({ publishedVersion: 1, hasUnpublishedChanges: true });
+  });
+
+  it('several runners at once never process a run twice (FOR UPDATE SKIP LOCKED)', async () => {
+    const owner = await signup(app, 'own@wfconc.test');
+    const w = await workspaceWith(app, owner);
+    const gen = await channel(owner, w, 'general');
+    const wf = await build(owner, w, { trigger: { type: 'webhook', variables: [{ name: 'n', type: 'number' }] }, steps: [{ id: 'x', type: 'send_message', channelId: gen.id, text: 'run {{trigger.n}}' }] });
+    const row = await one(`SELECT * FROM workflows WHERE id=$1`, [wf.id]);
+    for (let i = 0; i < 12; i++) await startRun({ workflow: row, definition: row.published, version: 1, actorId: owner.userId, triggerType: 'webhook', trigger: { n: i }, triggeredBy: null, inline: true });
+    const processed = await Promise.all([processDueRuns(5), processDueRuns(5), processDueRuns(5), processDueRuns(5)]);
+    expect(processed.reduce((a, b) => a + b, 0)).toBe(12);
+    const bodies = (await messages(owner, w, gen.id)).map((m) => m.body).filter((b) => b.startsWith('run '));
+    expect(bodies).toHaveLength(12);
+    expect(new Set(bodies).size).toBe(12);
   });
 
   it('limits runs per minute per workflow', async () => {
