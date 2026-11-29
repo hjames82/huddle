@@ -28,6 +28,7 @@ import { Icon, type IconName } from '../../components/ui/Icon';
 import { useConfirm } from '../../components/ui/Confirm';
 import { ChannelRetentionCell, DataPage, GuestExpiryCell, HealthPanel, PresetCard, RequestsAdmin, RequestsNavBadge } from './Control';
 import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
+import { AiAdmin } from './AiAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -40,6 +41,7 @@ const TABS: [string, string, IconName][] = [
   ['notifications', 'Notifications', 'bell'],
   ['emoji', 'Emoji', 'smile'],
   ['profile-fields', 'Profile fields', 'user'],
+  ['ai', 'AI', 'bulb'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Your data', 'box'],
 ];
@@ -83,6 +85,7 @@ export function AdminPage() {
         {POLICY_TABS[tab] && <Policies key={tab} groups={POLICY_TABS[tab]} />}
         {tab === 'emoji' && <EmojiAdmin />}
         {tab === 'profile-fields' && <ProfileFieldsAdmin />}
+        {tab === 'ai' && <AiAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}
@@ -601,7 +604,7 @@ function Policies({ groups }: { groups: string[] }) {
           hint={
             aiConfigured
               ? '“Summarize” in channels and threads, and “Catch me up” on Today, using Claude. Only messages the person can already see are sent.'
-              : 'Needs an Anthropic API key on the server (ANTHROPIC_API_KEY). Until then the buttons stay hidden.'
+              : 'Needs this workspace’s Anthropic API key (Admin → AI). Until then the buttons stay hidden.'
           }
         >
           <Toggle label="AI summaries" on={d.aiSummaries} disabled={!aiConfigured} onChange={(v) => set('aiSummaries', v)} />
@@ -747,6 +750,9 @@ const ACTION_LABELS: Record<string, string> = {
   'member.guest_expiry_changed': "changed a guest's access period",
   'channel.retention_changed': 'changed how long a channel keeps messages',
   'health.fixed': 'fixed a health check finding',
+  // platform
+  'ai.key_set': 'saved the Anthropic API key',
+  'ai.key_cleared': 'removed the Anthropic API key',
 };
 
 function Audit() {

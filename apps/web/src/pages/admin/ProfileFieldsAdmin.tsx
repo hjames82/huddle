@@ -21,7 +21,7 @@ export function GifPolicyRows({ value, onChange }: { value: GifSettings | undefi
         description={
           gifs.configured
             ? 'People can search GIPHY from the composer and use /giphy. GIFs are shown with GIPHY attribution.'
-            : 'GIF search needs a GIPHY API key on the server (GIPHY_API_KEY, see DEPLOY.md). Until then nobody sees GIF options.'
+            : 'GIF search needs a GIPHY API key on the server (Platform admin → Integrations, or GIPHY_API_KEY in .env). Until then nobody sees GIF options.'
         }
       >
         <Switch label="Allow GIFs" on={g.enabled} onChange={(v) => onChange({ ...g, enabled: v })} />

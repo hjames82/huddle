@@ -21,6 +21,7 @@ import { AppearanceProvider } from './state/appearance';
 import { ToastProvider } from './components/ui/Toast';
 import { TooltipLayer } from './components/ui/Tooltip';
 import { ConfirmProvider } from './components/ui/Confirm';
+import { PlatformConsole } from './pages/platform/PlatformConsole';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -58,6 +59,8 @@ export function App() {
             <Route path="/auth/google" element={<GoogleCallbackPage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
             <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
+            <Route path="/platform" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
+            <Route path="/platform/:section" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
             <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
               <Route index element={<WorkspaceHome />} />
               <Route path="c/:cid" element={<ChannelView />} />

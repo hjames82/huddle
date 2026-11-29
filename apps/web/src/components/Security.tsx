@@ -4,6 +4,7 @@ import { PASSWORD_MIN_LENGTH, SIGN_IN_METHOD_LABELS, type AccessProblem, type Ac
 import { api, errMsg } from '../lib/api';
 import { relLabel, fullLabel } from '../lib/time';
 import { useAuth } from '../state/auth';
+import { useSocketEvent } from '../state/socket';
 import { Modal } from './Modal';
 import { GoogleButton, useProviders } from '../pages/AuthExtras';
 import { Brand } from './Brand';
@@ -516,8 +517,12 @@ export function WorkspaceGate({ wid, children }: { wid: string; children: ReactN
     check();
   }, [check]);
 
+  // platform: a workspace suspended while you're in it switches to the suspended screen at once.
+  useSocketEvent('workspace.suspended', (p) => p.workspaceId === wid && check());
+
   if (problem === undefined) return <div className="splash">Loading workspace…</div>;
   if (!problem) return <>{children}</>;
+  if (problem.code === 'workspace_suspended') return <SuspendedWorkspace onRetry={check} />;
   return (
     <div className="auth-page">
       <div className="auth-card wide">
@@ -538,6 +543,28 @@ export function WorkspaceGate({ wid, children }: { wid: string; children: ReactN
             </button>
           </>
         )}
+        <a className="btn ghost block" href="/workspaces">
+          Back to your workspaces
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** platform: shown instead of a workspace a platform admin has suspended. */
+function SuspendedWorkspace({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="auth-page">
+      <div className="auth-card wide center">
+        <Brand />
+        <div className="suspended-icon" aria-hidden>
+          <Icon name="lock" size={26} />
+        </div>
+        <h1>This workspace is suspended</h1>
+        <p className="muted">The people who run this Huddle server have paused it. Nothing has been deleted. Ask your workspace owner or the server’s administrators for details.</p>
+        <button className="btn block" onClick={onRetry}>
+          <Icon name="refresh" size={16} /> Check again
+        </button>
         <a className="btn ghost block" href="/workspaces">
           Back to your workspaces
         </a>

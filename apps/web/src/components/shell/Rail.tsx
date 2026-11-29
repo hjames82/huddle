@@ -85,6 +85,7 @@ export function Rail({ workspaces }: { workspaces: WorkspaceSummary[] }) {
     { label: 'Profile', icon: 'user', onSelect: () => openProfile(me.userId) },
     { label: 'Edit profile', icon: 'edit', onSelect: () => openDialog('profile') },
     { label: 'Preferences', icon: 'settings', onSelect: () => openPreferences('appearance') },
+    ...(user?.isPlatformAdmin ? [{ label: 'Platform admin', icon: 'shield' as const, onSelect: () => nav('/platform') }] : []), // platform
     'sep',
     { label: `Sign out of ${workspace.name}`, icon: 'logout', onSelect: () => (signOut(), nav('/')) },
   ];

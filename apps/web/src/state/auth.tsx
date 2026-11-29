@@ -11,7 +11,8 @@ interface AuthState {
   signIn: (email: string, password: string) => Promise<{ pendingToken: string } | void>;
   /** Use a session token obtained elsewhere (2FA step, Google sign-in). */
   acceptToken: (token: string) => Promise<void>;
-  signUp: (email: string, password: string, displayName: string) => Promise<void>;
+  /** inviteToken: signing up from an invite link (lets invite-only servers accept the sign-up). */
+  signUp: (email: string, password: string, displayName: string, inviteToken?: string) => Promise<void>;
   signOut: () => void;
   setUser: (u: User) => void;
 }
@@ -60,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(t);
   }, []);
   const signUp = useCallback(
-    async (email: string, password: string, displayName: string) => accept(await api.register({ email, password, displayName })),
+    async (email: string, password: string, displayName: string, inviteToken?: string) => accept(await api.register({ email, password, displayName, inviteToken })),
     [],
   );
   const signOut = useCallback(() => {

@@ -19,6 +19,7 @@ import { NotifyProvider } from '../state/notify';
 import { QuietHoursNotice } from '../components/actions/QuietHoursNotice';
 import { GiphyProvider } from '../state/giphy';
 import { InboxProvider } from '../state/inbox';
+import { AnnouncementBanner } from '../components/AnnouncementBanner';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -120,6 +121,7 @@ function ShellFrame({ workspaces, connected }: { workspaces: WorkspaceSummary[];
                 <Icon name="refresh" size={14} /> Reconnecting…
               </div>
             )}
+            <AnnouncementBanner />
             <VerifyEmailBanner />
             <QuietHoursNotice />
             <Outlet />

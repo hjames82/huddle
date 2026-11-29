@@ -1,0 +1,552 @@
+/* ===== Platform console (/platform) and platform-wide banners =====
+ * Reuses the admin layout (.admin-layout / .admin-nav / .admin-body, admin.css) inside the app
+ * frame; everything here is tokens only, so themes, light/dark and density all apply.
+ */
+.platform-top {
+  height: var(--topbar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 16px;
+  color: var(--on-frame);
+}
+.platform-top .brand-mark {
+  flex: none;
+}
+.platform-top-title {
+  font-weight: 900;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.platform-top-sub {
+  color: var(--on-frame-3);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.platform-top .grow {
+  flex: 1;
+}
+.platform-top .btn.on-frame {
+  background: var(--frame-hover);
+  color: var(--on-frame);
+  border-color: transparent;
+}
+.platform-top .btn.on-frame:hover {
+  background: var(--frame-selected);
+}
+.platform-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.platform-body > .panel {
+  margin-left: 8px;
+}
+.platform-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.platform-mark {
+  background: var(--accent);
+}
+.admin-body.platform-content {
+  max-width: 1120px;
+  width: 100%;
+  overflow-y: auto;
+}
+.platform-nav-foot {
+  margin-top: auto;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-soft);
+}
+
+/* Notices inside the console */
+.platform-notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.platform-notice .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.platform-notice b {
+  color: inherit;
+}
+.platform-notice .grow {
+  flex: 1;
+}
+.platform-notice.info {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+/* Overview */
+.stat-sub {
+  color: var(--text-soft);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.platform-content section.card {
+  margin-bottom: 16px;
+}
+.health-grid {
+  align-items: start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.platform-content .health-grid .card {
+  margin-bottom: 0;
+}
+.check-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.check-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  min-width: 0;
+}
+.check-list li:first-child {
+  border-top: 0;
+}
+.check-list .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check-list .when {
+  color: var(--text-soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-disabled);
+}
+.status-dot.ok {
+  background: var(--presence);
+}
+.status-dot.warn {
+  background: var(--warn);
+}
+.status-dot.bad {
+  background: var(--danger-line);
+}
+.migrations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+/* Tables */
+.platform-table tbody tr {
+  cursor: pointer;
+}
+.platform-table tbody tr:focus-visible td {
+  background: var(--accent-soft);
+  outline: none;
+}
+.platform-table td .tags {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.owners-cell {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+.pager .grow {
+  flex: 1;
+}
+
+/* Detail drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  z-index: 300;
+  display: flex;
+  justify-content: flex-end;
+}
+.drawer {
+  width: min(560px, 100%);
+  height: 100%;
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  animation: drawer-in 0.16s ease-out;
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.drawer-head h2 {
+  font-size: 20px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+.drawer-head .hint {
+  margin-top: 2px;
+}
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 32px;
+}
+.drawer-section {
+  margin-bottom: 22px;
+}
+.drawer-section h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+.fact-list {
+  display: grid;
+  grid-template-columns: minmax(140px, auto) 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.fact-list dt {
+  color: var(--text-soft);
+}
+.fact-list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.people-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.people-list li:first-child {
+  border-top: 0;
+}
+.people-list .grow {
+  min-width: 0;
+}
+.people-list .grow div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.action-row > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.action-row b {
+  display: block;
+}
+.action-row.danger {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+.action-row.danger b {
+  color: var(--danger-text);
+}
+.action-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.action-form input,
+.action-form .select {
+  flex: 1;
+  min-width: 180px;
+}
+
+/* Integrations */
+.integration-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.integration-head h3 {
+  margin: 0;
+}
+.integration-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+:root[data-mode='dark'] .integration-icon {
+  color: #c9c7ff;
+}
+.integration-head .grow {
+  flex: 1;
+}
+.secret-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.secret-value {
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  background: var(--bg-chip);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.secret-value.unset {
+  font-family: var(--font);
+  color: var(--text-soft);
+  background: transparent;
+  padding: 4px 0;
+}
+.secret-edit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  justify-content: flex-end;
+}
+.secret-edit input {
+  max-width: 320px;
+}
+.setting-row .setting-control {
+  min-width: 0;
+}
+.wide-control {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.wide-control input {
+  width: 300px;
+  max-width: 100%;
+}
+.copy-field {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+}
+.copy-field code {
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--bg-chip);
+  overflow-wrap: anywhere;
+}
+.test-result {
+  margin: 8px 0 4px;
+}
+
+/* Announcement banner (whole app) */
+.announcement {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  background: var(--accent-soft);
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.announcement .icon {
+  flex: none;
+  color: var(--accent);
+}
+.announcement.warning {
+  background: var(--warn-soft);
+}
+.announcement.warning .icon {
+  color: var(--warn);
+}
+.announcement.critical {
+  background: var(--danger-soft);
+}
+.announcement.critical .icon {
+  color: var(--danger-text);
+}
+.announcement-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.announcement-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.announcement-preview .announcement {
+  border-bottom: 0;
+}
+.announcement-editor {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Suspended workspace screen */
+.suspended-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px auto 4px;
+}
+
+/* Workspace Admin → AI */
+.ai-key-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .platform-top-sub {
+    display: none;
+  }
+  .platform-body {
+    flex-direction: column;
+  }
+  .platform-body > .panel {
+    margin: 0 0 8px;
+    border-radius: 0;
+  }
+  .platform-panel .admin-layout {
+    flex-direction: column;
+  }
+  .platform-panel .admin-nav {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 8px;
+  }
+  .platform-nav-foot {
+    display: none;
+  }
+  .admin-body.platform-content {
+    padding: 16px;
+  }
+  .fact-list {
+    grid-template-columns: 1fr;
+  }
+  .secret-edit {
+    flex-wrap: wrap;
+  }
+}
+.migrations-card {
+  margin-top: 16px;
+}
+.auth-announcement {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}

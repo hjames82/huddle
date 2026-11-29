@@ -70,7 +70,7 @@ export class ApiClient {
   }
 
   // ---- auth / profile
-  register(b: { email: string; password: string; displayName: string }) {
+  register(b: { email: string; password: string; displayName: string; inviteToken?: string }) {
     return this.request<{ token: string; user: User }>('POST', '/auth/register', b);
   }
   login(b: { email: string; password: string }) {

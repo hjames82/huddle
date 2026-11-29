@@ -6,6 +6,7 @@ import { useAuth } from '../state/auth';
 import { GoogleButton, TwoFactorStep } from './AuthExtras';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/ui/Icon';
+import { AnnouncementBanner } from '../components/AnnouncementBanner';
 
 
 export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
@@ -34,7 +35,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
       if (mode === 'signin') {
         const r = await signIn(email, password);
         if (r) setPending(r.pendingToken);
-      } else await signUp(email, password, name);
+      } else await signUp(email, password, name, /^\/invite\/([A-Za-z0-9_-]+)/.exec(next)?.[1]);
     } catch (e) {
       setErr(errMsg(e));
     } finally {
@@ -173,8 +174,10 @@ export function WorkspacesPage() {
   const [name, setName] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [canCreate, setCanCreate] = useState(true); // platform: "who can create workspaces"
 
   useEffect(() => {
+    api.platformInfo().then((r) => setCanCreate(r.canCreateWorkspaces)).catch(() => {});
     api.listWorkspaces().then((r) => setMine(r.workspaces)).catch((e) => setErr(errMsg(e)));
     api.joinableWorkspaces().then((r) => setJoinable(r.workspaces)).catch(() => {});
   }, []);
@@ -192,6 +195,9 @@ export function WorkspacesPage() {
 
   return (
     <div className="auth-page">
+      <div className="auth-announcement">
+        <AnnouncementBanner />
+      </div>
       <div className="auth-card wide">
         <Brand />
         <h1>Your workspaces</h1>
@@ -213,6 +219,7 @@ export function WorkspacesPage() {
                     <b>{w.name}</b>
                     <span className="muted small"> · {w.role}</span>
                   </span>
+                  {w.suspended && <span className="tag warn">Suspended</span>}
                   <Icon name="chevronRight" />
                 </Link>
               </li>
@@ -241,7 +248,9 @@ export function WorkspacesPage() {
             {mine.length === 0 && joinable.length === 0 && <li className="muted pad">You're not in any workspaces yet. Create one below, or ask a teammate for an invite link.</li>}
           </ul>
         )}
-        {creating || mine?.length === 0 ? (
+        {!canCreate ? (
+          <p className="hint">Only the people who run this server can create new workspaces. Ask one of them, or a teammate for an invite link.</p>
+        ) : creating || mine?.length === 0 ? (
           <form className="form" onSubmit={create}>
             <label>
               Workspace name
@@ -258,6 +267,11 @@ export function WorkspacesPage() {
           </button>
         )}
         {err && <div className="error-box">{err}</div>}
+        {user?.isPlatformAdmin && (
+          <Link className="btn ghost block" to="/platform">
+            <Icon name="shield" size={16} /> Platform admin
+          </Link>
+        )}
       </div>
     </div>
   );

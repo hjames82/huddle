@@ -58,6 +58,8 @@ export function brevoMailer(apiKey: string, from: string, url = config.brevoApiU
           ...(mail.html ? { htmlContent: mail.html } : {}),
         }),
         signal: AbortSignal.timeout(10_000),
+      }).catch((e: any) => {
+        throw new Error(`Could not reach Brevo (${e?.cause?.code ?? e?.name ?? 'network error'})`);
       });
       if (!res.ok) {
         // Brevo returns {code, message}; never include the API key in errors.
