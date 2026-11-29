@@ -3,6 +3,7 @@ import type { Message } from '@huddle/shared';
 import { one, pool, q, type Queryable } from '../db';
 import { hashPassword } from './auth';
 import { emit, joinChannelRoom, rooms } from '../realtime';
+import { queueNotify } from './notify';
 
 /**
  * Built-in bots. Each is a global user flagged `is_bot` that can't sign in (random password),
@@ -105,6 +106,7 @@ export async function botSay(
   const deliver = () => {
     joinChannelRoom([userId], channelId);
     emit()?.to(rooms.ch(channelId)).emit('message.created', { message: { ...message, saved: false } });
+    queueNotify(workspaceId, message.id);
   };
   if (!opts.db) deliver();
   return { message, deliver };

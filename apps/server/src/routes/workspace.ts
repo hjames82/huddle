@@ -28,6 +28,10 @@ const SettingsPatch = z
     welcomeMessage: z.string().max(2000),
     whoCanManageUserGroups: Aud,
     whoCanAddEmoji: Aud,
+    // notify
+    defaultNotifyLevel: z.enum(['all', 'mentions', 'none']),
+    largeChannelSize: z.number().int().min(2).max(100000),
+    whoCanBroadcastInLargeChannels: Aud,
   })
   .partial()
   .strict();

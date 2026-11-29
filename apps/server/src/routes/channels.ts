@@ -256,7 +256,7 @@ export async function channelRoutes(app: FastifyInstance) {
     const t = req.tenant;
     const { cid } = req.params as { cid: string };
     await loadChannel(t, cid, { requireMember: true });
-    const b = parse(z.object({ notify: z.enum(['all', 'mentions', 'none']), muted: z.boolean() }).partial().strict(), req.body);
+    const b = parse(z.object({ notify: z.enum(['default', 'all', 'mentions', 'none']), muted: z.boolean() }).partial().strict(), req.body);
     await q(`UPDATE channel_members SET notify=COALESCE($3,notify), muted=COALESCE($4,muted) WHERE channel_id=$1 AND user_id=$2`, [
       cid,
       t.userId,

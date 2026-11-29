@@ -7,3 +7,4 @@ export * from './threads';
 export * from './commands';
 export * from './people';
 export * from './composer';
+export * from './notify';

@@ -4,6 +4,7 @@ import type { ClientToServerEvents, ServerToClientEvents } from '@huddle/shared'
 import { config } from './config';
 import { verifyToken } from './lib/auth';
 import { q, one } from './db';
+import { registerNotifySocket } from './lib/notify/presence';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 let io: IO | null = null;
@@ -64,6 +65,7 @@ export async function attachRealtime(server: HttpServer) {
   io.on('connection', (socket) => {
     const uid: string = socket.data.userId;
     socket.join(rooms.user(uid));
+    registerNotifySocket(socket);
 
     socket.on('workspace.subscribe', async ({ workspaceId }, ack) => {
       try {

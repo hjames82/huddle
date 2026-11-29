@@ -21,6 +21,7 @@ import type { ThreadState, ThreadSummary } from './threads';
 import type { CommandInfo, CommandResponse, DndSchedule, Draft, Reminder, ScheduledMessage } from './commands';
 import type { FileItem, FileTypeFilter, SearchTab, SidebarPrefs, SidebarSection, SidebarState, UserGroup } from './people';
 import type { CustomEmoji } from './composer';
+import type { NotificationPrefs, PushStatus, TestNotificationResult } from './notify';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -182,7 +183,7 @@ export class ApiClient {
   markRead(wid: string, cid: string) {
     return this.request<{ lastReadAt: string }>('POST', `/w/${wid}/channels/${cid}/read`);
   }
-  setChannelPrefs(wid: string, cid: string, b: { notify?: NotifyLevel; muted?: boolean }) {
+  setChannelPrefs(wid: string, cid: string, b: { notify?: NotifyLevel | 'default'; muted?: boolean }) {
     return this.request<{ channel: Channel }>('PATCH', `/w/${wid}/channels/${cid}/prefs`, b);
   }
 
@@ -475,5 +476,42 @@ export class ApiClient {
   /** Remove one link preview from your own message. */
   removeLinkPreview(wid: string, mid: string, url: string) {
     return this.request<{ message: Message }>('POST', `/w/${wid}/messages/${mid}/previews/remove`, { url });
+  }
+  // ---- notify
+  getNotificationPrefs(wid: string) {
+    return this.request<{ prefs: NotificationPrefs; push: PushStatus }>('GET', `/w/${wid}/notify/prefs`);
+  }
+  updateNotificationPrefs(wid: string, b: Partial<NotificationPrefs>) {
+    return this.request<{ prefs: NotificationPrefs }>('PATCH', `/w/${wid}/notify/prefs`, b);
+  }
+  /** Sends a test notification to every enabled channel (in-app, mobile push, browser push). */
+  sendTestNotification(wid: string) {
+    return this.request<TestNotificationResult>('POST', `/w/${wid}/notify/test`);
+  }
+  registerPushToken(b: { token: string; platform: 'ios' | 'android' | 'web' | 'unknown' }) {
+    return this.request<void>('POST', '/notify/push-tokens', b);
+  }
+  unregisterPushToken(token: string) {
+    return this.request<void>('DELETE', '/notify/push-tokens', { token });
+  }
+  /** Unread mentions + DMs across all workspaces (the app icon badge). */
+  notificationBadge() {
+    return this.request<{ count: number }>('GET', '/notify/badge');
+  }
+  webPushKey() {
+    return this.request<{ publicKey: string | null }>('GET', '/notify/web-push/key');
+  }
+  subscribeWebPush(b: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+    return this.request<void>('POST', '/notify/web-push/subscriptions', b);
+  }
+  unsubscribeWebPush(endpoint: string) {
+    return this.request<void>('DELETE', '/notify/web-push/subscriptions', { endpoint });
+  }
+  /** Email unsubscribe links (no sign-in needed; the token is the credential). */
+  emailUnsubscribeInfo(token: string) {
+    return this.request<{ workspaceName: string; email: string; frequency: string }>('GET', `/notify/unsubscribe?token=${encodeURIComponent(token)}`);
+  }
+  emailUnsubscribe(token: string) {
+    return this.request<{ workspaceName: string }>('POST', '/notify/unsubscribe', { token });
   }
 }

@@ -11,6 +11,7 @@ import { emit, rooms } from '../realtime';
 import { afterPost, channelPage, emitRefs, withRefs } from './threads';
 import { resolveMentions } from '../lib/groups';
 import { scheduleUnfurl } from '../lib/unfurl';
+import { checkBroadcast, queueNotify } from '../lib/notify';
 
 const MAX_BODY = 40_000;
 
@@ -76,6 +77,7 @@ export async function messageRoutes(app: FastifyInstance) {
     }
     if (b.attachmentIds.length) requireFeature(t, 'fileUploads');
     if (b.alsoInChannel && !canAlsoSendToChannel(t.role, channel)) throw forbidden('Only admins can post in this channel');
+    await checkBroadcast(t, channel, body);
 
     // Only keep mentions of people who are actually in this workspace (user groups expand to their members).
     const { mentions, groupMentions } = await resolveMentions(t.workspace.id, body);
@@ -112,6 +114,7 @@ export async function messageRoutes(app: FastifyInstance) {
     }
     scheduleUnfurl(t.workspace.id, id, body);
     await afterPost(t, message, channel);
+    queueNotify(t.workspace.id, id);
     return { message: (await withRefs(t, [message]))[0] };
   });
 
