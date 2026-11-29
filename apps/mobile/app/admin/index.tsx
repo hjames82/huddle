@@ -5,6 +5,7 @@ import type { WorkspaceStats } from '@huddle/shared';
 import { api } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
+import { AdminOnly } from '../../src/components/AdminOnly';
 import { Row, SectionTitle } from '../../src/components/ui';
 
 function Stat({ label, value }: { label: string; value: number | string }) {
@@ -17,7 +18,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-export default function AdminHome() {
+function AdminHome() {
   const t = useTheme();
   const { state } = useStore();
   const ws = state.workspace!;
@@ -53,5 +54,13 @@ export default function AdminHome() {
       <Row title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} right={chevron} />
       <Row title="Audit log" subtitle="Every admin-relevant change" onPress={() => router.push('/admin/audit')} right={chevron} />
     </ScrollView>
+  );
+}
+
+export default function Screen() {
+  return (
+    <AdminOnly>
+      <AdminHome />
+    </AdminOnly>
   );
 }

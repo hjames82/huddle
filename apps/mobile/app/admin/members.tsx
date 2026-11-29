@@ -4,12 +4,13 @@ import { canChangeRole, canInvite, type Invite, type Member, type Role } from '@
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
+import { AdminOnly } from '../../src/components/AdminOnly';
 import { ActionSheet, type SheetAction } from '../../src/components/ActionSheet';
 import { Avatar, Button, Field, Row, SectionTitle, Segmented } from '../../src/components/ui';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', guest: 'Guest' };
 
-export default function Members() {
+function Members() {
   const t = useTheme();
   const { state, actions } = useStore();
   const ws = state.workspace!;
@@ -139,5 +140,13 @@ export default function Members() {
       ))}
       <ActionSheet visible={!!target} onClose={() => setTarget(null)} title={target?.displayName} actions={sheet} />
     </ScrollView>
+  );
+}
+
+export default function Screen() {
+  return (
+    <AdminOnly>
+      <Members />
+    </AdminOnly>
   );
 }

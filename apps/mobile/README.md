@@ -1,0 +1,104 @@
+# Huddle mobile (iOS & Android)
+
+React Native + Expo (SDK 58) app using **expo-router**. It shares types, the permission rules
+and the typed API client with the server and web app through `@huddle/shared`, so a control an
+admin turns off disappears here too.
+
+## Run it
+
+```bash
+# from the repo root (huddle/)
+pnpm install
+pnpm dev:server            # API on :4000 (needs Postgres; see the root README)
+cp apps/mobile/.env.example apps/mobile/.env
+pnpm dev:mobile            # = expo start
+```
+
+Then scan the QR code with **Expo Go** (iOS/Android), or press `i` / `a` for a simulator/emulator.
+
+**Pointing the app at the server.** `EXPO_PUBLIC_API_URL` (in `apps/mobile/.env`) defaults to
+`http://localhost:4000`, which only works in the iOS simulator and web:
+
+| Where the app runs | `EXPO_PUBLIC_API_URL` |
+| --- | --- |
+| iOS simulator / web | `http://localhost:4000` |
+| Android emulator | `http://10.0.2.2:4000` |
+| Physical phone (Expo Go) | `http://<your computer's LAN IP>:4000` — same Wi-Fi |
+
+Restart `expo start` after changing it (`-c` clears the cache). Seeded demo users: `pnpm seed`
+then sign in as `ada@acme.test` / `password123`.
+
+## What's in it
+
+- **Sign in / sign up**, workspace picker, create a workspace, join by pasted invite link or via
+  deep link `huddle://invite/<token>`, and one-tap join for workspaces that allow your email domain.
+- **Home**: unread section, channels and DMs with mention badges and unread dots, presence dots,
+  pull-to-refresh, the workspace welcome banner, and a ＋ menu (create channel, browse, new DM)
+  that only offers what workspace policy allows.
+- **Channel**: inverted list with load-older paging, day separators, grouped messages, rich text
+  (bold, italic, code, links, @mentions shown as names), image previews and file chips, reactions,
+  thread summaries, typing indicator, preview-then-join for public channels, and notices for
+  archived and announcement-only channels.
+- **Long-press a message**: quick reactions, reply in thread, copy, save, pin, edit, delete. Each
+  option is gated by `canEditMessage` / `canDeleteMessage` and the workspace feature switches.
+- **Composer**: @-mention autocomplete (people, `@here`, `@channel`). You type `@Ada Lovelace`; it's
+  sent as `<@id>`. Attach photos or files up to the workspace's size limit, and edit in place.
+- **Thread** screen, **Channel details** (topic, description, notification level, mute, pins,
+  members, add/remove people, announcement-only toggle, leave, archive).
+- **Activity** (mentions and replies to your threads), **Search** (messages plus jump-to-DM with people).
+- **You**: status presets, emoji and text status, title, display name, switch workspace, leave, sign out.
+- **Admin** (owners/admins only): at-a-glance stats and a 14-day activity chart; members (change
+  role, deactivate/reactivate); invites (email or open link, member/guest/admin, guest channel
+  picker, shared via the native share sheet, revoke); **Policies** for every workspace setting,
+  each with a one-line explanation; and the **Audit log**.
+
+Realtime: one Socket.IO connection (`transports: ['websocket']`). It re-subscribes to the current
+workspace on connect and reconnect, reconnects when the app returns to the foreground, and keeps
+the sidebar, unread counts, messages, threads, reactions, presence and typing live. Opening a
+channel marks it read, and read state syncs across your devices.
+
+Notifications: **local** notifications for DMs and @mentions while the app is running, respecting
+per-channel mute and "Nothing". Tapping one opens the conversation.
+**TODO:** remote push for when the app is closed. Register `getExpoPushTokenAsync()` with a
+server endpoint (not built yet) and send through Expo's push service. Remote push needs a
+development build; Expo Go on Android doesn't support it.
+
+## Layout
+
+```
+app/                     expo-router routes
+  _layout.tsx            providers + root stack
+  index.tsx              auth/workspace redirect
+  sign-in.tsx  workspaces.tsx  invite/[token].tsx
+  (tabs)/                home · activity · search · you
+  channel/[id].tsx  thread/[id].tsx  channel-info/[id].tsx
+  new-channel.tsx  new-dm.tsx (also "add people")  browse.tsx
+  admin/                 index · members · policies · audit
+src/
+  store.tsx              context + reducer, socket handling, data loading
+  api.ts                 ApiClient instance + token
+  storage.ts             SecureStore (localStorage on web)
+  notifications.ts       local notifications
+  mentions.ts  time.ts  theme.ts  config.ts
+  components/            ui kit, MessageItem, MessageBody, Composer, ActionSheet, …
+metro.config.js          monorepo setup so @huddle/shared (TS source) resolves
+```
+
+## Checks
+
+```bash
+pnpm --filter @huddle/mobile typecheck
+cd apps/mobile && npx expo export --platform android   # proves the bundle builds
+```
+
+## Shipping builds (EAS)
+
+```bash
+npm i -g eas-cli && eas login
+eas build:configure
+eas build --platform ios       # or android / all
+eas submit --platform ios
+```
+
+Set `EXPO_PUBLIC_API_URL` for each build profile in `eas.json` (`"env": {...}`). Bundle ids are
+`com.huddle.app` in `app.json`; change them to your own before publishing.

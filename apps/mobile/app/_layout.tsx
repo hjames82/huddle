@@ -28,6 +28,12 @@ export default function RootLayout() {
             <Stack.Screen name="new-dm" options={{ title: 'New message', presentation: 'modal' }} />
             <Stack.Screen name="browse" options={{ title: 'Browse channels', presentation: 'modal' }} />
             <Stack.Screen name="invite/[token]" options={{ title: 'Invitation' }} />
+            <Stack.Screen name="channel-info/[id]" options={{ title: 'Details' }} />
+            <Stack.Screen name="thread/[id]" options={{ title: 'Thread' }} />
+            <Stack.Screen name="admin/index" options={{ title: 'Admin' }} />
+            <Stack.Screen name="admin/members" options={{ title: 'Members & invites' }} />
+            <Stack.Screen name="admin/policies" options={{ title: 'Policies' }} />
+            <Stack.Screen name="admin/audit" options={{ title: 'Audit log' }} />
           </Stack>
         </StoreProvider>
       </ThemeProvider>

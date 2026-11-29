@@ -27,7 +27,7 @@ function sock(token: string, wid: string) {
     const s = connect(url, { auth: { token }, transports: ['websocket'] });
     sockets.push(s);
     s.on('connect_error', reject);
-    s.on('connect', () => s.emit('workspace.subscribe', { workspaceId: wid }, (r) => (r.ok ? resolve(s) : reject(new Error('subscribe failed')))));
+    s.on('connect', () => s.emit('workspace.subscribe', { workspaceId: wid }, (r: { ok: boolean }) => (r.ok ? resolve(s) : reject(new Error('subscribe failed')))));
   });
 }
 

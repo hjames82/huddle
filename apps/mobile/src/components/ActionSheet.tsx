@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -27,9 +27,15 @@ export function ActionSheet({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // Ignore the finger-lift from the long-press that opened the sheet.
+  const openedAt = useRef(0);
+  useEffect(() => {
+    if (visible) openedAt.current = Date.now();
+  }, [visible]);
+  const settled = () => Date.now() - openedAt.current > 350;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={s.backdrop} onPress={() => settled() && onClose()} accessibilityLabel="Close" />
       <View style={[s.sheet, { backgroundColor: t.card, paddingBottom: insets.bottom + 8 }]}>
         <View style={[s.grabber, { backgroundColor: t.border }]} />
         {title ? (
@@ -43,6 +49,7 @@ export function ActionSheet({
               <Pressable
                 key={e}
                 onPress={() => {
+                  if (!settled()) return;
                   onClose();
                   onEmoji(e);
                 }}
@@ -58,6 +65,7 @@ export function ActionSheet({
           <Pressable
             key={a.label}
             onPress={() => {
+              if (!settled()) return;
               onClose();
               a.onPress();
             }}

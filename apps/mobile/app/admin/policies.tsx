@@ -4,6 +4,7 @@ import { mergeSettings, type Audience, type WorkspaceSettings } from '@huddle/sh
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
+import { AdminOnly } from '../../src/components/AdminOnly';
 import { Button, Field, SectionTitle, Segmented } from '../../src/components/ui';
 
 /** Presets keep choices simple; a custom server value still shows up as its own option. */
@@ -11,7 +12,7 @@ function withCurrent<T extends number | null>(presets: { label: string; value: T
   return presets.some((p) => p.value === current) ? presets : [...presets, { label: fmt(current), value: current }];
 }
 
-export default function Policies() {
+function Policies() {
   const t = useTheme();
   const { state, actions } = useStore();
   const ws = state.workspace!;
@@ -163,5 +164,13 @@ export default function Policies() {
         <Button title="Save policies" onPress={save} loading={busy} />
       </View>
     </ScrollView>
+  );
+}
+
+export default function Screen() {
+  return (
+    <AdminOnly>
+      <Policies />
+    </AdminOnly>
   );
 }

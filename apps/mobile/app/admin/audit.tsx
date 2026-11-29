@@ -4,6 +4,7 @@ import type { AuditEntry } from '@huddle/shared';
 import { api } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
+import { AdminOnly } from '../../src/components/AdminOnly';
 import { relative } from '../../src/time';
 import { Empty, Row } from '../../src/components/ui';
 
@@ -37,7 +38,7 @@ function detail(e: AuditEntry, names: (id: string) => string): string {
   return '';
 }
 
-export default function Audit() {
+function Audit() {
   const t = useTheme();
   const { state } = useStore();
   const ws = state.workspace!;
@@ -77,5 +78,13 @@ export default function Audit() {
         }}
       />
     </View>
+  );
+}
+
+export default function Screen() {
+  return (
+    <AdminOnly>
+      <Audit />
+    </AdminOnly>
   );
 }

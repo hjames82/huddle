@@ -53,8 +53,12 @@ export default function Search() {
                 title={m.displayName}
                 subtitle={m.title || m.email}
                 onPress={async () => {
-                  const { channel } = await api.openDm(wid!, [m.userId]);
-                  router.push(`/channel/${channel.id}`);
+                  try {
+                    const { channel } = await api.openDm(wid!, [m.userId]);
+                    router.push(`/channel/${channel.id}`);
+                  } catch (e) {
+                    setError(errorMessage(e));
+                  }
                 }}
               />
             ))}
