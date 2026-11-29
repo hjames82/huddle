@@ -22,10 +22,12 @@ import { DEFAULT_WORKSPACE_SETTINGS } from './types';
 const intent = (o: Partial<MessageIntent> = {}): MessageIntent => ({ kind: 'action', dueAt: null, closedAt: null, closedBy: null, targets: [], ...o });
 
 describe('intent tags', () => {
-  it('parses /fyi, /action and /ask shortcuts', () => {
+  it('parses /fyi, /action and /needs-reply shortcuts (/ask is Huddle AI)', () => {
     expect(parseIntentShortcut('/fyi deploy is done')).toEqual({ intent: 'fyi', rest: 'deploy is done' });
     expect(parseIntentShortcut('/action <@u1> please review')).toEqual({ intent: 'action', rest: '<@u1> please review' });
     expect(parseIntentShortcut('/needs-reply thoughts?')).toEqual({ intent: 'reply', rest: 'thoughts?' });
+    expect(parseIntentShortcut('/reply thoughts?')).toEqual({ intent: 'reply', rest: 'thoughts?' });
+    expect(parseIntentShortcut('/ask what did we decide?')).toBeNull();
     expect(parseIntentShortcut('/remind me later')).toBeNull();
     expect(parseIntentShortcut('hello /fyi')).toBeNull();
   });

@@ -47,9 +47,18 @@ export function checkRemoteUrlSyntax(raw: string): URL {
   return u;
 }
 
+/** APP_URL_ALLOW_HOSTS (see lib/apps/http.ts) also skips the DNS check here, e.g. for a server on the same private network. */
+const allowListed = (host: string) =>
+  (process.env.APP_URL_ALLOW_HOSTS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(host.toLowerCase());
+
 /** Full check: syntax, then every resolved address must be public. */
 export async function checkRemoteUrl(raw: string): Promise<URL> {
   const u = checkRemoteUrlSyntax(raw);
+  if (allowListed(u.hostname)) return u;
   let addrs: string[];
   try {
     addrs = await lookup(u.hostname);

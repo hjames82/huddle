@@ -216,6 +216,10 @@
 .mcp-servers li {
   align-items: center;
 }
+.session-list .app-tile {
+  align-self: flex-start;
+  margin-top: 2px;
+}
 
 /* Consent page */
 .mcp-scopes {
@@ -229,12 +233,22 @@
 .mcp-scopes legend {
   margin-bottom: 4px;
 }
+.auth-card label.mcp-scope,
 .mcp-scope {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-weight: 400;
+  font-size: var(--fs-body);
   cursor: pointer;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.mcp-scope input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
 }
 
 @media (max-width: 768px) {

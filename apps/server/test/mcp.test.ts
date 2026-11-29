@@ -139,12 +139,16 @@ describe('MCP server: discovery and auth', () => {
     expect((await call(token, 'get_user', {})).status).toBe(401);
   });
 
-  it('stateless: GET has no stream (405)', async () => {
+  it('stateless: GET has no stream (405); bot tokens are refused', async () => {
     const { w, ada } = await world();
     const token = await pat(ada, w);
     const g = await rpc(token, null, 'GET');
     expect(g.status).toBe(405);
     expect(g.headers.allow).toBe('POST');
+    // Bot tokens are for apps, not MCP clients.
+    const { app: a } = await ada.ok('POST', `/w/${w}/apps`, { name: 'Deploybot' });
+    const { botToken } = await ada.ok('POST', `/w/${w}/apps/${a.id}/install`);
+    expect((await call(botToken, 'list_channels', {})).status).toBe(403);
   });
 
   it('admins control access: guests off by default, everyone, or off; connections are audited', async () => {

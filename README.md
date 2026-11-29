@@ -38,9 +38,10 @@ button is only shown when the server will actually allow the action.
 - **Public REST API v1:** Slack-style methods (`chat.postMessage`, `conversations.history`, `users.list`, `files.upload`, `search.messages`…) with plain JSON, cursors, tiered rate limits, idempotency keys and an OpenAPI 3.1 document. Personal tokens (`hdp_…`) for scripts: scoped, expiring, revocable.
 - **Data in and out:** incoming webhooks per channel, the Events API (signed, retried, SSRF-protected), app slash commands in the `/` menu, and interactive messages with buttons and menus on web and mobile.
 - **Control:** Admin → Apps (scopes, who installed, last activity, turn off, uninstall, everyone's tokens, who can build/install apps), and a platform-wide "Allow third-party apps" switch.
+- **MCP** ([docs/mcp.md](docs/mcp.md)): Huddle is an MCP server at `/mcp` (OAuth 2.1 + PKCE with dynamic client registration, or a personal token) so Claude Desktop, Claude Code and other MCP apps can search, read, post, react, see Today and action items, set status and create reminders as you; Account & security → Connected apps. *Ask Huddle AI* (`/ask`, the Ask AI panel, mobile screen) answers questions with Claude from what you can see plus admin-connected remote MCP servers (Admin → AI → Connected tools).
 
 **Getting things done** (actions)
-- **Intent tags:** mark a message *FYI*, *Needs reply* or *Action needed* (composer flag button, or start it with `/fyi`, `/ask`, `/action`). The tag shows as a small coloured label.
+- **Intent tags:** mark a message *FYI*, *Needs reply* or *Action needed* (composer flag button, or start it with `/fyi`, `/needs-reply`, `/action`). The tag shows as a small coloured label.
 - **Action items:** assign people (default: whoever you mention), with an optional due date. Each assignee ticks their own *Done*; the sender sees "2 of 3 done" and who's outstanding; the sender or an admin can close it. *Needs reply* tracks whether the people you mentioned (or DM'd) replied, in the thread or the DM. Everything updates live. "Assigned to me" / "Waiting on others" collect them across conversations.
 - **Read receipts for important messages only:** the sender can ask for them per message, and they're automatic in announcement (admin-only) channels and for @channel posts by admins. The sender and admins see "Seen by 18 of 24" and who hasn't seen it. *Privacy:* ordinary messages never record or show who has seen them, recipients can see that a message asks for receipts, only the sender and admins see the list, and admins can switch receipts off for the whole workspace.
 - **Respectful delivery:** DMing or @mentioning someone outside their working hours (their notification schedule, or 9–18 on weekdays in their time zone) or with notifications paused suggests "Linus is offline (11:40 PM in Berlin). Deliver at 9:00 AM their time?" — one tap schedules it; *Send now* is always there.
@@ -70,7 +71,7 @@ button is only shown when the server will actually allow the action.
 | Retention | Automatically delete messages older than N days (an hourly job). |
 | Files | On/off, plus a per-file size limit. |
 | Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners can include DMs). |
-| AI | The workspace's own Anthropic API key (write-only, verify button), AI summaries on/off, summaries per person per hour. |
+| AI | The workspace's own Anthropic API key (write-only, verify button), AI summaries on/off, summaries per person per hour; Ask Huddle AI on/off and hourly limit, connected MCP tool servers, who may connect MCP apps (and everyone's connections). |
 
 **Platform control** (Platform admin console at `/platform`, for the people who run the server)
 

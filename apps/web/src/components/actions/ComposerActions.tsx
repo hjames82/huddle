@@ -111,7 +111,7 @@ export function useComposerActions({ channelId, enabled, encode, text }: { chann
   // ---- controls
   const items: MenuEntry[] = [
     { heading: 'Tag this message' },
-    ...INTENT_KINDS.map((k) => ({ label: INTENT_INFO[k].label, hint: k === 'fyi' ? '/fyi' : k === 'action' ? '/action' : '/ask', checked: kind === k, onSelect: () => setIntent(kind === k ? null : k) })),
+    ...INTENT_KINDS.map((k) => ({ label: INTENT_INFO[k].label, hint: k === 'fyi' ? '/fyi' : k === 'action' ? '/action' : '/needs-reply', checked: kind === k, onSelect: () => setIntent(kind === k ? null : k) })),
     ...(kind ? [{ label: 'No tag', icon: 'close' as const, onSelect: () => (setIntent(null), setAssignees(null), setDue('')) }] : []),
     ...(policy.allowReadReceipts
       ? (['sep', { label: 'Request read receipts', hint: autoReceipts ? 'On here' : undefined, checked: receiptsOn, onSelect: () => setReceipts(!receiptsOn) }] as MenuEntry[])
