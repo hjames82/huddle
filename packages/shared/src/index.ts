@@ -9,3 +9,4 @@ export * from './people';
 export * from './composer';
 export * from './auth';
 export * from './notify';
+export * from './design';

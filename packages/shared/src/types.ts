@@ -92,6 +92,8 @@ export interface User {
   phone?: string;
   /** IANA time zone, e.g. "Europe/London". */
   timezone?: string | null;
+  /** Appearance (theme, light/dark, density); see design.ts. */
+  uiPrefs?: import('./design').UiPrefs;
 }
 
 export interface Workspace {
@@ -137,6 +139,9 @@ export interface Channel {
   postingPolicy: Audience;
   createdBy: string | null;
   createdAt: string;
+  /** Optional channel icon: an emoji and a colour from CHANNEL_COLORS. */
+  iconEmoji?: string | null;
+  iconColor?: string | null;
   /** For dm / group_dm: the other participants' user ids. */
   memberIds?: string[];
   memberCount?: number;

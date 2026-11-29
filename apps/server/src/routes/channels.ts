@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { canCreateChannel, canManageChannel, canStartDirectMessage, isAdmin, normalizeChannelName, type Channel } from '@huddle/shared';
+import { CHANNEL_COLORS, canCreateChannel, canManageChannel, canStartDirectMessage, isAdmin, normalizeChannelName, type Channel } from '@huddle/shared';
 import { one, pool, q, tx } from '../db';
 import { badRequest, conflict, forbidden } from '../lib/errors';
 import { parse, z } from '../lib/validate';
@@ -7,6 +7,9 @@ import { toChannel } from '../lib/serialize';
 import { addChannelMembers, loadChannel, requireAdmin, type Tenant } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { emit, joinChannelRoom, leaveChannelRoom, rooms } from '../realtime';
+
+const IconEmoji = z.string().trim().min(1).max(16).refine((v) => !/[<>&"']/.test(v), 'invalid emoji');
+const IconColor = z.string().refine((v) => (CHANNEL_COLORS as readonly string[]).includes(v), 'unsupported colour');
 
 /** Sidebar query: the caller's channels with unread + mention counts. */
 const SIDEBAR_SQL = `
@@ -63,6 +66,8 @@ export async function channelRoutes(app: FastifyInstance) {
         topic: z.string().max(250).default(''),
         description: z.string().max(1000).default(''),
         memberIds: z.array(z.string().uuid()).max(500).default([]),
+        iconEmoji: IconEmoji.nullable().optional(),
+        iconColor: IconColor.nullable().optional(),
       }),
       req.body,
     );
@@ -73,8 +78,9 @@ export async function channelRoutes(app: FastifyInstance) {
       throw conflict(`#${name} already exists`);
     const id = await tx(async (c) => {
       const row = await one(
-        `INSERT INTO channels (workspace_id, name, kind, topic, description, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-        [t.workspace.id, name, b.kind, b.topic, b.description, t.userId],
+        `INSERT INTO channels (workspace_id, name, kind, topic, description, created_by, icon_emoji, icon_color)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+        [t.workspace.id, name, b.kind, b.topic, b.description, t.userId, b.iconEmoji ?? null, b.iconColor ?? null],
         c,
       );
       await addChannelMembers(c, t.workspace.id, row.id, [t.userId, ...b.memberIds]);
@@ -134,13 +140,15 @@ export async function channelRoutes(app: FastifyInstance) {
           description: z.string().max(1000),
           postingPolicy: z.enum(['everyone', 'admins']),
           isDefault: z.boolean(),
+          iconEmoji: IconEmoji.nullable(),
+          iconColor: IconColor.nullable(),
         })
         .partial()
         .strict(),
       req.body,
     );
-    // Any member may change the topic (like Slack); everything else needs manage rights.
-    const onlyTopic = Object.keys(b).every((k) => k === 'topic');
+    // Any member may change the topic or icon (like Slack's topic); everything else needs manage rights.
+    const onlyTopic = Object.keys(b).every((k) => k === 'topic' || k === 'iconEmoji' || k === 'iconColor');
     if (onlyTopic) {
       if (!channel.isMember || t.role === 'guest') throw forbidden();
     } else if (!canManageChannel(t.role, t.userId, channel)) throw forbidden('Only the channel creator or an admin can change that');
@@ -155,9 +163,12 @@ export async function channelRoutes(app: FastifyInstance) {
     }
     await q(
       `UPDATE channels SET name=COALESCE($3,name), topic=COALESCE($4,topic), description=COALESCE($5,description),
-         posting_policy=COALESCE($6,posting_policy), is_default=COALESCE($7,is_default)
+         posting_policy=COALESCE($6,posting_policy), is_default=COALESCE($7,is_default),
+         icon_emoji=CASE WHEN $8::boolean THEN $9 ELSE icon_emoji END,
+         icon_color=CASE WHEN $10::boolean THEN $11 ELSE icon_color END
        WHERE id=$1 AND workspace_id=$2`,
-      [cid, t.workspace.id, name, b.topic ?? null, b.description ?? null, b.postingPolicy ?? null, b.isDefault ?? null],
+      [cid, t.workspace.id, name, b.topic ?? null, b.description ?? null, b.postingPolicy ?? null, b.isDefault ?? null,
+        b.iconEmoji !== undefined, b.iconEmoji ?? null, b.iconColor !== undefined, b.iconColor ?? null],
     );
     await audit(t.workspace.id, t.userId, 'channel.updated', { type: 'channel', id: cid }, b);
     const updated = (await loadChannel(t, cid)).channel;

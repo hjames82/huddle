@@ -76,7 +76,7 @@ export class ApiClient {
   me() {
     return this.request<{ user: User }>('GET', '/me');
   }
-  updateMe(b: Partial<Pick<User, 'displayName' | 'avatarUrl'>>) {
+  updateMe(b: Partial<Pick<User, 'displayName' | 'avatarUrl'>> & { uiPrefs?: Partial<import('./design').UiPrefs> }) {
     return this.request<{ user: User }>('PATCH', '/me', b);
   }
 
@@ -146,7 +146,15 @@ export class ApiClient {
   }
   createChannel(
     wid: string,
-    b: { name: string; kind: 'public' | 'private'; topic?: string; description?: string; memberIds?: string[] },
+    b: {
+      name: string;
+      kind: 'public' | 'private';
+      topic?: string;
+      description?: string;
+      memberIds?: string[];
+      iconEmoji?: string | null;
+      iconColor?: string | null;
+    },
   ) {
     return this.request<{ channel: Channel }>('POST', `/w/${wid}/channels`, b);
   }
@@ -159,7 +167,15 @@ export class ApiClient {
   updateChannel(
     wid: string,
     cid: string,
-    b: { name?: string; topic?: string; description?: string; postingPolicy?: Audience; isDefault?: boolean },
+    b: {
+      name?: string;
+      topic?: string;
+      description?: string;
+      postingPolicy?: Audience;
+      isDefault?: boolean;
+      iconEmoji?: string | null;
+      iconColor?: string | null;
+    },
   ) {
     return this.request<{ channel: Channel }>('PATCH', `/w/${wid}/channels/${cid}`, b);
   }

@@ -1,4 +1,5 @@
 import {
+  mergeUiPrefs,
   DEFAULT_WORKSPACE_SETTINGS,
   mergeSettings,
   type Attachment,
@@ -13,6 +14,7 @@ import { q, type Queryable } from '../db';
 import { previewsFor } from './previews';
 
 export const toUser = (r: any): User => ({
+  uiPrefs: mergeUiPrefs(r.ui_prefs),
   id: r.id,
   email: r.email,
   displayName: r.display_name,
@@ -72,6 +74,8 @@ export const toChannel = (r: any): Channel => {
     postingPolicy: r.posting_policy,
     createdBy: r.created_by,
     createdAt: r.created_at,
+    iconEmoji: r.icon_emoji ?? null,
+    iconColor: r.icon_color ?? null,
   };
   if (r.member_ids) c.memberIds = r.member_ids;
   if (r.member_count !== undefined) c.memberCount = Number(r.member_count);

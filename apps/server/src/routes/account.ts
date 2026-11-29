@@ -25,14 +25,27 @@ export async function accountRoutes(app: FastifyInstance) {
   app.patch('/me', async (req) => {
     const uid = requireUser(req);
     const b = parse(
-      z.object({ displayName: z.string().trim().min(1).max(80).optional(), avatarUrl: z.string().url().max(500).nullable().optional() }),
+      z.object({
+        displayName: z.string().trim().min(1).max(80).optional(),
+        avatarUrl: z.string().url().max(500).nullable().optional(),
+        uiPrefs: z
+          .object({
+            theme: z.enum(['indigo', 'ocean', 'forest', 'graphite']),
+            colorMode: z.enum(['system', 'light', 'dark']),
+            density: z.enum(['comfortable', 'compact']),
+          })
+          .partial()
+          .strict()
+          .optional(),
+      }),
       req.body,
     );
     const row = await one(
       `UPDATE users SET display_name = COALESCE($2, display_name),
-         avatar_url = CASE WHEN $3::boolean THEN $4 ELSE avatar_url END
+         avatar_url = CASE WHEN $3::boolean THEN $4 ELSE avatar_url END,
+         ui_prefs = ui_prefs || $5::jsonb
        WHERE id=$1 RETURNING *`,
-      [uid, b.displayName ?? null, b.avatarUrl !== undefined, b.avatarUrl ?? null],
+      [uid, b.displayName ?? null, b.avatarUrl !== undefined, b.avatarUrl ?? null, JSON.stringify(b.uiPrefs ?? {})],
     );
     return { user: toUser(row) };
   });
