@@ -155,7 +155,7 @@ function UserDrawer({ id, onClose, onChanged, onDeleted }: { id: string; onClose
               <dt>Two-factor authentication</dt>
               <dd>{u.twoFactorEnabled ? 'On' : 'Off'}</dd>
               <dt>Sign-in</dt>
-              <dd>{[u.hasPassword && 'Password', u.googleLinked && 'Google'].filter(Boolean).join(', ') || 'None'}</dd>
+              <dd>{[u.hasPassword && 'Password', u.googleLinked && 'Google', u.appleLinked && 'Apple'].filter(Boolean).join(', ') || 'None'}</dd>
               <dt>Active sessions</dt>
               <dd>{u.activeSessions}</dd>
               <dt>Last seen</dt>

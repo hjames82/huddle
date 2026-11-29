@@ -35,7 +35,10 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
     const next = on ? [...new Set([...value.allowedSignInMethods, m])] : value.allowedSignInMethods.filter((x) => x !== m);
     if (next.length) onChange({ allowedSignInMethods: SIGN_IN_METHODS.filter((x) => next.includes(x)) });
   };
-  const googleReady = !!providers?.google;
+  // signin: methods the server doesn't offer (platform policy or not configured) can't be newly allowed.
+  const offered = (m: SignInMethod) =>
+    !providers ? true : m === 'password' ? providers.password : m === 'email_link' ? !!providers.emailLink : m === 'google' ? providers.google : !!(providers.apple || providers.appleNative);
+  const unavailable = SIGN_IN_METHODS.filter((m) => !offered(m));
   const no2fa = security && !security.twoFactorEnabled;
 
   return (
@@ -45,7 +48,7 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
         hint={
           <>
             People signed in any other way are asked to sign in again before they can use this workspace.
-            {!googleReady && ' Google sign-in isn’t set up on this server yet (see DEPLOY.md).'}
+            {unavailable.length > 0 && ` Not available on this server: ${unavailable.map((m) => SIGN_IN_METHOD_LABELS[m]).join(', ')} (set up by the people who run it).`}
           </>
         }
       >
@@ -55,7 +58,7 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
               <input
                 type="checkbox"
                 checked={value.allowedSignInMethods.includes(m)}
-                disabled={(value.allowedSignInMethods.length === 1 && value.allowedSignInMethods.includes(m)) || (m === 'google' && !googleReady && !value.allowedSignInMethods.includes(m))}
+                disabled={(value.allowedSignInMethods.length === 1 && value.allowedSignInMethods.includes(m)) || (!offered(m) && !value.allowedSignInMethods.includes(m))}
                 onChange={(e) => toggleMethod(m, e.target.checked)}
               />
               {SIGN_IN_METHOD_LABELS[m]}

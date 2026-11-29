@@ -41,7 +41,7 @@ button is only shown when the server will actually allow the action.
 - **Quiet hours by default:** new members get notifications on weekdays 9:00–18:00 in their own time zone (applied once their zone is known; admins can turn this default off), with a one-line notice and a link to change it. Existing members are unaffected.
 
 **Accounts & security**
-- **Sign-in:** email & password or Google (shown when configured), password reset by email, email confirmation.
+- **Sign-in:** email & password, passwordless email link / 6-digit code, Google and Sign in with Apple (shown when configured; native on iOS), linking/unlinking providers, password reset by email, email confirmation.
 - **Two-factor authentication:** any authenticator app, QR setup, 10 recovery codes.
 - **Sessions:** see every signed-in device and sign any of them out; sign-out and password changes take effect immediately.
 
@@ -60,7 +60,7 @@ button is only shown when the server will actually allow the action.
 | Permissions | Who can create public or private channels, who can invite, whether DMs are allowed. |
 | Messaging | Edit window (forever / never / N minutes), delete policy (authors + admins, or admins only), announcement-only channels. |
 | Guests | On/off. Guests see only the channels they were invited to, and can't browse or create channels. |
-| Security | Allowed email domains for invites and sign-ups. Optional auto-join for your company domain. Allowed sign-in methods (password / Google), required two-factor authentication, required confirmed email. Sign a member out on every device. Deactivate people instantly; their live connections are dropped too. |
+| Security | Allowed email domains for invites and sign-ups. Optional auto-join for your company domain. Allowed sign-in methods (password / email link / Google / Apple), required two-factor authentication, required confirmed email. Sign a member out on every device. Deactivate people instantly; their live connections are dropped too. |
 | Retention | Automatically delete messages older than N days (an hourly job). |
 | Files | On/off, plus a per-file size limit. |
 | Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners can include DMs). |
@@ -73,7 +73,7 @@ button is only shown when the server will actually allow the action.
 | Overview | Totals, storage, version, health (database, migrations, background jobs, email / GIF / Google status, realtime connections). |
 | Workspaces | Search all workspaces; suspend / unsuspend with a reason (blocks web, mobile, API and realtime), transfer ownership, delete. Never shows message content. |
 | Users | Search all accounts; disable (signs out everywhere at once), sign out, reset 2FA, confirm email, grant / revoke platform admin, delete. |
-| Integrations | Brevo / SMTP / off with a test email, GIPHY key with test search, Google sign-in — entered in the browser, encrypted at rest, write-only, live without a restart; `.env` still works as a fallback. |
+| Integrations | Brevo / SMTP / off with a test email, GIPHY key with test search, Google sign-in, Sign in with Apple — entered in the browser, encrypted at rest, write-only, live without a restart; `.env` still works as a fallback. |
 | Policies | Who can create workspaces, invite-only sign-up, an announcement banner for everyone, a server-wide upload cap, required 2FA for platform admins. |
 | Audit | Every console action, filterable. |
 

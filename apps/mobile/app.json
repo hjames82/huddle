@@ -8,7 +8,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.huddle.app"
+      "bundleIdentifier": "com.huddle.app",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.huddle.app",
@@ -26,7 +27,8 @@
         "expo-image-picker",
         { "photosPermission": "Huddle needs access to your photos so you can share them in conversations." }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": false

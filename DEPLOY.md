@@ -133,10 +133,10 @@ This setup runs on one server.
 
 ---
 
-## 4. Email, Google sign-in and account security
+## 4. Email, Google / Apple sign-in and account security
 
 Everything here is optional. Without it Huddle works the same, emails are printed to the
-server log (`docker compose logs server`), and the "Continue with Google" button is hidden.
+server log (`docker compose logs server`), and the Google and Apple buttons are hidden.
 
 ### Email
 
@@ -203,6 +203,98 @@ Google accounts are matched by Google id, then by email: signing in with Google 
 already has a Huddle account links the two. Huddle only accepts Google accounts whose email Google has
 verified.
 
+### Sign in with Apple
+
+Optional. You need a paid **Apple Developer Program** membership. Apple only accepts **https** return
+URLs on a **real domain** you control (no `localhost`, no plain `http://`, no IP addresses), so the web
+flow can't be tested on `http://localhost` — see *Testing* below.
+
+1. **Find your Team ID:** [developer.apple.com/account](https://developer.apple.com/account) → Membership
+   details (10 characters, e.g. `A1B2C3D4E5`).
+2. **App ID (needed for the iOS app, and as the primary App ID for the web):** Certificates, IDs &
+   Profiles → **Identifiers → +** → *App IDs* → *App*. Bundle ID e.g. `com.yourcompany.huddle` (the iOS
+   app's `ios.bundleIdentifier` in `apps/mobile/app.json`). Under *Capabilities* tick **Sign in with Apple**.
+3. **Services ID (the web "client ID"):** **Identifiers → +** → *Services IDs*. Identifier e.g.
+   `com.yourcompany.huddle.web`. Save, open it, tick **Sign in with Apple → Configure**:
+   - *Primary App ID*: the App ID from step 2.
+   - *Domains and Subdomains*: your domain, e.g. `chat.yourcompany.com`.
+   - *Return URLs*: `https://chat.yourcompany.com/api/auth/apple/callback`
+     (Platform admin → Integrations → Sign in with Apple shows the exact value to copy).
+4. **Key:** **Keys → +**, name it, tick **Sign in with Apple → Configure** → choose the App ID from step 2.
+   Register, note the **Key ID**, and **download the `.p8` file** (Apple lets you download it once).
+5. **Give the values to Huddle** — either **Platform admin console → Integrations → Sign in with Apple**
+   (paste the whole `.p8` file; it's stored encrypted and never shown again), or `.env`:
+
+   | Setting | Example |
+   | --- | --- |
+   | `APPLE_SERVICES_ID` | `com.yourcompany.huddle.web` |
+   | `APPLE_TEAM_ID` | `A1B2C3D4E5` |
+   | `APPLE_KEY_ID` | `ABC123DEFG` |
+   | `APPLE_PRIVATE_KEY` | the `.p8` contents, on one line with `\n` for the line breaks |
+   | `APPLE_BUNDLE_IDS` | `com.yourcompany.huddle` (comma-separated; for native iOS sign-in) |
+
+   The web button ("Sign in with Apple") appears once the first four are set; the native iOS button
+   once a bundle ID is listed. The card shows where each value comes from (console / `.env` / not set).
+
+How it works: the web flow is Apple's authorization-code flow (`response_mode=form_post`, scopes
+`name email`) with a single-use `state` and an OpenID `nonce`. The server signs a short-lived ES256
+client secret with your key, trades the code at Apple's token endpoint, and verifies the returned
+identity token against Apple's published keys (signature, issuer `https://appleid.apple.com`,
+audience = your Services ID, expiry, nonce). Apple doesn't document PKCE for this flow, so it's off;
+set `APPLE_USE_PKCE=1` to send it anyway. On iOS the app uses the system sheet
+(`expo-apple-authentication`); the server checks the identity token's audience is one of
+`APPLE_BUNDLE_IDS` and that its nonce is one the server issued (single use). Android uses the web flow
+in a browser sheet and comes back through `huddle://auth`, like Google.
+
+Accounts are matched by Apple id, then by verified email (linking an existing account), else created
+(subject to *Open sign-up* and invites). Apple sends the person's **name only the first time** they
+authorize your app; Huddle stores it then. People who choose **Hide My Email** get a
+`…@privaterelay.appleid.com` address; it works like any other address, but Apple only forwards email to
+it from domains you register under **Certificates, IDs & Profiles → Services → Sign in with Apple for
+Email Communication** (add your `MAIL_FROM` domain there, with SPF/DKIM, or invites and sign-in emails
+to those people won't arrive).
+
+**Testing.** The iOS native flow works in a development build (`npx expo run:ios` or an EAS dev build,
+not Expo Go) on a device or simulator signed in to an Apple ID, with your bundle ID listed in
+`APPLE_BUNDLE_IDS` — no public domain needed. For the web flow, expose your local server on a real https
+domain with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8080` or ngrok with a reserved
+domain), set `APP_URL` (and `API_PUBLIC_URL` if separate) to that https address, and register that
+domain and return URL on the Services ID.
+
+**App Store rule.** Apple's App Review Guideline 4.8: an iOS app that offers a third-party sign-in
+(Google) must also offer Sign in with Apple. If you publish the iOS app with Google enabled, set up
+Apple too (bundle ID at least).
+
+People can link or unlink Google and Apple under **Account & security → Ways to sign in**. Huddle never
+lets someone remove their last way to sign in (a password, a linked provider, or email sign-in when it's
+on).
+
+### Email sign-in (link + code)
+
+"Email me a sign-in link" on the sign-in page sends one email with **both** a one-time link and a
+6-digit code. Either works once, for 15 minutes; asking again replaces the previous one, and a code stops
+working after 5 wrong guesses. The answer on screen is the same whether or not the address has an
+account (no account discovery); requests are rate-limited per IP and address. A new address gets an
+account (and is asked for a name) when sign-up is open or it has an invite; on invite-only servers it
+gets a short "no account here" email instead. Two-factor authentication still applies, and the email
+counts as confirmed afterwards.
+
+The link opens the web app (`/auth/email`) and asks for one click before using it, so email link
+scanners can't spend it. On phones that page offers **Open in the Huddle app**
+(`huddle://auth/email?token=…`); in the app people can also just type the code without leaving it.
+Email sign-in needs working email delivery (section above) — without it the email only reaches the
+server log.
+
+### Sign-in methods: server and workspace policies
+
+- **Platform admin → Platform policies → Sign-in methods available on this server**: password, email
+  link, Google, Apple. A method that's off is hidden everywhere and refused by the server (existing
+  sessions stay valid). You can't switch off the method you're signed in with.
+- **Admin → Policies → Security & sign-up** (each workspace) can restrict further. **Defaults:** every
+  method is allowed unless an admin restricts it. Workspaces that still had the old default
+  (*email & password + Google*) were widened to all four methods by migration `007_signin.sql`;
+  workspaces whose admins had narrowed the list (e.g. password only) keep exactly that.
+
 ### Sessions, two-factor authentication and policies
 
 - Every sign-in is a session you can see in **Profile → Account & security** (web) or
@@ -211,7 +303,7 @@ verified.
   Admins can sign a member out everywhere from **Admin → Members**.
 - Two-factor authentication works with any authenticator app (TOTP). People get 10 single-use recovery codes.
 - **Admin → Policies → Security & sign-up** lets you choose the allowed sign-in methods (email &
-  password, Google), require two-factor authentication, and require a confirmed email to join. Every
+  password, email link, Google, Apple), require two-factor authentication, and require a confirmed email to join. Every
   change, and every 2FA or password change by a member, is recorded in the audit log.
 - Sign-in, password reset and 2FA attempts are rate-limited per IP address and account. The counters
   are kept in memory, which is right for one server. If you run several API servers behind a load

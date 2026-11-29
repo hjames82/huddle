@@ -90,6 +90,7 @@ function StoreBound() {
               <Stack.Screen name="two-factor-setup" options={{ title: 'Two-factor authentication' }} />
               <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
               <Stack.Screen name="auth" options={{ title: 'Signing in', headerShown: false }} />
+              <Stack.Screen name="auth/email" options={{ title: 'Signing in', headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
             </Stack>
             </InboxProvider>

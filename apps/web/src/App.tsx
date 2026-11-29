@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './state/auth';
 import { SocketProvider } from './state/socket';
 import { AuthPage, InvitePage, WorkspacesPage } from './pages/Auth';
-import { ForgotPasswordPage, GoogleCallbackPage, ResetPasswordPage, VerifyEmailPage } from './pages/AuthExtras';
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AuthExtras';
+import { EmailLinkPage, OAuthCallbackPage, SignInPage } from './pages/SignInFlow';
 import { WorkspaceHome, WorkspaceLayout } from './pages/WorkspaceLayout';
 import { ChannelView } from './pages/ChannelView';
 import { ActivityPage, BrowsePage, SavedPage } from './pages/Discover';
@@ -50,13 +51,15 @@ export function App() {
       <SocketProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/signin" element={<AuthPage mode="signin" />} />
+            <Route path="/signin" element={<SignInPage />} />
             <Route path="/signup" element={<AuthPage mode="signup" />} />
             <Route path="/invite/:token" element={<InvitePage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
-            <Route path="/auth/google" element={<GoogleCallbackPage />} />
+            <Route path="/auth/google" element={<OAuthCallbackPage provider="google" />} />
+            <Route path="/auth/apple" element={<OAuthCallbackPage provider="apple" />} />
+            <Route path="/auth/email" element={<EmailLinkPage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
             <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
             <Route path="/platform" element={<RequireAuth><PlatformConsole /></RequireAuth>} />

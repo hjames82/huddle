@@ -28,9 +28,12 @@ export const truthy = (v: unknown) => v === true || v === 'true';
 
 /** Throws (with a clear message) when the text isn't an EC P-256 private key in PEM (.p8) form. */
 export function normalizeApplePrivateKey(text: string): string {
-  let s = text.trim().replace(/\r\n/g, '\n').replace(/\\n/g, '\n');
-  // Accept the base64 body alone, too.
-  if (!s.includes('-----BEGIN')) s = `-----BEGIN PRIVATE KEY-----\n${s.replace(/\s+/g, '').replace(/(.{64})/g, '$1\n').trim()}\n-----END PRIVATE KEY-----`;
+  // Accept the file as pasted, flattened onto one line (single-line inputs drop newlines), or the base64 body alone.
+  const body = text
+    .replace(/\\n/g, '\n')
+    .replace(/-----(BEGIN|END) (EC )?PRIVATE KEY-----/g, '')
+    .replace(/\s+/g, '');
+  const s = `-----BEGIN PRIVATE KEY-----\n${body.replace(/(.{64})/g, '$1\n').replace(/\n$/, '')}\n-----END PRIVATE KEY-----\n`;
   let key: KeyObject;
   try {
     key = createPrivateKey(s);
@@ -39,7 +42,7 @@ export function normalizeApplePrivateKey(text: string): string {
   }
   if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1')
     throw new Error('Apple keys are EC P-256 (.p8). That key is a different type.');
-  return s.endsWith('\n') ? s : `${s}\n`;
+  return s;
 }
 
 let secretCache: { fp: string; value: string; exp: number } | null = null;
@@ -52,7 +55,7 @@ export function appleClientSecret(now = Date.now()): string {
   if (secretCache && secretCache.fp === fp && secretCache.exp - 5 * 60_000 > now) return secretCache.value;
   const iat = Math.floor(now / 1000);
   const exp = iat + 60 * 60;
-  const value = jwt.sign({ iss: a.teamId.value, iat, exp, aud: APPLE_ISSUER, sub: a.servicesId.value }, createPrivateKey(a.privateKey.value), {
+  const value = jwt.sign({ iss: a.teamId.value, iat, exp, aud: APPLE_ISSUER, sub: a.servicesId.value }, createPrivateKey(normalizeApplePrivateKey(a.privateKey.value)), {
     algorithm: 'ES256',
     keyid: a.keyId.value,
     noTimestamp: true,

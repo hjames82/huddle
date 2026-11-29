@@ -3,7 +3,8 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import type { Workspace, WorkspaceSummary } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../state/auth';
-import { GoogleButton, TwoFactorStep } from './AuthExtras';
+import { TwoFactorStep, useProviders } from './AuthExtras';
+import { ProviderButtons } from './SignInFlow';
 import { Brand } from '../components/Brand';
 import { Icon } from '../components/ui/Icon';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
@@ -19,6 +20,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [err, setErr] = useState<string | null>(new URLSearchParams(loc.search).get('error'));
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  const providers = useProviders();
   if (user) return <Navigate to={next} replace />;
   if (pending)
     return (
@@ -50,7 +52,6 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         <Brand />
         <h1>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
         <p className="muted">{mode === 'signin' ? 'Sign in to pick up where you left off.' : 'Team chat that stays out of your way.'}</p>
-        <GoogleButton next={next} label={mode === 'signin' ? 'Sign in with Google' : 'Sign up with Google'} />
         {mode === 'signup' && (
           <label>
             Your name
@@ -82,6 +83,12 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         <button type="submit" className="btn primary block" disabled={busy}>
           {busy ? 'One moment…' : mode === 'signin' ? 'Sign in with email' : 'Create account'}
         </button>
+        <ProviderButtons providers={providers} next={next} mode={mode} />
+        {mode === 'signup' && providers?.emailLink && (
+          <p className="hint center">
+            Rather not have a password? <Link to={`/signin${loc.search}`}>Sign up with an email link</Link> instead.
+          </p>
+        )}
         <p className="muted center">
           {mode === 'signin' ? 'New here? ' : 'Already have an account? '}
           <Link to={`${other}${loc.search}`}>{mode === 'signin' ? 'Create an account' : 'Sign in'}</Link>

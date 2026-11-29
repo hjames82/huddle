@@ -8,7 +8,8 @@ import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { relative } from '../src/time';
 import { Button, ErrorText, Field, Row, SectionTitle } from '../src/components/ui';
-import { RecoveryCodesView, useProviders } from '../src/components/AuthBits';
+import { RecoveryCodesView } from '../src/components/AuthBits';
+import { SignInMethodsList } from '../src/components/SignInMethodsList';
 
 type Panel = null | 'email' | 'password' | 'disable2fa' | 'codes';
 
@@ -16,7 +17,6 @@ type Panel = null | 'email' | 'password' | 'disable2fa' | 'codes';
 export default function Security() {
   const t = useTheme();
   const { actions } = useStore();
-  const providers = useProviders();
   const [s, setS] = useState<AccountSecurity | null>(null);
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [panel, setPanel] = useState<Panel>(null);
@@ -125,14 +125,12 @@ export default function Security() {
           <Row
             icon="lock"
             title={s.hasPassword ? 'Change password' : 'Set a password'}
-            subtitle={s.hasPassword ? 'Signs you out on your other devices' : 'You sign in with Google. Add a password to sign in with email too.'}
+            subtitle={s.hasPassword ? 'Signs you out on your other devices' : 'You sign in without a password. Add one to sign in with email and password too.'}
             onPress={() => open('password')}
             chevron
           />
         )}
-      {providers?.google ? (
-        <Row icon="globe" title="Google" subtitle={s.googleLinked ? 'Linked — you can sign in with Google' : `Sign in with a Google account using ${s.email} to link it`} />
-      ) : null}
+      <SignInMethodsList s={s} reload={load} />
 
       <SectionTitle>Two-factor authentication</SectionTitle>
       {!s.twoFactorEnabled ? (

@@ -1,63 +1,269 @@
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { BrandMark } from '../src/components/Brand';
 import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EMAIL_SIGNIN_TTL_MINUTES, type LoginResult } from '@huddle/shared';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { api, errorMessage } from '../src/api';
-import { deviceLabel } from '../src/auth';
-import { Button, ErrorText, Field } from '../src/components/ui';
+import { deviceLabel, signInWithAppleNative, signInWithAppleWeb, signInWithGoogle, type GoogleResult } from '../src/auth';
+import { Button, ErrorText, Field, Icon } from '../src/components/ui';
 import { TwoFactorPrompt, useProviders } from '../src/components/AuthBits';
-import { signInWithGoogle } from '../src/auth';
+import { AppleButton, GoogleButton, NameStep, OrDivider, useNativeApple } from '../src/components/SignInBits';
 
+type Step = 'email' | 'choose' | 'sent' | 'signup';
+
+/**
+ * Sign in: email first, then a password or "email me a code" (the 6-digit code is entered
+ * here, so you never leave the app); Apple and Google below. Also creates accounts.
+ */
 export default function SignIn() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { actions } = useStore();
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const providers = useProviders();
+  const nativeApple = useNativeApple(providers);
+  const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
-  const providers = useProviders();
+  const [askName, setAskName] = useState(false);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
 
-  async function google() {
-    setError(null);
-    try {
-      const r = await signInWithGoogle();
-      if (!r) return;
-      if ('error' in r) return setError(r.error);
-      setBusy(true);
-      const x = await api.exchangeLoginCode({ code: r.code, device: deviceLabel() });
-      if (x.twoFactorRequired) return setPending(x.pendingToken);
-      await actions.acceptToken(x.token);
-      router.replace('/');
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    if (step !== 'sent') return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [step]);
 
-  async function submit() {
+  const passwordOn = providers?.password !== false;
+  const linkOn = !!providers?.emailLink;
+  const appleOn = !!(providers?.apple || (providers?.appleNative && nativeApple));
+
+  async function run(fn: () => Promise<void>) {
     setError(null);
     setBusy(true);
     try {
-      if (mode === 'in') {
-        const r = await actions.signIn(email.trim(), password);
-        if (r) return setPending(r.pendingToken);
-      } else await actions.signUp(email.trim(), password, name.trim());
-      router.replace('/');
+      await fn();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
   }
+
+  /** A sign-in result: 2FA step, name step for new accounts, or into the app. */
+  async function finish(r: LoginResult) {
+    if (r.twoFactorRequired) return setPending(r.pendingToken);
+    await actions.acceptToken(r.token);
+    if (r.newAccount) setAskName(true);
+    else router.replace('/');
+  }
+
+  async function fromBrowser(r: GoogleResult) {
+    if (!r) return;
+    if ('error' in r) return setError(r.error);
+    await finish(await api.exchangeLoginCode({ code: r.code, device: deviceLabel() }));
+  }
+
+  const google = () => run(async () => fromBrowser(await signInWithGoogle()));
+  const apple = () =>
+    run(async () => {
+      if (nativeApple && providers?.appleNative) {
+        const r = await signInWithAppleNative();
+        if (r) await finish(r);
+      } else await fromBrowser(await signInWithAppleWeb());
+    });
+
+  const sendLink = () =>
+    run(async () => {
+      await api.requestEmailSignIn({ email: email.trim(), platform: 'mobile' });
+      setCode('');
+      setStep('sent');
+      setResendAt(Date.now() + 30_000);
+    });
+
+  const continueWithEmail = () => {
+    if (!email.trim()) return;
+    if (!passwordOn && linkOn) return sendLink();
+    setError(null);
+    setStep('choose');
+  };
+
+  const signInWithPassword = () =>
+    run(async () => {
+      const r = await actions.signIn(email.trim(), password);
+      if (r) return setPending(r.pendingToken);
+      router.replace('/');
+    });
+
+  const signInWithCode = () => run(async () => finish(await api.verifyEmailSignIn({ email: email.trim(), code, device: deviceLabel() })));
+
+  const signUp = () =>
+    run(async () => {
+      await actions.signUp(email.trim(), password, name.trim());
+      router.replace('/');
+    });
+
+  const back = (to: Step) => {
+    setError(null);
+    setPassword('');
+    setStep(to);
+  };
+
+  const EmailChip = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${email}, change email`}
+      onPress={() => back('email')}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, marginBottom: 16 }}
+    >
+      <Icon name="mail" size={16} />
+      <Text style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
+        {email}
+      </Text>
+      <Text style={{ color: t.accentInk, fontWeight: '700' }}>Change</Text>
+    </Pressable>
+  );
+
+  const Providers = (kind: 'signin' | 'continue') =>
+    appleOn || providers?.google ? (
+      <>
+        <OrDivider />
+        {appleOn ? <AppleButton native={nativeApple && !!providers?.appleNative} kind={kind} onPress={apple} /> : null}
+        {providers?.google ? <GoogleButton title={kind === 'continue' ? 'Continue with Google' : 'Sign in with Google'} onPress={google} /> : null}
+      </>
+    ) : null;
+
+  let body: React.ReactNode;
+  if (askName) body = <NameStep onDone={() => router.replace('/')} />;
+  else if (pending)
+    body = (
+      <TwoFactorPrompt
+        pendingToken={pending}
+        onCancel={() => (setPending(null), setPassword(''))}
+        onSignedIn={async (token) => {
+          await actions.acceptToken(token);
+          router.replace('/');
+        }}
+      />
+    );
+  else if (step === 'email')
+    body = (
+      <>
+        <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
+          Sign in
+        </Text>
+        <Text style={{ fontSize: 15, color: t.muted, marginTop: 4, marginBottom: 24 }}>Welcome back. Sign in to your team.</Text>
+        <Field
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@company.com"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          returnKeyType="next"
+          onSubmitEditing={continueWithEmail}
+        />
+        <ErrorText>{error}</ErrorText>
+        <Button title="Continue" onPress={continueWithEmail} loading={busy} disabled={!email.trim()} />
+        {Providers('signin')}
+        <View style={{ height: 12 }} />
+        <Button kind="ghost" title="New here? Create an account" onPress={() => back('signup')} />
+      </>
+    );
+  else if (step === 'choose')
+    body = (
+      <>
+        <Text style={{ fontSize: 24, fontWeight: '900', marginBottom: 16 }} accessibilityRole="header">
+          Welcome back
+        </Text>
+        {EmailChip}
+        {passwordOn ? (
+          <>
+            <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoFocus autoComplete="current-password" onSubmitEditing={signInWithPassword} />
+            <ErrorText>{error}</ErrorText>
+            <Button title="Sign in" onPress={signInWithPassword} loading={busy} disabled={!password} />
+            <Button kind="ghost" title="Forgot your password?" onPress={() => router.push(`/forgot-password?email=${encodeURIComponent(email.trim())}`)} />
+          </>
+        ) : null}
+        {passwordOn && linkOn ? <OrDivider /> : null}
+        {linkOn ? (
+          <>
+            <Button kind="secondary" icon="mail" title="Email me a sign-in code" onPress={sendLink} loading={busy && !passwordOn} />
+            <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center', marginTop: 8 }}>We’ll email you a 6-digit code (and a link). No password needed.</Text>
+            {!passwordOn ? <ErrorText>{error}</ErrorText> : null}
+          </>
+        ) : null}
+      </>
+    );
+  else if (step === 'sent')
+    body = (
+      <>
+        <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
+          Check your email
+        </Text>
+        <Text style={{ fontSize: 15, color: t.muted, marginTop: 4, marginBottom: 20, lineHeight: 21 }}>
+          If {email.trim()} can sign in here, we just sent it a 6-digit code. Enter it below — it works once, for {EMAIL_SIGNIN_TTL_MINUTES} minutes. Opening the link in the email on this phone works too.
+        </Text>
+        <Field
+          label="Sign-in code"
+          value={code}
+          onChangeText={setCode}
+          autoFocus
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
+          placeholder="123456"
+          maxLength={8}
+          onSubmitEditing={signInWithCode}
+          style={{ fontSize: 22, letterSpacing: 6, textAlign: 'center' }}
+        />
+        <ErrorText>{error}</ErrorText>
+        <Button title="Sign in" onPress={signInWithCode} loading={busy} disabled={code.replace(/\D/g, '').length < 6} />
+        <View style={{ height: 8 }} />
+        <Button
+          kind="ghost"
+          title={now < resendAt ? `Send a new code in ${Math.ceil((resendAt - now) / 1000)}s` : 'Send a new code'}
+          disabled={busy || now < resendAt}
+          onPress={sendLink}
+        />
+        <Button kind="ghost" title="Use a different email" onPress={() => back('email')} />
+      </>
+    );
+  else
+    body = (
+      <>
+        <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
+          Create your account
+        </Text>
+        <Text style={{ fontSize: 15, color: t.muted, marginTop: 4, marginBottom: 24 }}>It takes a minute.</Text>
+        <Field label="Your name" value={name} onChangeText={setName} placeholder="Ada Lovelace" autoComplete="name" />
+        <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@company.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
+        {passwordOn ? (
+          <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" autoComplete="new-password" onSubmitEditing={signUp} />
+        ) : null}
+        <ErrorText>{error}</ErrorText>
+        {passwordOn ? <Button title="Create account" onPress={signUp} loading={busy} /> : null}
+        {linkOn ? (
+          <>
+            {passwordOn ? <View style={{ height: 10 }} /> : null}
+            <Button kind={passwordOn ? 'secondary' : 'primary'} icon="mail" title="Sign up with an email code instead" onPress={sendLink} disabled={!email.trim()} />
+          </>
+        ) : null}
+        {Providers('continue')}
+        <View style={{ height: 12 }} />
+        <Button kind="ghost" title="Already have an account? Sign in" onPress={() => back('email')} />
+      </>
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -70,66 +276,7 @@ export default function SignIn() {
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          {pending ? (
-            <TwoFactorPrompt
-              pendingToken={pending}
-              onCancel={() => (setPending(null), setPassword(''))}
-              onSignedIn={async (token) => {
-                await actions.acceptToken(token);
-                router.replace('/');
-              }}
-            />
-          ) : (
-          <>
-          <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
-            {mode === 'in' ? 'Sign in' : 'Create your account'}
-          </Text>
-          <Text style={{ fontSize: 15, color: t.muted, marginTop: 4, marginBottom: 24 }}>
-            {mode === 'in' ? 'Welcome back. Sign in to your team.' : 'It takes a minute.'}
-          </Text>
-          {providers?.google ? (
-            <>
-              <Button kind="secondary" icon="globe" title={mode === 'in' ? 'Sign in with Google' : 'Sign up with Google'} onPress={google} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 18 }}>
-                <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
-                <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>OR</Text>
-                <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
-              </View>
-            </>
-          ) : null}
-          {mode === 'up' ? <Field label="Your name" value={name} onChangeText={setName} placeholder="Ada Lovelace" autoComplete="name" /> : null}
-          <Field
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@company.com"
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-          />
-          <Field
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            placeholder={mode === 'up' ? 'At least 8 characters' : ''}
-            autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
-            onSubmitEditing={submit}
-          />
-          <ErrorText>{error}</ErrorText>
-          <Button title={mode === 'in' ? 'Sign in' : 'Create account'} onPress={submit} loading={busy} />
-          <View style={{ height: 12 }} />
-          <Button
-            kind="ghost"
-            title={mode === 'in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
-            onPress={() => {
-              setError(null);
-              setMode(mode === 'in' ? 'up' : 'in');
-            }}
-          />
-          {mode === 'in' ? <Button kind="ghost" title="Forgot your password?" onPress={() => router.push(`/forgot-password?email=${encodeURIComponent(email.trim())}`)} /> : null}
-          </>
-          )}
+          {body}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

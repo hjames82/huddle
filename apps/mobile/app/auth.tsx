@@ -16,7 +16,7 @@ import { TwoFactorPrompt } from '../src/components/AuthBits';
 export default function AuthReturn() {
   const t = useTheme();
   const { actions } = useStore();
-  const params = useLocalSearchParams<{ code?: string; error?: string }>();
+  const params = useLocalSearchParams<{ code?: string; error?: string; linked?: string }>();
   const [error, setError] = useState<string | null>(params.error ?? null);
   const [pending, setPending] = useState<string | null>(null);
   const once = useRef(false);
@@ -45,6 +45,14 @@ export default function AuthReturn() {
             router.replace('/');
           }}
         />
+      </ScrollView>
+    );
+  // signin: back from linking Google/Apple (normally caught by the auth session on the Security screen).
+  if (params.linked && !error)
+    return (
+      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 72 }}>
+        <Text style={{ fontSize: 16, marginBottom: 16 }}>{params.linked === 'apple' ? 'Apple' : 'Google'} is now linked to your account.</Text>
+        <Button title="Continue" onPress={() => router.replace('/security')} />
       </ScrollView>
     );
   if (!error && params.code) return <Loading />;

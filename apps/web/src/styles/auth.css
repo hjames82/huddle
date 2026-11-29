@@ -309,3 +309,95 @@
   gap: 12px;
   align-items: center;
 }
+
+/* ===== signin: email-first sign-in, provider buttons, emailed link, ways to sign in ===== */
+.auth-step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.provider-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.provider-buttons .btn.block,
+.auth-card .apple-btn,
+.auth-card .google-btn {
+  gap: 8px;
+  font-weight: 600;
+}
+/* Sign in with Apple (Human Interface Guidelines): black button with white logo and title on light
+   backgrounds, white with black on dark ones. Apple specifies these exact colours. */
+.apple-btn,
+.apple-btn:hover,
+.apple-btn:visited {
+  background: #000;
+  color: #fff;
+  border-color: #000;
+  text-decoration: none;
+}
+.apple-btn:hover {
+  background: #1d1d1f;
+}
+:root[data-mode='dark'] .apple-btn,
+:root[data-mode='dark'] .apple-btn:visited {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+:root[data-mode='dark'] .apple-btn:hover {
+  background: #f0f0f2;
+}
+.apple-btn svg {
+  margin-top: -2px;
+}
+.auth-email-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-soft);
+  font-weight: 700;
+  min-width: 0;
+}
+.auth-email-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auth-email-chip .icon {
+  color: var(--text-soft);
+}
+.auth-sent-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.auth-sent-icon.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.method-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.method-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.method-list li + li {
+  border-top: 1px solid var(--border);
+}

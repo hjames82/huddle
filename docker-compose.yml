@@ -44,6 +44,12 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-}
       MOBILE_AUTH_REDIRECTS: ${MOBILE_AUTH_REDIRECTS:-}
+      # Sign in with Apple (optional; see DEPLOY.md). Can also be set in Platform admin → Integrations.
+      APPLE_SERVICES_ID: ${APPLE_SERVICES_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+      APPLE_BUNDLE_IDS: ${APPLE_BUNDLE_IDS:-}
       # notify (optional, see DEPLOY.md → Notifications)
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}

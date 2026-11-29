@@ -864,7 +864,7 @@ export class ApiClient {
   }
   /** Sign in with the emailed link's token, or the address and the 6-digit code. */
   verifyEmailSignIn(b: import('./signin').EmailSignInVerify) {
-    return this.request<LoginResult>('POST', '/auth/email-link/verify', b as Json);
+    return this.request<LoginResult & { next?: string | null }>('POST', '/auth/email-link/verify', b as Json);
   }
   /** URL to open (browser redirect / auth session) to sign in with Apple (web flow). */
   appleSignInUrl(o: { platform: 'web' | 'mobile'; next?: string; redirect?: string; inviteToken?: string }) {

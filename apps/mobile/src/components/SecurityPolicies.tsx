@@ -43,6 +43,9 @@ export function SecurityPolicySection({ value, onChange }: { value: AuthPolicy; 
   }
 
   const only = value.allowedSignInMethods.length === 1;
+  // signin: methods the server doesn't offer (platform policy or not configured) can't be newly allowed.
+  const offered = (m: SignInMethod) =>
+    !providers ? true : m === 'password' ? providers.password : m === 'email_link' ? !!providers.emailLink : m === 'google' ? providers.google : !!(providers.apple || providers.appleNative);
   return (
     <>
       <SectionTitle>Security</SectionTitle>
@@ -51,12 +54,10 @@ export function SecurityPolicySection({ value, onChange }: { value: AuthPolicy; 
           key={m}
           title={`Allow sign-in with ${SIGN_IN_METHOD_LABELS[m]}`}
           help={
-            m === 'google' && !providers?.google
-              ? 'Google sign-in isn’t set up on this server yet.'
-              : 'People signed in another way are asked to sign in again.'
+            !offered(m) ? 'Not available on this server right now.' : 'People signed in another way are asked to sign in again.'
           }
           on={value.allowedSignInMethods.includes(m)}
-          disabled={(only && value.allowedSignInMethods.includes(m)) || (m === 'google' && !providers?.google && !value.allowedSignInMethods.includes(m))}
+          disabled={(only && value.allowedSignInMethods.includes(m)) || (!offered(m) && !value.allowedSignInMethods.includes(m))}
           onValue={(v) => toggle(m, v)}
         />
       ))}

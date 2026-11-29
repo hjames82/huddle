@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ANNOUNCEMENT_LEVELS, ANNOUNCEMENT_MAX, HARD_MAX_UPLOAD_MB, type AnnouncementLevel, type PlatformPolicies, type PlatformPoliciesPatch } from '@huddle/shared';
+import {
+  ANNOUNCEMENT_LEVELS,
+  ANNOUNCEMENT_MAX,
+  HARD_MAX_UPLOAD_MB,
+  SIGN_IN_METHOD_LABELS,
+  SIGN_IN_METHODS,
+  type AnnouncementLevel,
+  type PlatformPolicies,
+  type PlatformPoliciesPatch,
+  type SignInMethod,
+} from '@huddle/shared';
 import { api, errMsg } from '../../lib/api';
 import { Button } from '../../components/ui/Button';
 import { SettingRow, Switch } from '../../components/ui/Field';
@@ -16,6 +26,7 @@ interface Draft {
   announcementLevel: AnnouncementLevel;
   maxUploadMb: string;
   require2faForAdmins: boolean;
+  signInMethods: SignInMethod[];
 }
 
 const toDraft = (p: PlatformPolicies): Draft => ({
@@ -25,7 +36,15 @@ const toDraft = (p: PlatformPolicies): Draft => ({
   announcementLevel: p.announcement?.level ?? 'info',
   maxUploadMb: p.maxUploadMb === null ? '' : String(p.maxUploadMb),
   require2faForAdmins: p.require2faForAdmins,
+  signInMethods: p.signInMethods,
 });
+
+const METHOD_HINTS: Record<SignInMethod, string> = {
+  password: 'Email address and password.',
+  email_link: 'A one-time link and 6-digit code by email. Needs working email delivery (Integrations).',
+  google: 'Needs Google keys (Integrations).',
+  apple: 'Needs Sign in with Apple keys (Integrations). Required by the App Store when the iOS app offers Google.',
+};
 
 export function PlatformPoliciesPage({ twoFactorEnabled }: { twoFactorEnabled: boolean }) {
   const ask = useConfirm();
@@ -44,6 +63,7 @@ export function PlatformPoliciesPage({ twoFactorEnabled }: { twoFactorEnabled: b
     if (d.workspaceCreation !== data.workspaceCreation) p.workspaceCreation = d.workspaceCreation;
     if (d.openSignup !== data.openSignup) p.openSignup = d.openSignup;
     if (d.require2faForAdmins !== data.require2faForAdmins) p.require2faForAdmins = d.require2faForAdmins;
+    if (d.signInMethods.join() !== data.signInMethods.join()) p.signInMethods = d.signInMethods;
     const mb = d.maxUploadMb.trim() === '' ? null : Number(d.maxUploadMb);
     if (mb !== data.maxUploadMb) p.maxUploadMb = mb;
     const text = d.announcementText.trim();
@@ -110,6 +130,21 @@ export function PlatformPoliciesPage({ twoFactorEnabled }: { twoFactorEnabled: b
             MB
           </span>
         </SettingRow>
+      </section>
+
+      <section className="card policy-group">
+        <h3>Sign-in methods available on this server</h3>
+        <p className="muted small">A method that’s off here is hidden on every sign-in screen and refused by the server. Workspace admins can restrict their workspace further, never widen it.</p>
+        {SIGN_IN_METHODS.map((m) => (
+          <SettingRow key={m} title={SIGN_IN_METHOD_LABELS[m]} description={METHOD_HINTS[m]}>
+            <Switch
+              label={`Allow ${SIGN_IN_METHOD_LABELS[m]}`}
+              on={d.signInMethods.includes(m)}
+              disabled={d.signInMethods.length === 1 && d.signInMethods.includes(m)}
+              onChange={(v) => set('signInMethods', SIGN_IN_METHODS.filter((x) => (x === m ? v : d.signInMethods.includes(x))))}
+            />
+          </SettingRow>
+        ))}
       </section>
 
       <section className="card policy-group">

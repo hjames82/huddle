@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { PASSWORD_MIN_LENGTH, type AuthProviders } from '@huddle/shared';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { useAuth } from '../state/auth';
 import { Brand } from '../components/Brand';
 
-/** Sign-in extras: Google button, the 2FA step, password reset, email confirmation, OAuth return. */
+/** Sign-in extras: providers, the 2FA step, password reset, email confirmation. (signin: provider buttons and the OAuth return page live in SignInFlow.tsx.) */
 
 
 let providersCache: Promise<AuthProviders> | null = null;
 export function useProviders(): AuthProviders | null {
   const [p, setP] = useState<AuthProviders | null>(null);
   useEffect(() => {
-    providersCache ??= api.authProviders().catch(() => ({ password: true, google: false }));
+    providersCache ??= api.authProviders().catch(() => ({ password: true, google: false, emailLink: true }));
     let live = true;
     providersCache.then((r) => live && setP(r));
     return () => {
@@ -20,33 +20,6 @@ export function useProviders(): AuthProviders | null {
     };
   }, []);
   return p;
-}
-
-/** "Continue with Google" — only rendered when the server has Google configured. */
-export function GoogleButton({ next, label = 'Continue with Google' }: { next?: string; label?: string }) {
-  const providers = useProviders();
-  if (!providers?.google) return null;
-  return (
-    <>
-      <a className="btn block google-btn" href={api.googleSignInUrl({ platform: 'web', next })}>
-        <GoogleMark /> {label}
-      </a>
-      <div className="or-line">
-        <span>or</span>
-      </div>
-    </>
-  );
-}
-
-function GoogleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
-      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z" />
-      <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z" />
-      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
-    </svg>
-  );
 }
 
 /** Step two of sign-in: a code from the authenticator app, or a recovery code. */
@@ -259,62 +232,6 @@ export function VerifyEmailPage() {
           <Link className="btn primary block" to={user ? '/' : '/signin'}>
             {user ? 'Continue to Huddle' : 'Sign in'}
           </Link>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Google redirects back here (via the server) with a one-time code to trade for a session. */
-export function GoogleCallbackPage() {
-  const loc = useLocation();
-  const nav = useNavigate();
-  const { user, acceptToken } = useAuth();
-  const params = new URLSearchParams(loc.search);
-  const code = params.get('code');
-  const nextRaw = params.get('next');
-  const next = nextRaw && nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : '/workspaces';
-  const [err, setErr] = useState<string | null>(params.get('error'));
-  const [pending, setPending] = useState<string | null>(null);
-  const [done, setDone] = useState(!code);
-  const once = useRef(false);
-
-  useEffect(() => {
-    if (once.current || !code || err) return;
-    once.current = true;
-    api
-      .exchangeLoginCode({ code })
-      .then(async (r) => {
-        if (r.twoFactorRequired) return setPending(r.pendingToken);
-        // Switching accounts or sign-in method: end the previous session on this browser.
-        if (tokenStore.get()) await api.signOut().catch(() => {});
-        await acceptToken(r.token);
-        setDone(true);
-      })
-      .catch((e) => setErr(errMsg(e)));
-  }, [code, err, acceptToken]);
-
-  if (user && done && !err) return <Navigate to={next} replace />;
-  if (pending)
-    return (
-      <div className="auth-page">
-        <TwoFactorStep pendingToken={pending} onCancel={() => nav('/signin', { replace: true })} onSignedIn={() => setDone(true)} />
-      </div>
-    );
-  return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Brand />
-        <h1>Signing you in…</h1>
-        {err ? (
-          <>
-            <div className="error-box">{err}</div>
-            <Link className="btn block" to="/signin">
-              Back to sign in
-            </Link>
-          </>
-        ) : (
-          <p className="muted">One moment.</p>
         )}
       </div>
     </div>

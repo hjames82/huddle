@@ -6,7 +6,7 @@ import { relLabel, fullLabel } from '../lib/time';
 import { useAuth } from '../state/auth';
 import { useSocketEvent } from '../state/socket';
 import { Modal } from './Modal';
-import { GoogleButton, useProviders } from '../pages/AuthExtras';
+import { SignInMethodsSection, GateSignInOptions } from './SignInMethods';
 import { Brand } from './Brand';
 import { Icon } from './ui/Icon';
 
@@ -149,7 +149,7 @@ export function TwoFactorSetup({ onDone, onCancel }: { onDone: () => void; onCan
 
 // ---------------------------------------------------------------- the "Account & security" modal
 
-function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="sec-section">
       <div className="sec-head">
@@ -161,7 +161,7 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
   );
 }
 
-function useAction() {
+export function useAction() {
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -260,7 +260,7 @@ function PasswordSection({ s, reload }: { s: AccountSecurity; reload: () => void
     <Section title="Password">
       <div className="setting-row">
         <div>
-          {s.hasPassword ? 'Changing your password signs you out on your other devices.' : 'You sign in with Google. Set a password to sign in with your email too.'}
+          {s.hasPassword ? 'Changing your password signs you out on your other devices.' : 'You sign in without a password. Set one to sign in with your email and password too.'}
         </div>
         {!open && (
           <button className="btn sm" onClick={() => setOpen(true)}>
@@ -438,24 +438,15 @@ export function SessionsList() {
   );
 }
 
-/** Email, password, Google, 2FA and sessions; in its own dialog and in Preferences. */
+/** Email, password, ways to sign in, 2FA and sessions; in its own dialog and in Preferences. */
 export function SecurityPanel() {
   const { security, reload } = useAccountSecurity();
-  const providers = useProviders();
   if (!security) return <p className="muted">Loading…</p>;
   return (
     <div className="security">
       <EmailSection s={security} reload={reload} />
       <PasswordSection s={security} reload={reload} />
-      {providers?.google && (
-        <Section title="Google" aside={security.googleLinked ? <span className="tag accent">Linked</span> : <span className="tag">Not linked</span>}>
-          <p className="muted small">
-            {security.googleLinked
-              ? 'You can sign in with your Google account.'
-              : `Sign in with a Google account that uses ${security.email} and it will be linked automatically.`}
-          </p>
-        </Section>
-      )}
+      <SignInMethodsSection s={security} reload={reload} />
       <TwoFactorSection s={security} reload={reload} />
       <SessionsList />
     </div>
@@ -537,7 +528,7 @@ export function WorkspaceGate({ wid, children }: { wid: string; children: ReactN
           <>
             <h1>Sign in another way</h1>
             <p className="muted">{problem.message}.</p>
-            {problem.methods?.includes('google') && <GoogleButton next={`/w/${wid}`} label="Sign in with Google" />}
+            <GateSignInOptions methods={problem.methods ?? []} wid={wid} />
             <button className="btn block" onClick={() => signOut()}>
               Sign out
             </button>

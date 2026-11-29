@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { EMAIL_PROVIDERS, GIF_RATINGS, mailFromProblem, type EmailProvider, type GifRating, type Integrations, type IntegrationsPatch } from '@huddle/shared';
+import { APPLE_ID_PATTERN, APPLE_TEN_CHAR_PATTERN, EMAIL_PROVIDERS, GIF_RATINGS, mailFromProblem, type EmailProvider, type GifRating, type Integrations, type IntegrationsPatch } from '@huddle/shared';
 import { api, errMsg } from '../../lib/api';
 import { useAuth } from '../../state/auth';
 import { Button, IconButton } from '../../components/ui/Button';
@@ -25,6 +25,7 @@ export function PlatformIntegrations() {
       <EmailCard i={data} save={save} />
       <GiphyCard i={data} save={save} />
       <GoogleCard i={data} save={save} />
+      <AppleCard i={data} save={save} />
       <AiCard i={data} save={save} />
     </>
   );
@@ -258,6 +259,78 @@ function GoogleCard({ i, save }: CardProps) {
       </SettingRow>
       <SettingRow title="Client secret">
         <SecretField label="Google client secret" status={g.clientSecret} placeholder="GOCSPX-…" onSave={(v) => save({ google: { clientSecret: v } })} />
+      </SettingRow>
+    </Card>
+  );
+}
+
+function CopyField({ value, label }: { value: string; label: string }) {
+  const toast = useToast();
+  return (
+    <div className="copy-field">
+      <code>{value}</code>
+      <IconButton
+        label={`Copy ${label}`}
+        icon="copy"
+        size="sm"
+        onClick={() =>
+          navigator.clipboard
+            ?.writeText(value)
+            .then(() => toast('Copied', 'success'))
+            .catch(() => toast('Couldn’t copy — select the text instead', 'error'))
+        }
+      />
+    </div>
+  );
+}
+
+/** signin: Sign in with Apple. The web flow needs all four web values; native iOS needs a bundle ID. */
+function AppleCard({ i, save }: CardProps) {
+  const a = i.apple;
+  const status = a.configured && a.nativeConfigured ? 'Web and iOS' : a.configured ? 'Web only' : a.nativeConfigured ? 'iOS app only' : 'Not set up';
+  const tenChar = (what: string) => (v: string) => (APPLE_TEN_CHAR_PATTERN.test(v.toUpperCase()) ? null : `The ${what} is 10 letters and digits`);
+  const appleId = (what: string) => (v: string) => (APPLE_ID_PATTERN.test(v) ? null : `That doesn’t look like a ${what}`);
+  return (
+    <Card
+      icon="lock"
+      title="Sign in with Apple"
+      status={<Status ok={a.configured || a.nativeConfigured}>{status}</Status>}
+      hint={
+        <>
+          Needs an Apple Developer account (see DEPLOY.md → Sign in with Apple). The web button appears once the Services ID, Team ID, Key ID and private key are set; the iOS app’s native
+          button once a bundle ID is listed. Apple only accepts https return URLs on a real domain.
+        </>
+      }
+    >
+      <SettingRow title="Return URL" description="Register it on your Services ID (Sign in with Apple → Configure → Return URLs).">
+        <CopyField value={a.returnUrl} label="return URL" />
+      </SettingRow>
+      {a.domain && (
+        <SettingRow title="Domain" description="Register it on the same screen (Domains and Subdomains).">
+          <CopyField value={a.domain} label="domain" />
+        </SettingRow>
+      )}
+      <SettingRow title="Services ID" description="The identifier of your Services ID (the web client ID), e.g. com.example.huddle.web">
+        <TextSetting label="Services ID" value={a.servicesId} source={a.servicesIdSource} placeholder="com.example.huddle.web" validate={appleId('Services ID')} onSave={(v) => save({ apple: { servicesId: v } })} />
+      </SettingRow>
+      <SettingRow title="Team ID" description="Top right of developer.apple.com, 10 characters.">
+        <TextSetting label="Team ID" value={a.teamId} source={a.teamIdSource} placeholder="A1B2C3D4E5" validate={tenChar('Team ID')} onSave={(v) => save({ apple: { teamId: v } })} />
+      </SettingRow>
+      <SettingRow title="Key ID" description="Certificates, IDs & Profiles → Keys → your Sign in with Apple key.">
+        <TextSetting label="Key ID" value={a.keyId} source={a.keyIdSource} placeholder="ABC123DEFG" validate={tenChar('Key ID')} onSave={(v) => save({ apple: { keyId: v } })} />
+      </SettingRow>
+      <SettingRow title="Private key (.p8)" description="Paste the whole AuthKey_….p8 file. Stored encrypted; never shown again.">
+        <SecretField label="Apple private key" status={a.privateKey} placeholder="-----BEGIN PRIVATE KEY-----…" onSave={(v) => save({ apple: { privateKey: v } })} />
+      </SettingRow>
+      <SettingRow title="iOS bundle IDs" description="Apps allowed to use native Sign in with Apple (comma-separated), e.g. com.example.huddle">
+        <TextSetting
+          label="Bundle IDs"
+          value={a.bundleIds.join(', ')}
+          source={a.bundleIdsSource}
+          placeholder="com.example.huddle"
+          validate={(v) => (v.split(',').map((x) => x.trim()).filter(Boolean).every((x) => APPLE_ID_PATTERN.test(x)) ? null : 'Use bundle IDs like com.example.huddle, separated by commas')}
+          onSave={(v) => save({ apple: { bundleIds: v ? v.split(',').map((x) => x.trim()).filter(Boolean) : null } })}
+        />
       </SettingRow>
     </Card>
   );
