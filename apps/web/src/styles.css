@@ -2381,3 +2381,7 @@ label.check {
   object-fit: contain;
   display: block;
 }
+.emoji-admin-head input[type='search'] {
+  flex: 0 1 260px;
+  width: auto;
+}

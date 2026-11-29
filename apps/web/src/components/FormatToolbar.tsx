@@ -63,8 +63,9 @@ export function FormatToolbar({
         >
           <input
             ref={input}
-            type="url"
+            type="text"
             inputMode="url"
+            autoComplete="off"
             placeholder="Paste a link, then Enter"
             aria-label="Link address"
             value={url}
