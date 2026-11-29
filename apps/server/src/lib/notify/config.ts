@@ -2,7 +2,7 @@
  * Notification settings from the environment. Everything has a working default so a local
  * install notifies out of the box; see DEPLOY.md → "Notifications" for production setup.
  */
-import { config } from '../../config';
+import { emailConfigured } from '../runtimeConfig';
 
 const env = process.env;
 
@@ -20,6 +20,8 @@ export const notifyConfig = {
   vapidSubject: env.VAPID_SUBJECT || null,
   /** Extra browser push service hosts to allow (comma-separated), beyond the well-known ones. */
   webPushExtraHosts: (env.WEB_PUSH_ALLOWED_HOSTS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
-  /** Emails are really sent only when SMTP is configured (same setting as lib/mailer.ts); otherwise they're logged. */
-  emailConfigured: !!(config.brevoApiKey || config.smtpUrl),
+  /** Emails are really sent only when delivery is configured (runtime config, same as lib/mailer.ts); otherwise they're logged. */
+  get emailConfigured() {
+    return emailConfigured();
+  },
 };

@@ -13,7 +13,7 @@ export async function inboxRoutes(app: FastifyInstance) {
   app.get('/inbox', async (req): Promise<InboxResponse> => {
     const t = req.tenant;
     const { items, snoozed } = await buildInbox(t);
-    return { items, snoozed, ai: aiCapability(t) };
+    return { items, snoozed, ai: await aiCapability(t) };
   });
 
   app.get('/inbox/count', async (req) => ({ count: (await buildInbox(req.tenant)).items.length }));

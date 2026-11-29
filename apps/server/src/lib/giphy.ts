@@ -1,15 +1,17 @@
 import { gifCapability, gifProblem, gifSettings, type Gif, type GifCapability, type GifPage, type GifRating, type WorkspaceSettings } from '@huddle/shared';
 import { HttpError, badRequest, forbidden } from './errors';
 import { hit } from './ratelimit';
+import { giphyRuntime } from './runtimeConfig';
 
 /**
- * Server-side GIPHY proxy. The API key (GIPHY_API_KEY) never leaves the server: clients call
+ * Server-side GIPHY proxy. The API key (Platform console → Integrations, else GIPHY_API_KEY)
+ * never leaves the server: clients call
  * /api/w/:wid/gifs/* and get back only the few fields we store. Results are cached briefly and
  * every person is rate-limited, so a busy workspace stays inside GIPHY's free-key limits.
  *
- * Env is read on every call (not at import) so tests can point it at a mock GIPHY server.
+ * The key is read from the runtime config on every call, so changing it applies without a restart.
  */
-export const giphyKey = () => process.env.GIPHY_API_KEY || '';
+export const giphyKey = () => giphyRuntime().apiKey.value;
 const giphyBase = () => (process.env.GIPHY_API_URL || 'https://api.giphy.com').replace(/\/$/, '');
 
 export const GIF_RATE_LIMIT = { max: 60, windowMs: 60_000 };
@@ -20,8 +22,10 @@ const pages = new Map<string, { at: number; page: GifPage }>();
 /** GIFs our proxy has returned recently, by id: the canonical version a message may store. */
 const known = new Map<string, { at: number; gif: Gif }>();
 
+/** "Configured" = there is a key and a platform admin hasn't switched GIFs off for the whole install. */
 export function capabilityFor(s: WorkspaceSettings): GifCapability {
-  return gifCapability(s, !!giphyKey());
+  const g = giphyRuntime();
+  return gifCapability(s, !!g.apiKey.value && g.enabled);
 }
 
 export function requireGifs(s: WorkspaceSettings) {
@@ -117,4 +121,26 @@ export function validateGif(s: WorkspaceSettings, input: unknown): Gif {
   const k = known.get(g.id);
   if (k) return k.gif;
   return { id: g.id, title: g.title.trim(), url: g.url, stillUrl: g.stillUrl, width: g.width, height: g.height };
+}
+
+/** Platform console "Test search": one uncached request with the current key. Never throws. */
+export async function testGiphySearch(q: string): Promise<{ ok: boolean; message: string; count?: number }> {
+  const key = giphyKey();
+  if (!key) return { ok: false, message: 'No GIPHY API key is set.' };
+  const u = new URL(`${giphyBase()}/v1/gifs/search`);
+  u.searchParams.set('api_key', key);
+  u.searchParams.set('q', q.trim().slice(0, 50) || 'hello');
+  u.searchParams.set('limit', '5');
+  u.searchParams.set('rating', 'g');
+  try {
+    const res = await fetch(u, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json' } });
+    if (res.status === 401 || res.status === 403) return { ok: false, message: `GIPHY rejected the API key (HTTP ${res.status}).` };
+    if (res.status === 429) return { ok: false, message: 'GIPHY says this key is over its rate limit (HTTP 429).' };
+    if (!res.ok) return { ok: false, message: `GIPHY returned HTTP ${res.status}.` };
+    const body: any = await res.json().catch(() => null);
+    const count = (Array.isArray(body?.data) ? body.data : []).map(fromGiphy).filter(Boolean).length;
+    return { ok: true, message: `GIPHY answered with ${count} GIF${count === 1 ? '' : 's'}.`, count };
+  } catch {
+    return { ok: false, message: 'Could not reach GIPHY from the server.' };
+  }
 }

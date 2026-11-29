@@ -774,4 +774,94 @@ export class ApiClient {
   summarize(wid: string, scope: SummaryScope) {
     return this.request<SummaryResult>('POST', `/w/${wid}/ai/summarize`, scope);
   }
+  // ---- platform
+  /** The platform-wide announcement for you (null when there is none or you dismissed it). */
+  announcement() {
+    return this.request<{ announcement: import('./platform').Announcement | null }>('GET', '/announcement');
+  }
+  dismissAnnouncement(id: string) {
+    return this.request<{ ok: true }>('POST', '/announcement/dismiss', { id });
+  }
+  platformInfo() {
+    return this.request<import('./platform').PlatformPublicInfo>('GET', '/platform-info');
+  }
+  platformSession() {
+    return this.request<import('./platform').PlatformSession>('GET', '/platform/session');
+  }
+  platformOverview() {
+    return this.request<import('./platform').PlatformOverview>('GET', '/platform/overview');
+  }
+  platformWorkspaces(params: { q?: string; status?: import('./platform').WorkspaceStatusFilter; page?: number } = {}) {
+    return this.request<import('./platform').PageOf<import('./platform').PlatformWorkspaceRow>>('GET', `/platform/workspaces${qs(params)}`);
+  }
+  platformWorkspace(id: string) {
+    return this.request<{ workspace: import('./platform').PlatformWorkspaceDetail }>('GET', `/platform/workspaces/${id}`);
+  }
+  platformSuspendWorkspace(id: string, reason: string) {
+    return this.request<{ ok: true }>('POST', `/platform/workspaces/${id}/suspend`, { reason });
+  }
+  platformUnsuspendWorkspace(id: string) {
+    return this.request<{ ok: true }>('POST', `/platform/workspaces/${id}/unsuspend`, {});
+  }
+  platformTransferOwnership(id: string, userId: string) {
+    return this.request<{ ok: true }>('POST', `/platform/workspaces/${id}/transfer-ownership`, { userId });
+  }
+  platformDeleteWorkspace(id: string, confirmName: string) {
+    return this.request<void>('POST', `/platform/workspaces/${id}/delete`, { confirmName });
+  }
+  platformUsers(params: { q?: string; filter?: 'all' | 'disabled' | 'admins' | 'unverified'; page?: number } = {}) {
+    return this.request<import('./platform').PageOf<import('./platform').PlatformUserRow>>('GET', `/platform/users${qs(params)}`);
+  }
+  platformUser(id: string) {
+    return this.request<{ user: import('./platform').PlatformUserDetail }>('GET', `/platform/users/${id}`);
+  }
+  platformUserAction(id: string, action: 'disable' | 'enable' | 'sign-out' | 'reset-2fa' | 'verify-email' | 'resend-verification', body: { reason?: string } = {}) {
+    return this.request<{ ok: true }>('POST', `/platform/users/${id}/${action}`, body);
+  }
+  platformSetAdmin(id: string, admin: boolean) {
+    return this.request<{ ok: true }>('POST', `/platform/users/${id}/platform-admin`, { admin });
+  }
+  platformDeleteUser(id: string, confirmEmail: string) {
+    return this.request<void>('POST', `/platform/users/${id}/delete`, { confirmEmail });
+  }
+  platformIntegrations() {
+    return this.request<import('./platform').Integrations>('GET', '/platform/integrations');
+  }
+  platformUpdateIntegrations(b: import('./platform').IntegrationsPatch) {
+    return this.request<import('./platform').Integrations>('PATCH', '/platform/integrations', b as Json);
+  }
+  platformTestEmail(to: string) {
+    return this.request<{ ok: boolean; message: string }>('POST', '/platform/integrations/email/test', { to });
+  }
+  platformTestGiphy(q: string) {
+    return this.request<{ ok: boolean; message: string; count?: number }>('POST', '/platform/integrations/giphy/test', { q });
+  }
+  platformPolicies() {
+    return this.request<import('./platform').PlatformPolicies>('GET', '/platform/policies');
+  }
+  platformUpdatePolicies(b: import('./platform').PlatformPoliciesPatch) {
+    return this.request<import('./platform').PlatformPolicies>('PATCH', '/platform/policies', b as Json);
+  }
+  platformAudit(params: { action?: string; actor?: string; q?: string; before?: string } = {}) {
+    return this.request<{ entries: import('./platform').PlatformAuditEntry[]; actions: string[] }>('GET', `/platform/audit${qs(params)}`);
+  }
+  /** Workspace admins: the workspace's own Anthropic key and AI limits. */
+  workspaceAi(wid: string) {
+    return this.request<import('./platform').WorkspaceAiSettings>('GET', `/w/${wid}/ai/settings`);
+  }
+  setWorkspaceAiKey(wid: string, apiKey: string | null) {
+    return this.request<import('./platform').WorkspaceAiSettings>('PUT', `/w/${wid}/ai/key`, { apiKey });
+  }
+  /** Checks a key (or the saved one) with a cheap Models API call. */
+  verifyWorkspaceAiKey(wid: string, apiKey?: string) {
+    return this.request<import('./platform').AiKeyCheck>('POST', `/w/${wid}/ai/verify`, apiKey ? { apiKey } : {});
+  }
+}
+
+/** ?a=1&b=x for the defined, non-empty values. */
+function qs(params: Record<string, string | number | undefined | null>) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
 }

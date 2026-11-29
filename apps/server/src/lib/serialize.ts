@@ -26,6 +26,7 @@ export const toUser = (r: any): User => ({
   phone: r.phone ?? '',
   timezone: r.timezone ?? null,
   autoplayGifs: r.gif_autoplay ?? true,
+  ...(r.is_platform_admin ? { isPlatformAdmin: true } : {}), // platform
 });
 
 export const toWorkspace = (r: any): Workspace => ({
@@ -35,6 +36,7 @@ export const toWorkspace = (r: any): Workspace => ({
   iconUrl: r.icon_url,
   settings: mergeSettings(DEFAULT_WORKSPACE_SETTINGS, r.settings),
   createdAt: r.created_at,
+  ...(r.suspended_at ? { suspended: true } : {}), // platform
 });
 
 export const MEMBER_SELECT = `

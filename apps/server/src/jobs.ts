@@ -6,6 +6,7 @@ import { expireAvailability } from './lib/availability';
 import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/notify';
 import { runGuestExpiry } from './lib/control';
 import { runInboxSnoozes } from './lib/inbox';
+import { tracked } from './lib/jobRuns';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -30,20 +31,20 @@ export { runReminders, runScheduledMessages, expireAvailability };
 
 /** Scheduled messages, reminders and status/DND expiry. Every step is safe to run on several instances at once. */
 export async function runFrequent(app: FastifyInstance) {
-  await runScheduledMessages(app).catch((e) => console.error('scheduled messages job failed', e));
-  await runReminders().catch((e) => console.error('reminders job failed', e));
-  await expireAvailability().catch((e) => console.error('status expiry job failed', e));
-  await runEmailDigests().catch((e) => console.error('notification email job failed', e));
-  await checkPushReceipts().catch((e) => console.error('push receipts job failed', e));
-  await runGuestExpiry().catch((e) => console.error('guest expiry job failed', e));
-  await runInboxSnoozes().catch((e) => console.error('inbox snooze job failed', e));
+  await tracked('scheduled', () => runScheduledMessages(app)).catch((e) => console.error('scheduled messages job failed', e));
+  await tracked('reminders', runReminders).catch((e) => console.error('reminders job failed', e));
+  await tracked('availability', expireAvailability).catch((e) => console.error('status expiry job failed', e));
+  await tracked('email_digests', runEmailDigests).catch((e) => console.error('notification email job failed', e));
+  await tracked('push_receipts', checkPushReceipts).catch((e) => console.error('push receipts job failed', e));
+  await tracked('guest_expiry', runGuestExpiry).catch((e) => console.error('guest expiry job failed', e));
+  await tracked('inbox_snoozes', runInboxSnoozes).catch((e) => console.error('inbox snooze job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */
 export function startJobs(app?: FastifyInstance) {
   const tick = () => {
-    runRetention().catch((e) => console.error('retention job failed', e));
-    pruneNotifyEvents().catch((e) => console.error('notify prune failed', e));
+    tracked('retention', runRetention).catch((e) => console.error('retention job failed', e));
+    tracked('notify_prune', pruneNotifyEvents).catch((e) => console.error('notify prune failed', e));
   };
   tick();
   const timers = [setInterval(tick, 60 * 60 * 1000)];

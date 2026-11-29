@@ -14,6 +14,7 @@ import { scheduleUnfurl } from '../lib/unfurl';
 import { checkBroadcast, queueNotify } from '../lib/notify';
 import { messageMetaShape, metaOf, onMessagePosted, prepareMessageMeta, saveMessageMeta } from '../lib/actions';
 import { validateGif } from '../lib/giphy';
+import { uploadCapMb } from '../lib/platform';
 
 const MAX_BODY = 40_000;
 
@@ -310,12 +311,13 @@ export async function messageRoutes(app: FastifyInstance) {
   app.post('/files', async (req) => {
     const t = req.tenant;
     requireFeature(t, 'fileUploads');
-    const file = await req.file({ limits: { fileSize: t.settings.maxFileSizeMb * 1024 * 1024 } });
+    const maxMb = Math.min(t.settings.maxFileSizeMb, uploadCapMb()); // platform: install-wide cap
+    const file = await req.file({ limits: { fileSize: maxMb * 1024 * 1024 } });
     if (!file) throw badRequest('No file');
     const buf = await file.toBuffer().catch(() => {
-      throw badRequest(`Files must be smaller than ${t.settings.maxFileSizeMb} MB`, 'file_too_large');
+      throw badRequest(`Files must be smaller than ${maxMb} MB`, 'file_too_large');
     });
-    if (file.file.truncated) throw badRequest(`Files must be smaller than ${t.settings.maxFileSizeMb} MB`, 'file_too_large');
+    if (file.file.truncated) throw badRequest(`Files must be smaller than ${maxMb} MB`, 'file_too_large');
     const key = await storage.put(t.workspace.id, buf);
     const row = await one(
       `INSERT INTO attachments (workspace_id, uploader_id, filename, mime_type, size, storage_key) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,

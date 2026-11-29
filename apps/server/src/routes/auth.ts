@@ -8,6 +8,7 @@ import {
   PASSWORD_MIN_LENGTH,
   SECURITY_SETTING_KEYS,
   SIGN_IN_METHOD_LABELS,
+  SUSPENDED_MESSAGE,
   workspaceAccessProblem,
   type AccountSecurity,
   type AuthProviders,
@@ -49,6 +50,8 @@ import {
   verifyTotp,
 } from '../lib/totp';
 import { createHash } from 'node:crypto';
+import { googleRuntime } from '../lib/runtimeConfig';
+import { accountDisabled, assertCanRegister, grantPlatformAdminsFromEnv } from '../lib/platform';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 const NewPassword = z.string().min(PASSWORD_MIN_LENGTH, `must be at least ${PASSWORD_MIN_LENGTH} characters`).max(200);
@@ -58,7 +61,8 @@ const UUID = /^[0-9a-f-]{36}$/;
 /** Used so a sign-in for an unknown email takes as long as one for a real account. */
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 
-export const googleConfigured = () => !!(config.google.clientId && config.google.clientSecret);
+/** Google sign-in client id/secret come from the runtime config (Platform console, else .env). */
+export const googleConfigured = () => googleRuntime().configured;
 
 /** Workspace settings fields owned by this feature (merged into the PATCH /w/:wid schema). */
 export const authSettingsShape = {
@@ -70,8 +74,10 @@ export const authSettingsShape = {
 // ---------------------------------------------------------------- helpers
 
 async function finishSignIn(req: FastifyRequest, user: any, method: SignInMethod, device?: string): Promise<LoginResult> {
+  if (user.disabled_at) throw accountDisabled(); // platform
   if (user.totp_enabled_at) return { twoFactorRequired: true, pendingToken: signPendingTwoFactor(user.id, method) };
-  return { token: await createSession(user.id, method, req, device), user: toUser(user) };
+  const token = await createSession(user.id, method, req, device);
+  return { token, user: toUser((await one(`SELECT * FROM users WHERE id=$1`, [user.id])) ?? user) };
 }
 
 /** A TOTP code (not reused) or an unused recovery code. Recovery codes are consumed. */
@@ -165,6 +171,7 @@ async function upsertGoogleUser(claims: GoogleClaims) {
         c,
       );
     }
+    await assertCanRegister(email, null, c); // platform: open sign-up policy
     const name = (claims.name || email.split('@')[0]).slice(0, 80);
     return one(
       `INSERT INTO users (email, password_hash, display_name, google_sub, email_verified_at) VALUES ($1,NULL,$2,$3,now()) RETURNING *`,
@@ -187,8 +194,12 @@ export async function authRoutes(app: FastifyInstance) {
   app.get('/auth/providers', async (): Promise<AuthProviders> => ({ password: true, google: googleConfigured() }));
 
   app.post('/auth/register', async (req) => {
-    const b = parse(z.object({ email: Email, password: NewPassword, displayName: z.string().trim().min(1).max(80), device: Device }), req.body);
+    const b = parse(
+      z.object({ email: Email, password: NewPassword, displayName: z.string().trim().min(1).max(80), device: Device, inviteToken: z.string().max(200).optional() }),
+      req.body,
+    );
     if (await one(`SELECT 1 FROM users WHERE email=$1`, [b.email])) throw conflict('An account with that email already exists');
+    await assertCanRegister(b.email, b.inviteToken); // platform: open sign-up policy
     const row = await one(
       `INSERT INTO users (email, password_hash, display_name) VALUES ($1,$2,$3) RETURNING *`,
       [b.email, await hashPassword(b.password), b.displayName],
@@ -218,7 +229,9 @@ export async function authRoutes(app: FastifyInstance) {
     if (!(await checkSecondFactor(p.userId, b.code))) throw new HttpError(401, 'invalid_code', 'That code didn’t work. Check your authenticator app and try again.');
     clear(`2fa:${req.ip}:${p.userId}`);
     const row = await loadUser(p.userId);
-    return { token: await createSession(row.id, p.method, req, b.device), user: toUser(row) };
+    if (row.disabled_at) throw accountDisabled(); // platform
+    const token = await createSession(row.id, p.method, req, b.device);
+    return { token, user: toUser(await loadUser(row.id)) };
   });
 
   /** Trade the one-time code from an OAuth redirect for a session (or a 2FA step). */
@@ -267,11 +280,12 @@ export async function authRoutes(app: FastifyInstance) {
     const { wid } = req.params as { wid: string };
     if (!UUID.test(wid)) throw notFound('Workspace not found');
     const w = await one(
-      `SELECT w.settings FROM workspaces w JOIN workspace_members wm ON wm.workspace_id = w.id
+      `SELECT w.settings, w.suspended_at FROM workspaces w JOIN workspace_members wm ON wm.workspace_id = w.id
        WHERE w.id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL`,
       [wid, uid],
     );
     if (!w) throw notFound('Workspace not found');
+    if (w.suspended_at) return { problem: { code: 'workspace_suspended', message: SUSPENDED_MESSAGE } }; // platform
     return { problem: workspaceAccessProblem(mergeSettings(DEFAULT_WORKSPACE_SETTINGS, w.settings), req.auth!) };
   });
 
@@ -388,6 +402,7 @@ export async function authRoutes(app: FastifyInstance) {
       await q(`UPDATE email_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL`, [u.id], c);
       return { userId: u.id as string, email: t.email as string, changedFrom: { email: u.email as string, name: u.display_name as string } };
     });
+    await grantPlatformAdminsFromEnv(r.userId).catch(() => {}); // platform: PLATFORM_ADMIN_EMAILS
     if (r.changedFrom) {
       deliver(emailChangedNotice({ to: r.changedFrom.email, name: r.changedFrom.name, newEmail: r.email }));
       await auditUser(r.userId, 'security.email_changed', { from: r.changedFrom.email, to: r.email });
@@ -491,8 +506,9 @@ export async function authRoutes(app: FastifyInstance) {
        VALUES ($1,'google',$2,$3,$4,$5, now() + interval '10 minutes')`,
       [sha256(state), verifier, qy.platform, redirect, next],
     );
-    const url = withParams(config.google.authUrl, {
-      client_id: config.google.clientId,
+    const g = googleRuntime();
+    const url = withParams(g.authUrl, {
+      client_id: g.clientId.value,
       redirect_uri: `${config.apiPublicUrl}/api/auth/google/callback`,
       response_type: 'code',
       scope: 'openid email profile',
@@ -512,14 +528,15 @@ export async function authRoutes(app: FastifyInstance) {
     if (!st) return reply.redirect(withParams(`${config.appUrl}/signin`, { error: 'Google sign-in expired. Please try again.' }));
     const back = (params: Record<string, string | null>) => reply.redirect(withParams(st.redirect, { ...params, next: st.next }));
     if (qy.error || !qy.code) return back({ error: qy.error === 'access_denied' ? 'Google sign-in was cancelled.' : 'Google sign-in failed. Please try again.' });
+    const g = googleRuntime();
     try {
-      const res = await fetch(config.google.tokenUrl, {
+      const res = await fetch(g.tokenUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
         body: new URLSearchParams({
           code: String(qy.code),
-          client_id: config.google.clientId,
-          client_secret: config.google.clientSecret,
+          client_id: g.clientId.value,
+          client_secret: g.clientSecret.value,
           redirect_uri: `${config.apiPublicUrl}/api/auth/google/callback`,
           grant_type: 'authorization_code',
           code_verifier: st.code_verifier,
@@ -532,12 +549,13 @@ export async function authRoutes(app: FastifyInstance) {
       // checking the signature (OpenID Connect Core §3.1.3.7); we still check who it's for.
       const claims = decodeIdToken(data.id_token);
       if (!['https://accounts.google.com', 'accounts.google.com'].includes(claims.iss)) throw new Error('bad issuer');
-      if (claims.aud !== config.google.clientId) throw new Error('bad audience');
+      if (claims.aud !== g.clientId.value) throw new Error('bad audience');
       if (!claims.exp || claims.exp * 1000 < Date.now()) throw new Error('expired');
       if (!claims.sub || !claims.email) throw new Error('missing claims');
       if (claims.email_verified !== true && claims.email_verified !== 'true')
         return back({ error: 'Your Google account’s email address isn’t verified.' });
       const user = await upsertGoogleUser(claims);
+      if (user.disabled_at) throw accountDisabled(); // platform
       const code = randomToken();
       await q(`INSERT INTO login_codes (code_hash, user_id, method, expires_at) VALUES ($1,$2,'google', now() + interval '2 minutes')`, [
         sha256(code),
@@ -546,6 +564,7 @@ export async function authRoutes(app: FastifyInstance) {
       return back({ code });
     } catch (e: any) {
       req.log?.warn?.({ err: e?.message }, 'google sign-in failed');
+      if (e instanceof HttpError && (e.code === 'signup_closed' || e.code === 'account_disabled')) return back({ error: e.message });
       return back({ error: e?.message === 'This account cannot sign in' ? e.message : 'Google sign-in failed. Please try again.' });
     }
   });

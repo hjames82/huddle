@@ -60,6 +60,11 @@ export interface ServerToClientEvents {
   // ---- inbox (sent only to the user's own devices)
   /** Today items were marked done / snoozed / restored, or a snooze ran out. */
   'inbox.updated': (p: InboxUpdatedPayload) => void;
+  // ---- platform
+  /** A platform admin suspended this workspace (clients show the suspended screen). */
+  'workspace.suspended': (p: { workspaceId: string }) => void;
+  /** The platform-wide announcement banner changed (clients refetch it). */
+  'platform.announcement': (p: Record<string, never>) => void;
 }
 
 export interface ClientToServerEvents {

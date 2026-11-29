@@ -14,6 +14,7 @@ import {
 } from '@huddle/shared';
 import { one, q, tx, type Queryable } from '../db';
 import { config } from '../config';
+import { emailConfigured as runtimeEmailConfigured } from './runtimeConfig';
 import { badRequest } from './errors';
 import { z } from './validate';
 import { audit } from './audit';
@@ -207,7 +208,7 @@ export async function emitRequest(workspaceId: string, requestId: string) {
 // ---------------------------------------------------------------- health check
 
 function emailConfigured() {
-  return !!(config.smtpUrl || config.brevoApiKey);
+  return runtimeEmailConfigured();
 }
 
 const LIMIT = 20;

@@ -19,6 +19,8 @@ import { controlRoutes } from './routes/control';
 import { actionsRoutes } from './routes/actions';
 import { giphyRoutes } from './routes/giphy';
 import { inboxRoutes } from './routes/inbox';
+import { platformRoutes, platformTenantRoutes } from './routes/platform';
+import { reloadRuntimeConfig } from './lib/runtimeConfig';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -35,6 +37,12 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     return reply.code(500).send({ code: 'internal', message: 'Something went wrong' });
   });
 
+  // Console settings (database) over .env; before migrations have run this just keeps the .env.
+  await reloadRuntimeConfig().catch(() => {});
+
+  // One plain answer for unknown routes, identical to a hidden one (e.g. /api/platform/* for non-admins).
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ code: 'not_found', message: 'Not found' }));
+
   installAuth(app); // every request: resolve the bearer token to a live session
   app.get('/health', async () => ({ ok: true }));
 
@@ -45,6 +53,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(peopleRoutes); // profiles + /w/:wid groups, sidebar, search, files
       await api.register(notifyRoutes); // push devices, unsubscribe + /w/:wid notification prefs
       await api.register(giphyRoutes); // GIF prefs + /w/:wid GIF proxy, extended profiles, profile fields
+      await api.register(platformRoutes); // platform console (/api/platform/*), announcement banner
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {
@@ -60,6 +69,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(controlRoutes); // presets, requests, guest expiry, retention, health, data
           await w.register(actionsRoutes); // intent tags, action items, read receipts, quiet hours
           await w.register(inboxRoutes); // Today inbox + AI catch-up
+          await w.register(platformTenantRoutes); // workspace AI key (Admin → AI)
         },
         { prefix: '/w/:wid' },
       );

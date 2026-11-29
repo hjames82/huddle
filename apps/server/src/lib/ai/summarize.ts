@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { aiSummariesAllowed, messageToPlain, safeTz, type AiCapability, type SummaryResult, type SummaryScope } from '@huddle/shared';
+import { aiPerHour, aiSummariesAllowed, messageToPlain, safeTz, type AiCapability, type SummaryResult, type SummaryScope } from '@huddle/shared';
 import { one, q } from '../../db';
 import { config } from '../../config';
 import { HttpError, notFound } from '../errors';
 import { hit } from '../ratelimit';
 import { loadChannel, loadMessage, requireFeature, type Tenant } from '../tenant';
-import { askClaude, claudeConfigured } from './claude';
+import { askClaude, claudeConfiguredFor } from './claude';
 
 /**
  * AI catch-up. Security model:
@@ -23,14 +23,20 @@ const MAX_MESSAGE_CHARS = 2_000;
 const CACHE_MS = 3 * 60_000;
 const RECENT_HOURS = 24;
 
-export function aiCapability(t: Tenant): AiCapability {
-  const configured = claudeConfigured();
+/** "configured" = this workspace has an Anthropic key (Admin → AI), or may use the server's. */
+export async function aiCapability(t: Tenant): Promise<AiCapability> {
+  const configured = await claudeConfiguredFor(t.workspace.id);
   return { configured, enabled: configured && aiSummariesAllowed(t.settings) };
 }
 
-function requireAi(t: Tenant) {
-  const cap = aiCapability(t);
-  if (!cap.configured) throw new HttpError(404, 'ai_unavailable', 'AI summaries are not available on this server');
+/** Summaries per person per hour: the workspace's setting, else AI_SUMMARIES_PER_HOUR (default 20). */
+export function aiLimit(t: Tenant): number {
+  return t.settings.aiSummariesPerHour ? aiPerHour(t.settings) : config.aiSummariesPerHour;
+}
+
+async function requireAi(t: Tenant) {
+  const cap = await aiCapability(t);
+  if (!cap.configured) throw new HttpError(404, 'ai_unavailable', 'AI summaries are not available in this workspace');
   if (!cap.enabled) throw new HttpError(403, 'ai_disabled', 'AI summaries are turned off in this workspace');
 }
 
@@ -255,7 +261,7 @@ export function resetSummaryCache() {
 }
 
 export async function summarize(t: Tenant, scope: SummaryScope): Promise<SummaryResult> {
-  requireAi(t);
+  await requireAi(t);
   const g = scope.scope === 'channel' ? await gatherChannel(t, scope.channelId) : scope.scope === 'thread' ? await gatherThread(t, scope.threadId) : await gatherToday(t);
   const now = new Date().toISOString();
   if (!g.rows.length) {
@@ -276,13 +282,13 @@ export async function summarize(t: Tenant, scope: SummaryScope): Promise<Summary
   if (hitCache && Date.now() - hitCache.at < CACHE_MS) return { ...hitCache.result, cached: true };
 
   try {
-    hit(`ai-summary:${t.userId}`, { max: config.aiSummariesPerHour, windowMs: 60 * 60_000 });
+    hit(`ai-summary:${t.workspace.id}:${t.userId}`, { max: aiLimit(t), windowMs: 60 * 60_000 });
   } catch {
-    throw new HttpError(429, 'rate_limited', `You can ask for ${config.aiSummariesPerHour} summaries an hour. Try again a little later.`);
+    throw new HttpError(429, 'rate_limited', `You can ask for ${aiLimit(t)} summaries an hour. Try again a little later.`);
   }
 
   const { system, user } = await buildPrompt(t, g);
-  const out = await askClaude(system, user, 4000);
+  const out = await askClaude(t.workspace.id, system, user, 4000);
   const base = { messageCount: g.rows.length, truncated: g.truncated, window: g.window, generatedAt: now };
   if (!out.ok && out.reason === 'refusal') {
     return { ...base, refused: true, summary: "Claude couldn't summarize this conversation. Try reading it directly, or summarize a smaller part such as a single thread." };

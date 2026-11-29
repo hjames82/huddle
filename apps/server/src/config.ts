@@ -24,9 +24,9 @@ export const config = {
   },
   /** Deep-link prefixes the mobile app may ask to be sent back to after Google sign-in. */
   // ---- inbox
-  /** Claude API key for AI summaries ("Summarize", "Catch me up"). Unset: the AI buttons are hidden. */
-  anthropicApiKey: process.env.ANTHROPIC_API_KEY || null,
-  /** AI summaries each person may request per hour (cache hits are free). */
+  // Claude API keys are per workspace (Admin → AI); ANTHROPIC_API_KEY is only a legacy fallback that a
+  // platform admin can allow (lib/runtimeConfig.ts serverAnthropicKey).
+  /** Default AI summaries each person may request per hour, until a workspace sets its own (cache hits are free). */
   aiSummariesPerHour: Number(process.env.AI_SUMMARIES_PER_HOUR || 20),
   mobileRedirects: (process.env.MOBILE_AUTH_REDIRECTS || 'huddle://').split(',').map((s) => s.trim()).filter(Boolean),
 };

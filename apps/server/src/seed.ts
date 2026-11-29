@@ -22,6 +22,8 @@ for (const [email, name] of people) {
   );
   ids.push(u.id);
 }
+// platform: Ada runs this install (Platform console at /platform).
+await q(`UPDATE users SET is_platform_admin=true WHERE email='ada@acme.test'`);
 let ws = await one(`SELECT * FROM workspaces WHERE slug='acme'`);
 if (!ws) {
   ws = await one(`INSERT INTO workspaces (slug, name, created_by, settings) VALUES ('acme','Acme Inc',$1,$2) RETURNING *`, [ids[0], DEFAULT_WORKSPACE_SETTINGS]);
@@ -48,5 +50,5 @@ if (!ws) {
     ]);
   }
 }
-console.log('Seeded. Sign in as ada@acme.test / password123 (owner), grace@acme.test (admin), linus@acme.test, guest@partner.test');
+console.log('Seeded. Sign in as ada@acme.test / password123 (owner, platform admin), grace@acme.test (admin), linus@acme.test, guest@partner.test');
 await pool.end();

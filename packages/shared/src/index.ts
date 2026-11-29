@@ -14,3 +14,4 @@ export * from './control';
 export * from './actions';
 export * from './giphy';
 export * from './inbox';
+export * from './platform';

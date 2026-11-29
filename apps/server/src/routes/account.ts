@@ -10,6 +10,7 @@ import { addWorkspaceMember } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { assertCanJoin } from '../lib/security';
 import { recordInviteAccepted } from '../lib/control';
+import { assertCanCreateWorkspace, newWorkspaceSettings } from '../lib/platform';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 
@@ -68,12 +69,13 @@ export async function accountRoutes(app: FastifyInstance) {
       z.object({ name: z.string().trim().min(1).max(80), slug: z.string().trim().max(40).optional() }),
       req.body,
     );
+    await assertCanCreateWorkspace(uid); // platform: who can create workspaces
     let slug = slugify(b.slug || b.name) || 'workspace';
     if (await one(`SELECT 1 FROM workspaces WHERE slug=$1`, [slug])) slug = `${slug}-${randomBytes(3).toString('hex')}`;
     const ws = await tx(async (c) => {
       const w = await one(
         `INSERT INTO workspaces (slug, name, created_by, settings) VALUES ($1,$2,$3,$4) RETURNING *`,
-        [slug, b.name, uid, DEFAULT_WORKSPACE_SETTINGS],
+        [slug, b.name, uid, newWorkspaceSettings()],
         c,
       );
       await q(
@@ -97,7 +99,7 @@ export async function accountRoutes(app: FastifyInstance) {
     const domain = String(user?.email ?? '').split('@')[1] ?? '';
     const rows = await q(
       `SELECT w.* FROM workspaces w
-       WHERE (w.settings->>'autoJoinAllowedDomains')::boolean IS TRUE
+       WHERE (w.settings->>'autoJoinAllowedDomains')::boolean IS TRUE AND w.suspended_at IS NULL
          AND w.settings->'allowedEmailDomains' ? $1
          AND NOT EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.workspace_id=w.id AND wm.user_id=$2)`,
       [domain, uid],
@@ -108,7 +110,7 @@ export async function accountRoutes(app: FastifyInstance) {
   app.post('/workspaces/:wid/join', async (req) => {
     const uid = requireUser(req);
     const { wid } = req.params as { wid: string };
-    const w = await one(`SELECT * FROM workspaces WHERE id=$1`, [wid]).catch(() => null);
+    const w = await one(`SELECT * FROM workspaces WHERE id=$1 AND suspended_at IS NULL`, [wid]).catch(() => null);
     if (!w) throw notFound('Workspace not found');
     const ws = toWorkspace(w);
     const user = await one(`SELECT email FROM users WHERE id=$1`, [uid]);
@@ -129,7 +131,7 @@ export async function accountRoutes(app: FastifyInstance) {
     const inv = await one(
       `SELECT i.*, w.name AS ws_name, w.icon_url AS ws_icon, w.settings AS ws_settings
        FROM invites i JOIN workspaces w ON w.id = i.workspace_id
-       WHERE i.token=$1 AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()`,
+       WHERE i.token=$1 AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now() AND w.suspended_at IS NULL`,
       [token],
     );
     if (!inv) throw notFound('This invite link is invalid or has expired');

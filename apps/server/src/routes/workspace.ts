@@ -13,6 +13,8 @@ import { auditSecurityPolicy, authSettingsShape, checkSecurityPolicyChange } fro
 import { sendInviteEmail } from '../lib/security';
 import { controlSettingsShape, inviteGuestExpiry } from '../lib/control';
 import { actionsSettingsShape } from './actions';
+import { MAX_AI_PER_HOUR } from '@huddle/shared';
+import { checkUploadCap } from '../lib/platform';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -41,6 +43,8 @@ const SettingsPatch = z
     gifs: z.object({ enabled: z.boolean(), rating: z.enum(['g', 'pg', 'pg-13', 'r']) }).strict(),
     // ---- inbox
     aiSummaries: z.boolean(),
+    // ---- platform
+    aiSummariesPerHour: z.number().int().min(1).max(MAX_AI_PER_HOUR),
   })
   .partial()
   .strict();
@@ -60,6 +64,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
       req.body,
     );
     checkSecurityPolicyChange(req, b.settings as any);
+    checkUploadCap(b.settings?.maxFileSizeMb); // platform: the install-wide upload cap
     const settings = mergeSettings(t.settings, b.settings as any);
     const row = await one(
       `UPDATE workspaces SET name=COALESCE($2,name), icon_url=CASE WHEN $3::boolean THEN $4 ELSE icon_url END, settings=$5

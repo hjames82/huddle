@@ -41,7 +41,7 @@ export const PASSWORD_MIN_LENGTH = 8;
 
 // ---------------------------------------------------------------- policy checks
 
-export type AccessProblemCode = 'sign_in_method_required' | 'two_factor_setup_required';
+export type AccessProblemCode = 'sign_in_method_required' | 'two_factor_setup_required' | 'workspace_suspended';
 export interface AccessProblem {
   code: AccessProblemCode;
   message: string;

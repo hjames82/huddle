@@ -77,7 +77,7 @@ export async function attachRealtime(server: HttpServer) {
       try {
         const m = await one(
           `SELECT w.settings FROM workspace_members wm JOIN workspaces w ON w.id = wm.workspace_id
-           WHERE wm.workspace_id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL`,
+           WHERE wm.workspace_id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL AND w.suspended_at IS NULL`,
           [workspaceId, uid],
         );
         if (!m) return ack?.({ ok: false });
@@ -130,6 +130,23 @@ export function kickFromWorkspace(userId: string, workspaceId: string, channelId
   if (!io) return;
   io.in(rooms.user(userId)).socketsLeave([rooms.ws(workspaceId), ...channelIds.map(rooms.ch)]);
 }
+/** platform: drop every socket out of a workspace's rooms (suspension, deletion). */
+export async function evictWorkspace(workspaceId: string) {
+  if (!io) return;
+  const sockets = await io.in(rooms.ws(workspaceId)).fetchSockets();
+  const chans = await q<{ id: string }>(`SELECT id FROM channels WHERE workspace_id=$1`, [workspaceId]).catch(() => []);
+  const leave = [rooms.ws(workspaceId), ...chans.map((c) => rooms.ch(c.id))];
+  for (const s of sockets) s.leave(rooms.member(workspaceId, s.data.userId));
+  io.in(rooms.ws(workspaceId)).socketsLeave(leave.filter((r) => r !== rooms.ws(workspaceId)));
+  io.in(rooms.ws(workspaceId)).socketsLeave(rooms.ws(workspaceId));
+  presence.delete(workspaceId);
+}
+
+/** Live socket connections on this instance (platform overview). */
+export function connectionCount(): number {
+  return io?.engine?.clientsCount ?? 0;
+}
+
 export function closeRealtime() {
   io?.close();
   io = null;

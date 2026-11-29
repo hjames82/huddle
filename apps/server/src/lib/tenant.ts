@@ -5,6 +5,7 @@ import { requireUser } from './auth';
 import { forbidden, HttpError, notFound } from './errors';
 import { toChannel, toWorkspace } from './serialize';
 import { joinChannelRoom } from '../realtime';
+import { workspaceSuspended } from './platform';
 
 export interface Tenant {
   userId: string;
@@ -34,6 +35,8 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
     [wid, userId],
   );
   if (!row) throw notFound('Workspace not found');
+  // platform: a suspended workspace can't be used at all (platform admins manage it from the console).
+  if (row.suspended_at) throw workspaceSuspended();
   const workspace = toWorkspace(row);
   // auth: workspace sign-in method and 2FA policies.
   const problem = workspaceAccessProblem(workspace.settings, req.auth!);

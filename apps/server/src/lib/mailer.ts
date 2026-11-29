@@ -1,9 +1,10 @@
 import nodemailer from 'nodemailer';
 import { config } from '../config';
+import { mailRuntime, onRuntimeConfigChange } from './runtimeConfig';
 
 /**
- * Outgoing email, picked from configuration:
- *   BREVO_API_KEY set → Brevo's transactional email API (HTTPS, works on DigitalOcean);
+ * Outgoing email, picked from the runtime configuration (Platform console → Integrations, else .env):
+ *   Brevo key set → Brevo's transactional email API (HTTPS, works on DigitalOcean);
  *   else SMTP_URL set → SMTP (Mailpit locally, or any provider);
  *   else → printed to the log, so local development never fails.
  */
@@ -67,24 +68,46 @@ export function brevoMailer(apiKey: string, from: string, url = config.brevoApiU
   };
 }
 
+/** The mailer for the current runtime configuration (console settings first, then .env). */
 export function mailerFromConfig(): Mailer {
-  if (config.brevoApiKey) return brevoMailer(config.brevoApiKey, config.mailFrom);
-  if (config.smtpUrl) return smtpMailer(config.smtpUrl, config.mailFrom);
+  const m = mailRuntime();
+  if (m.active === 'brevo') return brevoMailer(m.brevoApiKey.value, m.from.value, config.brevoApiUrl);
+  if (m.active === 'smtp') return smtpMailer(m.smtpUrl.value, m.from.value);
   return consoleMailer;
 }
 
-let current: Mailer = mailerFromConfig();
-export function setMailer(m: Mailer) {
-  current = m;
+/**
+ * Hot reload: the mailer is rebuilt whenever the email settings change (on this instance right
+ * away, on others via runtime config sync). No restart needed.
+ */
+let built: { sig: string; mailer: Mailer } | null = null;
+function runtimeMailer(): Mailer {
+  const m = mailRuntime();
+  const sig = JSON.stringify([m.active, m.brevoApiKey.value, m.smtpUrl.value, m.from.value, config.brevoApiUrl]);
+  if (built?.sig !== sig) built = { sig, mailer: mailerFromConfig() };
+  return built.mailer;
 }
+onRuntimeConfigChange(() => {
+  built = null;
+});
+
+/** Tests (and tools) can replace delivery; null goes back to the configured mailer. */
+let override: Mailer | null = null;
+export function setMailer(m: Mailer | null) {
+  override = m;
+}
+const current = () => override ?? runtimeMailer();
+
 export function sendMail(mail: Mail): Promise<void> {
-  return current.send(mail);
+  return current().send(mail);
 }
 
 /** Send without making the caller wait or fail on delivery problems (they're logged). */
 export function deliver(mail: Mail): void {
   try {
-    current.send(mail).catch((e) => console.error(`[mail] could not send "${mail.subject}" to ${mail.to}:`, e?.message ?? e));
+    current()
+      .send(mail)
+      .catch((e) => console.error(`[mail] could not send "${mail.subject}" to ${mail.to}:`, e?.message ?? e));
   } catch (e: any) {
     console.error(`[mail] could not send "${mail.subject}" to ${mail.to}:`, e?.message ?? e);
   }

@@ -6,6 +6,7 @@ import { config } from '../config';
 import { one, q, type Queryable } from '../db';
 import { unauthorized } from './errors';
 import { emit } from '../realtime';
+import { grantPlatformAdminsFromEnv } from './platform';
 
 /**
  * Sessions. A sign-in creates a row in `sessions`; the bearer token is a JWT that names the
@@ -67,14 +68,15 @@ export async function authenticateToken(token: string): Promise<AuthContext | nu
   const c = decode(token);
   if (!c?.sub) return null;
   if (c.typ === 'internal') {
-    const u = await one(`SELECT totp_enabled_at FROM users WHERE id=$1`, [c.sub]).catch(() => null);
+    const u = await one(`SELECT totp_enabled_at FROM users WHERE id=$1 AND disabled_at IS NULL`, [c.sub]).catch(() => null);
     if (!u) return null;
     return { userId: c.sub, sessionId: null, method: 'internal', twoFactorEnabled: !!u.totp_enabled_at };
   }
   if (c.typ !== 'session' || !c.sid) return null;
   const s = await one(
     `SELECT s.id, s.method, s.last_used_at, u.totp_enabled_at FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.last_used_at > now() - make_interval(days => $3)`,
+     WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.last_used_at > now() - make_interval(days => $3)
+       AND u.disabled_at IS NULL`,
     [c.sid, c.sub, IDLE_DAYS],
   ).catch(() => null);
   if (!s) return null;
@@ -119,6 +121,8 @@ export async function createSession(
   device?: string | null,
   db?: Queryable,
 ): Promise<string> {
+  // platform: accounts listed in PLATFORM_ADMIN_EMAILS (with a confirmed email) become platform admins.
+  await grantPlatformAdminsFromEnv(userId, db).catch((e) => console.error('platform admin bootstrap failed', e?.message ?? e));
   const ua = String(req.headers['user-agent'] ?? '').slice(0, 400);
   const label = (device?.trim() || describeUserAgent(ua)).slice(0, 100);
   const row = await one(
