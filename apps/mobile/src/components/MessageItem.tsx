@@ -18,6 +18,7 @@ import { EmojiGlyph } from '../composer/EmojiGlyph';
 import { useCustomEmoji } from '../composer/customEmoji';
 import { IntentLabel, IntentPanel, ReceiptsLine } from '../actions';
 import { GifView } from './GiphyBits';
+import { CollabEmbeds } from '../collab';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -193,10 +194,11 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
         ) : m.intent ? (
           <IntentLabel kind={m.intent.kind} closed={!!m.intent.closedAt} />
         ) : null}
-        {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
+        {m.body && !m.poll ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
         {m.gif ? <GifView gif={m.gif} /> : null}
         <MessageRefs message={m} members={p.members} />
+        <CollabEmbeds m={m} />
         <IntentPanel m={m} />
         <ReceiptsLine m={m} />
         {author?.isBot ? <ReminderActions messageId={m.id} /> : null}

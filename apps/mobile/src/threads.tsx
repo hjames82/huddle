@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { parsePermalink, permalinkPath, permalinkUrl, type Channel, type Message, type ThreadState, type WorkspaceSummary } from '@huddle/shared';
+import { parseCollabLink, parsePermalink, permalinkPath, permalinkUrl, type Channel, type Message, type ThreadState, type WorkspaceSummary } from '@huddle/shared';
 import { api, errorMessage } from './api';
 import { WEB_URL } from './config';
 import { useStore } from './store';
@@ -16,7 +16,9 @@ export function messageLink(m: Pick<Message, 'workspaceId' | 'channelId' | 'id'>
 /** Open a link from a message body: message links open in the app, the rest in the browser. */
 export function openLink(url: string) {
   const p = parsePermalink(url);
+  const c = parseCollabLink(url); // collab: canvases and lists open in the app
   if (p) router.push(permalinkPath(p.workspaceId, p.channelId, p.messageId));
+  else if (c) router.push(c.kind === 'canvas' ? `/canvas/${c.id}` : `/list/${c.id}`);
   else Linking.openURL(url).catch(() => {});
 }
 

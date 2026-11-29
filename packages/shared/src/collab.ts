@@ -263,7 +263,11 @@ function inlineMd(nodes: CanvasNode[] = []): string {
       if (n.type === 'mention') return `${mentionChar(n)}${String(n.attrs?.label ?? '')}`;
       if (n.type === 'image') return `![${String(n.attrs?.alt ?? 'image')}]()`;
       if (n.type !== 'text') return inlineMd(n.content);
-      let t = n.text ?? '';
+      const raw = n.text ?? '';
+      // Emphasis can't start or end with a space in Markdown: keep spaces outside the markers.
+      const [, lead, core, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw)!;
+      if (!core) return raw;
+      let t = core;
       const marks = new Set((n.marks ?? []).map((m) => m.type));
       if (marks.has('code')) t = '`' + t + '`';
       else {
@@ -274,7 +278,7 @@ function inlineMd(nodes: CanvasNode[] = []): string {
       }
       const link = n.marks?.find((m) => m.type === 'link');
       if (link && typeof link.attrs?.href === 'string') t = `[${t}](${link.attrs.href})`;
-      return t;
+      return lead + t + trail;
     })
     .join('');
 }

@@ -33,6 +33,13 @@ button is only shown when the server will actually allow the action.
 - **Live updates:** typing indicators, presence, and unread and mention badges synced across devices. An Activity feed and a quick switcher.
 - **Notifications:** one server-side engine for DMs, mentions, @groups, @channel/@here, highlight keywords and followed threads, honouring per-channel levels, mute, Do Not Disturb and schedules. Delivered in-app, as browser push (tab closed), as mobile push (Expo, with deep links and badges), and as a batched email when you've been away — never for a conversation you're looking at. Preferences on web and mobile, with a test button.
 
+**Collaboration** (collab)
+- **Polls:** `/poll "Question" "Option A" "Option B"` or *+ → Create a poll* (2–10 options, single or multiple choice, anonymous, optional closing time). Vote and change your vote with one tap, live result bars and voters (never for anonymous polls — not even for the creator or admins); the creator or an admin can close and reopen. Works in channels, threads and DMs, on web and mobile.
+- **Canvases:** a *Canvas* tab on every channel and DM, plus standalone canvases you share with people, channels or the whole workspace (*Can view* / *Can edit*; guests read-only). Real-time co-editing (Yjs over the existing Socket.IO connection) with live cursors, headings, lists, checklists, quotes, code, tables, images, links, @mentions and #channels. Version history with restore, *Download as Markdown*. Mobile renders canvases natively and lets you tick checklists.
+- **Lists:** trackers with typed columns (text, person, date, select, checkbox, number), table and board views, filters and sort, an item drawer with comments, live updates, sharing like canvases, *Export CSV*. Mobile shows items as cards you can edit.
+- **Bookmarks:** links, canvases, lists and folders under the channel header, drag to reorder. Members edit (guests read-only), or only channel managers if the channel says so.
+- **Search:** a *Canvases & lists* tab finds canvas text, lists and list items you can open.
+
 **Getting things done** (actions)
 - **Intent tags:** mark a message *FYI*, *Needs reply* or *Action needed* (composer flag button, or start it with `/fyi`, `/ask`, `/action`). The tag shows as a small coloured label.
 - **Action items:** assign people (default: whoever you mention), with an optional due date. Each assignee ticks their own *Done*; the sender sees "2 of 3 done" and who's outstanding; the sender or an admin can close it. *Needs reply* tracks whether the people you mentioned (or DM'd) replied, in the thread or the DM. Everything updates live. "Assigned to me" / "Waiting on others" collect them across conversations.
