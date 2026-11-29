@@ -33,6 +33,7 @@ async function deliver(app: FastifyInstance, row: any): Promise<ScheduledMessage
     body: row.body,
     parentId: row.parent_id ?? undefined,
     attachmentIds: row.attachment_ids ?? [],
+    ...(row.meta ?? {}), // actions: tag, assignees, due date, read receipts
   });
   if (r.ok) {
     const done = await one(

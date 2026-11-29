@@ -3,6 +3,7 @@ import type { MessageRef, QuotedMessage } from './threads';
 import { DEFAULT_PEOPLE_SETTINGS, type PeopleSettings } from './people';
 import { DEFAULT_AUTH_SETTINGS, type AuthSettings } from './auth';
 import { DEFAULT_NOTIFY_SETTINGS } from './notify';
+import { DEFAULT_ACTIONS_SETTINGS } from './actions';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -67,6 +68,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   ...DEFAULT_AUTH_SETTINGS,
   whoCanAddEmoji: 'everyone',
   ...DEFAULT_NOTIFY_SETTINGS,
+  ...DEFAULT_ACTIONS_SETTINGS,
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */

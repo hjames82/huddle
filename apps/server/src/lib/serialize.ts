@@ -12,6 +12,7 @@ import {
 } from '@huddle/shared';
 import { q, type Queryable } from '../db';
 import { previewsFor } from './previews';
+import { attachActionMeta } from './actions/meta';
 
 export const toUser = (r: any): User => ({
   uiPrefs: mergeUiPrefs(r.ui_prefs),
@@ -139,7 +140,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
   }
   const pinned = new Set(pins.map((p) => p.message_id));
   const savedSet = new Set(saved.map((s) => s.message_id));
-  return rows.map((r) => ({
+  const out: Message[] = rows.map((r) => ({
     id: r.id,
     workspaceId: r.workspace_id,
     channelId: r.channel_id,
@@ -160,6 +161,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     alsoInChannel: !!r.also_in_channel,
     previews: previews.get(r.id) ?? [],
   }));
+  return attachActionMeta(out, db); // actions: intent tags + read-receipt flag
 }
 
 export async function reactionsFor(messageId: string, db?: Queryable): Promise<Reaction[]> {

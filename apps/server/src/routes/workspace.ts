@@ -11,6 +11,7 @@ import { config } from '../config';
 import { emit, kickFromWorkspace, onlineIn, rooms } from '../realtime';
 import { auditSecurityPolicy, authSettingsShape, checkSecurityPolicyChange } from './auth';
 import { sendInviteEmail } from '../lib/security';
+import { actionsSettingsShape } from './actions';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -35,6 +36,7 @@ const SettingsPatch = z
     defaultNotifyLevel: z.enum(['all', 'mentions', 'none']),
     largeChannelSize: z.number().int().min(2).max(100000),
     whoCanBroadcastInLargeChannels: Aud,
+    ...actionsSettingsShape, // ---- actions
   })
   .partial()
   .strict();

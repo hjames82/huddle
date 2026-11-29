@@ -3,6 +3,7 @@ import type { ChannelUnreadPayload, MessageRefsPayload, ThreadUpdatedPayload } f
 import type { Draft, Ephemeral, Reminder, ScheduledMessage } from './commands';
 import type { UserGroup } from './people';
 import type { FocusPayload, NotificationPayload, NotificationPrefs } from './notify';
+import type { ReceiptSummary } from './actions';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -43,6 +44,9 @@ export interface ServerToClientEvents {
   notification: (p: NotificationPayload) => void;
   /** Your notification preferences changed on another device. */
   'notify.prefs': (p: { workspaceId: string; prefs: NotificationPrefs }) => void;
+  // ---- actions
+  /** New "Seen by N of M" counts for a message that requested read receipts (sender's and admins' devices only). */
+  'receipts.updated': (p: { workspaceId: string; channelId: string; summary: ReceiptSummary }) => void;
 }
 
 export interface ClientToServerEvents {

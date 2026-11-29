@@ -24,6 +24,7 @@ import { pushScheduled, sendScheduledNow, toScheduled } from '../lib/scheduled';
 import { commandsFor, findCommand, toInfo } from '../commands/registry';
 import '../commands/builtins';
 import { emit, rooms } from '../realtime';
+import { checkScheduledMeta, messageMetaShape, metaOf } from '../lib/actions';
 
 const MAX_BODY = 40_000;
 const Iso = z.string().datetime({ offset: true });
@@ -131,6 +132,7 @@ export async function commandRoutes(app: FastifyInstance) {
         body: z.string().max(MAX_BODY).default(''),
         attachmentIds: z.array(Uuid).max(10).default([]),
         sendAt: Iso,
+        ...messageMetaShape, // actions: kept until delivery
       }),
       req.body,
     );
@@ -144,10 +146,11 @@ export async function commandRoutes(app: FastifyInstance) {
       const own = await q(`SELECT id FROM attachments WHERE id = ANY($1) AND workspace_id=$2 AND uploader_id=$3 AND message_id IS NULL`, [b.attachmentIds, t.workspace.id, t.userId]);
       if (own.length !== b.attachmentIds.length) throw badRequest('Some attachments are invalid');
     }
+    const meta = await checkScheduledMeta(t, channel, metaOf(b), body);
     const row = await one(
-      `INSERT INTO scheduled_messages (workspace_id, user_id, channel_id, parent_id, body, attachment_ids, send_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [t.workspace.id, t.userId, b.channelId, b.parentId ?? null, body, b.attachmentIds, sendAtOk(b.sendAt)],
+      `INSERT INTO scheduled_messages (workspace_id, user_id, channel_id, parent_id, body, attachment_ids, send_at, meta)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [t.workspace.id, t.userId, b.channelId, b.parentId ?? null, body, b.attachmentIds, sendAtOk(b.sendAt), meta],
     );
     const scheduled = toScheduled(row);
     pushScheduled(t.userId, scheduled);

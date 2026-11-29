@@ -12,6 +12,7 @@ import { afterPost, channelPage, emitRefs, withRefs } from './threads';
 import { resolveMentions } from '../lib/groups';
 import { scheduleUnfurl } from '../lib/unfurl';
 import { checkBroadcast, queueNotify } from '../lib/notify';
+import { messageMetaShape, metaOf, onMessagePosted, prepareMessageMeta, saveMessageMeta } from '../lib/actions';
 
 const MAX_BODY = 40_000;
 
@@ -52,6 +53,7 @@ export async function messageRoutes(app: FastifyInstance) {
         attachmentIds: z.array(z.string().uuid()).max(10).default([]),
         alsoInChannel: z.boolean().default(false),
         sharedMessageId: z.string().uuid().optional(),
+        ...messageMetaShape, // actions: intent tag, assignees, due date, read receipts
       }),
       req.body,
     );
@@ -81,6 +83,7 @@ export async function messageRoutes(app: FastifyInstance) {
 
     // Only keep mentions of people who are actually in this workspace (user groups expand to their members).
     const { mentions, groupMentions } = await resolveMentions(t.workspace.id, body);
+    const metaPlan = await prepareMessageMeta(t, channel, metaOf(b), mentions, body);
 
     const id = await tx(async (c) => {
       const row = await one(
@@ -100,6 +103,7 @@ export async function messageRoutes(app: FastifyInstance) {
       if (b.parentId) {
         await q(`UPDATE messages SET reply_count = reply_count + 1, last_reply_at = $2 WHERE id=$1`, [b.parentId, row.created_at], c);
       }
+      await saveMessageMeta(c, t, metaPlan, row.id, cid);
       // Your own message marks the channel read for you.
       await q(`UPDATE channel_members SET last_read_at = $3 WHERE channel_id=$1 AND user_id=$2 AND NOT $4`, [cid, t.userId, row.created_at, !!b.parentId], c);
       return row.id as string;
@@ -114,6 +118,7 @@ export async function messageRoutes(app: FastifyInstance) {
     }
     scheduleUnfurl(t.workspace.id, id, body);
     await afterPost(t, message, channel);
+    await onMessagePosted(t, message, channel);
     queueNotify(t.workspace.id, id);
     return { message: (await withRefs(t, [message]))[0] };
   });
