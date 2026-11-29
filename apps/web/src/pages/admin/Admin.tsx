@@ -25,18 +25,20 @@ import { EmojiAdmin } from './EmojiAdmin';
 import { SecurityPolicyRows, SignOutEverywhereButton } from './SecurityPolicies';
 import { Icon, type IconName } from '../../components/ui/Icon';
 import { useConfirm } from '../../components/ui/Confirm';
+import { ChannelRetentionCell, DataPage, GuestExpiryCell, HealthPanel, PresetCard, RequestsAdmin, RequestsNavBadge } from './Control';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
   ['members', 'Members', 'users'],
   ['groups', 'User groups', 'at'],
   ['channels', 'Channels', 'hash'],
+  ['requests', 'Requests', 'checkCircle'],
   ['policies', 'Policies', 'sliders'],
   ['security', 'Security', 'shield'],
   ['notifications', 'Notifications', 'bell'],
   ['emoji', 'Emoji', 'smile'],
   ['audit', 'Audit log', 'scroll'],
-  ['data', 'Data & export', 'box'],
+  ['data', 'Your data', 'box'],
 ];
 
 /** Which policy groups each settings tab shows. */
@@ -64,7 +66,8 @@ export function AdminPage() {
         <nav className="admin-nav" aria-label="Admin sections">
           {TABS.map(([k, l, i]) => (
             <NavLink key={k} to={`/w/${wid}/admin/${k}`} className={() => `admin-nav-item ${tab === k ? 'on' : ''}`} aria-current={tab === k ? 'page' : undefined}>
-              <Icon name={i} size={16} /> <span>{l}</span>
+              <Icon name={i} size={16} /> <span className={k === 'requests' ? 'grow' : undefined}>{l}</span>
+              {k === 'requests' && <RequestsNavBadge />}
             </NavLink>
           ))}
         </nav>
@@ -77,7 +80,8 @@ export function AdminPage() {
         {POLICY_TABS[tab] && <Policies key={tab} groups={POLICY_TABS[tab]} />}
         {tab === 'emoji' && <EmojiAdmin />}
         {tab === 'audit' && <Audit />}
-        {tab === 'data' && <DataExport />}
+        {tab === 'requests' && <RequestsAdmin />}
+        {tab === 'data' && <DataPage />}
         </div>
       </div>
     </div>
@@ -100,6 +104,7 @@ function Overview() {
         <Stat label="Channels" value={stats.channels} />
         <Stat label="Messages this week" value={stats.messages7d} />
       </div>
+      <HealthPanel />
       <section className="card">
         <h3>Messages per day</h3>
         <p className="muted small">Last 14 days</p>
@@ -193,6 +198,7 @@ function Members() {
               <th>Person</th>
               <th>Role</th>
               <th>Joined</th>
+              <th title="When a guest's access ends">Access</th>
               <th />
             </tr>
           </thead>
@@ -234,6 +240,9 @@ function Members() {
                     )}
                   </td>
                   <td className="muted small">{new Date(m.joinedAt).toLocaleDateString()}</td>
+                  <td>
+                    <GuestExpiryCell member={m} onChanged={() => refreshMembers()} onError={setErr} />
+                  </td>
                   <td className="right">
                     {editable && !m.deactivated && <SignOutEverywhereButton member={m} onError={setErr} />}{' '}
                     {editable &&
@@ -353,6 +362,7 @@ function Channels() {
               <th>Members</th>
               <th title="New members join automatically">Default</th>
               <th title="Only admins can post">Admins-only posting</th>
+              <th title="Overrides the workspace retention policy">Keep messages</th>
               <th />
             </tr>
           </thead>
@@ -384,6 +394,9 @@ function Channels() {
                     disabled={c.isArchived}
                     onChange={(v) => run(() => api.updateChannel(wid, c.id, { postingPolicy: v ? 'admins' : 'everyone' }))}
                   />
+                </td>
+                <td>
+                  <ChannelRetentionCell channel={c} onChanged={() => load()} onError={setErr} />
                 </td>
                 <td className="right">
                   <button
@@ -464,8 +477,9 @@ function Policies({ groups }: { groups: string[] }) {
   }
 
   const aud = (k: 'whoCanCreatePublicChannels' | 'whoCanCreatePrivateChannels' | 'whoCanInvite' | 'whoCanManageUserGroups') => (
-    <select value={d[k]} onChange={(e) => set(k, e.target.value as 'everyone' | 'admins')}>
+    <select value={d[k]} onChange={(e) => set(k, e.target.value as never)}>
       <option value="everyone">Everyone (except guests)</option>
+      {k !== 'whoCanManageUserGroups' && <option value="everyone_with_approval">Everyone, with admin approval</option>}
       <option value="admins">Admins only</option>
     </select>
   );
@@ -474,6 +488,7 @@ function Policies({ groups }: { groups: string[] }) {
   return (
     <div className="policies">
       <p className="muted">Each setting says exactly what it does. Nothing changes until you press Save, and every change is recorded in the audit log.</p>
+      {show('Permissions') && <PresetCard />}
 
       <PolicyGroup show={show('General')} title="General">
         <Row title="Workspace name">
@@ -487,7 +502,7 @@ function Policies({ groups }: { groups: string[] }) {
       <PolicyGroup show={show('Permissions')} title="Permissions">
         <Row title="Who can create public channels">{aud('whoCanCreatePublicChannels')}</Row>
         <Row title="Who can create private channels">{aud('whoCanCreatePrivateChannels')}</Row>
-        <Row title="Who can invite people" hint="Only admins can ever invite other admins.">
+        <Row title="Who can invite people" hint="Only admins can ever invite other admins. “With admin approval” lets members ask; admins approve in Requests.">
           {aud('whoCanInvite')}
         </Row>
         <Row title="Who can manage user groups" hint="Create, edit and delete groups like @design. Guests never can.">
@@ -498,6 +513,19 @@ function Policies({ groups }: { groups: string[] }) {
         </Row>
         <Row title="Allow guests" hint="Guests only see the channels you add them to, can't browse, and can't invite.">
           <Toggle label="Allow guests" on={d.allowGuests} onChange={(v) => set('allowGuests', v)} />
+        </Row>
+        <Row title="Guest access ends" hint="The default for new guest invites. Whoever invited them is reminded 3 days before; admins can extend it in Members.">
+          <select
+            value={d.guestExpiryDays === null ? 'never' : String(d.guestExpiryDays)}
+            disabled={!d.allowGuests}
+            onChange={(e) => set('guestExpiryDays', e.target.value === 'never' ? null : Number(e.target.value))}
+          >
+            <option value="never">Never</option>
+            <option value="7">After 7 days</option>
+            <option value="30">After 30 days</option>
+            <option value="90">After 90 days</option>
+            {d.guestExpiryDays !== null && ![7, 30, 90].includes(d.guestExpiryDays) && <option value={String(d.guestExpiryDays)}>After {d.guestExpiryDays} days</option>}
+          </select>
         </Row>
       </PolicyGroup>
 
@@ -572,10 +600,13 @@ function Policies({ groups }: { groups: string[] }) {
           <Toggle label="Auto-join" on={d.autoJoinAllowedDomains} disabled={parsedDomains.length === 0} onChange={(v) => set('autoJoinAllowedDomains', v)} />
         </Row>
         <SecurityPolicyRows value={d} onChange={(p) => (setOk(false), setD((x) => ({ ...x, ...p })))} />
+        <Row title="Recommend two-factor authentication" hint="Members without it are listed in Overview → Health, without being locked out. Turn on “Require” above to enforce it.">
+          <Toggle label="Recommend two-factor authentication" on={d.recommend2fa} disabled={d.require2fa} onChange={(v) => set('recommend2fa', v)} />
+        </Row>
       </PolicyGroup>
 
       <PolicyGroup show={show('Retention')} title="Retention">
-        <Row title="Keep messages" hint="Older messages and their files are permanently deleted every hour. This applies to all channels and DMs.">
+        <Row title="Keep messages" hint="Older messages and their files are permanently deleted every hour. Applies to all channels and DMs, except channels with their own setting (Admin → Channels).">
           <select
             value={d.messageRetentionDays === null ? 'forever' : String(d.messageRetentionDays)}
             onChange={(e) => set('messageRetentionDays', e.target.value === 'forever' ? null : Number(e.target.value))}
@@ -681,6 +712,16 @@ const ACTION_LABELS: Record<string, string> = {
   'security.email_changed': 'changed their email address',
   'security.sessions_revoked': 'signed out their other devices',
   'member.sessions_revoked': 'signed a member out everywhere',
+  // control
+  'workspace.preset_applied': 'applied a policy preset',
+  'request.created': 'made a request',
+  'request.approved': 'approved a request',
+  'request.denied': 'denied a request',
+  'request.cancelled': 'withdrew a request',
+  'member.guest_expired': "ended a guest's access (expired)",
+  'member.guest_expiry_changed': "changed a guest's access period",
+  'channel.retention_changed': 'changed how long a channel keeps messages',
+  'health.fixed': 'fixed a health check finding',
 };
 
 function Audit() {
@@ -707,6 +748,8 @@ function Audit() {
     if (md.email) bits.push(md.email);
     if (md.role && e.action !== 'member.role_changed') bits.push(`as ${md.role}`);
     if (md.via) bits.push(`via ${md.via}`);
+    if (md.preset) bits.push(md.preset);
+    if (md.summary) bits.push(md.summary);
     if (md.settings)
       for (const [k, v] of Object.entries(md.settings as Record<string, unknown>)) {
         const label = k.replace(/([A-Z])/g, ' $1').toLowerCase();
@@ -739,77 +782,6 @@ function Audit() {
         <button className="btn" onClick={() => load(entries[entries.length - 1]?.createdAt)}>
           Load more
         </button>
-      )}
-    </>
-  );
-}
-
-function DataExport() {
-  const ask = useConfirm();
-  const { wid, me, workspace } = useWorkspace();
-  const nav = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  async function download() {
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await fetch(api.exportUrl(wid), { headers: { Authorization: `Bearer ${tokenStore.get()}` } });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message ?? res.statusText);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${workspace.slug}-export.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      setErr(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <section className="card">
-        <h3>Export your data</h3>
-        <p>
-          Download a JSON file with members, channels and message history.{' '}
-          {me.role === 'owner' ? 'As an owner, your export includes direct messages.' : 'Admin exports include public and private channels; only owners can include direct messages.'}
-        </p>
-        <button className="btn primary" onClick={download} disabled={busy}>
-          {busy ? 'Preparing…' : 'Download export'}
-        </button>
-        {err && <div className="error-box">{err}</div>}
-      </section>
-      {me.role === 'owner' && (
-        <section className="card danger-card">
-          <h3>Delete workspace</h3>
-          <p>Permanently deletes every channel, message and file. This cannot be undone. Consider exporting first.</p>
-          <button
-            className="btn danger"
-            onClick={async () => {
-              const ok = await ask({
-                title: `Delete ${workspace.name}?`,
-                body: 'Every channel, message and file is permanently deleted. This cannot be undone.',
-                typeToConfirm: workspace.name,
-                confirmLabel: 'Delete workspace',
-                danger: true,
-              });
-              if (!ok) return;
-              try {
-                await api.deleteWorkspace(wid);
-                nav('/workspaces');
-              } catch (e) {
-                setErr(errMsg(e));
-              }
-            }}
-          >
-            Delete {workspace.name}
-          </button>
-        </section>
       )}
     </>
   );

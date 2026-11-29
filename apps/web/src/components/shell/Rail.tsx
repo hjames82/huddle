@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { canCreateChannel, canInvite, canStartDirectMessage, isAdmin, type WorkspaceSummary } from '@huddle/shared';
+import { canCreateOrRequestChannel, canInviteOrRequest, canStartDirectMessage, isAdmin, type WorkspaceSummary } from '@huddle/shared';
 import { useWorkspace } from '../../state/workspace';
 import { useAuth } from '../../state/auth';
 import { useCommands } from '../../state/commands';
@@ -64,8 +64,8 @@ export function Rail({ workspaces }: { workspaces: WorkspaceSummary[] }) {
 
   const create: MenuEntry[] = [
     ...(canStartDirectMessage(me.role, s) ? [{ label: 'Message', icon: 'message' as const, onSelect: () => openDialog('dm') }] : []),
-    ...(canCreateChannel(me.role, 'public', s) || canCreateChannel(me.role, 'private', s) ? [{ label: 'Channel', icon: 'hash' as const, onSelect: () => openDialog('channel') }] : []),
-    ...(canInvite(me.role, s) ? [{ label: 'Invite people', icon: 'userPlus' as const, onSelect: () => openDialog('invite') }] : []),
+    ...(canCreateOrRequestChannel(me.role, s) ? [{ label: 'Channel', icon: 'hash' as const, onSelect: () => openDialog('channel') }] : []),
+    ...(canInviteOrRequest(me.role, s) ? [{ label: 'Invite people', icon: 'userPlus' as const, onSelect: () => openDialog('invite') }] : []),
   ];
 
   const header: ReactNode = (

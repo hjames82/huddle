@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { canCreateChannel, type ActivityItem, type Channel, type Message, type SearchResult } from '@huddle/shared';
+import { canCreateOrRequestChannel, type ActivityItem, type Channel, type Message, type SearchResult } from '@huddle/shared';
 import { api } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { MessageItem } from '../components/MessageItem';
@@ -167,7 +167,7 @@ export function BrowsePage() {
     api.browseChannels(wid).then((r) => setList(r.channels));
   }, [wid]);
   const shown = (list ?? []).filter((c) => (showArchived || !c.isArchived) && (c.name.includes(q.toLowerCase()) || c.description.toLowerCase().includes(q.toLowerCase())));
-  const canNew = canCreateChannel(me.role, 'public', workspace.settings) || canCreateChannel(me.role, 'private', workspace.settings);
+  const canNew = canCreateOrRequestChannel(me.role, workspace.settings);
   return (
     <div className="pane page">
       <PageHead title="Channels" icon="hash">

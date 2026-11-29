@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { canCreateChannel, canInvite, CHANNEL_COLORS, isAdmin, normalizeChannelName, type Channel, type Role } from '@huddle/shared';
+import { canCreateChannel, canInvite, canRequestChannel, canRequestInvite, CHANNEL_COLORS, daysFromNow, isAdmin, normalizeChannelName, type Channel, type Role } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
 import { Icon } from './ui/Icon';
 import { EmojiPicker } from './EmojiPicker';
+import { GuestExpiryPicker } from './ControlBits';
+import { useToast } from './ui/Toast';
 
 export function NewChannelModal({ onClose }: { onClose: () => void }) {
   const { wid, me, workspace, upsertChannel } = useWorkspace();
   const nav = useNavigate();
-  const canPublic = canCreateChannel(me.role, 'public', workspace.settings);
-  const canPrivate = canCreateChannel(me.role, 'private', workspace.settings);
+  const toast = useToast();
+  // control: a kind you can't create directly may still be requested from an admin.
+  const reqPublic = canRequestChannel(me.role, 'public', workspace.settings);
+  const reqPrivate = canRequestChannel(me.role, 'private', workspace.settings);
+  const canPublic = canCreateChannel(me.role, 'public', workspace.settings) || reqPublic;
+  const canPrivate = canCreateChannel(me.role, 'private', workspace.settings) || reqPrivate;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [kind, setKind] = useState<'public' | 'private'>(canPublic ? 'public' : 'private');
@@ -23,11 +29,18 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const normalized = normalizeChannelName(name);
+  const asRequest = kind === 'public' ? reqPublic : reqPrivate;
 
   async function create() {
     setBusy(true);
     setErr(null);
     try {
+      if (asRequest) {
+        await api.createRequest(wid, { kind: 'channel', details: { name, purpose: description, kind } });
+        toast(`Request sent — an admin will review #${normalized}`, 'success');
+        onClose();
+        return;
+      }
       const r = await api.createChannel(wid, { name, kind, description, iconEmoji, iconColor: iconEmoji ? iconColor : null });
       upsertChannel(r.channel);
       onClose();
@@ -110,6 +123,7 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
             </span>
           </label>
           {(!canPublic || !canPrivate) && <p className="hint">Your admins limited who can create some kinds of channels.</p>}
+          {asRequest && <p className="hint-box">An admin approves new {kind} channels here. We’ll send them your request, and Huddlebot lets you know when it’s decided.</p>}
         </fieldset>
         {err && <div className="error-box">{err}</div>}
         <div className="form-actions">
@@ -117,7 +131,7 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
             Cancel
           </button>
           <button className="btn primary" disabled={!normalized || busy}>
-            Create
+            {asRequest ? 'Send request' : 'Create'}
           </button>
         </div>
       </form>
@@ -192,6 +206,11 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
   const [link, setLink] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
+  // control: guest expiry (defaults to the workspace's period) and invite requests.
+  const [guestExpiresAt, setGuestExpiresAt] = useState<string | null>(() => (s.guestExpiryDays ? daysFromNow(s.guestExpiryDays) : null));
+  const [reason, setReason] = useState('');
+  const asRequest = !canInvite(me.role, s, role) && canRequestInvite(me.role, s, role);
 
   useEffect(() => {
     if (role === 'guest' && all.length === 0) {
@@ -207,13 +226,28 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
       ['guest', 'Guest — only the channels you choose'],
       ['admin', 'Admin — can manage people and settings'],
     ] as [Role, string][]
-  ).filter(([r]) => canInvite(me.role, s, r));
+  ).filter(([r]) => canInvite(me.role, s, r) || canRequestInvite(me.role, s, r));
 
   async function create(withEmail: boolean) {
     setErr(null);
     setLink(null);
     try {
-      const r = await api.createInvite(wid, { email: withEmail ? email : undefined, role, channelIds: role === 'guest' ? channelIds : [] });
+      if (asRequest) {
+        await api.createRequest(wid, {
+          kind: 'invite',
+          details: { email, role: role as 'member' | 'guest', channelIds: role === 'guest' ? channelIds : [], ...(role === 'guest' ? { guestExpiresAt } : {}) },
+          reason,
+        });
+        toast(`Request sent — an admin will review inviting ${email}`, 'success');
+        onClose();
+        return;
+      }
+      const r = await api.createInvite(wid, {
+        email: withEmail ? email : undefined,
+        role,
+        channelIds: role === 'guest' ? channelIds : [],
+        ...(role === 'guest' ? { guestExpiresAt } : {}),
+      });
       setLink(r.url);
       onInvited?.();
     } catch (e) {
@@ -251,6 +285,16 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
             ))}
           </fieldset>
         )}
+        {role === 'guest' && <GuestExpiryPicker value={guestExpiresAt} onChange={setGuestExpiresAt} label="Guest access ends" />}
+        {asRequest && (
+          <>
+            <p className="hint-box">An admin approves invites here. We’ll send them your request and email the invite once it’s approved.</p>
+            <label>
+              Why are you inviting them? <span className="hint">(optional)</span>
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} placeholder="e.g. Contractor for the launch" />
+            </label>
+          </>
+        )}
         {err && <div className="error-box">{err}</div>}
         {link && (
           <div className="ok-box invite-link">
@@ -268,11 +312,13 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
           </div>
         )}
         <div className="form-actions">
-          <button className="btn ghost" onClick={() => create(false)} disabled={role === 'guest' && channelIds.length === 0}>
-            Create link
-          </button>
+          {!asRequest && (
+            <button className="btn ghost" onClick={() => create(false)} disabled={role === 'guest' && channelIds.length === 0}>
+              Create link
+            </button>
+          )}
           <button className="btn primary" disabled={!email || (role === 'guest' && channelIds.length === 0)} onClick={() => create(true)}>
-            Invite by email
+            {asRequest ? 'Send request' : 'Invite by email'}
           </button>
         </div>
       </div>

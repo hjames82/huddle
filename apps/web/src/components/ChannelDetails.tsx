@@ -14,6 +14,7 @@ import { Icon } from './ui/Icon';
 import { Tabs } from './ui/Tabs';
 import { Switch } from './ui/Field';
 import { useToast } from './ui/Toast';
+import { ChannelRetentionRow } from './ChannelRetention';
 
 export type DetailsTab = 'about' | 'members' | 'settings' | 'notifications';
 
@@ -262,6 +263,7 @@ export function ChannelDetails({
               <Switch label="Default channel" on={channel.isDefault} onChange={(v) => run(async () => onChanged((await api.updateChannel(wid, channel.id, { isDefault: v })).channel))} />
             </div>
           )}
+          {admin && <ChannelRetentionRow channel={channel} onChanged={onChanged} run={run} />}
         </div>
       )}
 

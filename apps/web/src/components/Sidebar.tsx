@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { canCreateChannel, canInvite, canStartDirectMessage, isAdmin, type Channel } from '@huddle/shared';
+import { canCreateOrRequestChannel, canInviteOrRequest, canStartDirectMessage, isAdmin, type Channel } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { useAuth } from '../state/auth';
@@ -43,9 +43,9 @@ export function Sidebar() {
   const laterCount = drafts.size + scheduled.length;
   const anyUnread = channels.some((c) => (c.unreadCount ?? 0) > 0 || (c.mentionCount ?? 0) > 0);
   const hasDms = channels.some((c) => c.kind === 'dm' || c.kind === 'group_dm');
-  const canNewChannel = canCreateChannel(me.role, 'public', s) || canCreateChannel(me.role, 'private', s);
+  const canNewChannel = canCreateOrRequestChannel(me.role, s);
   const canDm = canStartDirectMessage(me.role, s);
-  const inviter = canInvite(me.role, s);
+  const inviter = canInviteOrRequest(me.role, s);
 
   // Apps: the built-in bot's DM lives here rather than under Direct messages.
   const bot = members.find((m) => m.isBot);
