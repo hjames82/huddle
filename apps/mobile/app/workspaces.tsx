@@ -34,6 +34,14 @@ export default function Workspaces() {
       await actions.selectWorkspace(id);
       router.replace('/home');
     } catch (e) {
+      // auth: the workspace's security policy needs something first.
+      const code = (e as { code?: string })?.code;
+      if (code === 'two_factor_setup_required') return router.push(`/two-factor-setup?wid=${id}`);
+      if (code === 'sign_in_method_required')
+        return Alert.alert('Sign in another way', `${errorMessage(e)}. Sign out, then sign in that way.`, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Sign out', onPress: () => actions.signOut().then(() => router.replace('/sign-in')) },
+        ]);
       setError(errorMessage(e));
     } finally {
       setBusy(null);

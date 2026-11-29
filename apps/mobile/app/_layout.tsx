@@ -48,6 +48,10 @@ export default function RootLayout() {
                 <Stack.Screen name="group-edit" options={{ title: 'User group', presentation: 'modal' }} />
                 <Stack.Screen name="files" options={{ title: 'Files' }} />
                 <Stack.Screen name="sidebar-sections" options={{ title: 'Sidebar', presentation: 'modal' }} />
+                <Stack.Screen name="security" options={{ title: 'Account & security' }} />
+                <Stack.Screen name="two-factor-setup" options={{ title: 'Two-factor authentication' }} />
+                <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
+                <Stack.Screen name="auth" options={{ title: 'Signing in', headerShown: false }} />
               </Stack>
             </CommandsProvider>
           </PeopleProvider>

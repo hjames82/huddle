@@ -20,6 +20,7 @@ import { API_URL } from './config';
 import { kv, KEYS } from './storage';
 import { notify, plainText } from './notifications';
 import { publish } from './bus';
+import { deviceLabel } from './auth';
 
 type HSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -333,23 +334,37 @@ function useStoreValue() {
     })();
   }, [afterAuth]);
 
+  /** Resolves to a pending 2FA token when the account needs a code (finish with acceptToken). */
   const signIn = useCallback(
-    async (email: string, password: string) => {
-      const r = await api.login({ email, password });
+    async (email: string, password: string): Promise<{ pendingToken: string } | void> => {
+      const r = await api.signIn({ email, password, device: deviceLabel() });
+      if (r.twoFactorRequired) return { pendingToken: r.pendingToken };
       await setToken(r.token);
       await afterAuth(r.user);
     },
     [afterAuth],
   );
+  /** Use a session token from the 2FA step or Google sign-in. */
+  const acceptToken = useCallback(
+    async (token: string) => {
+      if (getToken()) await api.signOut().catch(() => {});
+      await setToken(token);
+      const { user } = await api.me();
+      await afterAuth(user);
+    },
+    [afterAuth],
+  );
   const signUp = useCallback(
     async (email: string, password: string, displayName: string) => {
-      const r = await api.register({ email, password, displayName });
+      const body = { email, password, displayName, device: deviceLabel() };
+      const r = await api.register(body);
       await setToken(r.token);
       await afterAuth(r.user);
     },
     [afterAuth],
   );
   const signOut = useCallback(async () => {
+    await api.signOut().catch(() => {}); // revoke this device's session
     socketRef.current?.disconnect();
     wsId.current = null;
     await setToken(null);
@@ -521,6 +536,7 @@ function useStoreValue() {
     () => ({
       dispatch,
       signIn,
+      acceptToken,
       signUp,
       signOut,
       refreshWorkspaces,
@@ -536,7 +552,7 @@ function useStoreValue() {
       setActiveThread,
       getSocket,
     }),
-    [signIn, signUp, signOut, refreshWorkspaces, selectWorkspace, reloadWorkspace, refreshChannels, refreshMembers, loadMessages, loadThread, markRead, setActiveChannel, sendTyping, setActiveThread, getSocket],
+    [signIn, acceptToken, signUp, signOut, refreshWorkspaces, selectWorkspace, reloadWorkspace, refreshChannels, refreshMembers, loadMessages, loadThread, markRead, setActiveChannel, sendTyping, setActiveThread, getSocket],
   );
   return { state, actions };
 }

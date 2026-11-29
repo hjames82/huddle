@@ -63,6 +63,17 @@ function Members() {
         sheet.push({ label: `Make ${ROLE_LABEL[r].toLowerCase()}`, onPress: () => update(target, { role: r }) });
       }
     }
+    if (canChangeRole(ws.role, target.role) && !target.deactivated && target.userId !== meId) {
+      // auth: sign them out on every device (lost phone, departing employee…)
+      sheet.push({
+        label: 'Sign out everywhere',
+        onPress: () =>
+          Alert.alert(`Sign ${target.displayName} out on all devices?`, 'They can sign in again right away.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Sign out', style: 'destructive', onPress: () => api.revokeMemberSessions(ws.id, target.userId).then(() => Alert.alert('Signed out'), (e) => Alert.alert('Error', errorMessage(e))) },
+          ]),
+      });
+    }
     if (canChangeRole(ws.role, target.role)) {
       sheet.push(
         target.deactivated

@@ -4,8 +4,11 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { errorMessage } from '../src/api';
+import { api, errorMessage } from '../src/api';
+import { deviceLabel } from '../src/auth';
 import { Button, ErrorText, Field } from '../src/components/ui';
+import { TwoFactorPrompt, useProviders } from '../src/components/AuthBits';
+import { signInWithGoogle } from '../src/auth';
 
 export default function SignIn() {
   const t = useTheme();
@@ -16,13 +19,35 @@ export default function SignIn() {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const providers = useProviders();
+
+  async function google() {
+    setError(null);
+    try {
+      const r = await signInWithGoogle();
+      if (!r) return;
+      if ('error' in r) return setError(r.error);
+      setBusy(true);
+      const x = await api.exchangeLoginCode({ code: r.code, device: deviceLabel() });
+      if (x.twoFactorRequired) return setPending(x.pendingToken);
+      await actions.acceptToken(x.token);
+      router.replace('/');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit() {
     setError(null);
     setBusy(true);
     try {
-      if (mode === 'in') await actions.signIn(email.trim(), password);
-      else await actions.signUp(email.trim(), password, name.trim());
+      if (mode === 'in') {
+        const r = await actions.signIn(email.trim(), password);
+        if (r) return setPending(r.pendingToken);
+      } else await actions.signUp(email.trim(), password, name.trim());
       router.replace('/');
     } catch (e) {
       setError(errorMessage(e));
@@ -35,10 +60,27 @@ export default function SignIn() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+          {pending ? (
+            <TwoFactorPrompt
+              pendingToken={pending}
+              onCancel={() => (setPending(null), setPassword(''))}
+              onSignedIn={async (token) => {
+                await actions.acceptToken(token);
+                router.replace('/');
+              }}
+            />
+          ) : (
+          <>
           <Text style={{ fontSize: 34, fontWeight: '800', color: t.text }}>Huddle</Text>
           <Text style={{ fontSize: 16, color: t.muted, marginTop: 6, marginBottom: 28 }}>
             {mode === 'in' ? 'Welcome back. Sign in to your team.' : 'Create your account — it takes a minute.'}
           </Text>
+          {providers?.google ? (
+            <>
+              <Button kind="secondary" title={mode === 'in' ? 'Sign in with Google' : 'Sign up with Google'} onPress={google} />
+              <Text style={{ textAlign: 'center', color: t.muted, marginVertical: 14, fontSize: 12 }}>OR</Text>
+            </>
+          ) : null}
           {mode === 'up' ? <Field label="Your name" value={name} onChangeText={setName} placeholder="Ada Lovelace" autoComplete="name" /> : null}
           <Field
             label="Email"
@@ -69,6 +111,9 @@ export default function SignIn() {
               setMode(mode === 'in' ? 'up' : 'in');
             }}
           />
+          {mode === 'in' ? <Button kind="ghost" title="Forgot your password?" onPress={() => router.push(`/forgot-password?email=${encodeURIComponent(email.trim())}`)} /> : null}
+          </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

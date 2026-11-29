@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
+import { VerifyEmailNotice } from '../../src/components/AuthBits';
 import { router, useNavigation } from 'expo-router';
 import { buildSidebar, canCreateChannel, canStartDirectMessage, type Channel } from '@huddle/shared';
 import { api } from '../../src/api';
@@ -93,6 +94,7 @@ export default function Home() {
           <Text style={{ color: t.muted, textAlign: 'center', fontSize: 12 }}>Reconnecting…</Text>
         </View>
       ) : null}
+      <VerifyEmailNotice userEmail={state.user?.email} />
       <SectionList
         sections={sections}
         keyExtractor={(c, i) => `${c.id}-${i}`}

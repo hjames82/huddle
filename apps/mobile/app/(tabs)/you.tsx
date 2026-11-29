@@ -224,6 +224,9 @@ export default function You() {
         <Button title="Save" onPress={() => save()} loading={busy} />
       </View>
 
+      <SectionTitle>Account</SectionTitle>
+      <Row title="Account & security" subtitle="Email, password, two-factor authentication, signed-in devices" onPress={() => router.push('/security')} right={<Text style={{ color: t.muted }}>›</Text>} />
+
       <SectionTitle>Later & notifications</SectionTitle>
       <Row
         title="Drafts & sent"

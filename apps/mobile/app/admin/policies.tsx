@@ -6,6 +6,7 @@ import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { Button, Field, SectionTitle, Segmented } from '../../src/components/ui';
+import { SecurityPolicySection } from '../../src/components/SecurityPolicies';
 
 /** Presets keep choices simple; a custom server value still shows up as its own option. */
 function withCurrent<T extends number | null>(presets: { label: string; value: T }[], current: T, fmt: (v: T) => string) {
@@ -147,6 +148,8 @@ function Policies() {
       <Toggle title="Let my domain join without an invite" help="People with an allowed domain can find and join this workspace." value={s.autoJoinAllowedDomains} onChange={(autoJoinAllowedDomains) => set({ autoJoinAllowedDomains })} />
       <Toggle title="Allow guests" help="Guests only see the channels you pick for them." value={s.allowGuests} onChange={(allowGuests) => set({ allowGuests })} />
       <Toggle title="Allow direct messages" help="Turn off to keep all conversation in channels." value={s.allowDirectMessages} onChange={(allowDirectMessages) => set({ allowDirectMessages })} />
+
+      <SecurityPolicySection value={s} onChange={set} />
 
       <SectionTitle>Features</SectionTitle>
       <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 16 }}>Turn off what your team doesn’t need — the app gets simpler for everyone.</Text>
