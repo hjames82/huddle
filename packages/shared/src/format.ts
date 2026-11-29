@@ -28,7 +28,7 @@ export type Segment =
 /** Tokenise a message body into renderable segments (a small, safe markdown subset). */
 export function parseBody(body: string): Segment[] {
   const re =
-    /<@([0-9a-f-]{36})>|`([^`]+)`|\*\*([^*]+)\*\*|_([^_]+)_|(https?:\/\/[^\s<]+)|(@(?:here|channel|everyone))\b/g;
+    /<@([0-9a-f-]{36})>|`([^`]+)`|\*\*([^*]+)\*\*|(?<!\\)_([^_]+)_|(https?:\/\/[^\s<]+)|(@(?:here|channel|everyone))\b/g;
   const out: Segment[] = [];
   let last = 0;
   for (const m of body.matchAll(re)) {
