@@ -351,6 +351,26 @@ export function huddleToSlack(body: string, r: HuddleResolver): string {
 
 // ---------------------------------------------------------------- small helpers
 
+/** Mentions and channel links as readable text ("@Ada", "#general"), for CSV and other plain exports. */
+export function readableBody(body: string, r: { user: (id: string) => string | null | undefined; channel: (id: string) => string | null | undefined }): string {
+  return body
+    .replace(/<@&([0-9a-f-]{36})>/g, '@group')
+    .replace(/<@([0-9a-f-]{36})>/g, (_a, id: string) => `@${r.user(id) ?? 'someone'}`)
+    .replace(/<#([0-9a-f-]{36})>/g, (_a, id: string) => `#${r.channel(id) ?? 'channel'}`);
+}
+
+/** ["👍","👍","🎉"] → "👍×2 🎉". */
+export function reactionSummary(emoji: string[]): string {
+  const counts = new Map<string, number>();
+  for (const e of emoji) counts.set(e, (counts.get(e) ?? 0) + 1);
+  return [...counts].map(([e, n]) => (n > 1 ? `${e}×${n}` : e)).join(' ');
+}
+
+/** Turn ":rocket:" shortcodes into emoji where known (Slack topics and purposes are plain text). */
+export function shortcodesToEmoji(s: string, lookup: (name: string) => string | undefined): string {
+  return s.replace(/:([a-z0-9_+-]{1,64}):/gi, (all, name: string) => lookup(name.toLowerCase()) ?? all);
+}
+
 /** RFC 4180 CSV row. Cells that look like formulas are prefixed with ' so spreadsheets don't run them. */
 export function csvRow(cells: (string | number | null | undefined)[]): string {
   return (

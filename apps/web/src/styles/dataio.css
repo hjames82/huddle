@@ -1,0 +1,217 @@
+/* dataio: Admin → Import & export, channel Integrations, Preferences → Your data. */
+
+.dataio .policy-group + .policy-group {
+  margin-top: 16px;
+}
+.dataio-drop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  margin: 12px 0 4px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-soft);
+  color: var(--text-2);
+}
+.dataio-drop .grow,
+.dataio-row .grow,
+.dataio-list .grow {
+  flex: 1;
+  min-width: 0;
+}
+.dataio-drop.busy {
+  border-style: solid;
+}
+.dataio-drop .dataio-progress {
+  flex: 1;
+}
+
+.dataio-progress {
+  margin: 12px 0;
+}
+.dataio-progress-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-sm);
+  margin-bottom: 6px;
+}
+.dataio-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-chip);
+  overflow: hidden;
+}
+.dataio-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+.dataio-bar > span.indeterminate {
+  width: 30% !important;
+  animation: dataio-slide 1.4s ease-in-out infinite;
+}
+@keyframes dataio-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dataio-bar > span.indeterminate {
+    animation: none;
+    width: 100% !important;
+    opacity: 0.5;
+  }
+}
+
+.dataio-preview {
+  margin-top: 12px;
+}
+.dataio-preview .stat-row {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  margin: 8px 0;
+}
+.dataio-preview .hint-box {
+  margin: 8px 0;
+}
+.dataio-details {
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+}
+.dataio-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+.dataio-details[open] summary {
+  margin-bottom: 6px;
+}
+
+.dataio-list {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+.dataio-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+.dataio-list li:first-child {
+  border-top: 0;
+}
+.dataio-list.scroll {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0 10px;
+}
+.dataio-list select {
+  max-width: 220px;
+}
+.dataio-url {
+  overflow-wrap: anywhere;
+}
+
+.dataio-history {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.dataio-history h4 {
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dataio-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: var(--fs-sm);
+}
+.dataio-row + .dataio-row {
+  border-top: 1px solid var(--border);
+}
+
+.dataio-channel-pick {
+  margin: 4px 0 12px;
+}
+.dataio-channel-pick > input {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.dataio-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex: 1;
+}
+.dataio-dates {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dataio-integrations section {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.dataio-integrations section:last-child {
+  border-bottom: 0;
+}
+.dataio-integrations h3 {
+  font-size: var(--fs-body);
+}
+.dataio-inline-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.dataio-inline-form input {
+  flex: 1;
+  min-width: 0;
+}
+.dataio-address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.dataio-address code {
+  font-family: var(--mono);
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .dataio-drop {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+  }
+  .dataio-list li {
+    flex-wrap: wrap;
+  }
+}

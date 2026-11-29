@@ -1,4 +1,4 @@
-import { csvRow, emojiName, huddleToSlack, isAdmin, slackTs, type ExportOptions, type ExportReport } from '@huddle/shared';
+import { csvRow, emojiName, huddleToSlack, isAdmin, reactionSummary, readableBody, slackTs, type ExportOptions, type ExportReport } from '@huddle/shared';
 import { one, q } from '../../db';
 import { storage } from '../storage';
 import { audit } from '../audit';
@@ -207,11 +207,11 @@ export async function runWorkspaceExport(job: any): Promise<ExportReport> {
               c.kind === 'public' || c.kind === 'private' ? c.name : folder(c),
               displayNames.get(m.user_id) ?? '',
               emails.get(m.user_id) ?? '',
-              m.body,
+              readableBody(m.body, { user: (id) => displayNames.get(id), channel: (id) => names.get(id) }),
               parentTs ?? '',
               ts,
               m.edited_at ?? '',
-              m.reactions.map((r: any) => r.emoji).join(' '),
+              reactionSummary(m.reactions.map((r: any) => r.emoji)),
               m.files.map((f: any) => f.filename).join('; '),
             ]);
           }
@@ -220,7 +220,7 @@ export async function runWorkspaceExport(job: any): Promise<ExportReport> {
         await q(`UPDATE dataio_jobs SET heartbeat_at=now() WHERE id=$1`, [job.id]);
       }
       await flush();
-      if (opts.includeCsv) await zip.addBuffer(`csv/${folder(c)}.csv`, '﻿' + csv);
+      if (opts.includeCsv) await zip.addBuffer(`csv/${folder(c)}.csv`, '\uFEFF' + csv);
     }
     await zip.finish();
   } catch (e) {
@@ -299,7 +299,7 @@ export async function runPersonalExport(job: any): Promise<ExportReport> {
       after = { at: rows[rows.length - 1].created_at, id: rows[rows.length - 1].id };
     }
     await zip.addBuffer('messages.json', JSON.stringify(messages, null, 2));
-    await zip.addBuffer('messages.csv', '﻿' + csv);
+    await zip.addBuffer('messages.csv', '\uFEFF' + csv);
     const reactions = await q(
       `SELECT r.message_id, r.emoji, r.created_at FROM reactions r WHERE r.workspace_id=$1 AND r.user_id=$2 ORDER BY r.created_at`,
       [w, uid],
@@ -339,7 +339,7 @@ async function finishExport(job: any, key: string, size: number) {
 async function notifyReady(job: any, workspaceName: string, personal: boolean) {
   const u = job.created_by ? await one(`SELECT email, display_name FROM users WHERE id=$1`, [job.created_by]) : null;
   if (!u) return;
-  const url = personal ? `${config.appUrl}/w/${job.workspace_id}?prefs=data` : `${config.appUrl}/w/${job.workspace_id}/admin/dataio`;
+  const url = personal ? `${config.appUrl}/w/${job.workspace_id}` : `${config.appUrl}/w/${job.workspace_id}/admin/dataio`;
   deliver(
     render({
       to: u.email,
@@ -350,7 +350,7 @@ async function notifyReady(job: any, workspaceName: string, personal: boolean) {
         personal
           ? `The archive with your profile, messages and files from ${workspaceName} is ready.`
           : `The export of ${workspaceName} you asked for is ready.`,
-        `You’ll need to be signed in to download it. The download works for ${dataioConfig.exportTtlDays} days.`,
+        `${personal ? 'Download it from Preferences → Your data' : 'Download it from Admin → Import & export'} (you’ll need to be signed in). The download works for ${dataioConfig.exportTtlDays} days.`,
       ],
       button: { label: 'Open downloads', url },
       footer: 'If you didn’t ask for this, tell a workspace admin.',

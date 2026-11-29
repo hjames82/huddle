@@ -13,6 +13,8 @@ import {
   DATAIO_ACTIVE_STATUSES,
   DATAIO_LIMITS,
   normalizeDomains,
+  reactionSummary,
+  readableBody,
   type ChannelIntegrations,
   type ExportOptions,
 } from '@huddle/shared';
@@ -275,12 +277,21 @@ export async function dataioRoutes(app: FastifyInstance) {
     const rows = await q(
       `SELECT m.created_at, m.body, m.parent_id, m.edited_at, u.display_name, u.email,
               (SELECT string_agg(a.filename, '; ') FROM attachments a WHERE a.message_id=m.id) AS files,
-              (SELECT string_agg(r.emoji, ' ') FROM reactions r WHERE r.message_id=m.id) AS reactions
+              (SELECT array_agg(r.emoji ORDER BY r.created_at) FROM reactions r WHERE r.message_id=m.id) AS reactions
        FROM messages m JOIN users u ON u.id = m.user_id WHERE m.channel_id=$1 AND m.workspace_id=$2 ORDER BY m.created_at LIMIT 200000`,
       [cid, t.workspace.id],
     );
-    let csv = '﻿' + csvRow(['timestamp', 'author', 'author_email', 'text', 'thread_parent', 'edited_at', 'reactions', 'files']);
-    for (const r of rows) csv += csvRow([r.created_at, r.display_name, r.email.endsWith('.invalid') ? '' : r.email, r.body, r.parent_id ?? '', r.edited_at ?? '', r.reactions ?? '', r.files ?? '']);
+    const [people, chans] = await Promise.all([
+      q(`SELECT u.id, u.display_name FROM workspace_members wm JOIN users u ON u.id=wm.user_id WHERE wm.workspace_id=$1`, [t.workspace.id]),
+      q(`SELECT id, name FROM channels WHERE workspace_id=$1 AND kind IN ('public','private')`, [t.workspace.id]),
+    ]);
+    const who = new Map(people.map((p) => [p.id as string, p.display_name as string]));
+    const where = new Map(chans.map((c) => [c.id as string, c.name as string]));
+    let csv = '\uFEFF' + csvRow(['timestamp', 'author', 'author_email', 'text', 'thread_parent', 'edited_at', 'reactions', 'files']);
+    for (const r of rows) {
+      const text = readableBody(r.body, { user: (id) => who.get(id), channel: (id) => where.get(id) });
+      csv += csvRow([r.created_at, r.display_name, r.email.endsWith('.invalid') ? '' : r.email, text, r.parent_id ?? '', r.edited_at ?? '', reactionSummary(r.reactions ?? []), r.files ?? '']);
+    }
     await audit(t.workspace.id, t.userId, 'dataio.channel.exported', { type: 'channel', id: cid }, { messages: rows.length });
     const name = (ch.kind === 'public' || ch.kind === 'private' ? ch.name : 'conversation').replace(/[^\w-]/g, '_');
     reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', `attachment; filename="${name}.csv"`);

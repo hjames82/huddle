@@ -5,6 +5,7 @@ import {
   extractMentions,
   hasBroadcast,
   normalizeChannelName,
+  shortcodesToEmoji,
   slackToHuddle,
   type ImportOptions,
   type ImportPreview,
@@ -427,8 +428,8 @@ async function importChannels(ctx: Ctx) {
           [
             ctx.w,
             plan.name,
-            slackToHuddle(conv.topic?.value ?? '', resolver(ctx)).slice(0, 250),
-            slackToHuddle(conv.purpose?.value ?? '', resolver(ctx)).slice(0, 1000),
+            shortcodesToEmoji(slackToHuddle(conv.topic?.value ?? '', resolver(ctx)), emojiByName).slice(0, 250),
+            shortcodesToEmoji(slackToHuddle(conv.purpose?.value ?? '', resolver(ctx)), emojiByName).slice(0, 1000),
             conv.kind,
             !!conv.is_archived,
             ctx.users.get(conv.creator ?? '') ?? ctx.job.created_by,

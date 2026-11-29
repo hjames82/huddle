@@ -583,6 +583,7 @@ describe('Slack import', () => {
       const r = await admin.req('GET', `/w/${wid}/channels/${g}/export.csv`);
       expect(r.status).toBe(200);
       expect(String(r.body)).toMatch(/Thread start/);
+      expect(String(r.body)).toMatch(/Hello @Bob! See #engineering/);
       expect((await ada.req('GET', `/w/${wid}/channels/${dm}/export.csv`)).status).toBe(200);
     });
   });

@@ -613,9 +613,14 @@ export function DataPage() {
           Download a JSON file with members, channels and message history.{' '}
           {me.role === 'owner' ? 'As an owner, your export includes direct messages.' : 'Admin exports include public and private channels; only owners can include direct messages.'}
         </p>
-        <Button variant="primary" icon="download" onClick={download} disabled={busy}>
-          {busy ? 'Preparing…' : 'Download export'}
-        </Button>
+        <div className="row-gap">
+          <Button variant="primary" icon="download" onClick={download} disabled={busy}>
+            {busy ? 'Preparing…' : 'Download export'}
+          </Button>
+          <Link className="btn" to={`/w/${wid}/admin/dataio`}>
+            ZIP export, Slack import…
+          </Link>
+        </div>
       </section>
 
       {me.role === 'owner' && (

@@ -59,6 +59,11 @@ services:
       GIPHY_API_KEY: ${GIPHY_API_KEY:-}
       # inbox: AI summaries use each workspace's own Anthropic key (Admin → AI). Default hourly limit:
       AI_SUMMARIES_PER_HOUR: ${AI_SUMMARIES_PER_HOUR:-}
+      # dataio: email into channels (optional, see DEPLOY.md → Email into channels) and import/export limits
+      INBOUND_EMAIL_DOMAIN: ${INBOUND_EMAIL_DOMAIN:-}
+      INBOUND_EMAIL_SECRET: ${INBOUND_EMAIL_SECRET:-}
+      DATAIO_MAX_UPLOAD_MB: ${DATAIO_MAX_UPLOAD_MB:-}
+      DATAIO_EXPORT_TTL_DAYS: ${DATAIO_EXPORT_TTL_DAYS:-}
     volumes:
       - uploads:/data
     depends_on:

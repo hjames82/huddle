@@ -15,8 +15,10 @@ import { Tabs } from './ui/Tabs';
 import { Switch } from './ui/Field';
 import { useToast } from './ui/Toast';
 import { ChannelRetentionRow } from './ChannelRetention';
+import { ChannelIntegrations } from './ChannelIntegrations';
+import { canExportChannel } from '@huddle/shared';
 
-export type DetailsTab = 'about' | 'members' | 'settings' | 'notifications';
+export type DetailsTab = 'about' | 'members' | 'settings' | 'notifications' | 'integrations';
 
 /** Channel / conversation details: About, Members, Settings (icon, admin options) and Notifications. */
 export function ChannelDetails({
@@ -88,9 +90,11 @@ export function ChannelDetails({
           { id: 'members', label: 'Members', count: userIds.length },
           { id: 'settings', label: 'Settings', hidden: !isChannel },
           { id: 'notifications', label: 'Notifications', hidden: !channel.isMember },
+          { id: 'integrations', label: 'Integrations', hidden: !isChannel && !canExportChannel(me.role, channel) }, // dataio
         ]}
       />
       {err && <div className="error-box">{err}</div>}
+      {tab === 'integrations' && <ChannelIntegrations channel={channel} />}
 
       {tab === 'about' && (
         <div className="form">

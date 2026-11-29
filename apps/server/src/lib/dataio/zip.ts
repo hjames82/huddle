@@ -155,7 +155,7 @@ export class ZipReader {
     if (!e) return null;
     const buf = await this.read(e, maxBytes);
     try {
-      return JSON.parse(buf.toString('utf8').replace(/^﻿/, '')) as T;
+      return JSON.parse(buf.toString('utf8').replace(/^\uFEFF/, '')) as T;
     } catch {
       throw new ZipError('corrupt', `${name} is not valid JSON`);
     }
