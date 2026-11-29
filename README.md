@@ -28,6 +28,11 @@ button is only shown when the server will actually allow the action.
 - **People and sidebar:** profiles with photos, pronouns and local time. Status that clears itself, Away, and Do Not Disturb with schedules. Custom sidebar sections, starred channels and sorting.
 - **Live updates:** typing indicators, presence, and unread and mention badges synced across devices. An Activity feed and a quick switcher.
 
+**Accounts & security**
+- **Sign-in:** email & password or Google (shown when configured), password reset by email, email confirmation.
+- **Two-factor authentication:** any authenticator app, QR setup, 10 recovery codes.
+- **Sessions:** see every signed-in device and sign any of them out; sign-out and password changes take effect immediately.
+
 **Easier to use**
 - New members are put in the workspace's default channels automatically, and see the admin's welcome message.
 - Posting in a public channel you're previewing joins it for you (no separate "Join" step).
@@ -43,7 +48,7 @@ button is only shown when the server will actually allow the action.
 | Permissions | Who can create public or private channels, who can invite, whether DMs are allowed. |
 | Messaging | Edit window (forever / never / N minutes), delete policy (authors + admins, or admins only), announcement-only channels. |
 | Guests | On/off. Guests see only the channels they were invited to, and can't browse or create channels. |
-| Security | Allowed email domains for invites and sign-ups. Optional auto-join for your company domain. Deactivate people instantly; their live connections are dropped too. |
+| Security | Allowed email domains for invites and sign-ups. Optional auto-join for your company domain. Allowed sign-in methods (password / Google), required two-factor authentication, required confirmed email. Sign a member out on every device. Deactivate people instantly; their live connections are dropped too. |
 | Retention | Automatically delete messages older than N days (an hourly job). |
 | Files | On/off, plus a per-file size limit. |
 | Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners can include DMs). |

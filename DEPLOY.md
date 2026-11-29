@@ -129,6 +129,77 @@ This setup runs on one server.
 | File storage that isn't tied to one Droplet | Spaces (S3-compatible) | Replace `apps/server/src/lib/storage.ts` with an S3 client. Storage keys are already namespaced per workspace. |
 | No servers to manage | App Platform | Deploy `apps/server/Dockerfile` as a service and the web build as a static site. Needs Managed PostgreSQL and Spaces, because App Platform disks are temporary. |
 
+## 4. Email, Google sign-in and account security
+
+Everything here is optional. Without it Huddle works the same, emails are printed to the
+server log (`docker compose logs server`), and the "Continue with Google" button is hidden.
+
+### Email
+
+Huddle sends invites (when you invite someone by email), password-reset links, email
+confirmation links and security notices. It uses plain SMTP, configured with two settings in `.env`:
+
+| Setting | Example |
+| --- | --- |
+| `SMTP_URL` | `smtp://USER:PASSWORD@smtp.example.com:587` (STARTTLS) or `smtps://USER:PASSWORD@smtp.example.com:465` |
+| `MAIL_FROM` | `Huddle <no-reply@chat.yourcompany.com>` |
+
+URL-encode special characters in the password (for example `@` becomes `%40`).
+After changing `.env`, run `docker compose up -d`.
+
+**Trying it locally with Mailpit** (a fake inbox; nothing leaves your computer):
+1. Start it: `docker compose --profile mail up -d`
+2. In `.env`, set `SMTP_URL=smtp://mailpit:1025`, then run `docker compose up -d` again.
+3. Open **http://localhost:8025**. Every email Huddle sends shows up there.
+
+Running the server outside Docker (`pnpm dev:server`)? Start Mailpit the same way, publish its SMTP port
+with `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`, and use `SMTP_URL=smtp://localhost:1025`.
+
+**On DigitalOcean:** Droplets block outgoing SMTP ports by default, so use an email provider that
+offers SMTP on port 587/465 or 2525 (any provider works: Postmark, Mailgun, Amazon SES, Brevo, your
+Google Workspace or Microsoft 365 SMTP relay…). Create SMTP credentials there, verify your sending
+domain (add the SPF/DKIM DNS records the provider gives you, so mail doesn't land in spam), then set
+`SMTP_URL` and `MAIL_FROM` in `.env` and run `docker compose up -d`.
+
+### Google sign-in
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create (or pick) a project.
+2. **APIs & Services → OAuth consent screen:** choose *External* (or *Internal* for a Google Workspace
+   that only your company uses), fill in the app name and support email. The scopes needed are only
+   `openid`, `email` and `profile`.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type *Web application*.
+4. Under **Authorized redirect URIs** add your server's callback:
+   - DigitalOcean: `https://chat.yourcompany.com/api/auth/google/callback`
+   - Local Docker: `http://localhost:8080/api/auth/google/callback`
+   - Dev server: `http://localhost:4000/api/auth/google/callback`
+5. Copy the client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then run
+   `docker compose up -d`. The button appears on the sign-in page.
+
+The redirect URI is built from `APP_URL` in Docker (web and API share one address). If your API lives
+somewhere else, set `API_PUBLIC_URL` to its public address. The mobile app uses the same web client:
+it opens Google in a browser sheet and comes back through the `huddle://auth` link. While testing in
+Expo Go, add `MOBILE_AUTH_REDIRECTS=huddle://,exp://` to `.env`.
+
+Google accounts are matched by Google id, then by email: signing in with Google for an email that
+already has a Huddle account links the two. Huddle only accepts Google accounts whose email Google has
+verified.
+
+### Sessions, two-factor authentication and policies
+
+- Every sign-in is a session you can see in **Profile → Account & security** (web) or
+  **You → Account & security** (mobile). Signing out, "Sign out all other devices", changing your
+  password, and resetting it by email all revoke sessions immediately, including live connections.
+  Admins can sign a member out everywhere from **Admin → Members**.
+- Two-factor authentication works with any authenticator app (TOTP). People get 10 single-use recovery codes.
+- **Admin → Policies → Security & sign-up** lets you choose the allowed sign-in methods (email &
+  password, Google), require two-factor authentication, and require a confirmed email to join. Every
+  change, and every 2FA or password change by a member, is recorded in the audit log.
+- Sign-in, password reset and 2FA attempts are rate-limited per IP address and account. The counters
+  are kept in memory, which is right for one server. If you run several API servers behind a load
+  balancer, each counts separately; move the counters to Redis (`apps/server/src/lib/ratelimit.ts`).
+- Moving to a new `JWT_SECRET` signs everyone out (it also protects stored 2FA secrets, so people
+  with 2FA would need to set it up again). Keep the same `JWT_SECRET` when you move servers.
+
 ---
 
 ## Troubleshooting
@@ -140,4 +211,6 @@ This setup runs on one server.
 | HTTPS certificate isn't issued on the Droplet | DNS must already point at the Droplet, and ports 80 and 443 must be open. Look at `docker compose logs web`. |
 | Invite links point to the wrong address | Set `APP_URL` in `.env` to the address people use, then run `docker compose up -d`. |
 | Build gets killed on a small Droplet | Use 2 GB RAM, add swap, or build the images elsewhere and push them to DigitalOcean Container Registry. |
+| Emails don't arrive | Check `docker compose logs server` for `[mail]` lines. Without `SMTP_URL`, emails are only printed there. With a provider, check its sending logs and your SPF/DKIM records. |
+| Google says `redirect_uri_mismatch` | The redirect URI in the Google console must be exactly `<APP_URL>/api/auth/google/callback` (or `<API_PUBLIC_URL>/…`). |
 | Changed the database password in `.env` after the first start | Postgres keeps the original password in its volume. Change it back, or update it inside Postgres. |
