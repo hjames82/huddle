@@ -5,7 +5,6 @@ import {
   hasBroadcast,
   inChannelTimeline,
   mergeMessage,
-  isDndActive,
   type Channel,
   type ClientToServerEvents,
   type Member,
@@ -18,7 +17,8 @@ import {
 import { api, getToken, loadToken, setToken } from './api';
 import { API_URL } from './config';
 import { kv, KEYS } from './storage';
-import { notify, plainText } from './notifications';
+import { unregisterPushToken } from './notifications';
+import { setFocusedChannel } from './notify';
 import { publish } from './bus';
 import { deviceLabel } from './auth';
 
@@ -364,6 +364,7 @@ function useStoreValue() {
     [afterAuth],
   );
   const signOut = useCallback(async () => {
+    await unregisterPushToken(); // needs the session, so before revoking it
     await api.signOut().catch(() => {}); // revoke this device's session
     socketRef.current?.disconnect();
     wsId.current = null;
@@ -405,6 +406,7 @@ function useStoreValue() {
   const setActiveChannel = useCallback(
     (id: string | null) => {
       activeChannel.current = id;
+      setFocusedChannel(id);
       if (id) markRead(id);
     },
     [markRead],
@@ -465,11 +467,7 @@ function useStoreValue() {
         } else {
           dispatch({ type: 'channel/bump', id: m.channelId, unread: inChannelTimeline(m), mention });
         }
-        if (mention && !channel.muted && channel.notify !== 'none' && activeChannel.current !== m.channelId && !isDndActive(s.me)) {
-          const author = s.members[m.userId]?.displayName ?? 'Someone';
-          const where = isDm ? author : `${author} in #${channel.name}`;
-          notify(where, plainText(m.body, s.members) || 'Sent an attachment', { channelId: m.channelId, parentId: m.parentId });
-        }
+        // Banners/pushes come from the server's `notification` event (src/notify.tsx).
       });
       sock.on('message.updated', ({ message }) => inWs(message.workspaceId) && dispatch({ type: 'message', message }));
       sock.on('message.deleted', (p) => inWs(p.workspaceId) && dispatch({ type: 'message/remove', ...p }));

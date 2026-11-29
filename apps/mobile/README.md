@@ -57,11 +57,19 @@ workspace on connect and reconnect, reconnects when the app returns to the foreg
 the sidebar, unread counts, messages, threads, reactions, presence and typing live. Opening a
 channel marks it read, and read state syncs across your devices.
 
-Notifications: **local** notifications for DMs and @mentions while the app is running, respecting
-per-channel mute and "Nothing". Tapping one opens the conversation.
-**TODO:** remote push for when the app is closed. Register `getExpoPushTokenAsync()` with a
-server endpoint (not built yet) and send through Expo's push service. Remote push needs a
-development build; Expo Go on Android doesn't support it.
+Notifications: the server decides who is notified (preferences, per-channel levels, mute, DND,
+keywords, followed threads). While the app is open you get an in-app banner (`notification` socket
+event, `src/notify.tsx`); when it's closed or in the background, a **push** through Expo's push
+service with the app icon badge set to your unread DMs + mentions. Tapping either opens the
+message (`huddle://w/:wid/c/:cid/m/:mid`, switching workspace if needed). The app reports which
+conversation is on screen (`focus` socket event), so you're never pushed about what you're reading.
+Preferences: **You → Notification preferences**.
+
+**Push notifications** need an EAS project id: run `npx eas init`, then set
+`EXPO_PUBLIC_EAS_PROJECT_ID` in `apps/mobile/.env` (or `expo.extra.eas.projectId` in `app.json`;
+`app.config.js` merges the two) and make a development or store build with push credentials
+(`eas credentials` for iOS; an FCM V1 key in expo.dev for Android). Without it the app still shows
+in-app banners. Expo Go on Android can't receive remote push. Details in DEPLOY.md → Notifications.
 
 ## Layout
 

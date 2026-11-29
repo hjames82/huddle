@@ -9,6 +9,7 @@ import { useWorkspace } from '../state/workspace';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
 import { SecurityModal } from './Security';
+import { useNotify } from '../state/notify';
 
 const STATUS_PRESETS: [string, string][] = [
   ['📅', 'In a meeting'],
@@ -22,6 +23,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const { user, setUser, signOut } = useAuth();
   const { wid, me, refreshMembers, refreshWorkspace } = useWorkspace();
   const nav = useNavigate();
+  const { openPrefs } = useNotify();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [title, setTitle] = useState(me.title);
   const [statusEmoji, setStatusEmoji] = useState(me.statusEmoji);
@@ -214,11 +216,16 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
                     : 'Get notified about mentions and DMs.'}
             </div>
           </div>
-          {notifState === 'default' && (
-            <button className="btn sm" onClick={() => Notification.requestPermission().then(() => setOk(false))}>
-              Turn on
+          <div className="row-gap">
+            {notifState === 'default' && (
+              <button className="btn sm" onClick={() => Notification.requestPermission().then(() => setOk(false))}>
+                Turn on
+              </button>
+            )}
+            <button className="btn sm" onClick={() => (onClose(), openPrefs())}>
+              Preferences…
             </button>
-          )}
+          </div>
         </div>
         <div className="setting-row">
           <div>

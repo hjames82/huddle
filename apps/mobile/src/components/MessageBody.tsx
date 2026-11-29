@@ -7,6 +7,7 @@ import { openLink } from '../threads';
 import { usePeople } from '../people';
 import { customEmojiUri, useCustomEmoji } from '../composer/customEmoji';
 import { useChannelDirectory } from '../composer/channelDirectory';
+import { KeywordText } from '../KeywordText';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -27,7 +28,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
     list.map((s, i) => {
       switch (s.type) {
         case 'text':
-          return <Text key={i}>{s.text}</Text>;
+          return <KeywordText key={i} text={s.text} />;
         case 'br':
           return <Text key={i}>{'\n'}</Text>;
         case 'bold':

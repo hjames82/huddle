@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, ScrollView, Switch, Text, View } from 'react-native';
-import { mergeSettings, type Audience, type WorkspaceSettings } from '@huddle/shared';
+import { mergeSettings, type Audience, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
@@ -160,6 +160,29 @@ function Policies() {
       <View style={{ paddingHorizontal: 16 }}>
         <Field label="Max file size (MB)" value={maxMb} onChangeText={setMaxMb} keyboardType="number-pad" />
       </View>
+
+      <SectionTitle>Notifications</SectionTitle>
+      <Item title="Default for new members" help="What people are notified about when they join. Everyone can change their own.">
+        <Segmented<NotifyLevel>
+          value={s.defaultNotifyLevel}
+          onChange={(defaultNotifyLevel) => set({ defaultNotifyLevel })}
+          options={[
+            { label: 'Everything', value: 'all' },
+            { label: 'Mentions & DMs', value: 'mentions' },
+            { label: 'Nothing', value: 'none' },
+          ]}
+        />
+      </Item>
+      <Item title="Large channels" help="Posting @channel or @here in a channel with more members than this asks for confirmation first.">
+        <Segmented<number>
+          value={s.largeChannelSize}
+          onChange={(largeChannelSize) => set({ largeChannelSize })}
+          options={withCurrent<number>([10, 25, 50, 100].map((n) => ({ label: `${n}+`, value: n })), s.largeChannelSize, (v) => `${v}+`)}
+        />
+      </Item>
+      <Item title="@channel and @here in large channels" help="Who can notify everyone at once in large channels.">
+        {who(s.whoCanBroadcastInLargeChannels, (v) => set({ whoCanBroadcastInLargeChannels: v }))}
+      </Item>
 
       <SectionTitle>Data</SectionTitle>
       <Item title="Keep messages" help="Older messages are deleted automatically, every hour.">

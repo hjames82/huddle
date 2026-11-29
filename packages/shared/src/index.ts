@@ -8,3 +8,4 @@ export * from './commands';
 export * from './people';
 export * from './composer';
 export * from './auth';
+export * from './notify';

@@ -2,6 +2,7 @@ import type { Channel, Member, Message, Reaction } from './types';
 import type { ChannelUnreadPayload, MessageRefsPayload, ThreadUpdatedPayload } from './threads';
 import type { Draft, Ephemeral, Reminder, ScheduledMessage } from './commands';
 import type { UserGroup } from './people';
+import type { FocusPayload, NotificationPayload, NotificationPrefs } from './notify';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -37,10 +38,18 @@ export interface ServerToClientEvents {
   'group.removed': (p: { workspaceId: string; groupId: string }) => void;
   /** The user's sidebar sections/stars changed on another device. */
   'sidebar.updated': (p: { workspaceId: string }) => void;
+  // ---- notify (sent only to the user's own devices)
+  /** Something you should be notified about (already filtered by your preferences, DND and focus). */
+  notification: (p: NotificationPayload) => void;
+  /** Your notification preferences changed on another device. */
+  'notify.prefs': (p: { workspaceId: string; prefs: NotificationPrefs }) => void;
 }
 
 export interface ClientToServerEvents {
   /** Subscribe to a workspace's events (server verifies membership). */
   'workspace.subscribe': (p: { workspaceId: string }, ack?: (r: { ok: boolean; online?: string[] }) => void) => void;
   typing: (p: { workspaceId: string; channelId: string; parentId?: string | null }) => void;
+  // ---- notify
+  /** Which conversation (if any) this client is showing, and whether it's in the foreground. */
+  focus: (p: FocusPayload) => void;
 }

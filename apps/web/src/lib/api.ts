@@ -24,6 +24,9 @@ export const tokenStore = {
 
 export const api = new ApiClient({ baseUrl: API_URL, getToken: () => tokenStore.get() });
 
+/** A client pinned to one token (e.g. to finish requests for a session that is signing out). */
+export const apiWithToken = (token: string | null) => new ApiClient({ baseUrl: API_URL, getToken: () => token });
+
 export function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }

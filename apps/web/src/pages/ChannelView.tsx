@@ -622,16 +622,17 @@ function ChannelDetails({
             <legend>Notify me about</legend>
             {(
               [
+                ['default', 'My default', 'Follows your notification preferences'],
                 ['all', 'Every new message', 'Best for small or important channels'],
                 ['mentions', 'Only @mentions', 'You still see unread counts'],
                 ['none', 'Nothing', 'Check in when you want'],
-              ] as [NotifyLevel, string, string][]
+              ] as [NotifyLevel | 'default', string, string][]
             ).map(([v, l, h]) => (
               <label key={v} className="radio">
                 <input
                   type="radio"
                   name="notify"
-                  checked={(channel.notify ?? 'all') === v}
+                  checked={(channel.notify ?? 'default') === v}
                   onChange={() => run(async () => onChanged((await api.setChannelPrefs(wid, channel.id, { notify: v })).channel!))}
                 />
                 <span>

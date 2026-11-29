@@ -3,6 +3,7 @@ import { q } from './db';
 import { runReminders } from './lib/reminders';
 import { runScheduledMessages } from './lib/scheduled';
 import { expireAvailability } from './lib/availability';
+import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/notify';
 
 /** Enforce each workspace's message retention policy. Runs hourly. */
 export async function runRetention(): Promise<number> {
@@ -23,11 +24,16 @@ export async function runFrequent(app: FastifyInstance) {
   await runScheduledMessages(app).catch((e) => console.error('scheduled messages job failed', e));
   await runReminders().catch((e) => console.error('reminders job failed', e));
   await expireAvailability().catch((e) => console.error('status expiry job failed', e));
+  await runEmailDigests().catch((e) => console.error('notification email job failed', e));
+  await checkPushReceipts().catch((e) => console.error('push receipts job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */
 export function startJobs(app?: FastifyInstance) {
-  const tick = () => runRetention().catch((e) => console.error('retention job failed', e));
+  const tick = () => {
+    runRetention().catch((e) => console.error('retention job failed', e));
+    pruneNotifyEvents().catch((e) => console.error('notify prune failed', e));
+  };
   tick();
   const timers = [setInterval(tick, 60 * 60 * 1000)];
   if (app) {

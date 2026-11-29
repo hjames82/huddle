@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@huddle/shared';
-import { api, tokenStore } from '../lib/api';
+import { api, apiWithToken, tokenStore } from '../lib/api';
+import { forgetWebPush } from '../lib/webpush';
 
 interface AuthState {
   user: User | null;
@@ -63,7 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
   const signOut = useCallback(() => {
-    api.signOut().catch(() => {}); // revoke this session on the server
+    // Stop browser push to this device first (needs the session), then revoke the session.
+    const session = apiWithToken(tokenStore.get());
+    void forgetWebPush().finally(() => session.signOut().catch(() => {}));
     tokenStore.set(null);
     setToken(null);
     setUser(null);

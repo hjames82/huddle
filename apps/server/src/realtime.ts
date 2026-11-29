@@ -4,6 +4,7 @@ import { DEFAULT_WORKSPACE_SETTINGS, mergeSettings, workspaceAccessProblem, type
 import { config } from './config';
 import { authenticateToken, sessionRoom } from './lib/auth';
 import { q, one } from './db';
+import { registerNotifySocket } from './lib/notify/presence';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 let io: IO | null = null;
@@ -18,6 +19,8 @@ export const rooms = {
   user: (id: string) => `user:${id}`,
   ws: (id: string) => `ws:${id}`,
   ch: (id: string) => `ch:${id}`,
+  /** One person's sockets that passed this workspace's access policy (sign-in method, 2FA). */
+  member: (wid: string, uid: string) => `member:${wid}:${uid}`,
 };
 
 // Presence: count of live sockets per (workspace,user). Per-instance; with Redis
@@ -68,6 +71,7 @@ export async function attachRealtime(server: HttpServer) {
   io.on('connection', (socket) => {
     const uid: string = socket.data.userId;
     socket.join(rooms.user(uid));
+    registerNotifySocket(socket);
 
     socket.on('workspace.subscribe', async ({ workspaceId }, ack) => {
       try {
@@ -83,7 +87,7 @@ export async function attachRealtime(server: HttpServer) {
           `SELECT channel_id FROM channel_members WHERE workspace_id=$1 AND user_id=$2`,
           [workspaceId, uid],
         );
-        socket.join([rooms.ws(workspaceId), ...chans.map((c) => rooms.ch(c.channel_id))]);
+        socket.join([rooms.ws(workspaceId), rooms.member(workspaceId, uid), ...chans.map((c) => rooms.ch(c.channel_id))]);
         if (!socket.data.workspaces.has(workspaceId)) {
           socket.data.workspaces.add(workspaceId);
           if (bump(workspaceId, uid, 1)) io!.to(rooms.ws(workspaceId)).emit('presence', { workspaceId, userId: uid, online: true });

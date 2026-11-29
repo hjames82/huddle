@@ -60,16 +60,17 @@ export default function ChannelInfo() {
 
       <SectionTitle>Notifications</SectionTitle>
       <View style={{ paddingHorizontal: 16 }}>
-        <Segmented<NotifyLevel>
-          value={channel.notify ?? 'all'}
+        <Segmented<NotifyLevel | 'default'>
+          value={channel.notify ?? 'default'}
           onChange={(notify) => run(() => api.setChannelPrefs(ws.id, id, { notify }), (r) => r.channel && actions.dispatch({ type: 'channel', channel: r.channel }))}
           options={[
+            { label: 'Default', value: 'default' },
             { label: 'Everything', value: 'all' },
             { label: 'Mentions', value: 'mentions' },
             { label: 'Nothing', value: 'none' },
           ]}
         />
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 6 }}>Mentions and DMs alert you on this device. “Nothing” silences them here.</Text>
+        <Text style={{ color: t.muted, fontSize: 12, marginTop: 6 }}>“Default” follows your notification preferences (You → Notification preferences).</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
           <Text style={{ color: t.text, flex: 1, fontSize: 16 }}>Mute (hide unread badges)</Text>
           <Switch

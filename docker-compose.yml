@@ -37,6 +37,11 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-}
       MOBILE_AUTH_REDIRECTS: ${MOBILE_AUTH_REDIRECTS:-}
+      # notify (optional, see DEPLOY.md → Notifications)
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
     volumes:
       - uploads:/data
     depends_on:

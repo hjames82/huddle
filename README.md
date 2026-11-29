@@ -27,6 +27,7 @@ button is only shown when the server will actually allow the action.
 - **Search:** Slack-style filters (`from:`, `in:`, `has:link`, `before:`, `during:`…) across messages, files, channels and people.
 - **People and sidebar:** profiles with photos, pronouns and local time. Status that clears itself, Away, and Do Not Disturb with schedules. Custom sidebar sections, starred channels and sorting.
 - **Live updates:** typing indicators, presence, and unread and mention badges synced across devices. An Activity feed and a quick switcher.
+- **Notifications:** one server-side engine for DMs, mentions, @groups, @channel/@here, highlight keywords and followed threads, honouring per-channel levels, mute, Do Not Disturb and schedules. Delivered in-app, as browser push (tab closed), as mobile push (Expo, with deep links and badges), and as a batched email when you've been away — never for a conversation you're looking at. Preferences on web and mobile, with a test button.
 
 **Accounts & security**
 - **Sign-in:** email & password or Google (shown when configured), password reset by email, email confirmation.
@@ -122,7 +123,6 @@ full guide, including moving to DigitalOcean.
 
 - **Files** are stored on local disk (`apps/server/src/lib/storage.ts`). Swap in S3/GCS; keys are already namespaced per workspace.
 - **Email**: invites return a shareable link. Plug an email provider into `POST /w/:wid/invites` to send them.
-- **Push notifications**: the mobile app uses local notifications. Wire the Expo push service to `message.created` for mentions and DMs.
 - **Stronger isolation**: add Postgres row-level security keyed on `workspace_id` as defence in depth, or move large tenants to their own database.
 - **Roadmap**:
   - Phase 2: push and email notifications, password reset, Google sign-in, 2FA.

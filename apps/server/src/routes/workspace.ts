@@ -31,6 +31,10 @@ const SettingsPatch = z
     whoCanManageUserGroups: Aud,
     whoCanAddEmoji: Aud,
     ...authSettingsShape,
+    // ---- notify
+    defaultNotifyLevel: z.enum(['all', 'mentions', 'none']),
+    largeChannelSize: z.number().int().min(2).max(100000),
+    whoCanBroadcastInLargeChannels: Aud,
   })
   .partial()
   .strict();

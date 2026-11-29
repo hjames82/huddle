@@ -2,6 +2,7 @@
 import type { MessageRef, QuotedMessage } from './threads';
 import { DEFAULT_PEOPLE_SETTINGS, type PeopleSettings } from './people';
 import { DEFAULT_AUTH_SETTINGS, type AuthSettings } from './auth';
+import { DEFAULT_NOTIFY_SETTINGS } from './notify';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -65,6 +66,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   ...DEFAULT_PEOPLE_SETTINGS,
   ...DEFAULT_AUTH_SETTINGS,
   whoCanAddEmoji: 'everyone',
+  ...DEFAULT_NOTIFY_SETTINGS,
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */
@@ -143,7 +145,8 @@ export interface Channel {
   lastReadAt?: string | null;
   unreadCount?: number;
   mentionCount?: number;
-  notify?: NotifyLevel;
+  /** 'default' follows the person's workspace notification preference. */
+  notify?: NotifyLevel | 'default';
   muted?: boolean;
 }
 

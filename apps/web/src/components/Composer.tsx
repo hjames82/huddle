@@ -29,6 +29,7 @@ import { useEmoji } from '../state/emoji';
 import { FormatToolbar } from './FormatToolbar';
 import { EmojiPicker } from './EmojiPicker';
 import { EmojiGlyph } from './Emoji';
+import { confirmBroadcast } from '../lib/broadcast';
 
 /** `#channel` / `:emoji:` autocomplete entries. */
 interface AutoItem {
@@ -73,7 +74,7 @@ export function Composer({
   allowFiles = true,
   onLeft,
 }: Props) {
-  const { wid, members, workspace } = useWorkspace();
+  const { wid, members, workspace, channels, me } = useWorkspace();
   const { socket } = useSocket();
   const { groups } = usePeople();
   const dir = useChannelDirectory();
@@ -274,6 +275,7 @@ export function Composer({
         if (r.left) onLeft?.();
         return;
       }
+      if (!confirmBroadcast(body, channels.find((c) => c.id === channelId), me.role, workspace.settings)) return;
       await onSend(body, files.map((f) => f.id));
       setText('');
       setFiles([]);

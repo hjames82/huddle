@@ -11,6 +11,7 @@ import { ThreadsProvider } from '../state/threads';
 import { CommandsProvider } from '../state/commands';
 import { EmojiProvider } from '../state/emoji';
 import { VerifyEmailBanner, WorkspaceGate } from '../components/Security';
+import { NotifyProvider } from '../state/notify';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -21,7 +22,9 @@ export function WorkspaceLayout() {
       <EmojiProvider wid={wid}>
         <PeopleProvider>
           <CommandsProvider>
-            <Shell />
+            <NotifyProvider>
+              <Shell />
+            </NotifyProvider>
           </CommandsProvider>
         </PeopleProvider>
       </EmojiProvider>
