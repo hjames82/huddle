@@ -131,7 +131,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
       data-id={m.id}
     >
       {context && <div className="msg-context">{context}</div>}
-      {m.pinned && !compact && (
+      {m.pinned && (
         <div className="msg-pin-note">
           <Icon name="pin" size={12} /> Pinned
         </div>

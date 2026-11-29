@@ -296,7 +296,7 @@
 }
 .unsubscribe-card {
   position: relative;
-  max-width: 460px;
+  width: min(460px, 100%);
   margin: 0 auto;
   padding: 32px;
   background: var(--surface);

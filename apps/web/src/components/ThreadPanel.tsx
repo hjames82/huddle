@@ -10,7 +10,7 @@ import { Composer } from './Composer';
 import { TypingLine } from './TypingLine';
 import { MessageMenuProvider } from './MessageMenu';
 import { EphemeralNotes } from './CommandBits';
-import { Icon } from './ui/Icon';
+import { IconButton } from './ui/Button';
 
 const W_KEY = 'huddle.threadWidth';
 const MIN_W = 340;
@@ -186,9 +186,7 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
               {state.following ? 'Following' : 'Follow'}
             </button>
           )}
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close thread" data-tooltip="Close">
-            <Icon name="close" size={18} />
-          </button>
+          <IconButton icon="close" label="Close thread" onClick={onClose} />
         </div>
       </div>
       {error && <div className="error-box">{error}</div>}

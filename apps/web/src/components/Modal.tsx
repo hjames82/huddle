@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from './ui/Icon';
+import { IconButton } from './ui/Button';
 
 const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
@@ -77,9 +77,7 @@ export function Modal({
             <h2>{title}</h2>
             {subtitle && <div className="modal-subtitle">{subtitle}</div>}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <Icon name="close" size={18} />
-          </button>
+          <IconButton icon="close" label="Close" tooltip={false} onClick={onClose} />
         </div>
         <div className={`modal-body ${bodyClassName}`}>{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}

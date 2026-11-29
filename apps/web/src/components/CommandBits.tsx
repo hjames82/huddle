@@ -7,6 +7,7 @@ import { Body } from './Body';
 import { PopMenu } from './PopMenu';
 import { TimePickerModal } from './TimePicker';
 import { Icon } from './ui/Icon';
+import { IconButton } from './ui/Button';
 import type { MenuEntry } from './ui/Menu';
 
 /** Replies to slash commands that only you can see, shown inline at the bottom of the conversation. */
@@ -34,9 +35,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
               <Body body={e.text} />
             </div>
           </div>
-          <button className="icon-btn sm ephemeral-x" onClick={() => cx.dismissEphemeral(e.id)} aria-label="Dismiss" data-tooltip="Dismiss">
-            <Icon name="close" size={14} />
-          </button>
+          <IconButton icon="close" size="sm" label="Dismiss" className="ephemeral-x" onClick={() => cx.dismissEphemeral(e.id)} />
         </div>
       ))}
     </div>
