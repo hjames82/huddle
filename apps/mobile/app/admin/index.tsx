@@ -51,6 +51,7 @@ function AdminHome() {
       ) : null}
       <SectionTitle>Manage</SectionTitle>
       <Row title="Members & invites" subtitle="Roles, deactivation, invite links" onPress={() => router.push('/admin/members')} right={chevron} />
+      <Row title="User groups" subtitle="Groups like @design that people can mention" onPress={() => router.push('/directory?tab=groups')} right={chevron} />
       <Row title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} right={chevron} />
       <Row title="Audit log" subtitle="Every admin-relevant change" onPress={() => router.push('/admin/audit')} right={chevron} />
     </ScrollView>

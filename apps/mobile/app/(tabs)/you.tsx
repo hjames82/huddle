@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { isAdmin } from '@huddle/shared';
+import * as ImagePicker from 'expo-image-picker';
+import { detectTimeZone, isAdmin, isValidTimeZone, PRONOUN_PRESETS } from '@huddle/shared';
+import { localTimeText, useNow } from '../../src/components/PeopleUI';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
@@ -25,6 +27,19 @@ export default function You() {
   const [statusEmoji, setStatusEmoji] = useState(me?.statusEmoji ?? '');
   const [statusText, setStatusText] = useState(me?.statusText ?? '');
   const [busy, setBusy] = useState(false);
+  const [pronouns, setPronouns] = useState(state.user?.pronouns ?? '');
+  const [phone, setPhone] = useState(state.user?.phone ?? '');
+  const [timezone, setTimezone] = useState(state.user?.timezone ?? '');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const now = useNow();
+  // The profile may load after this screen mounts (e.g. a cold start); fill the fields once it does.
+  useEffect(() => {
+    if (!state.user) return;
+    setName(state.user.displayName);
+    setPronouns(state.user.pronouns ?? '');
+    setPhone(state.user.phone ?? '');
+    setTimezone(state.user.timezone ?? '');
+  }, [state.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setTitle(me?.title ?? '');
@@ -34,9 +49,52 @@ export default function You() {
 
   if (!ws || !state.user) return null;
 
+  async function pickPhoto() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    // The picker crops to a square; quality keeps it well under the 2 MB limit.
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
+    if (r.canceled || !r.assets[0]) return;
+    const a = r.assets[0];
+    if (a.fileSize && a.fileSize > 2 * 1024 * 1024) return Alert.alert('Photo too large', 'Profile photos must be 2 MB or smaller.');
+    setPhotoBusy(true);
+    try {
+      const form = new FormData();
+      if (Platform.OS === 'web') {
+        const blob = (a as { file?: File }).file ?? (await (await fetch(a.uri)).blob());
+        form.append('file', blob, a.fileName ?? 'avatar.jpg');
+      } else {
+        form.append('file', { uri: a.uri, name: a.fileName ?? 'avatar.jpg', type: a.mimeType ?? 'image/jpeg' } as unknown as Blob);
+      }
+      const { user } = await api.uploadAvatar(form);
+      actions.dispatch({ type: 'user', user });
+      await actions.refreshMembers();
+    } catch (e) {
+      Alert.alert('Could not upload', errorMessage(e));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+  async function removePhoto() {
+    try {
+      const { user } = await api.removeAvatar();
+      actions.dispatch({ type: 'user', user });
+      await actions.refreshMembers();
+    } catch (e) {
+      Alert.alert('Could not remove', errorMessage(e));
+    }
+  }
+
   async function save(over?: { statusEmoji: string; statusText: string }) {
+    const tz = timezone.trim();
+    if (tz && !isValidTimeZone(tz)) return Alert.alert('Unknown time zone', 'Use a name like Europe/London or America/New_York, or tap "Use this device’s".');
     setBusy(true);
     try {
+      const u = state.user!;
+      if (pronouns !== (u.pronouns ?? '') || phone !== (u.phone ?? '') || (tz || null) !== (u.timezone ?? null)) {
+        const { user } = await api.updateProfile({ pronouns: pronouns.trim(), phone: phone.trim(), timezone: tz || null });
+        actions.dispatch({ type: 'user', user });
+      }
       if (name.trim() && name.trim() !== state.user!.displayName) {
         const { user } = await api.updateMe({ displayName: name.trim() });
         actions.dispatch({ type: 'user', user });
@@ -74,7 +132,13 @@ export default function You() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: 'center', paddingTop: 20 }}>
-        <Avatar name={state.user.displayName} size={72} online />
+        <Pressable onPress={pickPhoto} accessibilityRole="button" accessibilityLabel="Change profile photo">
+          <Avatar name={state.user.displayName} url={state.user.avatarUrl} size={72} online />
+        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <Button kind="ghost" title={photoBusy ? 'Uploading…' : state.user.avatarUrl ? 'Change photo' : 'Add photo'} style={{ height: 32 }} onPress={pickPhoto} disabled={photoBusy} />
+          {state.user.avatarUrl ? <Button kind="ghost" title="Remove" style={{ height: 32 }} onPress={removePhoto} /> : null}
+        </View>
         <Text style={{ color: t.text, fontSize: 20, fontWeight: '700', marginTop: 10 }}>{state.user.displayName}</Text>
         <Text style={{ color: t.muted }}>{state.user.email}</Text>
         {statusEmoji || statusText ? <Text style={{ color: t.text, marginTop: 6 }}>{`${statusEmoji} ${statusText}`.trim()}</Text> : null}
@@ -113,6 +177,18 @@ export default function You() {
         <SectionTitle>Profile</SectionTitle>
         <Field label="Display name" value={name} onChangeText={setName} />
         <Field label={`Title in ${ws.name}`} value={title} onChangeText={setTitle} placeholder="e.g. Product designer" />
+        <Field label="Pronouns" value={pronouns} onChangeText={setPronouns} placeholder="e.g. they/them" autoCapitalize="none" hint={`Suggestions: ${PRONOUN_PRESETS.join(', ')}`} />
+        <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="+1 555 0100" keyboardType="phone-pad" />
+        <Field
+          label="Time zone"
+          value={timezone}
+          onChangeText={setTimezone}
+          placeholder="e.g. Europe/London"
+          autoCapitalize="none"
+          autoCorrect={false}
+          hint={timezone && isValidTimeZone(timezone.trim()) ? localTimeText(timezone.trim(), now) ?? undefined : 'An IANA time zone name'}
+        />
+        <Button kind="ghost" title="Use this device’s time zone" style={{ height: 36, marginBottom: 10 }} onPress={() => setTimezone(detectTimeZone() ?? '')} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Field label="Emoji" value={statusEmoji} onChangeText={setStatusEmoji} style={{ width: 64, textAlign: 'center' }} />
           <View style={{ flex: 1 }}>
@@ -125,6 +201,9 @@ export default function You() {
       <SectionTitle>Workspace</SectionTitle>
       <Row title={ws.name} subtitle={`You are ${ws.role === 'admin' || ws.role === 'owner' ? 'an' : 'a'} ${ws.role}`} left={<Avatar name={ws.name} size={30} />} />
       {isAdmin(ws.role) ? <Row title="Admin settings" subtitle="Members, invites, policies and audit log" onPress={() => router.push('/admin')} right={<Text style={{ color: t.muted }}>›</Text>} /> : null}
+      <Row title="People & groups" subtitle="Directory and user groups like @design" onPress={() => router.push('/directory')} right={<Text style={{ color: t.muted }}>›</Text>} />
+      <Row title="Files" subtitle="Everything shared in your conversations" onPress={() => router.push('/files')} right={<Text style={{ color: t.muted }}>›</Text>} />
+      <Row title="Sidebar sections" subtitle="Organize your conversations, synced across devices" onPress={() => router.push('/sidebar-sections')} right={<Text style={{ color: t.muted }}>›</Text>} />
       <Row title="Switch or add workspace" onPress={() => router.push('/workspaces')} right={<Text style={{ color: t.muted }}>›</Text>} />
       <Row title="Leave workspace" onPress={leave} />
       <View style={{ padding: 16 }}>

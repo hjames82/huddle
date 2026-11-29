@@ -1,12 +1,15 @@
 import React from 'react';
 import { Linking, Platform, Text } from 'react-native';
-import { parseBody, type Member } from '@huddle/shared';
+import { router } from 'expo-router';
+import { parseBodyWithGroups, type Member } from '@huddle/shared';
 import { useTheme } from '../theme';
+import { usePeople } from '../people';
 
 /** Renders the shared message markup (mentions, bold, italic, code, links) as native Text. */
 export function MessageBody({ body, members, meId }: { body: string; members: Record<string, Member>; meId?: string }) {
   const t = useTheme();
-  const segments = parseBody(body);
+  const { groupMap } = usePeople();
+  const segments = parseBodyWithGroups(body);
   return (
     <Text style={{ color: t.text, fontSize: 16, lineHeight: 22 }} selectable>
       {segments.map((seg, i) => {
@@ -45,6 +48,8 @@ export function MessageBody({ body, members, meId }: { body: string; members: Re
             return (
               <Text
                 key={i}
+                onPress={() => router.push(`/profile/${seg.userId}`)}
+                accessibilityRole="link"
                 style={{
                   color: mine ? t.mentionText : t.accent,
                   backgroundColor: mine ? t.mention : t.accentSoft,
@@ -52,6 +57,19 @@ export function MessageBody({ body, members, meId }: { body: string; members: Re
                 }}
               >
                 @{members[seg.userId]?.displayName ?? 'unknown'}
+              </Text>
+            );
+          }
+          case 'group': {
+            const g = groupMap[seg.groupId];
+            const mine = !!meId && !!g?.memberIds.includes(meId);
+            return (
+              <Text
+                key={i}
+                onPress={g ? () => router.push(`/group/${g.id}`) : undefined}
+                style={{ color: mine ? t.mentionText : t.online, backgroundColor: mine ? t.mention : t.surface, fontWeight: '600' }}
+              >
+                @{g?.handle ?? 'unknown-group'}
               </Text>
             );
           }

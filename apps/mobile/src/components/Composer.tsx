@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import type { Attachment, Channel, Message } from '@huddle/shared';
+import { decodeGroupMentions, encodeGroupMentions, type Attachment, type Channel, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { activeMentionQuery, fromEditable, toEditable } from '../mentions';
 import { ActionSheet } from './ActionSheet';
+import { usePeople } from '../people';
 import { Avatar } from './ui';
 
 interface Props {
@@ -42,6 +43,7 @@ async function upload(wid: string, p: Picked): Promise<Attachment> {
 export function Composer({ channel, parentId, placeholder, editing, onDoneEditing, onSent }: Props) {
   const t = useTheme();
   const { state, actions } = useStore();
+  const { groups, groupMap } = usePeople();
   const ws = state.workspace!;
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -54,7 +56,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
 
   useEffect(() => {
     if (editing) {
-      setText(toEditable(editing.body, state.members));
+      setText(toEditable(decodeGroupMentions(editing.body, groupMap), state.members));
       input.current?.focus();
     }
   }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,8 +74,12 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         : ['here', 'channel']
             .filter((x) => x.startsWith(mq.query))
             .map((x) => ({ key: x, label: `@${x}`, insert: x, sub: x === 'here' ? 'Notify people online' : 'Notify everyone in this channel' }));
-    return [...people, ...special];
-  }, [mq?.query, mq?.start, state.members, channel.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+    const gs = groups
+      .filter((g) => g.handle.startsWith(mq.query) || g.name.toLowerCase().includes(mq.query))
+      .slice(0, 3)
+      .map((g) => ({ key: g.id, label: `@${g.handle}`, insert: g.handle, sub: `${g.name} · ${g.memberIds.length} people` }));
+    return [...people, ...gs, ...special];
+  }, [mq?.query, mq?.start, state.members, channel.kind, groups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pickSuggestion(insert: string) {
     if (!mq) return;
@@ -121,7 +127,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   }
 
   async function submit() {
-    const body = fromEditable(text.trim(), state.members);
+    const body = encodeGroupMentions(fromEditable(text.trim(), state.members), groups);
     if (!body && files.length === 0) return;
     setSending(true);
     try {

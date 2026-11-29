@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import type { Member } from '@huddle/shared';
+import { decodeGroupMentions, type Member } from '@huddle/shared';
+import { groupRegistry } from './groupRegistry';
 
 /**
  * Local notifications for mentions and DMs, raised from realtime events.
@@ -52,7 +53,7 @@ export function notify(title: string, body: string, data: Record<string, unknown
 
 /** Message body → plain text with names instead of mention tokens. */
 export function plainText(body: string, members: Record<string, Member>): string {
-  return body
+  return decodeGroupMentions(body, groupRegistry)
     .replace(/<@([0-9a-f-]{36})>/g, (_, id) => `@${members[id]?.displayName ?? 'someone'}`)
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1');

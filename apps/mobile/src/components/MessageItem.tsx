@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import type { Attachment, Member, Message } from '@huddle/shared';
 import { api, getToken } from '../api';
 import { useTheme } from '../theme';
@@ -60,11 +61,19 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
       delayLongPress={300}
       style={({ pressed }) => [s.row, { paddingTop: p.compact ? 2 : 10, backgroundColor: pressed ? t.surface : m.pinned ? t.mention + '55' : 'transparent' }]}
     >
-      <View style={s.gutter}>{p.compact ? null : <Avatar name={name} />}</View>
+      <View style={s.gutter}>
+        {p.compact ? null : (
+          <Pressable onPress={() => router.push(`/profile/${m.userId}`)} accessibilityLabel={`View ${name}'s profile`}>
+            <Avatar name={name} url={author?.avatarUrl} />
+          </Pressable>
+        )}
+      </View>
       <View style={{ flex: 1 }}>
         {!p.compact ? (
           <View style={s.header}>
-            <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>{name}</Text>
+            <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }} onPress={() => router.push(`/profile/${m.userId}`)} accessibilityRole="link">
+              {name}
+            </Text>
             {author?.statusEmoji ? <Text style={{ marginLeft: 4 }}>{author.statusEmoji}</Text> : null}
             {author?.role === 'guest' ? <Text style={[s.tag, { color: t.muted, borderColor: t.border }]}>guest</Text> : null}
             <Text style={{ color: t.muted, fontSize: 12, marginLeft: 8 }}>{timeOf(m.createdAt)}</Text>

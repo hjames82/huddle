@@ -4,6 +4,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../src/store';
+import { PeopleProvider } from '../src/people';
 import { setupNotifications } from '../src/notifications';
 import { themes } from '../src/theme';
 
@@ -18,23 +19,31 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={{ ...base, colors: { ...base.colors, primary: t.accent, background: t.bg, card: t.bg, text: t.text, border: t.border } }}>
         <StoreProvider>
-          <StatusBar style="auto" />
-          <Stack screenOptions={{ headerBackTitle: 'Back', headerTintColor: t.accent, headerTitleStyle: { color: t.text } }}>
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-            <Stack.Screen name="workspaces" options={{ title: 'Workspaces' }} />
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="new-channel" options={{ title: 'New channel', presentation: 'modal' }} />
-            <Stack.Screen name="new-dm" options={{ title: 'New message', presentation: 'modal' }} />
-            <Stack.Screen name="browse" options={{ title: 'Browse channels', presentation: 'modal' }} />
-            <Stack.Screen name="invite/[token]" options={{ title: 'Invitation' }} />
-            <Stack.Screen name="channel-info/[id]" options={{ title: 'Details' }} />
-            <Stack.Screen name="thread/[id]" options={{ title: 'Thread' }} />
-            <Stack.Screen name="admin/index" options={{ title: 'Admin' }} />
-            <Stack.Screen name="admin/members" options={{ title: 'Members & invites' }} />
-            <Stack.Screen name="admin/policies" options={{ title: 'Policies' }} />
-            <Stack.Screen name="admin/audit" options={{ title: 'Audit log' }} />
-          </Stack>
+          <PeopleProvider>
+            <StatusBar style="auto" />
+            <Stack screenOptions={{ headerBackTitle: 'Back', headerTintColor: t.accent, headerTitleStyle: { color: t.text } }}>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+              <Stack.Screen name="workspaces" options={{ title: 'Workspaces' }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="new-channel" options={{ title: 'New channel', presentation: 'modal' }} />
+              <Stack.Screen name="new-dm" options={{ title: 'New message', presentation: 'modal' }} />
+              <Stack.Screen name="browse" options={{ title: 'Browse channels', presentation: 'modal' }} />
+              <Stack.Screen name="invite/[token]" options={{ title: 'Invitation' }} />
+              <Stack.Screen name="channel-info/[id]" options={{ title: 'Details' }} />
+              <Stack.Screen name="thread/[id]" options={{ title: 'Thread' }} />
+              <Stack.Screen name="admin/index" options={{ title: 'Admin' }} />
+              <Stack.Screen name="admin/members" options={{ title: 'Members & invites' }} />
+              <Stack.Screen name="admin/policies" options={{ title: 'Policies' }} />
+              <Stack.Screen name="admin/audit" options={{ title: 'Audit log' }} />
+              <Stack.Screen name="profile/[id]" options={{ title: 'Profile', presentation: 'modal' }} />
+              <Stack.Screen name="directory" options={{ title: 'People & groups' }} />
+              <Stack.Screen name="group/[id]" options={{ title: 'User group' }} />
+              <Stack.Screen name="group-edit" options={{ title: 'User group', presentation: 'modal' }} />
+              <Stack.Screen name="files" options={{ title: 'Files' }} />
+              <Stack.Screen name="sidebar-sections" options={{ title: 'Sidebar', presentation: 'modal' }} />
+            </Stack>
+          </PeopleProvider>
         </StoreProvider>
       </ThemeProvider>
     </SafeAreaProvider>

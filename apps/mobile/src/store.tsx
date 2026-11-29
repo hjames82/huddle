@@ -239,6 +239,14 @@ function useStoreValue() {
   const activeChannel = useRef<string | null>(null);
   const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTyping = useRef(0);
+  /** Extra realtime listeners (e.g. the people provider's group/sidebar events). */
+  const socketListeners = useRef(new Set<(event: string, args: unknown[]) => void>());
+  const onSocketEvent = useCallback((fn: (event: string, args: unknown[]) => void) => {
+    socketListeners.current.add(fn);
+    return () => {
+      socketListeners.current.delete(fn);
+    };
+  }, []);
 
   // ---------- data loading
   const refreshChannels = useCallback(async () => {
@@ -415,6 +423,7 @@ function useStoreValue() {
         if (open) loadMessages(open).catch(() => {});
       });
       sock.on('disconnect', () => dispatch({ type: 'connected', value: false }));
+      sock.onAny((event: string, ...args: unknown[]) => socketListeners.current.forEach((l) => l(event, args)));
 
       sock.on('message.created', ({ message: m }) => {
         if (!inWs(m.workspaceId)) return;
@@ -512,8 +521,9 @@ function useStoreValue() {
       markRead,
       setActiveChannel,
       sendTyping,
+      onSocketEvent,
     }),
-    [signIn, signUp, signOut, refreshWorkspaces, selectWorkspace, reloadWorkspace, refreshChannels, refreshMembers, loadMessages, loadThread, markRead, setActiveChannel, sendTyping],
+    [onSocketEvent, signIn, signUp, signOut, refreshWorkspaces, selectWorkspace, reloadWorkspace, refreshChannels, refreshMembers, loadMessages, loadThread, markRead, setActiveChannel, sendTyping],
   );
   return { state, actions };
 }

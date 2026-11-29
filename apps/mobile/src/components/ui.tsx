@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useTheme } from '../theme';
+import { api, getToken } from '../api';
 
 export function Button({
   title,
@@ -77,8 +79,9 @@ export function Badge({ count, strong }: { count: number; strong?: boolean }) {
 }
 
 const AVATAR_COLORS = ['#6366F1', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#8B5CF6', '#14B8A6'];
-export function Avatar({ name, size = 36, online }: { name: string; size?: number; online?: boolean }) {
+export function Avatar({ name, size = 36, online, url }: { name: string; size?: number; online?: boolean; url?: string | null }) {
   const t = useTheme();
+  const src = api.avatarSrc(url, getToken());
   const initials = name
     .split(/\s+/)
     .map((p) => p[0])
@@ -99,7 +102,11 @@ export function Avatar({ name, size = 36, online }: { name: string; size?: numbe
           justifyContent: 'center',
         }}
       >
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{initials || '?'}</Text>
+        {src ? (
+          <Image source={{ uri: src }} style={{ width: size, height: size, borderRadius: size / 4 }} accessibilityIgnoresInvertColors />
+        ) : (
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{initials || '?'}</Text>
+        )}
       </View>
       {online !== undefined ? (
         <View
