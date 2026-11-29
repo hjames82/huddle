@@ -13,13 +13,14 @@ import type { User, WorkspaceSettings } from './types';
  * How someone signed in. 'email_link' = passwordless (emailed magic link or 6-digit code).
  * See signin.ts for the platform-level switch and linking helpers.
  */
-export type SignInMethod = 'password' | 'email_link' | 'google' | 'apple';
-export const SIGN_IN_METHODS: SignInMethod[] = ['password', 'email_link', 'google', 'apple'];
+export type SignInMethod = 'password' | 'email_link' | 'google' | 'apple' | 'sso'; // sso: a workspace's SAML/OIDC identity provider (sso.ts)
+export const SIGN_IN_METHODS: SignInMethod[] = ['password', 'email_link', 'google', 'apple', 'sso'];
 export const SIGN_IN_METHOD_LABELS: Record<SignInMethod, string> = {
   password: 'Email & password',
   email_link: 'Email link or code',
   google: 'Google',
   apple: 'Apple',
+  sso: 'Single sign-on (SSO)',
 };
 
 export interface AuthSettings {
@@ -37,7 +38,7 @@ export interface AuthSettings {
  * explicitly narrowed keep exactly their choice.)
  */
 export const DEFAULT_AUTH_SETTINGS: AuthSettings = {
-  allowedSignInMethods: ['password', 'email_link', 'google', 'apple'],
+  allowedSignInMethods: ['password', 'email_link', 'google', 'apple', 'sso'],
   require2fa: false,
   requireVerifiedEmail: false,
 };
@@ -103,6 +104,8 @@ export interface AuthProviders {
   appleNative?: boolean;
   /** "Email me a sign-in link". */
   emailLink?: boolean;
+  /** sso: workspaces may connect their own identity provider (platform policy). */
+  sso?: boolean;
 }
 
 /** A signed-in result, or "now enter your 2FA code". */

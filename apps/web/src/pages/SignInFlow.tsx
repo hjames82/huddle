@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { EMAIL_SIGNIN_TTL_MINUTES, type AuthProviders, type LoginResult } from '@huddle/shared';
+import { EMAIL_SIGNIN_TTL_MINUTES, type AuthProviders, type LoginResult, type SsoDiscovery } from '@huddle/shared';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { useAuth } from '../state/auth';
 import { Brand } from '../components/Brand';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { TwoFactorStep, useProviders } from './AuthExtras';
+import { SsoButton } from '../components/sso/SsoButton';
 
 /**
  * signin: the sign-in page (email first, then password or "email me a link"), the provider
@@ -166,7 +167,7 @@ function useFinish(next: string) {
 
 // ---------------------------------------------------------------- the sign-in page
 
-type Step = 'email' | 'choose' | 'sent';
+type Step = 'email' | 'choose' | 'sent' | 'sso';
 
 export function SignInPage() {
   const { user, signIn } = useAuth();
@@ -182,6 +183,7 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const [sso, setSso] = useState<SsoDiscovery | null>(null); // sso: the email's domain signs in with SSO
   const f = useFinish(next);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -213,21 +215,28 @@ export function SignInPage() {
     }
   };
 
-  const sendLink = () =>
-    run(async () => {
-      await api.requestEmailSignIn({ email: email.trim(), platform: 'web', next, inviteToken: inviteFrom(next) });
-      setStep('sent');
-      setCode('');
-      setResendAt(Date.now() + 30_000);
-    });
+  const sendLinkNow = async () => {
+    await api.requestEmailSignIn({ email: email.trim(), platform: 'web', next, inviteToken: inviteFrom(next) });
+    setStep('sent');
+    setCode('');
+    setResendAt(Date.now() + 30_000);
+  };
+  const sendLink = () => run(sendLinkNow);
 
   const onContinue = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
-    if (!passwordOn && linkOn) return void sendLink();
-    setErr(null);
-    setStep('choose');
+    run(async () => {
+      // sso: a verified company domain offers (or requires) its identity provider.
+      const found = (await api.ssoDiscover(email.trim()).catch(() => null))?.sso ?? null;
+      setSso(found);
+      if (found && found.enforcement !== 'optional') return setStep('sso');
+      if (!found && !passwordOn && linkOn) return void (await sendLinkNow());
+      setStep('choose');
+    });
   };
+  // sso: without an explicit destination, land in the workspace whose SSO this is.
+  const ssoHref = api.ssoSignInUrl({ email: email.trim(), platform: 'web', next: params.get('next') || !sso ? next : `/w/${sso.workspaceId}` });
 
   const onPassword = (e: React.FormEvent) => {
     e.preventDefault();
@@ -272,10 +281,40 @@ export function SignInPage() {
           </form>
         )}
 
+        {step === 'sso' && sso && (
+          <div className="auth-step">
+            <h1>Sign in with SSO</h1>
+            {changeEmail}
+            <div className="auth-sso-note">
+              <Icon name="shield" size={16} />
+              <span>
+                <b>{sso.workspaceName}</b> signs in with your company’s identity provider.
+              </span>
+            </div>
+            {err && <div className="error-box" role="alert">{err}</div>}
+            <SsoButton href={ssoHref} />
+            {sso.enforcement === 'members' && (
+              <button type="button" className="link hint center" onClick={() => (setErr(null), setStep('choose'))}>
+                Workspace owner? Sign in another way
+              </button>
+            )}
+          </div>
+        )}
+
         {step === 'choose' && (
           <div className="auth-step">
             <h1>Welcome back</h1>
             {changeEmail}
+            {sso && (
+              <>
+                <SsoButton href={ssoHref} label={`Continue with ${sso.workspaceName} SSO`} />
+                {(passwordOn || linkOn) && (
+                  <div className="or-line">
+                    <span>or</span>
+                  </div>
+                )}
+              </>
+            )}
             {passwordOn && (
               <form className="auth-step" onSubmit={onPassword}>
                 <label>
@@ -418,7 +457,7 @@ export function EmailLinkPage() {
 // ---------------------------------------------------------------- /auth/google, /auth/apple
 
 /** The server's OAuth callback sends the browser here with a one-time code (or ?linked=…, or ?error=…). */
-export function OAuthCallbackPage({ provider }: { provider: 'google' | 'apple' }) {
+export function OAuthCallbackPage({ provider }: { provider: 'google' | 'apple' | 'sso' }) {
   const loc = useLocation();
   const nav = useNavigate();
   const { user } = useAuth();
@@ -429,7 +468,7 @@ export function OAuthCallbackPage({ provider }: { provider: 'google' | 'apple' }
   const [err, setErr] = useState<string | null>(params.get('error'));
   const f = useFinish(next);
   const once = useRef(false);
-  const label = provider === 'apple' ? 'Apple' : 'Google';
+  const label = provider === 'apple' ? 'Apple' : provider === 'sso' ? 'Single sign-on' : 'Google';
 
   useEffect(() => {
     if (once.current || !code || err) return;

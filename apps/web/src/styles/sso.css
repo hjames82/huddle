@@ -1,0 +1,265 @@
+/* sso: Admin → Security → Single sign-on, and the SSO sign-in button. */
+
+.sso-admin {
+  margin-top: 8px;
+  padding-bottom: 80px;
+}
+.sso-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sso-warn {
+  color: var(--warn);
+}
+.sso-card .hint .icon,
+.sso-warn .icon {
+  vertical-align: -1px;
+}
+
+.sso-domains,
+.sso-connections,
+.sso-tokens {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sso-domain,
+.sso-connection {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.sso-domain-head,
+.sso-connection-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sso-domain-head .grow,
+.sso-connection-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.sso-domain .copy-field {
+  margin: 8px 0 0;
+}
+.sso-domain-bind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sso-connection .row-actions {
+  margin-top: 8px;
+}
+.sso-connection .hint,
+.sso-domain .hint {
+  margin: 4px 0 0;
+}
+
+.sso-inline-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+.sso-inline-form .input {
+  max-width: 280px;
+}
+
+.sso-enforcement {
+  border: 0;
+  margin: 8px 0 4px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sso-choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.sso-choice.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.sso-choice input {
+  margin-top: 3px;
+}
+.sso-choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sso-enforcement:disabled .sso-choice {
+  cursor: default;
+}
+
+.sso-scim-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: var(--fs-sm);
+  margin: 4px 0 8px;
+}
+.sso-tokens li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.sso-tokens .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* wizard */
+.sso-steps {
+  list-style: none;
+  display: flex;
+  gap: 16px;
+  margin: 0 0 16px;
+  padding: 0;
+  flex-wrap: wrap;
+  font-size: var(--fs-sm);
+  color: var(--text-soft);
+}
+.sso-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sso-steps li.on {
+  color: var(--text);
+  font-weight: 700;
+}
+.sso-step-n {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-chip);
+  font-size: var(--fs-xs);
+}
+.sso-steps li.on .sso-step-n {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.sso-steps li.done .sso-step-n {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.sso-protocols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.sso-protocol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.sso-protocol:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.sso-protocol .icon {
+  color: var(--accent);
+}
+.sso-mode {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sso-mapping summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.sso-mapping-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+/* test result */
+.sso-profile {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.sso-profile dt {
+  color: var(--text-soft);
+}
+.sso-profile dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sso-attrs td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.sso-attrs code {
+  font-size: var(--fs-xs);
+}
+
+/* sign-in */
+.sso-btn {
+  gap: 8px;
+}
+.auth-sso-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+.auth-sso-note .icon {
+  color: var(--accent);
+  flex: none;
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .sso-inline-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sso-inline-form .input {
+    max-width: none;
+  }
+}
+
+/* CopyField (apps/bits) is a column here, label on the left. */
+.sso-admin .copy-field,
+.sso-wizard .copy-field {
+  align-items: stretch;
+  text-align: left;
+}

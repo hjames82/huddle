@@ -1361,6 +1361,65 @@ export class ApiClient {
   adminSetWorkflowDisabled(wid: string, id: string, disabled: boolean) {
     return this.request<{ ok: boolean }>('PATCH', `/w/${wid}/admin/workflows/${id}`, { disabled });
   }
+
+  // ---- sso
+  /** Email-first sign-in: does this address's domain use single sign-on? */
+  ssoDiscover(email: string) {
+    return this.request<{ sso: import('./sso').SsoDiscovery | null }>('POST', '/auth/sso/discover', { email });
+  }
+  /** URL to open (browser redirect / auth session) to sign in with SSO, by email domain or workspace. */
+  ssoSignInUrl(o: { email?: string; workspaceId?: string; platform: 'web' | 'mobile'; next?: string; redirect?: string }) {
+    const p = new URLSearchParams({ platform: o.platform });
+    if (o.email) p.set('email', o.email);
+    if (o.workspaceId) p.set('workspace', o.workspaceId);
+    if (o.next) p.set('next', o.next);
+    if (o.redirect) p.set('redirect', o.redirect);
+    return `${this.opts.baseUrl}/api/auth/sso/start?${p}`;
+  }
+  ssoAdmin(wid: string) {
+    return this.request<import('./sso').SsoAdminState>('GET', `/w/${wid}/sso`);
+  }
+  updateSsoSettings(wid: string, b: import('./sso').SsoSettingsPatch) {
+    return this.request<import('./sso').SsoAdminState>('PATCH', `/w/${wid}/sso/settings`, b as unknown as Json);
+  }
+  createSsoConnection(wid: string, b: import('./sso').SsoConnectionInput & { protocol: import('./sso').SsoProtocol }) {
+    return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('POST', `/w/${wid}/sso/connections`, b as unknown as Json);
+  }
+  updateSsoConnection(wid: string, id: string, b: import('./sso').SsoConnectionInput) {
+    return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('PATCH', `/w/${wid}/sso/connections/${id}`, b as unknown as Json);
+  }
+  rediscoverSsoConnection(wid: string, id: string) {
+    return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('POST', `/w/${wid}/sso/connections/${id}/discover`);
+  }
+  deleteSsoConnection(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/sso/connections/${id}`);
+  }
+  /** Start a test sign-in: open `url` (or post `form`); the IdP returns to Admin with ?ssoTest=<id>. */
+  testSsoConnection(wid: string, id: string) {
+    return this.request<{ url: string } | { form: { action: string; fields: Record<string, string> } }>('POST', `/w/${wid}/sso/connections/${id}/test`);
+  }
+  ssoTestResult(wid: string, id: string) {
+    return this.request<{ result: import('./sso').SsoTestResult }>('GET', `/w/${wid}/sso/tests/${id}`);
+  }
+  addSsoDomain(wid: string, domain: string) {
+    return this.request<{ domain: import('./sso').SsoDomain }>('POST', `/w/${wid}/sso/domains`, { domain });
+  }
+  verifySsoDomain(wid: string, id: string) {
+    return this.request<{ domain: import('./sso').SsoDomain }>('POST', `/w/${wid}/sso/domains/${id}/verify`);
+  }
+  setSsoDomainConnection(wid: string, id: string, connectionId: string | null) {
+    return this.request<{ domain: import('./sso').SsoDomain }>('PATCH', `/w/${wid}/sso/domains/${id}`, { connectionId });
+  }
+  removeSsoDomain(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/sso/domains/${id}`);
+  }
+  /** The token is shown once. */
+  createScimToken(wid: string, label: string) {
+    return this.request<{ token: string; id: string; baseUrl: string }>('POST', `/w/${wid}/sso/scim-tokens`, { label });
+  }
+  revokeScimToken(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/sso/scim-tokens/${id}`);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

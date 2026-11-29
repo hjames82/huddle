@@ -9,7 +9,6 @@ import {
   SIGN_IN_METHOD_LABELS,
   SIGN_IN_METHODS,
   SUSPENDED_MESSAGE,
-  workspaceAccessProblem,
   type AccountSecurity,
   type AuthProviders,
   type LoginResult,
@@ -29,7 +28,9 @@ import {
   revokeSessions,
   signPendingTwoFactor,
   verifyPendingTwoFactor,
+  type SsoSessionInfo,
 } from '../lib/auth';
+import { workspaceAccessFor } from '../lib/sso/access';
 import { badRequest, conflict, forbidden, HttpError, notFound, unauthorized } from '../lib/errors';
 import { parse, z } from '../lib/validate';
 import { toUser } from '../lib/serialize';
@@ -83,11 +84,19 @@ export const authSettingsShape = {
 
 // ---------------------------------------------------------------- helpers
 
-export async function finishSignIn(req: FastifyRequest, user: any, method: SignInMethod, device?: string, newAccount = false): Promise<LoginResult> {
+export async function finishSignIn(
+  req: FastifyRequest,
+  user: any,
+  method: SignInMethod,
+  device?: string,
+  newAccount = false,
+  sso?: SsoSessionInfo | null, // sso: the workspace whose identity provider signed this person in
+): Promise<LoginResult> {
   assertMethodEnabled(method); // signin: platform "sign-in methods available on this server"
   if (user.disabled_at) throw accountDisabled(); // platform
-  if (user.totp_enabled_at) return { twoFactorRequired: true, pendingToken: signPendingTwoFactor(user.id, method) };
-  const token = await createSession(user.id, method, req, device);
+  // sso: a workspace that trusts its identity provider's MFA skips Huddle's own second step.
+  if (user.totp_enabled_at && !(method === 'sso' && sso?.mfa)) return { twoFactorRequired: true, pendingToken: signPendingTwoFactor(user.id, method, sso) };
+  const token = await createSession(user.id, method, req, device, undefined, sso);
   const out: LoginResult = { token, user: toUser((await one(`SELECT * FROM users WHERE id=$1`, [user.id])) ?? user) };
   if (newAccount) out.newAccount = true;
   return out;
@@ -253,6 +262,7 @@ export async function authRoutes(app: FastifyInstance) {
       apple: on('apple') && a.configured,
       appleNative: on('apple') && a.nativeConfigured,
       emailLink: on('email_link'),
+      sso: on('sso'), // sso
     };
   });
 
@@ -301,7 +311,7 @@ export async function authRoutes(app: FastifyInstance) {
     const row = await loadUser(p.userId);
     if (row.disabled_at) throw accountDisabled(); // platform
     assertMethodEnabled(p.method); // signin
-    const token = await createSession(row.id, p.method, req, b.device);
+    const token = await createSession(row.id, p.method, req, b.device, undefined, p.sso); // sso
     return { token, user: toUser(await loadUser(row.id)) };
   });
 
@@ -309,11 +319,12 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/exchange', async (req) => {
     const b = parse(z.object({ code: z.string().min(10).max(200), device: Device }), req.body);
     const lc = await one(
-      `UPDATE login_codes SET used_at=now() WHERE code_hash=$1 AND used_at IS NULL AND expires_at > now() RETURNING user_id, method`,
+      `UPDATE login_codes SET used_at=now() WHERE code_hash=$1 AND used_at IS NULL AND expires_at > now() RETURNING user_id, method, sso_workspace_id, sso_mfa`,
       [sha256(b.code)],
     );
     if (!lc) throw unauthorized('This sign-in link has expired. Please try again.');
-    return finishSignIn(req, await loadUser(lc.user_id), lc.method, b.device);
+    const sso = lc.method === 'sso' && lc.sso_workspace_id ? { workspaceId: lc.sso_workspace_id, mfa: !!lc.sso_mfa } : null; // sso
+    return finishSignIn(req, await loadUser(lc.user_id), lc.method, b.device, false, sso);
   });
 
   app.post('/auth/logout', async (req, reply) => {
@@ -330,7 +341,7 @@ export async function authRoutes(app: FastifyInstance) {
     const { wid } = req.params as { wid: string };
     if (!UUID.test(wid)) throw notFound('Workspace not found');
     const w = await one(
-      `SELECT w.settings, w.suspended_at, wm.sessions_valid_after FROM workspaces w JOIN workspace_members wm ON wm.workspace_id = w.id
+      `SELECT w.name, w.settings, w.suspended_at, wm.role, wm.sessions_valid_after FROM workspaces w JOIN workspace_members wm ON wm.workspace_id = w.id
        WHERE w.id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL`,
       [wid, uid],
     );
@@ -341,7 +352,8 @@ export async function authRoutes(app: FastifyInstance) {
       const methods = mergeSettings(DEFAULT_WORKSPACE_SETTINGS, w.settings).allowedSignInMethods.filter((m) => availableSignInMethods().includes(m));
       return { problem: { ...sessionEndedProblem(), methods } };
     }
-    const problem = workspaceAccessProblem(mergeSettings(DEFAULT_WORKSPACE_SETTINGS, w.settings), req.auth!);
+    // sso: the workspace's SSO enforcement, then its sign-in method and 2FA policies.
+    const problem = await workspaceAccessFor(wid, w.name, w.role, mergeSettings(DEFAULT_WORKSPACE_SETTINGS, w.settings), req.auth!);
     // signin: only suggest methods this server offers (when any of the workspace's are offered).
     if (problem?.methods) {
       const offered = problem.methods.filter((m) => availableSignInMethods().includes(m));

@@ -29,6 +29,8 @@ import { dataioPublicRoutes, dataioRoutes } from './routes/dataio';
 import { collabRoutes } from './routes/collab';
 import { mcpRoutes, mcpTenantRoutes } from './routes/mcp';
 import { workflowPublicRoutes, workflowTenantRoutes } from './routes/workflows';
+import { ssoPublicRoutes, ssoTenantRoutes } from './routes/sso';
+import { scimRoutes } from './routes/scim';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
@@ -69,6 +71,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(appsPublicRoutes); // apps: /api/v1 public API, OAuth, webhooks, response URLs, platform apps
       await api.register(dataioPublicRoutes); // dataio: signed export downloads, inbound email webhook
       await api.register(workflowPublicRoutes); // workflows: incoming webhook triggers
+      await api.register(ssoPublicRoutes); // sso: SAML/OIDC sign-in, SP metadata, ACS, OIDC callback
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {
@@ -91,11 +94,13 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(collabRoutes); // polls, canvases, lists, channel bookmarks
           await w.register(mcpTenantRoutes); // mcp: connected apps, connected tools, Ask Huddle AI
           await w.register(workflowTenantRoutes); // workflows: Workflow Builder
+          await w.register(ssoTenantRoutes); // sso: Admin → Security → Single sign-on, domains, SCIM tokens
         },
         { prefix: '/w/:wid' },
       );
     },
     { prefix: '/api' },
   );
+  await app.register(scimRoutes, { prefix: '/scim/v2/:wid' }); // sso: SCIM 2.0 provisioning
   return app;
 }

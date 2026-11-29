@@ -1,5 +1,6 @@
+import { workspaceAccessFor } from '../sso/access';
 import type { Socket } from 'socket.io';
-import { CANVAS_MAX_UPDATE_BYTES, DEFAULT_WORKSPACE_SETTINGS, mergeSettings, workspaceAccessProblem } from '@huddle/shared';
+import { CANVAS_MAX_UPDATE_BYTES, DEFAULT_WORKSPACE_SETTINGS, mergeSettings } from '@huddle/shared';
 import { one } from '../../db';
 import { appendUpdate, syncStep } from './ydoc';
 import { canvasAccess, listAccess, type Who } from './access';
@@ -46,12 +47,13 @@ async function socketWho(socket: SocketLike, wid: string): Promise<Who | null> {
   if (!UUID.test(wid)) return null;
   const uid: string = socket.data.userId;
   const m = await one(
-    `SELECT wm.role, wm.sessions_valid_after, w.settings FROM workspace_members wm JOIN workspaces w ON w.id = wm.workspace_id
+    `SELECT wm.role, wm.sessions_valid_after, w.settings, w.name FROM workspace_members wm JOIN workspaces w ON w.id = wm.workspace_id
      WHERE wm.workspace_id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL AND w.suspended_at IS NULL`,
     [wid, uid],
   );
   if (!m) return null;
-  if (workspaceAccessProblem(mergeSettings(DEFAULT_WORKSPACE_SETTINGS, m.settings), socket.data.auth)) return null;
+  // Same rule as resolveTenant / realtime subscribe, incl. SSO enforcement (sso).
+  if (await workspaceAccessFor(wid, m.name, m.role, mergeSettings(DEFAULT_WORKSPACE_SETTINGS, m.settings), socket.data.auth)) return null;
   if (sessionEnded(m.sessions_valid_after, socket.data.auth)) return null; // harden (P0-6)
   return { userId: uid, role: m.role, workspace: { id: wid } };
 }

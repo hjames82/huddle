@@ -35,6 +35,7 @@ import { ContactPolicyRows, DemoteToGuestDialog, OwnerLock, OwnerOnlyNotice, Own
 import { AppsAdmin } from './AppsAdmin';
 import { DataioAdmin, DATAIO_AUDIT_LABELS } from './DataioAdmin';
 import { WorkflowsAdmin } from './WorkflowsAdmin';
+import { SsoAdmin, SSO_AUDIT_LABELS } from './SsoAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -103,6 +104,7 @@ export function AdminPage() {
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}
         {tab === 'dataio' && <DataioAdmin />}
+        {tab === 'security' && <SsoAdmin />}
         </div>
       </div>
     </div>
@@ -734,6 +736,7 @@ const ACTION_LABELS: Record<string, string> = {
   'workspace.updated': 'changed workspace settings',
   'workspace.exported': 'exported workspace data',
   ...DATAIO_AUDIT_LABELS,
+  ...SSO_AUDIT_LABELS,
   'member.joined': 'joined',
   'member.left': 'left the workspace',
   'member.role_changed': 'changed a role',

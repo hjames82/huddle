@@ -506,7 +506,7 @@ describe('linking and policies', () => {
     const owner = await signup(app, 'pol.owner@x.test');
     const w = await workspaceWith(app, owner);
     // New workspaces allow every method.
-    expect((await owner.ok('GET', `/w/${w}`)).workspace.settings.allowedSignInMethods).toEqual(['password', 'email_link', 'google', 'apple']);
+    expect((await owner.ok('GET', `/w/${w}`)).workspace.settings.allowedSignInMethods).toEqual(['password', 'email_link', 'google', 'apple', 'sso']);
     await request2('pol.member@x.test');
     const member = new Client(app);
     const r = await member.ok('POST', '/auth/email-link/verify', { email: 'pol.member@x.test', code: codeIn(lastMailTo('pol.member@x.test')!.text) });

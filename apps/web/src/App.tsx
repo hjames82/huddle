@@ -67,6 +67,7 @@ export function App() {
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/auth/google" element={<OAuthCallbackPage provider="google" />} />
             <Route path="/auth/apple" element={<OAuthCallbackPage provider="apple" />} />
+            <Route path="/auth/sso" element={<OAuthCallbackPage provider="sso" />} />
             <Route path="/auth/email" element={<EmailLinkPage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
             <Route path="/developers" element={<DevelopersPage />} />
