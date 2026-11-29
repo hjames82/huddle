@@ -121,6 +121,8 @@ describe('P0-2 demotion to guest', () => {
 
     const names = (await mem.ok('GET', `/w/${w}/channels`)).channels.map((c: any) => c.kind === 'dm' ? 'dm' : c.name).sort();
     expect(names).toEqual(['dm', 'keep']);
+    expect((await owner.ok('GET', `/w/${w}/members/${mem.userId}/channels`)).channelIds).toEqual([keep.id]);
+    expect((await mem.req('GET', `/w/${w}/members/${owner.userId}/channels`)).status).toBe(403);
     expect((await mem.req('GET', `/w/${w}/channels/${priv.id}/messages`)).status).toBe(404);
     expect((await mem.req('GET', `/w/${w}/channels/${gen.id}/messages`)).status).toBe(404);
     const { entries } = await owner.ok('GET', `/w/${w}/audit-log`);

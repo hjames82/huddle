@@ -144,7 +144,7 @@ Slack's own direction changed what parity means:
 | Public and private channels | Done | |
 | Browse and join channels | Done | Preview, and join by posting. |
 | Topic, description, channel icon | Done | |
-| Archive / unarchive | Done | See loopholes: edits, reactions and pins still work in archived channels. |
+| Archive / unarchive | Done | Archived channels are read-only: no posts, edits, reactions, pins or topic changes (P0-12). |
 | Rename channel | Done | |
 | Convert public to private (and back, for admins) | Missing | `PATCH /channels/:cid` has no `kind` field. |
 | Default channels | Done | |
@@ -318,9 +318,9 @@ Slack's own direction changed what parity means:
 | Sign-in method policy, required 2FA | Done | |
 | SAML SSO / OIDC | Missing | Google and Apple only. |
 | Session duration policy, idle timeout | Partial | Fixed 60-day idle timeout (`lib/auth.ts:32`). Not configurable. |
-| Sign a user out on every device | Done | Global scope (see loopholes). |
+| Sign a user out on every device | Done | Workspace-scoped for workspace admins; account-wide only from the platform console (P0-6). |
 | Deactivate / reactivate | Done | |
-| Retention policies (workspace and channel) | Done | Files stay on disk (see loopholes). |
+| Retention policies (workspace and channel) | Done | Files are deleted with their messages (P0-8). Owner-only (P0-15). |
 | Legal holds | Missing | |
 | DLP, EKM, data residency, information barriers | Missing | |
 | Audit log | Done | UI only. Not exportable. |
@@ -392,7 +392,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 
 ### Critical / high (authorization and tenant integrity)
 
-1. **Members can invite a guest straight into any private channel.**
+1. **[Done — P0-1]** **Members can invite a guest straight into any private channel.**
    `POST /w/:wid/invites` checks channel IDs only for workspace and kind:
 
    ```sql
@@ -407,14 +407,14 @@ Ordered by severity. Line numbers are against `f28b9d8`.
    path already does this check correctly (`channelsOfferable`, `routes/control.ts:82,167`); the direct path skips it.
    **Fix:** reuse `channelsOfferable(t, t.userId, ids)` and reject any ID that isn't offerable.
 
-2. **Changing a role to guest keeps every channel membership.**
+2. **[Done — P0-2]** **Changing a role to guest keeps every channel membership.**
    `PATCH /members/:uid` with `role: 'guest'` (`routes/workspace.ts:146-149`) only updates the role. The former member stays in
    every public and private channel and stays in the `ws:<wid>` socket room. `loadChannel` lets members read regardless of role,
    so the "guests only see the channels they were invited to" promise breaks.
    **Fix:** on a demotion to guest, require a channel list (as on invite), remove all other memberships, and evict sockets with
    `kickFromWorkspace` and then `joinChannelRoom`.
 
-3. **Guests can DM anyone, and see every member's email and phone number.**
+3. **[Done — P0-3, P0-4]** **Guests can DM anyone, and see every member's email and phone number.**
    `POST /dms` (`routes/channels.ts:96-105`) checks only `allowDirectMessages`, and `canStartDirectMessage` ignores the role
    (`packages/shared/src/permissions.ts:65-67`). `GET /members` (`routes/workspace.ts:93-105`) and people search
    (`routes/people.ts`, the `tab === 'people'` branch, which matches on `u.email`) return email and phone
@@ -422,13 +422,13 @@ Ordered by severity. Line numbers are against `f28b9d8`.
    **Fix:** for guests, restrict DMs, the member list and search to people in shared channels. Add a "show email addresses to"
    setting (everyone / members / admins), and strip `email` and `phone` in `toMember` for anyone without access.
 
-4. **Public channel metadata and presence go to guests over realtime.**
+4. **[Done — P0-3]** **Public channel metadata and presence go to guests over realtime.**
    `broadcastChannel` sends `channel.upserted` for public channels to `rooms.ws(wid)` (`routes/channels.ts:37`). Guests join
    that room (`realtime.ts:381`). Presence and `member.updated`, including email, also go to `ws:` rooms
    (`realtime.ts:384`, `routes/workspace.ts:119,165`).
    **Fix:** add a `members:<wid>` room for non-guests and use it for public-channel metadata. Send guests filtered member events.
 
-5. **Domain auto-join and the domain allowlist trust unverified email addresses.**
+5. **[Done — P0-5]** **Domain auto-join and the domain allowlist trust unverified email addresses.**
    `POST /workspaces/:wid/join` (`routes/account.ts:110-127`) and invite acceptance (`routes/account.ts:151-152`) compare
    `users.email` without requiring verification. The workspace default is `requireVerifiedEmail: false`
    (`packages/shared/src/auth.ts:42`). Anyone can register `someone@company.com` without confirming it and auto-join a
@@ -436,7 +436,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
    **Fix:** always require a verified email for domain auto-join and domain-allowlist checks, whatever the setting says. Keep the
    setting for invite-token flows only.
 
-6. **A workspace admin can sign a user out of every workspace on the server.**
+6. **[Done — P0-6]** **A workspace admin can sign a user out of every workspace on the server.**
    `POST /w/:wid/members/:uid/sessions/revoke` calls `revokeSessions(uid)` with no scope (`routes/auth.ts:622-634`, call at
    `:631`). Sessions are account-wide (`lib/auth.ts:142-149`), so an admin of a small workspace can repeatedly force-log-out a
    user who also belongs to other workspaces. That is a cross-tenant denial of service. Admins can also do this to fellow admins
@@ -444,7 +444,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
    **Fix:** scope the action to the workspace, for example a per-workspace "session epoch" that `resolveTenant` and
    `workspace.subscribe` check, instead of revoking account sessions. Restrict actions against admins to owners.
 
-7. **The bot account can be claimed by registration.**
+7. **[Done — P0-7]** **The bot account can be claimed by registration.**
    `botUserId` creates Huddlebot with `ON CONFLICT (email) DO UPDATE SET is_bot = true` (`lib/bots.ts:28-35`). On a fresh
    install, before Huddlebot has ever spoken, someone can register `huddlebot@bots.huddle.invalid`. That account then becomes
    the bot: it keeps its live sessions and receives every request notice, reminder and failure DM. `authenticateToken` doesn't
@@ -454,7 +454,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 
 ### High / medium (data lifecycle and compliance)
 
-8. **Retention, workspace deletion and message deletion leave file bytes on disk.**
+8. **[Done — P0-8]** **Retention, workspace deletion and message deletion leave file bytes on disk.**
    - `runRetention` deletes message rows (`apps/server/src/jobs.ts:15-28`). Attachment rows cascade
      (`migrations/001_init.sql:117`), but `storage.remove` is never called, so the files survive "retention".
    - `DELETE /w/:wid` (`routes/workspace.ts:85-90`) cascades rows and leaves the whole `uploads/<wid>/` tree.
@@ -464,7 +464,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
    **Fix:** collect `storage_key`s with `RETURNING` (or use a `deleted_blobs` outbox table filled by a trigger) and delete them
    in the job. Remove `uploads/<wid>` on workspace delete.
 
-9. **Uploads that are never attached are never cleaned up, and there is no storage quota.**
+9. **[Partly done — the 24-hour sweeper; quota and rate limit still open]** **Uploads that are never attached are never cleaned up, and there is no storage quota.**
    `POST /files` (`routes/messages.ts:311-327`) stores the bytes immediately. Unattached rows (`message_id IS NULL`) are never
    swept. Any member can fill the disk with files up to `maxFileSizeMb` (25 MB by default, admin-configurable to 1 GB).
    **Fix:** a sweeper that removes unattached uploads after 24 hours, a per-workspace byte quota, and a per-user upload rate
@@ -475,7 +475,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     A few concurrent 1 GB uploads can exhaust the Node heap.
     **Fix:** stream to storage (`pipeline(file.file, createWriteStream)`), counting bytes as they arrive. Lower the global cap.
 
-11. **Deleting a user deletes their messages everywhere, and deleting a thread root deletes its whole thread.**
+11. **[Done — P0-9]** **Deleting a user deletes their messages everywhere, and deleting a thread root deletes its whole thread.**
     The schema has `messages.user_id … ON DELETE CASCADE` and `parent_id … ON DELETE CASCADE`
     (`migrations/001_init.sql:88-89`). Delete handling is at `routes/messages.ts:156-157`. Slack keeps a deleted user's messages
     and leaves a "This message was deleted" placeholder that keeps the replies. Here, one platform-admin user deletion or one
@@ -501,14 +501,14 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     → The in-progress exports work should cover these fields, stream NDJSON or a ZIP from a background job, and decide between
     owner-only and audit-plus-notify for private content.
 
-13. **Admins, not just owners, can change security, retention and export policy.**
+13. **[Done — P0-15]** **Admins, not just owners, can change security, retention and export policy.**
     `PATCH /w/:wid` only calls `requireAdmin` (`routes/workspace.ts:59-61`). That covers sign-in methods, 2FA, domains,
     retention, guests and the AI key. Slack reserves several of these for owners or the primary owner.
     **Fix:** add an owner-only key set (security, retention, export, deletion) next to `SECURITY_SETTING_KEYS`.
 
 ### Medium (consistency and enforcement)
 
-14. **Message edits bypass the broadcast rules and the archive check.**
+14. **[Done — P0-12]** **Message edits bypass the broadcast rules and the archive check.**
     `PATCH /messages/:mid` (`routes/messages.ts:131-145`) never calls `checkBroadcast`. It also sets
     `broadcast=hasBroadcast(body)` even in DMs (`:139`, whereas create uses `channel.kind !== 'dm' && …` at `:97`), and it
     doesn't check `isArchived`. Editing a message to add `@channel` gets around `whoCanBroadcastInLargeChannels`. The message
@@ -516,7 +516,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     archived channels are allowed.
     **Fix:** run the same `checkBroadcast`, DM and archive logic on edit.
 
-15. **Archived channels are only read-only for new posts.**
+15. **[Done — P0-12]** **Archived channels are only read-only for new posts.**
     Reactions (`routes/messages.ts:191-210`), pins (`:213-227`), edits, deletes and topic changes (`routes/channels.ts:151-154`)
     all still work in an archived channel.
     **Fix:** a single `assertWritable(channel)` helper in `loadChannel` for mutation routes.
@@ -539,7 +539,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     **Fix:** a Redis-backed limiter as a Fastify hook, with per-route tiers like Slack's Tier 1–4. This is needed before the
     public API ships.
 
-19. **The per-account brute-force limits include the IP in the key.**
+19. **[Done — P0-11]** **The per-account brute-force limits include the IP in the key.**
     The login key is `login:${req.ip}:${email}` (`routes/auth.ts:277-278`) and the 2FA key is `2fa:${req.ip}:${userId}`
     (`:291`). An attacker spread across many IPs never hits the per-account limit, and with a known password could brute-force
     TOTP across IPs.
@@ -550,7 +550,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     (`:469`).
     **Fix:** send a "someone tried to sign up with your email" message and return a generic response.
 
-21. **`trustProxy: true` trusts any `X-Forwarded-For`** (`apps/server/src/app.ts:27`). Behind the bundled Caddy this is fine.
+21. **[Done — P1-1]** **`trustProxy: true` trusts any `X-Forwarded-For`** (`apps/server/src/app.ts:27`). Behind the bundled Caddy this is fine.
     In DEPLOY.md's Option B ("managed services", a load balancer in front) or with port 4000 exposed, a client can spoof `req.ip`
     and get around every IP limit.
     **Fix:** set `trustProxy` from an env var (a hop count or CIDR list) and document it.
@@ -599,21 +599,21 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 
 | # | Item | Implementation sketch |
 | --- | --- | --- |
-| P0-1 | Validate invite channel IDs against what the inviter can see | `workspace.ts:184` → `channelsOfferable(t, t.userId, b.channelIds)`. Reject when it isn't a full match. Add a cross-tenant test. |
-| P0-2 | Demoting to guest strips memberships | `PATCH /members/:uid {role:'guest', channelIds}`: delete other `channel_members`, `kickFromWorkspace`, re-join the kept rooms, audit. Show a channel picker in the web/mobile admin UI. |
-| P0-3 | Guest isolation: DMs, member list, search, realtime | A shared `canDm(role, sharesChannel)`. Filter `/members`, `/profiles` and people search to people in shared channels for guests. A separate `members:<wid>` socket room for non-guest broadcasts. |
-| P0-4 | Email visibility policy | A `whoCanSeeEmail: 'everyone' \| 'members' \| 'admins'` setting. `toMember(row, viewer)` strips `email` and `phone`. Stop matching email in people search for viewers without access. |
-| P0-5 | Require a verified email for domain auto-join and the domain allowlist | Check `email_verified_at` in `/workspaces/:wid/join`, the `joinable` list and invite accept whenever `allowedEmailDomains` is non-empty. |
-| P0-6 | Workspace-scoped "sign out everywhere" | A `workspace_members.sessions_valid_after` timestamp, checked in `resolveTenant` and `workspace.subscribe` against `sessions.created_at`. Only owners can act on admins. |
-| P0-7 | Reserve bot identities | Block `*.huddle.invalid` in every email entry point. Seed bots in a migration. `ON CONFLICT DO NOTHING`. Deny sessions to `is_bot`. |
-| P0-8 | Blob deletion for retention, message, user and workspace delete | A `storage_gc` outbox table filled by an `AFTER DELETE` trigger on `attachments`, `custom_emoji` and avatars, drained by a job. Remove the `uploads/<wid>` tree on workspace delete. |
-| P0-9 | Soft-delete messages with tombstones, and keep content when a user is deleted | Add `messages.deleted_at` and render "This message was deleted" when replies exist. Change the `user_id` FK to `SET NULL`, with a "Deleted user" placeholder. |
+| P0-1 | **Done** — Validate invite channel IDs against what the inviter can see | Done (harden): direct invites use the same "channels you can see" rule as requests (admins: any), and acceptance re-checks the inviter's current access. Tests: `harden.test.ts` P0-1. |
+| P0-2 | **Done** — Demoting to guest strips memberships | Done (harden): `PATCH /members/:uid {role:"guest", channelIds}` keeps only the chosen channels, drops socket rooms, audits `keptChannelIds`. Web dialog and mobile sheet pick the channels (none pre-selected; current ones listed first). Tests: P0-2. |
+| P0-3 | **Done** — Guest isolation: DMs, member list, search, realtime | Done (harden): `guestDmBlocked` on DM create and post; `/members`, people search, `/profiles(/:uid)` and the subscribe ack filtered to shared conversations; `members:<wid>` / `admins:<wid>` rooms for public channel metadata, presence and `member.updated`. Owner setting "Guests can message anyone" (off). Tests: P0-3 (2). |
+| P0-4 | **Done** — Email visibility policy | Done (harden): `showEmailTo` (`everyone` / `members` / `admins`, default `members`), `redactMember` in shared, applied to member lists, search (no email matching without access), role-change responses and realtime member events. Tests: P0-4. |
+| P0-5 | **Done** — Require a verified email for domain auto-join and the domain allowlist | Done (harden): `joinable` hides and `join` / invite accept (with a domain allowlist) refuse unconfirmed addresses (`email_unverified`). Tests: P0-5, `api.test.ts` auto-join. |
+| P0-6 | **Done** — Workspace-scoped "sign out everywhere" | Done (harden): `workspace_members.sessions_valid_after`, checked in `resolveTenant`, `/workspaces/:wid/access` (`session_ended`) and socket subscribe; the target's sockets get `workspace.access_changed` and leave the rooms. `canActOnMember`: only owners act on admins/owners (also role changes). Tests: P0-6. |
+| P0-7 | **Done** — Reserve bot identities | Done (harden): `*.huddle.invalid` rejected at register, email change/confirm, email-link and OAuth; migration 008 creates Huddlebot, revokes bot sessions, clears bot passwords; `botUserId` uses `ON CONFLICT DO NOTHING` and throws rather than claim a human; sessions are refused for `is_bot`. Tests: P0-7 (2). |
+| P0-8 | **Done** — Blob deletion for retention, message, user and workspace delete | Done (harden): `storage_gc` outbox filled by `AFTER DELETE` triggers on attachments, custom emoji, avatars and banners; drained in batches every 15 s (skips keys still referenced, retries, logs); `uploads/<wid>` removed on workspace delete; unattached uploads swept after 24 h. Tests: P0-8. |
+| P0-9 | **Done** — Soft-delete messages with tombstones, and keep content when a user is deleted | Done (harden): `messages.deleted_at`; a root with replies becomes "This message was deleted." (content, files, reactions, pins removed) and goes when its last reply does; `messages.user_id` is `ON DELETE SET NULL`, serialized as `DELETED_USER_ID` + `authorDeleted` ("Deleted user" on web and mobile). Tests: P0-9. |
 | P0-10 | Central rate limiter (Redis), required before the public API | A Fastify `onRequest` hook keyed by `(token or user, route tier)`, with tiers modelled on Slack Tier 1–4. Return `429` with `Retry-After`. Cover posting, search, uploads, invites, register and socket events. |
-| P0-11 | Brute-force limits keyed by account | Add IP-free buckets for login, 2FA, email-code and reset, an exponential lockout, and a "new sign-in / too many attempts" email. |
-| P0-12 | Edits and archived channels follow the same rules as posting | An `assertWritable(channel)` check on edit, react, pin, unpin, delete and topic changes. Run `checkBroadcast` and the DM guard in `PATCH /messages/:mid`. |
-| P0-13 | Streaming uploads, an unattached-upload sweeper and storage quotas | Stream into `storage.put`. A `workspaces.storage_bytes` counter with an admin-set quota. A job deletes `message_id IS NULL` uploads older than 24 hours. |
+| P0-11 | **Done** — Brute-force limits keyed by account | Done (harden): IP-free per-account buckets for password login, 2FA (verify, disable, recovery codes), email codes and password reset, with a temporary lockout (`account_locked`) and one security email per lockout. In memory per instance, like the existing limiter. Tests: P0-11, `auth.test.ts` rate limits. |
+| P0-12 | **Done** — Edits and archived channels follow the same rules as posting | Done (harden): `assertWritable` on edit, react, pin/unpin, channel edits/topic and (non-admin) delete; edits run `checkBroadcast` when they add @channel/@here and never set `broadcast` in DMs or group DMs. Tests: P0-12. |
+| P0-13 | Streaming uploads, an unattached-upload sweeper and storage quotas | Partly done (harden): the 24-hour unattached-upload sweeper. Still open: streaming uploads and storage quotas. Stream into `storage.put`. A `workspaces.storage_bytes` counter with an admin-set quota. A job deletes `message_id IS NULL` uploads older than 24 hours. |
 | P0-14 | SAML 2.0 / OIDC SSO, plus SCIM 2.0 provisioning | Add `sso` as a sign-in method that plugs into `allowedSignInMethods`, with a per-workspace IdP config (metadata URL, cert, attribute mapping) and JIT provisioning. SCIM `/scim/v2/Users` and `/Groups`, mapped to members and user groups, authenticated with a workspace SCIM token. |
-| P0-15 | Owner-only policy keys | Restrict to owners: `OWNER_ONLY_KEYS` (security, retention, export of private channels and DMs, AI key, workspace delete). The UI hides them from admins. |
+| P0-15 | **Done** — Owner-only policy keys | Done (harden): `OWNER_ONLY_SETTING_KEYS` (sign-in methods, 2FA, verified email, email domains, auto-join, `showEmailTo`, guest messaging, retention) checked on `PATCH /w/:wid` and presets (only changed values count); export, AI key, channel retention and deletion are owner-only. Web and mobile show them read-only for admins with an "Owners only" mark. Tests: P0-15. |
 | P0-16 | Public API, apps, webhooks, Events, slash commands and blocks | In progress. Make sure it reuses `loadChannel` and `canPostInChannel`, the guest rules above and the P0-10 limiter. |
 | P0-17 | Complete data exports and Slack import | In progress. The export must include files, reactions, pins, threads, edits, membership, groups, emoji and the audit log. Run it as a background job producing a ZIP in Slack's export layout. |
 | P0-18 | Huddles | In progress (LiveKit). |
@@ -622,7 +622,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 
 | # | Item | Implementation sketch |
 | --- | --- | --- |
-| P1-1 | Configurable `trustProxy` | An env var `TRUST_PROXY` (hop count or CIDRs). Default to `loopback` plus the Docker network. Document it in DEPLOY.md. |
+| P1-1 | **Done** — Configurable `trustProxy` | Done (harden): `TRUST_PROXY` (false by default; `true`, a hop count, or addresses/CIDRs). docker-compose sets `1` for Caddy; DEPLOY.md covers load balancers. |
 | P1-2 | Cursor pagination for members, profiles, browse, channel members, saved, activity and search | A shared `(created_at, id)` keyset helper. Add `nextCursor` to the shared API client. |
 | P1-3 | Better search | A `pg_trgm` index on `messages.body` and `attachments.filename`. Remove the legacy `/search`. Sort by relevance or date. Extract text from PDF/DOCX on upload. Optionally a Meilisearch adapter. |
 | P1-4 | Edit history (compliance) | A `message_edits(message_id, body, edited_at)` table, visible to admins and in exports. Optionally show the edit history to everyone. |

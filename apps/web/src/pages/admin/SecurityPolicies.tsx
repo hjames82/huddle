@@ -6,23 +6,27 @@ import { Toggle } from '../../components/Toggle';
 import { useProviders } from '../AuthExtras';
 import { useAccountSecurity } from '../../components/Security';
 import { useConfirm } from '../../components/ui/Confirm';
+import { OwnerLock, OwnerOnlyTag } from './HardenAdmin';
 
 type AuthPolicy = Pick<WorkspaceSettings, 'allowedSignInMethods' | 'require2fa' | 'requireVerifiedEmail'>;
 
-function Row({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
+function Row({ title, hint, children, locked }: { title: string; hint?: ReactNode; children: ReactNode; locked?: boolean }) {
+  // harden: these are owner-only policies; admins see them read-only.
   return (
-    <div className="setting-row">
+    <div className={`setting-row${locked ? ' locked' : ''}`}>
       <div>
-        <b>{title}</b>
+        <b>{title}</b> <OwnerOnlyTag />
         {hint && <div className="hint">{hint}</div>}
       </div>
-      <div className="setting-control">{children}</div>
+      <div className="setting-control">
+        <OwnerLock locked={!!locked}>{children}</OwnerLock>
+      </div>
     </div>
   );
 }
 
 /** Sign-in methods, 2FA and email-confirmation policies (part of Admin → Policies → Security). */
-export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onChange: (patch: Partial<AuthPolicy>) => void }) {
+export function SecurityPolicyRows({ value, onChange, readOnly = false }: { value: AuthPolicy; onChange: (patch: Partial<AuthPolicy>) => void; readOnly?: boolean }) {
   const { wid } = useWorkspace();
   const providers = useProviders();
   const { security } = useAccountSecurity();
@@ -44,6 +48,7 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
   return (
     <>
       <Row
+        locked={readOnly}
         title="Allowed sign-in methods"
         hint={
           <>
@@ -67,6 +72,7 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
         </div>
       </Row>
       <Row
+        locked={readOnly}
         title="Require two-factor authentication"
         hint={
           <>
@@ -79,6 +85,7 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
         <Toggle label="Require two-factor authentication" on={value.require2fa} disabled={!!no2fa && !value.require2fa} onChange={(v) => onChange({ require2fa: v })} />
       </Row>
       <Row
+        locked={readOnly}
         title="Require a confirmed email to join"
         hint={`New people must click the link we email them before they can join.${overview ? ` ${overview.emailVerified} of ${overview.members} current members have confirmed.` : ''}`}
       >

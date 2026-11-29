@@ -508,6 +508,12 @@ function useStoreValue() {
         selectWorkspace(null).catch(() => {});
         refreshWorkspaces().catch(() => {});
       });
+      // harden: an admin signed this person out of the workspace (only this one): back to the list.
+      sock.on('workspace.access_changed', (p) => {
+        if (!inWs(p.workspaceId)) return;
+        selectWorkspace(null).catch(() => {});
+        refreshWorkspaces().catch(() => {});
+      });
       sock.on('typing', (p) => {
         if (!inWs(p.workspaceId) || p.userId === ref.current.user?.id) return;
         dispatch({ type: 'typing', key: typingKey(p.channelId, p.parentId), userId: p.userId, until: Date.now() + 4000 });

@@ -5,12 +5,13 @@ import { api, errorMessage } from '../api';
 import { useTheme } from '../theme';
 import { useInbox } from '../inbox';
 import { Button, Field, Icon, Text, useToast } from './ui';
+import { OwnerOnlyLabel } from './HardenBits';
 
 /**
  * Admin → Policies → AI (workspace admins): this workspace's own Anthropic API key. Write-only:
  * the app only ever sees "•••• abcd". Entered in a secure field, checked with "Verify".
  */
-export function AiKeySection({ workspaceId }: { workspaceId: string }) {
+export function AiKeySection({ workspaceId, readOnly = false }: { workspaceId: string; /** harden: only owners change the key */ readOnly?: boolean }) {
   const t = useTheme();
   const toast = useToast();
   const inbox = useInbox();
@@ -61,7 +62,9 @@ export function AiKeySection({ workspaceId }: { workspaceId: string }) {
       <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18 }}>
         From platform.claude.com → API keys. Stored encrypted and never shown again; members never see it. Only messages the person asking can see are sent to Claude.
       </Text>
-      {editing || !s.key.set ? (
+      {readOnly ? (
+        <OwnerOnlyLabel />
+      ) : editing || !s.key.set ? (
         <>
           <Field
             value={key}

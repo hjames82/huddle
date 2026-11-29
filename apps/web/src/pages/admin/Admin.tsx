@@ -9,6 +9,7 @@ import {
   type AuditEntry,
   type Channel,
   type Invite,
+  type Member,
   type Role,
   type WorkspaceSettings,
   type WorkspaceStats,
@@ -29,6 +30,7 @@ import { useConfirm } from '../../components/ui/Confirm';
 import { ChannelRetentionCell, DataPage, GuestExpiryCell, HealthPanel, PresetCard, RequestsAdmin, RequestsNavBadge } from './Control';
 import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
 import { AiAdmin } from './AiAdmin';
+import { ContactPolicyRows, DemoteToGuestDialog, OwnerLock, OwnerOnlyNotice, OwnerOnlyTag } from './HardenAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -153,6 +155,7 @@ function Members() {
   const [filter, setFilter] = useState<'active' | 'deactivated' | Role>('active');
   const [inviting, setInviting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [demoting, setDemoting] = useState<Member | null>(null); // harden: pick channels to keep
 
   const loadInvites = () => api.listInvites(wid).then((r) => setInvites(r.invites));
   useEffect(() => {
@@ -232,6 +235,7 @@ function Members() {
                         aria-label={`Role for ${m.displayName}`}
                         onChange={async (e) => {
                           const role = e.target.value as Role;
+                          if (role === 'guest' && m.role !== 'guest') return setDemoting(m);
                           if (role === 'owner' && !(await ask({ title: `Make ${m.displayName} an owner?`, body: 'Owners have full control of the workspace.', confirmLabel: 'Make owner' }))) return;
                           run(() => api.updateMember(wid, m.userId, { role }));
                         }}
@@ -276,6 +280,7 @@ function Members() {
         </table>
         {shown.length === 0 && <p className="muted pad">No one matches.</p>}
       </div>
+      {demoting && <DemoteToGuestDialog member={demoting} onClose={() => setDemoting(null)} onDone={() => void refreshMembers()} />}
       <dl className="role-legend">
         {ROLES.map((r) => (
           <div key={r}>
@@ -432,7 +437,7 @@ type Draft = WorkspaceSettings & { name: string };
 function Policies({ groups }: { groups: string[] }) {
   const ask = useConfirm();
   const aiConfigured = useInbox().ai.configured;
-  const { wid, workspace, refreshWorkspace } = useWorkspace();
+  const { wid, workspace, refreshWorkspace, me } = useWorkspace();
   const initial: Draft = useMemo(() => ({ ...workspace.settings, features: { ...workspace.settings.features }, name: workspace.name }), [workspace]);
   const [d, setD] = useState<Draft>(initial);
   const [domains, setDomains] = useState(initial.allowedEmailDomains.join(', '));
@@ -621,20 +626,22 @@ function Policies({ groups }: { groups: string[] }) {
       </PolicyGroup>
 
       <PolicyGroup show={show('Security & sign-up')} title="Security & sign-up">
-        <Row title="Allowed email domains" hint="Comma-separated, e.g. acme.com, acme.co.uk. Leave blank to allow any email. Applies to all new invites and joins.">
+        <OwnerOnlyNotice />
+        <Row title="Allowed email domains" hint="Comma-separated, e.g. acme.com, acme.co.uk. Leave blank to allow any email. Applies to all new invites and joins." ownerOnly>
           <input value={domains} onChange={(e) => (setOk(false), setDomains(e.target.value))} placeholder="Any domain" />
         </Row>
-        <Row title="Let people with these domains join without an invite" hint="They'll see this workspace on their workspace list after signing up.">
+        <Row title="Let people with these domains join without an invite" hint="They'll see this workspace on their workspace list once they've confirmed their email address." ownerOnly>
           <Toggle label="Auto-join" on={d.autoJoinAllowedDomains} disabled={parsedDomains.length === 0} onChange={(v) => set('autoJoinAllowedDomains', v)} />
         </Row>
-        <SecurityPolicyRows value={d} onChange={(p) => (setOk(false), setD((x) => ({ ...x, ...p })))} />
+        <SecurityPolicyRows value={d} onChange={(p) => (setOk(false), setD((x) => ({ ...x, ...p })))} readOnly={me.role !== 'owner'} />
+        <ContactPolicyRows value={d} onChange={(p) => (setOk(false), setD((x) => ({ ...x, ...p })))} Row={Row} />
         <Row title="Recommend two-factor authentication" hint="Members without it are listed in Overview → Health, without being locked out. Turn on “Require” above to enforce it.">
           <Toggle label="Recommend two-factor authentication" on={d.recommend2fa} disabled={d.require2fa} onChange={(v) => set('recommend2fa', v)} />
         </Row>
       </PolicyGroup>
 
       <PolicyGroup show={show('Retention')} title="Retention">
-        <Row title="Keep messages" hint="Older messages and their files are permanently deleted every hour. Applies to all channels and DMs, except channels with their own setting (Admin → Channels).">
+        <Row title="Keep messages" hint="Older messages and their files are permanently deleted every hour. Applies to all channels and DMs, except channels with their own setting (Admin → Channels)." ownerOnly>
           <select
             value={d.messageRetentionDays === null ? 'forever' : String(d.messageRetentionDays)}
             onChange={(e) => set('messageRetentionDays', e.target.value === 'forever' ? null : Number(e.target.value))}
@@ -691,14 +698,19 @@ function PolicyGroup({ title, hint, children, show = true }: { title: string; hi
   );
 }
 
-function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Row({ title, hint, children, ownerOnly }: { title: string; hint?: string; children: ReactNode; ownerOnly?: boolean }) {
+  // harden: owner-only policies are read-only for admins.
+  const { me } = useWorkspace();
+  const locked = !!ownerOnly && me.role !== 'owner';
   return (
-    <div className="setting-row">
+    <div className={`setting-row${locked ? ' locked' : ''}`}>
       <div>
-        <b>{title}</b>
+        <b>{title}</b> {ownerOnly && <OwnerOnlyTag />}
         {hint && <div className="hint">{hint}</div>}
       </div>
-      <div className="setting-control">{children}</div>
+      <div className="setting-control">
+        <OwnerLock locked={locked}>{children}</OwnerLock>
+      </div>
     </div>
   );
 }

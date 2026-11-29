@@ -8,11 +8,12 @@ import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { SectionTitle } from './ui';
 import { useProviders } from './AuthBits';
+import { OwnerOnlyLabel } from './HardenBits';
 
 type AuthPolicy = Pick<WorkspaceSettings, 'allowedSignInMethods' | 'require2fa' | 'requireVerifiedEmail'>;
 
 /** Admin → Policies → Security: sign-in methods, required 2FA, confirmed email to join. */
-export function SecurityPolicySection({ value, onChange }: { value: AuthPolicy; onChange: (p: Partial<AuthPolicy>) => void }) {
+export function SecurityPolicySection({ value, onChange, readOnly = false }: { value: AuthPolicy; onChange: (p: Partial<AuthPolicy>) => void; /** harden: owner-only */ readOnly?: boolean }) {
   const t = useTheme();
   const { state } = useStore();
   const providers = useProviders();
@@ -36,8 +37,9 @@ export function SecurityPolicySection({ value, onChange }: { value: AuthPolicy; 
         <View style={{ flex: 1, paddingRight: 12 }}>
           <Text style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
           <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }}>{help}</Text>
+          {readOnly ? <OwnerOnlyLabel /> : null}
         </View>
-        <Switch value={on} disabled={disabled} onValueChange={onValue} />
+        <Switch value={on} disabled={disabled || readOnly} onValueChange={onValue} />
       </View>
     );
   }

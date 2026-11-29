@@ -169,7 +169,7 @@ export function FullProfile({ userId, onClose, onOpen }: { userId: string; onClo
   const done = isMe ? profileCompleteness(m, p, fields) : null;
 
   const moreItems: MenuEntry[] = [
-    { label: 'Copy email address', icon: 'mail', onSelect: () => copy(m.email, 'Email') },
+    ...(m.email ? [{ label: 'Copy email address', icon: 'mail' as const, onSelect: () => copy(m.email, 'Email') }] : []), // harden: showEmailTo
     { label: 'Copy member ID', icon: 'copy', onSelect: () => copy(m.userId, 'Member ID') },
     ...(p?.managerId || reports.length ? [{ label: 'View their team in People', icon: 'users' as const, onSelect: () => (onClose(), nav(`/w/${wid}/people?manager=${p?.managerId ?? userId}`)) }] : []),
     ...(isMe ? (['sep', { label: 'Edit profile', icon: 'edit', onSelect: () => openEditor(userId) }] as MenuEntry[]) : []),
@@ -247,12 +247,16 @@ export function FullProfile({ userId, onClose, onOpen }: { userId: string; onClo
         <section className="pf-section">
           <h3>Contact</h3>
           <dl className="pf-facts">
-            <dt>
-              <Icon name="mail" size={14} /> Email
-            </dt>
-            <dd>
-              <a href={`mailto:${m.email}`}>{m.email}</a>
-            </dd>
+            {m.email && ( // harden: hidden when the workspace doesn't show you email addresses
+              <>
+                <dt>
+                  <Icon name="mail" size={14} /> Email
+                </dt>
+                <dd>
+                  <a href={`mailto:${m.email}`}>{m.email}</a>
+                </dd>
+              </>
+            )}
             {m.phone && (
               <>
                 <dt>

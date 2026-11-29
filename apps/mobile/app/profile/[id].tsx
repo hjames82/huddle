@@ -70,6 +70,7 @@ export default function ProfileScreen() {
         {canStartDirectMessage(ws.role, ws.settings) && !m.deactivated ? (
           <Button icon="message-circle" title={isMe ? 'Your notes' : 'Message'} onPress={message} style={{ flex: 1 }} />
         ) : null}
+        {m.email ? ( // harden: hidden when the workspace doesn't show you email addresses
         <Button
           kind="secondary"
           icon={copied ? 'check' : 'copy'}
@@ -81,6 +82,7 @@ export default function ProfileScreen() {
             setTimeout(() => setCopied(false), 1500);
           }}
         />
+        ) : null}
       </View>
       {canEditProfileOf(ws.role, state.user?.id, m.userId) && !m.deactivated ? (
         <View style={{ paddingHorizontal: 16, marginTop: -6 }}>
@@ -90,7 +92,7 @@ export default function ProfileScreen() {
       <ProfileSections member={m} profile={profile} />
       <SectionTitle>Contact</SectionTitle>
       {m.timezone ? <Row title={localTimeText(m.timezone, now, !isMe) ?? ''} subtitle={m.timezone.replace(/_/g, ' ')} icon="clock" /> : null}
-      <Row title={m.email} subtitle="Email" icon="mail" onPress={() => Linking.openURL(`mailto:${m.email}`)} />
+      {m.email ? <Row title={m.email} subtitle="Email" icon="mail" onPress={() => Linking.openURL(`mailto:${m.email}`)} /> : null}
       {m.phone ? <Row title={m.phone} subtitle="Phone" icon="phone" onPress={() => Linking.openURL(`tel:${m.phone!.replace(/[^0-9+]/g, '')}`)} /> : null}
       {theirGroups.length ? (
         <>

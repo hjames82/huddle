@@ -484,10 +484,11 @@ export function GuestExpiryCell({ member, onChanged, onError }: { member: Member
 // ---------------------------------------------------------------- channels: retention
 
 export function ChannelRetentionCell({ channel, onChanged, onError }: { channel: Channel; onChanged: () => void; onError: (e: string) => void }) {
-  const { wid, workspace } = useWorkspace();
+  const { wid, workspace, me } = useWorkspace();
   return (
     <RetentionSelect
-      label={`Keep messages in ${channel.name}`}
+      disabled={me.role !== 'owner'} // harden: retention is owner-only
+      label={me.role === 'owner' ? `Keep messages in ${channel.name}` : `Keep messages in ${channel.name} (owners only)`}
       value={channel.retentionDays}
       workspaceDays={workspace.settings.messageRetentionDays}
       onChange={async (v) => {
@@ -610,12 +611,14 @@ export function DataPage() {
       <section className="card">
         <h3>Export everything</h3>
         <p>
-          Download a JSON file with members, channels and message history.{' '}
-          {me.role === 'owner' ? 'As an owner, your export includes direct messages.' : 'Admin exports include public and private channels; only owners can include direct messages.'}
+          Download a JSON file with members, channels and message history, including direct messages.{' '}
+          {me.role !== 'owner' && <b>Only workspace owners can export workspace data.</b>}
         </p>
-        <Button variant="primary" icon="download" onClick={download} disabled={busy}>
-          {busy ? 'Preparing…' : 'Download export'}
-        </Button>
+        {me.role === 'owner' && (
+          <Button variant="primary" icon="download" onClick={download} disabled={busy}>
+            {busy ? 'Preparing…' : 'Download export'}
+          </Button>
+        )}
       </section>
 
       {me.role === 'owner' && (

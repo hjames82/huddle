@@ -22,6 +22,8 @@ import { AdminOnly } from '../../src/components/AdminOnly';
 import { Button, Field, Icon, SectionTitle, Segmented, useToast } from '../../src/components/ui';
 import { SecurityPolicySection } from '../../src/components/SecurityPolicies';
 import { AiKeySection } from '../../src/components/AiKeySection';
+import { OwnerLocked, OwnerOnlyBanner, OwnerOnlyLabel } from '../../src/components/HardenBits';
+import { EMAIL_VISIBILITY_LABELS, type EmailVisibility } from '@huddle/shared';
 
 /** Presets keep choices simple; a custom server value still shows up as its own option. */
 function withCurrent<T extends number | null>(presets: { label: string; value: T }[], current: T, fmt: (v: T) => string) {
@@ -40,6 +42,7 @@ function Policies() {
   const toast = useToast();
 
   const set = (patch: Partial<WorkspaceSettings>) => setS((x) => mergeSettings(x, patch));
+  const locked = ws.role !== 'owner'; // harden: owner-only policies are read-only for admins
   const aiConfigured = useInbox().ai.configured;
 
   async function save() {
@@ -87,23 +90,25 @@ function Policies() {
     />
   );
 
-  function Item({ title, help, children }: { title: string; help: string; children: React.ReactNode }) {
+  function Item({ title, help, children, ownerOnly }: { title: string; help: string; children: React.ReactNode; ownerOnly?: boolean }) {
     return (
       <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
         <Text style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
-        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2, marginBottom: 10 }}>{help}</Text>
-        {children}
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2, marginBottom: ownerOnly && locked ? 0 : 10 }}>{help}</Text>
+        {ownerOnly && locked ? <View style={{ marginBottom: 10 }}><OwnerOnlyLabel /></View> : null}
+        <OwnerLocked locked={!!ownerOnly && locked}>{children}</OwnerLocked>
       </View>
     );
   }
-  function Toggle({ title, help, value, onChange }: { title: string; help: string; value: boolean; onChange: (v: boolean) => void }) {
+  function Toggle({ title, help, value, onChange, ownerOnly }: { title: string; help: string; value: boolean; onChange: (v: boolean) => void; ownerOnly?: boolean }) {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
         <View style={{ flex: 1, paddingRight: 12 }}>
           <Text style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
           <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }}>{help}</Text>
+          {ownerOnly && locked ? <OwnerOnlyLabel /> : null}
         </View>
-        <Switch value={value} onValueChange={onChange} />
+        <Switch value={value} disabled={!!ownerOnly && locked} onValueChange={onChange} />
       </View>
     );
   }
@@ -132,6 +137,7 @@ function Policies() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      {locked ? <OwnerOnlyBanner /> : null}
       <Pressable
         onPress={() => router.push('/admin/presets')}
         accessibilityRole="button"
@@ -190,10 +196,17 @@ function Policies() {
           onChangeText={setDomains}
           placeholder="acme.com, acme.co.uk"
           autoCapitalize="none"
-          hint="If set, only these domains can be invited. Leave blank to allow anyone."
+          editable={!locked}
+          hint={locked ? 'Owners only. If set, only these domains can be invited.' : 'If set, only these domains can be invited. Leave blank to allow anyone.'}
         />
       </View>
-      <Toggle title="Let my domain join without an invite" help="People with an allowed domain can find and join this workspace." value={s.autoJoinAllowedDomains} onChange={(autoJoinAllowedDomains) => set({ autoJoinAllowedDomains })} />
+      <Toggle
+        ownerOnly
+        title="Let my domain join without an invite"
+        help="People with an allowed domain can find and join this workspace once they’ve confirmed their email."
+        value={s.autoJoinAllowedDomains}
+        onChange={(autoJoinAllowedDomains) => set({ autoJoinAllowedDomains })}
+      />
       <Toggle title="Allow guests" help="Guests only see the channels you pick for them." value={s.allowGuests} onChange={(allowGuests) => set({ allowGuests })} />
       <Item title="Guest access ends" help="Default for new guest invites. The inviter is reminded 3 days before.">
         <Segmented<number | null>
@@ -212,8 +225,23 @@ function Policies() {
         />
       </Item>
       <Toggle title="Allow direct messages" help="Turn off to keep all conversation in channels." value={s.allowDirectMessages} onChange={(allowDirectMessages) => set({ allowDirectMessages })} />
+      {/* harden: guest isolation and contact details */}
+      <Toggle
+        ownerOnly
+        title="Guests can message anyone"
+        help="Off: guests can only message, and only see, people who share a channel with them."
+        value={s.guestsCanMessageAnyone}
+        onChange={(guestsCanMessageAnyone) => set({ guestsCanMessageAnyone })}
+      />
+      <Item ownerOnly title="Who can see email addresses and phone numbers" help="In member lists, profiles and search. Everyone always sees their own.">
+        <Segmented<EmailVisibility>
+          value={s.showEmailTo}
+          onChange={(showEmailTo) => set({ showEmailTo })}
+          options={(Object.keys(EMAIL_VISIBILITY_LABELS) as EmailVisibility[]).map((v) => ({ label: v === 'everyone' ? 'Everyone' : v === 'members' ? 'Members' : 'Admins', value: v }))}
+        />
+      </Item>
 
-      <SecurityPolicySection value={s} onChange={set} />
+      <SecurityPolicySection value={s} onChange={set} readOnly={locked} />
       <Toggle
         title="Recommend two-factor authentication"
         help="Members without it show up in Admin → Health, without being locked out."
@@ -238,7 +266,7 @@ function Policies() {
 
       {/* platform: the workspace's own Anthropic key (write-only), plus the AI switch and hourly limit */}
       <SectionTitle>AI</SectionTitle>
-      <AiKeySection workspaceId={ws.id} />
+      <AiKeySection workspaceId={ws.id} readOnly={locked} />
       {aiConfigured ? (
         <>
           <Toggle title="AI summaries" help="“Summarize” and “Catch me up” with Claude. Only messages a person can already see are sent." value={s.aiSummaries} onChange={(aiSummaries) => set({ aiSummaries })} />
@@ -282,7 +310,7 @@ function Policies() {
       </Item>
 
       <SectionTitle>Data</SectionTitle>
-      <Item title="Keep messages" help="Older messages are deleted automatically, every hour.">
+      <Item ownerOnly title="Keep messages" help="Older messages are deleted automatically, every hour.">
         <Segmented value={s.messageRetentionDays} onChange={(messageRetentionDays) => set({ messageRetentionDays })} options={retentionOpts} />
       </Item>
 

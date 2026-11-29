@@ -10,13 +10,15 @@ import { Tag } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
 import { useConfirm } from '../../components/ui/Confirm';
 import { useToast } from '../../components/ui/Toast';
+import { OwnerOnlyTag } from './HardenAdmin';
 
 /**
  * Admin → AI: this workspace's own Anthropic API key (write-only: only "•••• abcd" ever comes
  * back), a key check, the AI summaries switch and the per-person hourly limit.
  */
 export function AiAdmin() {
-  const { wid, workspace, refreshWorkspace } = useWorkspace();
+  const { wid, workspace, refreshWorkspace, me } = useWorkspace();
+  const owner = me.role === 'owner'; // harden: only owners change the key
   const { refresh: refreshInbox } = useInbox();
   const ask = useConfirm();
   const toast = useToast();
@@ -117,10 +119,14 @@ export function AiAdmin() {
                   {busy === 'verify' ? 'Checking…' : 'Verify key'}
                 </Button>
               )}
-              <Button size="sm" variant={s.key.set ? 'secondary' : 'primary'} onClick={() => setEditing(true)}>
-                {s.key.set ? 'Replace' : 'Add key'}
-              </Button>
-              {s.key.set && (
+              {owner ? (
+                <Button size="sm" variant={s.key.set ? 'secondary' : 'primary'} onClick={() => setEditing(true)}>
+                  {s.key.set ? 'Replace' : 'Add key'}
+                </Button>
+              ) : (
+                <OwnerOnlyTag />
+              )}
+              {s.key.set && owner && (
                 <Button
                   size="sm"
                   variant="danger-ghost"

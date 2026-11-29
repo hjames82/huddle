@@ -44,6 +44,12 @@ export default function Workspaces() {
       // platform: suspended by the people who run the server.
       if (code === 'workspace_suspended')
         return Alert.alert('This workspace is suspended', 'The people who run this Huddle server have paused it. Nothing has been deleted. Ask your workspace owner for details.');
+      // harden: an admin signed you out of this workspace; signing in again restores access.
+      if (code === 'session_ended')
+        return Alert.alert('Sign in again', errorMessage(e), [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Sign in again', onPress: () => actions.signOut().then(() => router.replace('/sign-in')) },
+        ]);
       if (code === 'sign_in_method_required')
         return Alert.alert('Sign in another way', `${errorMessage(e)}. Sign out, then sign in that way.`, [
           { text: 'Cancel', style: 'cancel' },
