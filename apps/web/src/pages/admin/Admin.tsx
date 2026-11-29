@@ -34,6 +34,7 @@ import { HuddlesAdmin } from './HuddlesAdmin';
 import { ContactPolicyRows, DemoteToGuestDialog, OwnerLock, OwnerOnlyNotice, OwnerOnlyTag } from './HardenAdmin';
 import { AppsAdmin } from './AppsAdmin';
 import { DataioAdmin, DATAIO_AUDIT_LABELS } from './DataioAdmin';
+import { SsoAdmin } from './SsoAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -100,6 +101,7 @@ export function AdminPage() {
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}
         {tab === 'dataio' && <DataioAdmin />}
+        {tab === 'security' && <SsoAdmin />}
         </div>
       </div>
     </div>

@@ -363,7 +363,9 @@ export async function ssoPublicRoutes(app: FastifyInstance) {
     const next = safeNext(qy.next);
     const back = (error: string) => reply.redirect(withParams(qy.platform === 'mobile' ? redirect : `${config.appUrl}/signin`, { error, next, email: qy.email }));
     if (!signInMethodEnabled('sso')) return back('Single sign-on is turned off on this server.');
+    // A workspace (e.g. its "sign in with SSO" gate) wins; the email then only picks among its connections.
     let conn = qy.email ? await connectionForEmail(qy.email) : null;
+    if (qy.workspace && conn?.workspace_id !== qy.workspace) conn = null;
     if (!conn && qy.workspace)
       conn = await one(
         `SELECT c.* FROM sso_connections c JOIN workspaces w ON w.id=c.workspace_id AND w.suspended_at IS NULL

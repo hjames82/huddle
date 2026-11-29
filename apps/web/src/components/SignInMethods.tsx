@@ -8,10 +8,11 @@ import { AppleButton, GoogleSignInButton } from '../pages/SignInFlow';
 import { Section, useAction } from './Security';
 import { Icon, type IconName } from './ui/Icon';
 import { useConfirm } from './ui/Confirm';
+import { SsoButton } from './sso/SsoButton';
 
 /** signin: Account & security → "Ways to sign in" (password, email link, Google, Apple), with link/unlink. */
 
-const ICONS: Record<SignInMethod, IconName> = { password: 'key', email_link: 'mail', google: 'google', apple: 'lock' };
+const ICONS: Record<SignInMethod, IconName> = { password: 'key', email_link: 'mail', google: 'google', apple: 'lock', sso: 'shield' };
 
 export function SignInMethodsSection({ s, reload }: { s: AccountSecurity; reload: () => void }) {
   const a = useAction();
@@ -126,6 +127,7 @@ export function GateSignInOptions({ methods, wid }: { methods: SignInMethod[]; w
   const viaEmail = methods.includes('password') || (methods.includes('email_link') && providers?.emailLink);
   return (
     <div className="provider-buttons">
+      {methods.includes('sso') && <SsoButton href={api.ssoSignInUrl({ email: user?.email, workspaceId: wid, platform: 'web', next })} label="Sign in with SSO" />}
       {methods.includes('apple') && providers?.apple && <AppleButton href={api.appleSignInUrl({ platform: 'web', next })} />}
       {methods.includes('google') && providers?.google && <GoogleSignInButton href={api.googleSignInUrl({ platform: 'web', next })} label="Sign in with Google" />}
       {viaEmail && (

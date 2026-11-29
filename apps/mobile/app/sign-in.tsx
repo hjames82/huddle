@@ -4,7 +4,7 @@ import { BrandMark } from '../src/components/Brand';
 import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EMAIL_SIGNIN_TTL_MINUTES, type LoginResult } from '@huddle/shared';
+import { EMAIL_SIGNIN_TTL_MINUTES, type LoginResult, type SsoDiscovery } from '@huddle/shared';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { api, errorMessage } from '../src/api';
@@ -12,8 +12,9 @@ import { deviceLabel, signInWithAppleNative, signInWithAppleWeb, signInWithGoogl
 import { Button, ErrorText, Field, Icon } from '../src/components/ui';
 import { TwoFactorPrompt, useProviders } from '../src/components/AuthBits';
 import { AppleButton, GoogleButton, NameStep, OrDivider, useNativeApple } from '../src/components/SignInBits';
+import { signInWithSso } from '../src/sso';
 
-type Step = 'email' | 'choose' | 'sent' | 'signup';
+type Step = 'email' | 'choose' | 'sent' | 'signup' | 'sso';
 
 /**
  * Sign in: email first, then a password or "email me a code" (the 6-digit code is entered
@@ -36,6 +37,7 @@ export default function SignIn() {
   const [askName, setAskName] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const [sso, setSso] = useState<SsoDiscovery | null>(null); // sso: the email's domain signs in with SSO
 
   useEffect(() => {
     if (step !== 'sent') return;
@@ -92,10 +94,22 @@ export default function SignIn() {
 
   const continueWithEmail = () => {
     if (!email.trim()) return;
-    if (!passwordOn && linkOn) return sendLink();
-    setError(null);
-    setStep('choose');
+    run(async () => {
+      // sso: a verified company domain offers (or requires) its identity provider.
+      const found = (await api.ssoDiscover(email.trim()).catch(() => null))?.sso ?? null;
+      setSso(found);
+      if (found && found.enforcement !== 'optional') return setStep('sso');
+      if (!found && !passwordOn && linkOn) {
+        await api.requestEmailSignIn({ email: email.trim(), platform: 'mobile' });
+        setCode('');
+        setResendAt(Date.now() + 30_000);
+        return setStep('sent');
+      }
+      setStep('choose');
+    });
   };
+
+  const continueWithSso = () => run(async () => fromBrowser(await signInWithSso({ email: email.trim() })));
 
   const signInWithPassword = () =>
     run(async () => {
@@ -180,6 +194,24 @@ export default function SignIn() {
         <Button kind="ghost" title="New here? Create an account" onPress={() => back('signup')} />
       </>
     );
+  else if (step === 'sso' && sso)
+    body = (
+      <>
+        <Text style={{ fontSize: 24, fontWeight: '900', marginBottom: 16 }} accessibilityRole="header">
+          Sign in with SSO
+        </Text>
+        {EmailChip}
+        <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.accentSoft, marginBottom: 16 }}>
+          <Icon name="shield" size={16} color={t.accentInk} />
+          <Text style={{ flex: 1, lineHeight: 20 }}>
+            <Text style={{ fontWeight: '700' }}>{sso.workspaceName}</Text> signs in with your company’s identity provider.
+          </Text>
+        </View>
+        <ErrorText>{error}</ErrorText>
+        <Button title="Continue with SSO" icon="shield" onPress={continueWithSso} loading={busy} />
+        {sso.enforcement === 'members' ? <Button kind="ghost" title="Workspace owner? Sign in another way" onPress={() => back('choose')} /> : null}
+      </>
+    );
   else if (step === 'choose')
     body = (
       <>
@@ -187,6 +219,12 @@ export default function SignIn() {
           Welcome back
         </Text>
         {EmailChip}
+        {sso ? (
+          <>
+            <Button title={`Continue with ${sso.workspaceName} SSO`} icon="shield" onPress={continueWithSso} loading={busy} />
+            {passwordOn || linkOn ? <OrDivider /> : null}
+          </>
+        ) : null}
         {passwordOn ? (
           <>
             <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoFocus autoComplete="current-password" onSubmitEditing={signInWithPassword} />

@@ -11,7 +11,7 @@ import { useProviders } from './AuthBits';
 
 /** signin: Account & security → "Ways to sign in" with link / unlink for Google and Apple. */
 
-const ICONS: Record<SignInMethod, IconName> = { password: 'lock', email_link: 'mail', google: 'globe', apple: 'smartphone' };
+const ICONS: Record<SignInMethod, IconName> = { password: 'lock', email_link: 'mail', google: 'globe', apple: 'smartphone', sso: 'briefcase' };
 
 export function SignInMethodsList({ s, reload }: { s: AccountSecurity; reload: () => Promise<void> }) {
   const t = useTheme();

@@ -1137,13 +1137,13 @@ export class ApiClient {
     return this.request<import('./sso').SsoAdminState>('GET', `/w/${wid}/sso`);
   }
   updateSsoSettings(wid: string, b: import('./sso').SsoSettingsPatch) {
-    return this.request<import('./sso').SsoAdminState>('PATCH', `/w/${wid}/sso/settings`, b as Json);
+    return this.request<import('./sso').SsoAdminState>('PATCH', `/w/${wid}/sso/settings`, b as unknown as Json);
   }
   createSsoConnection(wid: string, b: import('./sso').SsoConnectionInput & { protocol: import('./sso').SsoProtocol }) {
-    return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('POST', `/w/${wid}/sso/connections`, b as Json);
+    return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('POST', `/w/${wid}/sso/connections`, b as unknown as Json);
   }
   updateSsoConnection(wid: string, id: string, b: import('./sso').SsoConnectionInput) {
-    return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('PATCH', `/w/${wid}/sso/connections/${id}`, b as Json);
+    return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('PATCH', `/w/${wid}/sso/connections/${id}`, b as unknown as Json);
   }
   rediscoverSsoConnection(wid: string, id: string) {
     return this.request<{ connection: import('./sso').SsoConnection; problems: string[]; discoveryError: string | null }>('POST', `/w/${wid}/sso/connections/${id}/discover`);

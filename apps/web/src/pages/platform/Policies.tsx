@@ -45,6 +45,7 @@ const METHOD_HINTS: Record<SignInMethod, string> = {
   email_link: 'A one-time link and 6-digit code by email. Needs working email delivery (Integrations).',
   google: 'Needs Google keys (Integrations).',
   apple: 'Needs Sign in with Apple keys (Integrations). Required by the App Store when the iOS app offers Google.',
+  sso: 'Workspace owners connect their own SAML or OpenID Connect identity provider (Admin → Security).',
 };
 
 export function PlatformPoliciesPage({ twoFactorEnabled }: { twoFactorEnabled: boolean }) {
