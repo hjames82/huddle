@@ -207,8 +207,8 @@ describe('GIF messages', () => {
   it('saves the autoplay preference', async () => {
     const o = await signup(app, 'o@auto.test');
     const r = await o.ok('PUT', '/me/gif-prefs', { autoplayGifs: false });
-    expect(r.user.uiPrefs.autoplayGifs).toBe(false);
-    expect((await o.ok('GET', '/me')).user.uiPrefs).toMatchObject({ autoplayGifs: false, theme: 'indigo' });
+    expect(r.user.autoplayGifs).toBe(false);
+    expect((await o.ok('GET', '/me')).user.autoplayGifs).toBe(false);
   });
 });
 

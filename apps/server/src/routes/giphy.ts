@@ -42,7 +42,7 @@ export async function giphyRoutes(app: FastifyInstance) {
   app.put('/me/gif-prefs', async (req) => {
     const uid = requireUser(req);
     const b = parse(z.object({ autoplayGifs: z.boolean() }).strict(), req.body);
-    const row = await one(`UPDATE users SET ui_prefs = ui_prefs || jsonb_build_object('autoplayGifs', $2::boolean) WHERE id=$1 RETURNING *`, [uid, b.autoplayGifs]);
+    const row = await one(`UPDATE users SET gif_autoplay=$2 WHERE id=$1 RETURNING *`, [uid, b.autoplayGifs]);
     if (!row) throw notFound();
     return { user: toUser(row) };
   });

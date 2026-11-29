@@ -3,6 +3,8 @@
 
 -- A GIF picked from GIPHY: { id, title, url, stillUrl, width, height } (validated on the server).
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS gif jsonb;
+-- Per-person preference: play GIFs automatically.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS gif_autoplay boolean NOT NULL DEFAULT true;
 
 CREATE TABLE member_profiles (
   workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,

@@ -25,6 +25,7 @@ import { EmojiAdmin } from './EmojiAdmin';
 import { SecurityPolicyRows, SignOutEverywhereButton } from './SecurityPolicies';
 import { Icon, type IconName } from '../../components/ui/Icon';
 import { useConfirm } from '../../components/ui/Confirm';
+import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -35,6 +36,7 @@ const TABS: [string, string, IconName][] = [
   ['security', 'Security', 'shield'],
   ['notifications', 'Notifications', 'bell'],
   ['emoji', 'Emoji', 'smile'],
+  ['profile-fields', 'Profile fields', 'user'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Data & export', 'box'],
 ];
@@ -76,6 +78,7 @@ export function AdminPage() {
         {tab === 'channels' && <Channels />}
         {POLICY_TABS[tab] && <Policies key={tab} groups={POLICY_TABS[tab]} />}
         {tab === 'emoji' && <EmojiAdmin />}
+        {tab === 'profile-fields' && <ProfileFieldsAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'data' && <DataExport />}
         </div>
@@ -520,6 +523,7 @@ function Policies({ groups }: { groups: string[] }) {
             <option value="admins_only">Only admins can delete messages</option>
           </select>
         </Row>
+        <GifPolicyRows value={d.gifs} onChange={(v) => set('gifs', v)} />
       </PolicyGroup>
 
       <PolicyGroup show={show('Notifications')} title="Notifications">

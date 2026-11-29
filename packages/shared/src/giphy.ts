@@ -77,9 +77,9 @@ declare module './commands' {
     gif?: GifPreview;
   }
 }
-declare module './design' {
-  interface UiPrefs {
-    /** Play GIFs automatically (default true; reduced-motion always shows a still first). */
+declare module './types' {
+  interface User {
+    /** Play GIFs automatically (default true). With reduced motion a still is always shown first. */
     autoplayGifs?: boolean;
   }
 }

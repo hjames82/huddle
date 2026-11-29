@@ -23,6 +23,7 @@ export const toUser = (r: any): User => ({
   pronouns: r.pronouns ?? '',
   phone: r.phone ?? '',
   timezone: r.timezone ?? null,
+  autoplayGifs: r.gif_autoplay ?? true,
 });
 
 export const toWorkspace = (r: any): Workspace => ({

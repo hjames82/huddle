@@ -17,6 +17,7 @@ import { CommandsProvider } from '../state/commands';
 import { EmojiProvider } from '../state/emoji';
 import { VerifyEmailBanner, WorkspaceGate } from '../components/Security';
 import { NotifyProvider } from '../state/notify';
+import { GiphyProvider } from '../state/giphy';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -25,6 +26,7 @@ export function WorkspaceLayout() {
     <WorkspaceGate key={wid} wid={wid}>
     <WorkspaceProvider key={wid} wid={wid} fallback={<div className="splash">Loading workspace…</div>} onLost={() => nav('/workspaces', { replace: true })}>
       <EmojiProvider wid={wid}>
+        <GiphyProvider wid={wid}>
         <PeopleProvider>
           <CommandsProvider>
             <NotifyProvider>
@@ -32,6 +34,7 @@ export function WorkspaceLayout() {
             </NotifyProvider>
           </CommandsProvider>
         </PeopleProvider>
+        </GiphyProvider>
       </EmojiProvider>
     </WorkspaceProvider>
     </WorkspaceGate>

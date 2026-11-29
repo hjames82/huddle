@@ -401,6 +401,20 @@ const P = {
       <path d="M12 6.3c1.4 0 2.7.5 3.7 1.4l2.8-2.8A9.5 9.5 0 003.5 7.7l3.2 2.5C7.4 8 9.5 6.3 12 6.3z" fill="#EA4335" stroke="none" />
     </>
   ),
+  // ---- giphy
+  gif: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M10 10H8.5A1.5 1.5 0 007 11.5v1A1.5 1.5 0 008.5 14H10v-2H9M13 10v4M16 14v-4h2.5M16 12h2" />
+    </>
+  ),
+  shuffle: <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />,
+  briefcase: (
+    <>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof P;
