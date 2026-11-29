@@ -119,6 +119,10 @@ export const apiMessage = (m: Message) => ({
   pinned: m.pinned,
   blocks: m.blocks ?? null,
   app: m.app ? { id: m.app.id, name: m.app.name } : null,
+  // collab: poll messages keep their readable fallback in `text`; the poll itself (counts only).
+  poll: m.poll
+    ? { question: m.poll.question, multiple: m.poll.multiple, anonymous: m.poll.anonymous, closed: !!m.poll.closedAt, closesAt: m.poll.closesAt, options: m.poll.options.map((o) => ({ id: o.id, text: o.text, count: o.count })), totalVotes: m.poll.totalVotes }
+    : null,
 });
 
 function apiUser(m: Member, emails: boolean) {

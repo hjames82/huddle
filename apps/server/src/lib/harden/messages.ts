@@ -26,7 +26,7 @@ export async function removeMessage(msg: { id: string; parent_id: string | null;
         [msg.id],
         c,
       );
-      for (const table of ['attachments', 'reactions', 'pins', 'link_previews', 'saved_items', 'message_intents', 'message_receipt_requests']) {
+      for (const table of ['attachments', 'reactions', 'pins', 'link_previews', 'saved_items', 'message_intents', 'message_receipt_requests', 'polls']) {
         await q(`DELETE FROM ${table} WHERE message_id=$1`, [msg.id], c);
       }
       return { tombstoned: true, removedIds: [], parentId: null };

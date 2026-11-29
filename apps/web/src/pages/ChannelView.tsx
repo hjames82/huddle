@@ -25,6 +25,8 @@ import { useMarkAllRead } from '../lib/useMarkAllRead';
 import { EphemeralNotes } from '../components/CommandBits';
 import { LocalTime } from '../components/LocalTime';
 import { HuddleHeaderControl } from '../components/huddles/HuddleBits';
+import { BookmarksBar } from '../components/collab/BookmarksBar';
+import { ChannelCanvasTab } from '../components/collab/CanvasPane';
 
 export function ChannelView() {
   const { cid = '', mid } = useParams();
@@ -39,7 +41,7 @@ export function ChannelView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [modal, setModal] = useState<'details' | null>(null);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>('about');
-  const tab = (['files', 'pins'].includes(params.get('tab') ?? '') ? params.get('tab') : 'messages') as 'messages' | 'files' | 'pins';
+  const tab = (['files', 'pins', 'canvas'].includes(params.get('tab') ?? '') ? params.get('tab') : 'messages') as 'messages' | 'files' | 'pins' | 'canvas';
   const [pinCount, setPinCount] = useState(0);
   const [channelMemberPreview, setMemberPreview] = useState<string[]>([]);
   const toast = useToast();
@@ -323,11 +325,14 @@ export function ChannelView() {
             onChange={(t) => setParams(t === 'messages' ? {} : { tab: t })}
             items={[
               { id: 'messages', label: 'Messages', icon: 'message' },
+              { id: 'canvas', label: 'Canvas', icon: 'edit' },
               { id: 'files', label: 'Files', icon: 'file' },
               { id: 'pins', label: pinCount ? `Pins · ${pinCount}` : 'Pins', icon: 'pin', hidden: !pinsOn },
             ]}
           />
+          <BookmarksBar channelId={cid} />
         </header>
+        {tab === 'canvas' && <ChannelCanvasTab channelId={cid} />}
         {tab === 'files' && <ChannelFiles channelId={cid} />}
         {tab === 'pins' && pinsOn && <ChannelPins channel={channel} onOpen={(m) => setParams({ thread: m.id })} onCount={setPinCount} />}
         {tab === 'messages' && (

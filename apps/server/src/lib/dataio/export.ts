@@ -6,6 +6,7 @@ import { config } from '../../config';
 import { deliver } from '../mailer';
 import { render } from '../emails/layout';
 import { ZipWriter } from './zip';
+import { addCollabToZip } from './collabExport';
 import { checkCancel, dataioConfig, fileSize, jobPath, newJobFile, progressReporter } from './core';
 
 /**
@@ -85,6 +86,10 @@ Layout (compatible with Slack's "Export workspace data" format):
   <channel>/<day>.json  messages per day (UTC); DMs use the conversation id as folder name
   __uploads/<id>/<name> files, when included
   csv/<channel>.csv     one CSV per channel, when included
+  canvases/<title>.md   canvases as Markdown, with a .json copy (standalone ones and those of the exported channels)
+  lists/<title>.csv     lists as CSV, with a .json copy (columns and items)
+
+Canvases and lists aren't imported back by the Slack importer (Slack has no such objects).
 
 Import it into another Huddle workspace from Admin → Import & export.
 `;
@@ -248,6 +253,7 @@ export async function runWorkspaceExport(job: any): Promise<ExportReport> {
       await flush();
       if (opts.includeCsv) await zip.addBuffer(`csv/${folder(c)}.csv`, '\uFEFF' + csv);
     }
+    await addCollabToZip(zip, w, { channelIds: channels.map((c) => c.id) }); // collab: canvases + lists
     await zip.finish();
   } catch (e) {
     await zip.abort();
@@ -340,6 +346,7 @@ export async function runPersonalExport(job: any): Promise<ExportReport> {
         () => {},
       );
     }
+    await addCollabToZip(zip, w, { createdBy: uid, role: user.role }); // collab: canvases + lists you created
     await zip.finish();
   } catch (e) {
     await zip.abort();

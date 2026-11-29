@@ -7,6 +7,7 @@ import { q, one } from './db';
 import { registerNotifySocket } from './lib/notify/presence';
 import { emitPresence, roleRooms, sharedPeople } from './lib/harden/people';
 import { sessionEnded } from './lib/harden/sessions';
+import { dropCollabRooms, recheckCollabRooms, registerCollabSocket } from './lib/collab/socket';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 let io: IO | null = null;
@@ -79,6 +80,7 @@ export async function attachRealtime(server: HttpServer) {
     const uid: string = socket.data.userId;
     socket.join(rooms.user(uid));
     registerNotifySocket(socket);
+    registerCollabSocket(socket); // collab: canvas sync (Yjs) and list watching
 
     socket.on('workspace.subscribe', async ({ workspaceId }, ack) => {
       try {
@@ -140,6 +142,19 @@ export function joinChannelRoom(userIds: string[], channelId: string) {
 export function leaveChannelRoom(userIds: string[], channelId: string) {
   if (!io) return;
   for (const u of userIds) io.in(rooms.user(u)).socketsLeave(rooms.ch(channelId));
+  // collab: a channel's canvas (and things shared with it) may no longer be visible.
+  void (async () => {
+    const ch = await one<{ workspace_id: string }>(`SELECT workspace_id FROM channels WHERE id=$1`, [channelId]).catch(() => null);
+    if (ch) recheckCollabFor(userIds, ch.workspace_id);
+  })();
+}
+/** collab: re-check the canvas/list rooms these people's sockets joined in a workspace. */
+export function recheckCollabFor(userIds: string[], workspaceId: string) {
+  if (!io) return;
+  const server = io;
+  void (async () => {
+    for (const u of userIds) await recheckCollabRooms(await server.in(rooms.user(u)).fetchSockets(), workspaceId).catch(() => {});
+  })();
 }
 export function kickFromWorkspace(userId: string, workspaceId: string, channelIds: string[]) {
   if (!io) return;
@@ -150,6 +165,7 @@ export function kickFromWorkspace(userId: string, workspaceId: string, channelId
     rooms.admins(workspaceId),
     ...channelIds.map(rooms.ch),
   ]);
+  recheckCollabFor([userId], workspaceId); // collab: canvas/list rooms too
 }
 /** platform: drop every socket out of a workspace's rooms (suspension, deletion). */
 export async function evictWorkspace(workspaceId: string) {
@@ -164,6 +180,7 @@ export async function evictWorkspace(workspaceId: string) {
   }
   io.in(rooms.ws(workspaceId)).socketsLeave(leave.filter((r) => r !== rooms.ws(workspaceId)));
   io.in(rooms.ws(workspaceId)).socketsLeave(rooms.ws(workspaceId));
+  dropCollabRooms(sockets, workspaceId); // collab: suspended/deleted → no canvas or list rooms
   presence.delete(workspaceId);
 }
 

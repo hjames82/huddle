@@ -39,6 +39,7 @@ import { Icon } from './ui/Icon';
 import { useConfirm } from './ui/Confirm';
 import { ChannelGlyph } from './shell/ChannelGlyph';
 import { useComposerActions } from './actions/ComposerActions';
+import { ComposerPlusMenu } from './collab/CollabEmbeds';
 
 /** `#channel` / `:emoji:` autocomplete entries. */
 interface AutoItem {
@@ -543,11 +544,15 @@ export function Composer({
           }}
         />
         <div className="composer-bar">
+          {/* collab: + menu (upload, create a poll / canvas / list); edits keep the plain attach button */}
+          {!editMode && <ComposerPlusMenu channelId={channelId} parentId={parentId} canUpload={canUpload} onUpload={() => fileInput.current?.click()} />}
           {canUpload && (
             <>
-              <button type="button" className="cb-btn attach" aria-label="Attach a file" data-tooltip="Attach a file" onClick={() => fileInput.current?.click()}>
-                <Icon name="plus" size={16} strokeWidth={2.2} />
-              </button>
+              {editMode && (
+                <button type="button" className="cb-btn attach" aria-label="Attach a file" data-tooltip="Attach a file" onClick={() => fileInput.current?.click()}>
+                  <Icon name="plus" size={16} strokeWidth={2.2} />
+                </button>
+              )}
               <input
                 ref={fileInput}
                 type="file"

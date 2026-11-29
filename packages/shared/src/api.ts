@@ -1118,6 +1118,130 @@ export class ApiClient {
   removeChannelEmail(wid: string, cid: string) {
     return this.request<void>('DELETE', `/w/${wid}/channels/${cid}/email`);
   }
+  // ---- collab (polls, canvases, lists, channel bookmarks)
+  createPoll(wid: string, channelId: string, b: import('./collab').NewPollInput) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/channels/${channelId}/polls`, b as unknown as Json);
+  }
+  getPoll(wid: string, messageId: string) {
+    return this.request<{ poll: import('./collab').Poll }>('GET', `/w/${wid}/messages/${messageId}/poll`);
+  }
+  votePoll(wid: string, messageId: string, optionIds: string[]) {
+    return this.request<{ poll: import('./collab').Poll }>('PUT', `/w/${wid}/messages/${messageId}/poll/votes`, { optionIds });
+  }
+  closePoll(wid: string, messageId: string, closed: boolean) {
+    return this.request<{ poll: import('./collab').Poll }>('POST', `/w/${wid}/messages/${messageId}/poll/close`, { closed });
+  }
+  collabLibrary(wid: string) {
+    return this.request<import('./collab').CollabLibrary>('GET', `/w/${wid}/collab/library`);
+  }
+  collabCard(wid: string, kind: import('./collab').CollabKind, id: string) {
+    return this.request<{ card: import('./collab').CollabCard }>('GET', `/w/${wid}/collab/card/${kind}/${id}`);
+  }
+  collabSearch(wid: string, q: string) {
+    return this.request<{ hits: import('./collab').CollabSearchHit[] }>('GET', `/w/${wid}/collab/search${qs({ q })}`);
+  }
+  createCanvas(wid: string, b: { title?: string; shares?: import('./collab').CollabShare[] } = {}) {
+    return this.request<{ canvas: import('./collab').Canvas }>('POST', `/w/${wid}/canvases`, b as Json);
+  }
+  getCanvas(wid: string, id: string) {
+    return this.request<{ canvas: import('./collab').Canvas }>('GET', `/w/${wid}/canvases/${id}`);
+  }
+  channelCanvas(wid: string, channelId: string) {
+    return this.request<{ canvas: import('./collab').Canvas | null; canCreate: boolean }>('GET', `/w/${wid}/channels/${channelId}/canvas`);
+  }
+  startChannelCanvas(wid: string, channelId: string) {
+    return this.request<{ canvas: import('./collab').Canvas }>('POST', `/w/${wid}/channels/${channelId}/canvas`);
+  }
+  renameCanvas(wid: string, id: string, title: string) {
+    return this.request<{ canvas: import('./collab').Canvas }>('PATCH', `/w/${wid}/canvases/${id}`, { title });
+  }
+  deleteCanvas(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/canvases/${id}`);
+  }
+  setCanvasShares(wid: string, id: string, shares: import('./collab').CollabShare[]) {
+    return this.request<{ shares: import('./collab').CollabShare[] }>('PUT', `/w/${wid}/canvases/${id}/shares`, { shares } as unknown as Json);
+  }
+  shareCanvasToChannel(wid: string, id: string, channelId: string, level: import('./collab').CollabLevel = 'view') {
+    return this.request<{ shares: import('./collab').CollabShare[] }>('POST', `/w/${wid}/canvases/${id}/share-channel`, { channelId, level });
+  }
+  canvasVersions(wid: string, id: string) {
+    return this.request<{ versions: import('./collab').CanvasVersion[] }>('GET', `/w/${wid}/canvases/${id}/versions`);
+  }
+  canvasVersion(wid: string, id: string, versionId: string) {
+    return this.request<{ version: import('./collab').CanvasVersion; doc: import('./collab').CanvasNode }>('GET', `/w/${wid}/canvases/${id}/versions/${versionId}`);
+  }
+  saveCanvasVersion(wid: string, id: string) {
+    return this.request<{ ok: boolean }>('POST', `/w/${wid}/canvases/${id}/versions`);
+  }
+  restoreCanvasVersion(wid: string, id: string, versionId: string) {
+    return this.request<{ canvas: import('./collab').Canvas }>('POST', `/w/${wid}/canvases/${id}/versions/${versionId}/restore`);
+  }
+  toggleCanvasChecklist(wid: string, id: string, index: number, checked: boolean) {
+    return this.request<{ doc: import('./collab').CanvasNode }>('POST', `/w/${wid}/canvases/${id}/checklist`, { index, checked });
+  }
+  attachCanvasFile(wid: string, id: string, attachmentId: string) {
+    return this.request<{ fileId: string }>('POST', `/w/${wid}/canvases/${id}/files`, { attachmentId });
+  }
+  canvasFileUrl(wid: string, id: string, fileId: string, token?: string | null) {
+    return this.fileUrl({ url: `/api/w/${wid}/canvases/${id}/files/${fileId}` }, token);
+  }
+  canvasMarkdownUrl(wid: string, id: string, token?: string | null) {
+    return this.fileUrl({ url: `/api/w/${wid}/canvases/${id}/markdown` }, token);
+  }
+  createList(wid: string, b: { title: string; description?: string; columns?: import('./collab').ListColumn[]; shares?: import('./collab').CollabShare[] }) {
+    return this.request<{ list: import('./collab').List; items: import('./collab').ListItem[] }>('POST', `/w/${wid}/lists`, b as unknown as Json);
+  }
+  getList(wid: string, id: string) {
+    return this.request<{ list: import('./collab').List; items: import('./collab').ListItem[] }>('GET', `/w/${wid}/lists/${id}`);
+  }
+  updateList(wid: string, id: string, b: { title?: string; description?: string; columns?: import('./collab').ListColumn[] }) {
+    return this.request<{ list: import('./collab').List; items?: import('./collab').ListItem[] }>('PATCH', `/w/${wid}/lists/${id}`, b as unknown as Json);
+  }
+  deleteList(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/lists/${id}`);
+  }
+  setListShares(wid: string, id: string, shares: import('./collab').CollabShare[]) {
+    return this.request<{ shares: import('./collab').CollabShare[] }>('PUT', `/w/${wid}/lists/${id}/shares`, { shares } as unknown as Json);
+  }
+  shareListToChannel(wid: string, id: string, channelId: string, level: import('./collab').CollabLevel = 'view') {
+    return this.request<{ shares: import('./collab').CollabShare[] }>('POST', `/w/${wid}/lists/${id}/share-channel`, { channelId, level });
+  }
+  listCsvUrl(wid: string, id: string, token?: string | null) {
+    return this.fileUrl({ url: `/api/w/${wid}/lists/${id}/csv` }, token);
+  }
+  addListItem(wid: string, id: string, values: Record<string, import('./collab').ListValue>, position?: number) {
+    return this.request<{ item: import('./collab').ListItem }>('POST', `/w/${wid}/lists/${id}/items`, { values, ...(position !== undefined ? { position } : {}) });
+  }
+  updateListItem(wid: string, id: string, itemId: string, b: { values?: Record<string, import('./collab').ListValue>; position?: number }) {
+    return this.request<{ item: import('./collab').ListItem }>('PATCH', `/w/${wid}/lists/${id}/items/${itemId}`, b as Json);
+  }
+  deleteListItem(wid: string, id: string, itemId: string) {
+    return this.request<void>('DELETE', `/w/${wid}/lists/${id}/items/${itemId}`);
+  }
+  listItemComments(wid: string, id: string, itemId: string) {
+    return this.request<{ comments: import('./collab').ListComment[] }>('GET', `/w/${wid}/lists/${id}/items/${itemId}/comments`);
+  }
+  addListItemComment(wid: string, id: string, itemId: string, body: string) {
+    return this.request<{ comment: import('./collab').ListComment }>('POST', `/w/${wid}/lists/${id}/items/${itemId}/comments`, { body });
+  }
+  bookmarks(wid: string, channelId: string) {
+    return this.request<import('./collab').BookmarksState>('GET', `/w/${wid}/channels/${channelId}/bookmarks`);
+  }
+  addBookmark(wid: string, channelId: string, b: { kind: import('./collab').BookmarkKind; title?: string; url?: string; emoji?: string | null; refId?: string; parentId?: string | null }) {
+    return this.request<import('./collab').BookmarksState & { bookmark: import('./collab').Bookmark }>('POST', `/w/${wid}/channels/${channelId}/bookmarks`, b as Json);
+  }
+  updateBookmark(wid: string, channelId: string, id: string, b: { title?: string; url?: string; emoji?: string | null; parentId?: string | null }) {
+    return this.request<import('./collab').BookmarksState>('PATCH', `/w/${wid}/channels/${channelId}/bookmarks/${id}`, b as Json);
+  }
+  removeBookmark(wid: string, channelId: string, id: string) {
+    return this.request<import('./collab').BookmarksState>('DELETE', `/w/${wid}/channels/${channelId}/bookmarks/${id}`);
+  }
+  reorderBookmarks(wid: string, channelId: string, ids: string[]) {
+    return this.request<import('./collab').BookmarksState>('PUT', `/w/${wid}/channels/${channelId}/bookmarks/order`, { ids });
+  }
+  setBookmarksPolicy(wid: string, channelId: string, policy: import('./collab').BookmarksPolicy) {
+    return this.request<import('./collab').BookmarksState>('PUT', `/w/${wid}/channels/${channelId}/bookmarks/policy`, { policy });
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

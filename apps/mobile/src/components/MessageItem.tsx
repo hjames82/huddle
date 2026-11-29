@@ -22,6 +22,7 @@ import { GifView } from './GiphyBits';
 import { HuddleCard } from '../huddles/ui';
 import { MediaAttachment } from '../huddles/clips';
 import { AppAvatar, AppBlocks } from './AppBlocks';
+import { CollabEmbeds } from '../collab';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -204,12 +205,13 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
           <HuddleCard message={m} />
         ) : m.blocks?.length ? (
           <AppBlocks blocks={m.blocks} workspaceId={m.workspaceId} messageId={m.id} members={p.members} meId={p.meId} />
-        ) : m.body ? (
+        ) : m.body && !m.poll ? (
           <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} />
         ) : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
         {m.gif ? <GifView gif={m.gif} /> : null}
         <MessageRefs message={m} members={p.members} />
+        <CollabEmbeds m={m} />
         <IntentPanel m={m} />
         <ReceiptsLine m={m} />
         {author?.isBot ? <ReminderActions messageId={m.id} /> : null}

@@ -26,12 +26,17 @@ import { loadRecent, pushRecent, saveRecent } from '../lib/recentSearches';
 import { ChannelGlyph } from '../components/shell/ChannelGlyph';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
+import { CollabSearchResults } from './Collab';
 
-const TAB_ICONS: Record<SearchTab, IconName> = { messages: 'message', files: 'file', channels: 'hash', people: 'users' };
+/** collab: an extra "Canvases & lists" tab next to the shared search tabs. */
+type Tab = SearchTab | 'collab';
 
-const TABS: [SearchTab, string][] = [
+const TAB_ICONS: Record<Tab, IconName> = { messages: 'message', files: 'file', channels: 'hash', people: 'users', collab: 'layers' };
+
+const TABS: [Tab, string][] = [
   ['messages', 'Messages'],
   ['files', 'Files'],
+  ['collab', 'Canvases & lists'],
   ['channels', 'Channels'],
   ['people', 'People'],
 ];
@@ -50,7 +55,7 @@ export function SearchPage() {
   const { wid, channels, members, me } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const term = params.get('q') ?? '';
-  const tab = (TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'messages') as SearchTab;
+  const tab = (TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'messages') as Tab;
   const [q, setQ] = useState(term);
   const [data, setData] = useState<Results | null>(null);
   const [loading, setLoading] = useState(false);
@@ -60,7 +65,7 @@ export function SearchPage() {
   useEffect(() => setQ(term), [term]);
 
   useEffect(() => {
-    if (!term) {
+    if (!term || tab === 'collab') {
       setData(null);
       return;
     }
@@ -68,7 +73,7 @@ export function SearchPage() {
     setErr(null);
     setLoading(true);
     api
-      .searchAll(wid, tab, term, { tz: detectTimeZone() ?? undefined })
+      .searchAll(wid, tab as SearchTab, term, { tz: detectTimeZone() ?? undefined })
       .then((r) => live && setData({ tab, ...(r as any) }))
       .catch((e) => live && setErr(errMsg(e)))
       .finally(() => live && setLoading(false));
@@ -77,7 +82,7 @@ export function SearchPage() {
     };
   }, [wid, term, tab]);
 
-  function run(next: string, nextTab: SearchTab = tab) {
+  function run(next: string, nextTab: Tab = tab) {
     const v = next.trim();
     if (!v) {
       setParams({});
@@ -163,7 +168,7 @@ export function SearchPage() {
       </div>
 
       {term && (
-        <Tabs<SearchTab> label="Result types" className="search-tabs" value={tab} onChange={(k) => setParams({ q: term, tab: k })} items={TABS.map(([id, label]) => ({ id, label, icon: TAB_ICONS[id] }))} />
+        <Tabs<Tab> label="Result types" className="search-tabs" value={tab} onChange={(k) => setParams({ q: term, tab: k })} items={TABS.map(([id, label]) => ({ id, label, icon: TAB_ICONS[id] }))} />
       )}
       {err && <div className="error-box">{err}</div>}
       {parsed.invalid.length > 0 && (
@@ -175,6 +180,8 @@ export function SearchPage() {
       <div className="page-body">
         {!term ? (
           <SearchHome recent={recent} onPick={(r) => run(r)} onClear={() => (setRecent([]), saveRecent(wid, []))} />
+        ) : tab === 'collab' ? (
+          <CollabSearchResults term={term} />
         ) : loading && !data ? (
           <p className="muted">Searching…</p>
         ) : data && data.tab === tab ? (

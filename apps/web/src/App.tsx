@@ -27,6 +27,7 @@ import { AppsPage } from './pages/apps/AppsHome';
 import { AppSettingsPage } from './pages/apps/AppSettings';
 import { OAuthAuthorizePage } from './pages/apps/OAuthAuthorize';
 import { DevelopersPage } from './pages/apps/Developers';
+import { CanvasPage, CollabLibraryPage, ListPage } from './pages/Collab';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -86,6 +87,9 @@ export function App() {
               <Route path="people" element={<DirectoryPage />} />
               <Route path="people/:tab" element={<DirectoryPage />} />
               <Route path="files" element={<FilesPage />} />
+              <Route path="canvases" element={<CollabLibraryPage />} />
+              <Route path="canvas/:id" element={<CanvasPage />} />
+              <Route path="list/:id" element={<ListPage />} />
               <Route path="browse" element={<BrowsePage />} />
               <Route path="admin" element={<AdminPage />} />
               <Route path="admin/:tab" element={<AdminPage />} />

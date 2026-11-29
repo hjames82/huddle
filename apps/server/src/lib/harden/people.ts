@@ -1,7 +1,7 @@
 import { DEFAULT_WORKSPACE_SETTINGS, isAdmin, mergeSettings, redactMember, canSeeContactDetails, type Member, type Role, type WorkspaceSettings } from '@huddle/shared';
 import { one, q, type Queryable } from '../../db';
 import { MEMBER_SELECT, toMember } from '../serialize';
-import { emit, rooms } from '../../realtime';
+import { emit, recheckCollabFor, rooms } from '../../realtime';
 import type { Tenant } from '../tenant';
 
 /**
@@ -117,6 +117,7 @@ export function refreshRoleRooms(workspaceId: string, userId: string, role: Role
   mine.socketsLeave([rooms.members(workspaceId), rooms.admins(workspaceId)]);
   const next = roleRooms(workspaceId, role);
   if (next.length) mine.socketsJoin(next);
+  recheckCollabFor([userId], workspaceId); // collab: e.g. a new guest loses public-channel canvases
 }
 
 /**

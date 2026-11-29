@@ -511,8 +511,13 @@ Every request and download is in the audit log. Messages whose author's account 
 with the author "Deleted user"; deleted messages kept as thread placeholders are exported as Slack
 `tombstone` messages (no content), and re-importing such an export keeps them as placeholders.
 
+Workspace exports also contain canvases (`canvases/*.md` plus a `.json` copy: standalone canvases and
+those of the exported channels) and lists (`lists/*.csv` plus `.json`). Huddle's importer doesn't read
+these back (Slack exports have no such objects).
+
 Anyone can download their own data from **Preferences → Your data** (web) or **You → Your data**
-(mobile): their profile, every message they wrote in the workspace, their reactions and uploads.
+(mobile): their profile, every message they wrote in the workspace, their reactions and uploads, and the
+canvases and lists they created.
 
 A single channel can be downloaded as CSV from the channel's details → **Integrations**: public channels
 by admins and owners (their history is open to every member anyway); private channels, DMs and group

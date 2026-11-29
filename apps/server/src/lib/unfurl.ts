@@ -4,7 +4,7 @@ import dns from 'node:dns';
 import net from 'node:net';
 import zlib from 'node:zlib';
 import type { Readable } from 'node:stream';
-import { extractUrls, MAX_LINK_PREVIEWS, parsePermalink, type LinkPreview } from '@huddle/shared';
+import { extractUrls, MAX_LINK_PREVIEWS, parseCollabLink, parsePermalink, type LinkPreview } from '@huddle/shared';
 import { one, q } from '../db';
 import { hydrateMessages } from './serialize';
 import { emit, rooms } from '../realtime';
@@ -359,7 +359,7 @@ export function scheduleUnfurl(workspaceId: string, messageId: string, body: str
   if (process.env.UNFURL_DISABLED === '1') return;
   // Message permalinks are shown as quotes (threads feature), not fetched as web pages.
   const urls = extractUrls(body)
-    .filter((u) => !parsePermalink(u))
+    .filter((u) => !parsePermalink(u) && !parseCollabLink(u)) // collab: canvas/list links render as cards
     .slice(0, MAX_LINK_PREVIEWS);
   // Start a moment later so the author's own HTTP response (which carries the message without
   // previews) reaches their client before the `message.updated` that adds them.

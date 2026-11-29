@@ -78,13 +78,14 @@ export async function queueStorageRemoval(keys: string[], reason: string) {
 /** Uploads never attached to a message are deleted after this long. */
 export const UNATTACHED_UPLOAD_HOURS = 24;
 
-/** Delete uploads that were never attached to a message (their bytes go through storage_gc). */
+/** Delete uploads that were never attached to a message (or to a canvas: collab) (their bytes go through storage_gc). */
 export async function sweepUnattachedUploads(): Promise<number> {
   let total = 0;
   for (;;) {
     const rows = await q(
       `DELETE FROM attachments WHERE id IN (
-         SELECT id FROM attachments WHERE message_id IS NULL AND created_at < now() - make_interval(hours => $1) LIMIT $2)
+         SELECT a.id FROM attachments a WHERE a.message_id IS NULL AND a.created_at < now() - make_interval(hours => $1)
+           AND NOT EXISTS (SELECT 1 FROM canvas_files f WHERE f.attachment_id = a.id) LIMIT $2)
        RETURNING id`,
       [UNATTACHED_UPLOAD_HOURS, BATCH],
     );

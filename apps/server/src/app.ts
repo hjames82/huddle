@@ -26,6 +26,7 @@ import { huddleRoutes } from './routes/huddles';
 import { hardenRoutes } from './routes/harden';
 import { appsPublicRoutes, appsTenantRoutes, installAppEventTaps } from './routes/apps';
 import { dataioPublicRoutes, dataioRoutes } from './routes/dataio';
+import { collabRoutes } from './routes/collab';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
@@ -83,6 +84,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(hardenRoutes); // harden: admin helpers for the security fixes
           await w.register(appsTenantRoutes); // apps: build/install apps, tokens, webhooks, interactions
           await w.register(dataioRoutes); // dataio: Slack import, exports, channel feeds + email
+          await w.register(collabRoutes); // polls, canvases, lists, channel bookmarks
         },
         { prefix: '/w/:wid' },
       );

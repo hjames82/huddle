@@ -20,6 +20,7 @@ import { DayDivider, NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../
 import { EphemeralNotes } from '../../src/components/CommandBits';
 import { localTimeText, useNow } from '../../src/components/PeopleUI';
 import { HuddleHeaderAction } from '../../src/huddles/ui';
+import { BookmarksRow } from '../../src/collab';
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -215,6 +216,7 @@ export default function ChannelScreen() {
           </>
         }
       />
+      <BookmarksRow channel={channel} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {missing ? (
           <Text style={{ color: t.muted, fontSize: 13, padding: 10, textAlign: 'center' }}>That message isn’t available. It may have been deleted.</Text>
