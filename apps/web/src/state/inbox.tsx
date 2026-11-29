@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { formatWhen, type AiCapability, type InboxItem, type SnoozePreset } from '@huddle/shared';
+import { formatWhen, hasBroadcast, type AiCapability, type InboxItem, type SnoozePreset } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useOnReconnect } from '../lib/useReconnect';
 import { useSocketEvent } from './socket';
@@ -46,7 +46,8 @@ export const useInbox = () => useContext(Ctx);
  * add or clear an item happens, and applies Done / Snooze from your other devices instantly.
  */
 export function InboxProvider({ children }: { children: ReactNode }) {
-  const { wid, me } = useWorkspace();
+  const { wid, me, channels } = useWorkspace();
+  const dmIds = useMemo(() => new Set(channels.filter((c) => c.kind === 'dm' || c.kind === 'group_dm').map((c) => c.id)), [channels]);
   const toast = useToast();
   const [items, setItems] = useState<InboxItem[]>([]);
   const [snoozed, setSnoozed] = useState<InboxItem[]>([]);
@@ -81,7 +82,9 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   // Things that can add or clear items.
   useSocketEvent('message.created', ({ message: m }) => {
     if (m.workspaceId !== wid || m.userId === me.userId) return;
-    refresh(); // DMs, mentions and followed-thread replies; cheap to recheck
+    // Only what can create an item: DMs, mentions and @here/@channel. (Followed-thread replies
+    // arrive as `thread.updated`.) An unknown channel may be a brand-new DM.
+    if (!channels.some((c) => c.id === m.channelId) || dmIds.has(m.channelId) || m.mentions.includes(me.userId) || hasBroadcast(m.body)) refresh();
   });
   useSocketEvent('message.deleted', (p) => p.workspaceId === wid && refresh());
   useSocketEvent('channel.read', (p) => p.workspaceId === wid && refresh());

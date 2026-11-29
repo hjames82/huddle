@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatWhen, type AiCapability, type InboxItem, type InboxUpdatedPayload, type SnoozePreset } from '@huddle/shared';
+import { formatWhen, hasBroadcast, type AiCapability, type InboxItem, type InboxUpdatedPayload, type SnoozePreset } from '@huddle/shared';
 import { api, errorMessage } from './api';
 import { subscribe } from './bus';
 import { useStore } from './store';
@@ -51,6 +51,8 @@ export function InboxProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [undo, setUndo] = useState<{ id: number; text: string; keys: string[] } | null>(null);
   const widRef = useRef(wid);
+  const channelsRef = useRef(state.channels);
+  channelsRef.current = state.channels;
   widRef.current = wid;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -90,8 +92,12 @@ export function InboxProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const mine = (p: { workspaceId?: string }) => !!p && p.workspaceId === widRef.current;
     const offs = [
-      subscribe('message.created', (p: { message: { workspaceId: string; userId: string } }) => {
-        if (p.message.workspaceId === widRef.current && p.message.userId !== meId) soon();
+      subscribe('message.created', (p: { message: { workspaceId: string; userId: string; channelId: string; mentions: string[]; body: string } }) => {
+        const m = p.message;
+        if (m.workspaceId !== widRef.current || m.userId === meId) return;
+        // Only what can create an item: DMs, mentions, @here/@channel (thread replies come as thread.updated).
+        const c = channelsRef.current.find((x) => x.id === m.channelId);
+        if (!c || c.kind === 'dm' || c.kind === 'group_dm' || (!!meId && m.mentions.includes(meId)) || hasBroadcast(m.body)) soon();
       }),
       ...['message.deleted', 'channel.read', 'channel.unread', 'thread.updated', 'reminder.updated', 'reminder.removed', 'workspace.updated'].map((e) =>
         subscribe(e, (p) => mine(p) && soon()),
