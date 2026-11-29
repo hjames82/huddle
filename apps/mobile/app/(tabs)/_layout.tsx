@@ -6,11 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { useActivityBadge } from '../../src/activity';
+import { useInbox } from '../../src/inbox';
 import { Text } from '../../src/ui/Text';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { Badge } from '../../src/ui/primitives';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
+  today: { label: 'Today', icon: 'sun' },
   home: { label: 'Home', icon: 'home' },
   dms: { label: 'DMs', icon: 'message-circle' },
   activity: { label: 'Activity', icon: 'bell' },
@@ -23,10 +25,11 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { state: store } = useStore();
   const activity = useActivityBadge();
+  const today = useInbox().count;
   const dmUnread = store.channels.filter(
     (c) => (c.kind === 'dm' || c.kind === 'group_dm') && !c.muted && ((c.mentionCount ?? 0) > 0 || (c.unreadCount ?? 0) > 0),
   ).length;
-  const badges: Record<string, number> = { dms: dmUnread, activity };
+  const badges: Record<string, number> = { today, dms: dmUnread, activity };
   return (
     <View style={[s.bar, { backgroundColor: t.bg, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
       {state.routes.map((route, i) => {
@@ -69,6 +72,7 @@ export default function TabsLayout() {
   if (state.ready && !state.workspace) return <Redirect href="/workspaces" />;
   return (
     <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="today" options={{ title: 'Today' }} />
       <Tabs.Screen name="home" options={{ title: 'Home' }} />
       <Tabs.Screen name="dms" options={{ title: 'DMs' }} />
       <Tabs.Screen name="activity" options={{ title: 'Activity' }} />

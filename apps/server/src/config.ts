@@ -23,6 +23,11 @@ export const config = {
     tokenUrl: process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',
   },
   /** Deep-link prefixes the mobile app may ask to be sent back to after Google sign-in. */
+  // ---- inbox
+  /** Claude API key for AI summaries ("Summarize", "Catch me up"). Unset: the AI buttons are hidden. */
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || null,
+  /** AI summaries each person may request per hour (cache hits are free). */
+  aiSummariesPerHour: Number(process.env.AI_SUMMARIES_PER_HOUR || 20),
   mobileRedirects: (process.env.MOBILE_AUTH_REDIRECTS || 'huddle://').split(',').map((s) => s.trim()).filter(Boolean),
 };
 

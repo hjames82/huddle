@@ -11,6 +11,7 @@ import { TypingLine } from './TypingLine';
 import { MessageMenuProvider } from './MessageMenu';
 import { EphemeralNotes } from './CommandBits';
 import { IconButton } from './ui/Button';
+import { SummarizeButton } from './AiSummary';
 
 const W_KEY = 'huddle.threadWidth';
 const MIN_W = 340;
@@ -186,6 +187,7 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
               {state.following ? 'Following' : 'Follow'}
             </button>
           )}
+          <SummarizeButton compact scope={{ scope: 'thread', threadId: rootId }} title="Thread summary" subtitle={isRoom ? `In #${channel.name}` : channelLabel(channel)} />
           <IconButton icon="close" label="Close thread" onClick={onClose} />
         </div>
       </div>

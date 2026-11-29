@@ -252,6 +252,33 @@ and whether only admins may use @channel/@here in large channels.
 
 To never contact any push service (e.g. an air-gapped install), set `PUSH_DISABLED=1`.
 
+## 6. Today and AI summaries
+
+**Today** (the first thing people see when they open a workspace) lists everything waiting for
+them — unread DMs, @mentions, new replies in threads they follow, and reminders that went off —
+with Done, Snooze and Undo. It needs no configuration.
+
+**AI summaries** add a *Summarize* button to channels and threads and *Catch me up* on Today. They
+use Claude (`claude-opus-5-5`) through Anthropic's API and are **off until you add a key**:
+
+1. Create an API key at https://platform.claude.com (Settings → API keys).
+2. Put it in `.env` as `ANTHROPIC_API_KEY=sk-ant-…` and run `docker compose up -d` again.
+3. Admins can switch summaries off per workspace in **Admin → Policies → Features → AI summaries**.
+
+What is sent: only messages the person asking can already see (author names, channel names and
+text; never files), wrapped as untrusted data with instructions not to follow anything inside it.
+At most the latest 300 messages / ~60,000 characters go into one summary, and the summary says
+when older messages were left out. Each person can ask for 20 summaries an hour
+(`AI_SUMMARIES_PER_HOUR`); asking again for the same messages within a few minutes is served from a
+cache and costs nothing.
+
+**Cost.** Summaries run at low effort. A typical channel catch-up (a few dozen messages) is a few
+thousand input tokens and a few hundred output tokens — roughly $0.01–0.03 at $4 / $20 per million
+input / output tokens; a full 300-message catch-up is about $0.10. With the default limit the most
+one person can spend is about $2 an hour. Watch usage, and set a monthly spend limit, in the Claude
+Console. If the key is wrong or the API is unavailable, people see a friendly error and nothing else
+is affected.
+
 ---
 
 ## 6. GIFs (GIPHY)

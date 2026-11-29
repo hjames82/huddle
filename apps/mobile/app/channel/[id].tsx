@@ -13,6 +13,7 @@ import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { AppHeader, Avatar, Button, ChannelIcon, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
+import { SummarizeAction } from '../../src/components/AiSummary';
 import { DmAvatar } from '../../src/components/ConversationRow';
 import { useCommands } from '../../src/commands';
 import { DayDivider, NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../src/components/UnreadBits';
@@ -205,7 +206,12 @@ export default function ChannelScreen() {
         subtitle={subtitle}
         onTitlePress={() => (partner ? router.push(`/profile/${partner}`) : router.push(`/channel-info/${id}`))}
         titleA11y={`${isDm ? label : `${channel.kind === 'private' ? 'Private channel' : 'Channel'} ${channel.name}`}${subtitle ? `, ${subtitle}` : ''}. Show details`}
-        right={<IconButton icon="info" tone="frame" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />}
+        right={
+          <>
+            <SummarizeAction scope={{ scope: 'channel', channelId: id }} title={`Summary of ${isDm ? label : `#${channel.name}`}`} />
+            <IconButton icon="info" tone="frame" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />
+          </>
+        }
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {missing ? (

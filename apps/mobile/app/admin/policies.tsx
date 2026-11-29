@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Switch } from '../../src/ui/primitives';
+import { useInbox } from '../../src/inbox';
 import { Text } from '../../src/ui/Text';
 import {
   GIF_RATINGS,
@@ -37,6 +38,7 @@ function Policies() {
   const toast = useToast();
 
   const set = (patch: Partial<WorkspaceSettings>) => setS((x) => mergeSettings(x, patch));
+  const aiConfigured = useInbox().ai.configured;
 
   async function save() {
     setBusy(true);
@@ -228,6 +230,9 @@ function Policies() {
       <Item title="GIF content rating" help="The most mature GIPHY rating search results may include.">
         <Segmented<GifRating> value={gifSettings(s).rating} onChange={(rating) => set({ gifs: { ...gifSettings(s), rating } })} options={GIF_RATINGS.map((r) => ({ label: r.label, value: r.id }))} />
       </Item>
+      {aiConfigured ? (
+        <Toggle title="AI summaries" help="“Summarize” and “Catch me up” with Claude. Only messages a person can already see are sent." value={s.aiSummaries} onChange={(aiSummaries) => set({ aiSummaries })} />
+      ) : null}
       <View style={{ paddingHorizontal: 16 }}>
         <Field label="Max file size (MB)" value={maxMb} onChangeText={setMaxMb} keyboardType="number-pad" />
       </View>

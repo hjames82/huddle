@@ -14,6 +14,7 @@ import { ChannelGlyph } from './shell/ChannelGlyph';
 import { Icon, type IconName } from './ui/Icon';
 import { Menu, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
+import { useInbox } from '../state/inbox';
 
 function NavItem({ to, icon, label, count, bold }: { to: string; icon: IconName; label: string; count?: number; bold?: boolean }) {
   return (
@@ -39,6 +40,7 @@ export function Sidebar() {
   const { openDialog } = useShell();
   const { unreadThreads } = useThreads();
   const assigned = useAssignedCount();
+  const { count: todayCount } = useInbox();
   const markAllRead = useMarkAllRead();
   const actions = useSidebarActions();
   const s = workspace.settings;
@@ -162,6 +164,9 @@ export function Sidebar() {
       </div>
       <div className="side-scroll">
         <ul className="side-list side-top">
+          <li>
+            <NavItem to={`/w/${wid}/today`} icon="sun" label="Today" count={todayCount} bold={todayCount > 0} />
+          </li>
           {s.features.threads && (
             <li>
               <NavItem to={`/w/${wid}/threads`} icon="threads" label="Threads" count={unreadThreads} bold={unreadThreads > 0} />

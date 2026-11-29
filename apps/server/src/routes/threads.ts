@@ -237,7 +237,7 @@ async function threadState(threadId: string, userId: string): Promise<ThreadStat
 }
 
 /** Tell users (default: every follower) their new state for a thread. */
-async function emitThreadUpdates(wid: string, threadId: string, channelId: string, extraUserIds: string[] = []) {
+export async function emitThreadUpdates(wid: string, threadId: string, channelId: string, extraUserIds: string[] = []) {
   const io = emit();
   if (!io) return;
   const rows = await q(

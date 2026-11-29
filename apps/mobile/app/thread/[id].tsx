@@ -14,6 +14,7 @@ import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { NewLine, useFocusScroll } from '../../src/components/UnreadBits';
 import { AppHeader, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
+import { SummarizeAction } from '../../src/components/AiSummary';
 import { EphemeralNotes } from '../../src/components/CommandBits';
 
 export default function ThreadScreen() {
@@ -96,7 +97,9 @@ export default function ThreadScreen() {
         onTitlePress={channel ? () => router.push(`/channel/${channel.id}`) : undefined}
         titleA11y={`Thread in ${isRoom ? `#${channel!.name}` : 'a conversation'}. Open conversation`}
         right={
-          ts && channel?.isMember ? (
+          <>
+          <SummarizeAction scope={{ scope: 'thread', threadId: id }} title="Thread summary" />
+          {ts && channel?.isMember ? (
             <IconButton
               icon={ts.following ? 'bell' : 'bell-off'}
               tone="frame"
@@ -104,7 +107,8 @@ export default function ThreadScreen() {
               accessibilityLabel={ts.following ? 'Following thread. Tap to unfollow' : 'Not following. Tap to follow'}
               onPress={toggleFollow}
             />
-          ) : null
+          ) : null}
+          </>
         }
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

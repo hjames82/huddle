@@ -39,6 +39,8 @@ const SettingsPatch = z
     ...actionsSettingsShape, // ---- actions
     // ---- giphy
     gifs: z.object({ enabled: z.boolean(), rating: z.enum(['g', 'pg', 'pg-13', 'r']) }).strict(),
+    // ---- inbox
+    aiSummaries: z.boolean(),
   })
   .partial()
   .strict();

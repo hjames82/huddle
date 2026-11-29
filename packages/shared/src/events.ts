@@ -5,6 +5,7 @@ import type { UserGroup } from './people';
 import type { FocusPayload, NotificationPayload, NotificationPrefs } from './notify';
 import type { ApprovalRequest } from './control';
 import type { ReceiptSummary } from './actions';
+import type { InboxUpdatedPayload } from './inbox';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -56,6 +57,9 @@ export interface ServerToClientEvents {
   'profile.updated': (p: { workspaceId: string; userIds: string[] }) => void;
   /** Admin changed the workspace's custom profile fields. */
   'profileFields.updated': (p: { workspaceId: string }) => void;
+  // ---- inbox (sent only to the user's own devices)
+  /** Today items were marked done / snoozed / restored, or a snooze ran out. */
+  'inbox.updated': (p: InboxUpdatedPayload) => void;
 }
 
 export interface ClientToServerEvents {

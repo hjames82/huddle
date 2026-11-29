@@ -45,6 +45,9 @@ services:
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       # giphy (optional; GIF search and /giphy appear only when set — see DEPLOY.md → GIFs)
       GIPHY_API_KEY: ${GIPHY_API_KEY:-}
+      # inbox: AI summaries with Claude (optional; unset = the Summarize / Catch me up buttons are hidden)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_SUMMARIES_PER_HOUR: ${AI_SUMMARIES_PER_HOUR:-}
     volumes:
       - uploads:/data
     depends_on:

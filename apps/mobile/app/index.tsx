@@ -9,5 +9,5 @@ export default function Index() {
   if (!state.ready) return <Loading />;
   if (!state.user) return <Redirect href="/sign-in" />;
   if (!state.workspace) return <Redirect href="/workspaces" />;
-  return <Redirect href="/home" />;
+  return <Redirect href="/today" />;
 }

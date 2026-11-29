@@ -34,7 +34,7 @@ export default function Workspaces() {
     setBusy(id);
     try {
       await actions.selectWorkspace(id);
-      router.replace('/home');
+      router.replace('/today');
     } catch (e) {
       // auth: the workspace's security policy needs something first.
       const code = (e as { code?: string })?.code;

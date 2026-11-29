@@ -13,6 +13,7 @@ import { setupNotifications } from '../src/notifications';
 import { fonts, ThemeProvider, useTheme } from '../src/theme';
 import { useAppFonts } from '../src/ui/fonts';
 import { ToastProvider } from '../src/ui/Toast';
+import { InboxProvider } from '../src/inbox';
 
 function ThemedApp() {
   const t = useTheme();
@@ -37,6 +38,7 @@ function StoreBound() {
       <CommandsProvider>
         <NotifyProvider>
           <ToastProvider>
+            <InboxProvider>
             <StatusBar style="light" />
             <Stack
               screenOptions={{
@@ -90,6 +92,7 @@ function StoreBound() {
               <Stack.Screen name="auth" options={{ title: 'Signing in', headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
             </Stack>
+            </InboxProvider>
           </ToastProvider>
         </NotifyProvider>
       </CommandsProvider>

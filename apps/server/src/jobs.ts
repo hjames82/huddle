@@ -5,6 +5,7 @@ import { runScheduledMessages } from './lib/scheduled';
 import { expireAvailability } from './lib/availability';
 import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/notify';
 import { runGuestExpiry } from './lib/control';
+import { runInboxSnoozes } from './lib/inbox';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -35,6 +36,7 @@ export async function runFrequent(app: FastifyInstance) {
   await runEmailDigests().catch((e) => console.error('notification email job failed', e));
   await checkPushReceipts().catch((e) => console.error('push receipts job failed', e));
   await runGuestExpiry().catch((e) => console.error('guest expiry job failed', e));
+  await runInboxSnoozes().catch((e) => console.error('inbox snooze job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */

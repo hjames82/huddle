@@ -18,6 +18,7 @@ import { notifyRoutes } from './routes/notify';
 import { controlRoutes } from './routes/control';
 import { actionsRoutes } from './routes/actions';
 import { giphyRoutes } from './routes/giphy';
+import { inboxRoutes } from './routes/inbox';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -58,6 +59,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(authTenantRoutes);
           await w.register(controlRoutes); // presets, requests, guest expiry, retention, health, data
           await w.register(actionsRoutes); // intent tags, action items, read receipts, quiet hours
+          await w.register(inboxRoutes); // Today inbox + AI catch-up
         },
         { prefix: '/w/:wid' },
       );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SummarizeButton } from '../components/AiSummary';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { canPostInChannel, channelColor, firstUnreadId, inChannelTimeline, permalinkPath, type Channel, type Message } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
@@ -297,6 +298,7 @@ export function ChannelView() {
             {dmPerson?.timezone && <LocalTime className="channel-topic" tz={dmPerson.timezone} />}
             <div className="grow" />
             <div className="channel-actions">
+              <SummarizeButton scope={{ scope: 'channel', channelId: cid }} title={`Summary of ${isChannel ? `#${channel.name}` : label}`} subtitle="Unread messages, or the last 24 hours" />
               {(isChannel || dmOthers.length > 1) && (
                 <button type="button" className="member-stack-btn" aria-label={`${channel.memberCount ?? members.length} members`} data-tooltip="View members" onClick={() => (setDetailsTab('members'), setModal('details'))}>
                   <span className="avatar-stack">
