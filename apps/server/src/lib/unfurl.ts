@@ -299,7 +299,12 @@ export async function unfurlsSettled() {
  */
 export function scheduleUnfurl(workspaceId: string, messageId: string, body: string) {
   if (process.env.UNFURL_DISABLED === '1') return;
-  const p = syncPreviews(workspaceId, messageId, extractUrls(body, MAX_LINK_PREVIEWS))
+  const urls = extractUrls(body, MAX_LINK_PREVIEWS);
+  // Start a moment later so the author's own HTTP response (which carries the message without
+  // previews) reaches their client before the `message.updated` that adds them.
+  const delay = Number(process.env.UNFURL_DELAY_MS ?? 750);
+  const p = new Promise((r) => setTimeout(r, delay))
+    .then(() => syncPreviews(workspaceId, messageId, urls))
     .catch(() => {})
     .finally(() => inflight.delete(p));
   inflight.add(p);

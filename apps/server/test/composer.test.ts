@@ -3,17 +3,22 @@ import type { FastifyInstance } from 'fastify';
 import http from 'node:http';
 import zlib from 'node:zlib';
 import type { AddressInfo } from 'node:net';
+import { io as connect, type Socket } from 'socket.io-client';
 import { pool } from '../src/db';
+import { attachRealtime, closeRealtime } from '../src/realtime';
 import { guardedLookup, isBlockedIp, parseMeta, safeFetchHtml, UNFURL_LIMITS, unfurlsSettled } from '../src/lib/unfurl';
 import { setup, signup, workspaceWith, type Client } from './helpers';
 
 // Link previews may only reach the local fixture server below; nothing touches the internet.
 process.env.UNFURL_TEST_ALLOW_HOSTS = '127.0.0.1';
+process.env.UNFURL_DELAY_MS = '0';
 
 let app: FastifyInstance;
 let fixture: http.Server;
 let base = '';
 let hits = 0;
+let apiUrl = '';
+const sockets: Socket[] = [];
 
 const PAGE = `<!doctype html><html><head>
   <title>Fallback title</title>
@@ -25,6 +30,9 @@ const PAGE = `<!doctype html><html><head>
 
 beforeAll(async () => {
   app = await setup();
+  await attachRealtime(app.server);
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  apiUrl = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   fixture = http.createServer((req, res) => {
     hits++;
     const port = (fixture.address() as AddressInfo).port;
@@ -80,6 +88,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await unfurlsSettled();
+  sockets.forEach((s) => s.close());
+  closeRealtime();
   fixture.closeAllConnections();
   fixture.close();
   await app.close();
@@ -207,6 +217,27 @@ describe('link previews', () => {
     expect(hits).toBe(before);
     list = (await b.ok('GET', `/w/${w}/channels/${gen.id}/messages`)).messages;
     expect(list[list.length - 1].previews[0].title).toBe('Huddle & friends');
+  });
+
+  it('broadcasts message.updated with the previews to channel members', async () => {
+    const a = await signup(app, 'a-rt@unfurl.test');
+    const b = await signup(app, 'b-rt@unfurl.test');
+    const w = await workspaceWith(app, a, [b]);
+    const s = connect(apiUrl, { auth: { token: b.token }, transports: ['websocket'] });
+    sockets.push(s);
+    await new Promise<void>((resolve, reject) => {
+      s.on('connect_error', reject);
+      s.on('connect', () => s.emit('workspace.subscribe', { workspaceId: w }, (r: { ok: boolean }) => (r.ok ? resolve() : reject(new Error('subscribe')))));
+    });
+    const updates: any[] = [];
+    s.on('message.updated', (p) => updates.push(p.message));
+    const gen = await general(a, w);
+    const { message } = await a.ok('POST', `/w/${w}/channels/${gen.id}/messages`, { body: `${base}/gzip` });
+    await unfurlsSettled();
+    await new Promise((r) => setTimeout(r, 200));
+    const u = updates.find((m) => m.id === message.id);
+    expect(u.previews).toEqual([{ url: `${base}/gzip`, title: 'Zipped page', description: '', imageUrl: null, siteName: '127.0.0.1' }]);
+    expect(u.saved).toBeUndefined();
   });
 
   it('fetches at most three URLs per message', async () => {
