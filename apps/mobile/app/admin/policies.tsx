@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { Switch } from '../../src/ui/primitives';
 import { Text } from '../../src/ui/Text';
-import { mergeSettings, type Audience, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
+import { GIF_RATINGS, gifSettings, mergeSettings, type Audience, type GifRating, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
@@ -160,6 +160,11 @@ function Policies() {
       <Toggle title="Reactions" help="Emoji responses on messages." value={s.features.reactions} onChange={(reactions) => set({ features: { ...s.features, reactions } })} />
       <Toggle title="File uploads" help="Share photos and files in messages." value={s.features.fileUploads} onChange={(fileUploads) => set({ features: { ...s.features, fileUploads } })} />
       <Toggle title="Pins" help="Pin important messages to a channel." value={s.features.pins} onChange={(pins) => set({ features: { ...s.features, pins } })} />
+      {/* giphy */}
+      <Toggle title="GIFs" help="Search GIPHY from the composer and use /giphy (needs a GIPHY key on the server)." value={gifSettings(s).enabled} onChange={(enabled) => set({ gifs: { ...gifSettings(s), enabled } })} />
+      <Item title="GIF content rating" help="The most mature GIPHY rating search results may include.">
+        <Segmented<GifRating> value={gifSettings(s).rating} onChange={(rating) => set({ gifs: { ...gifSettings(s), rating } })} options={GIF_RATINGS.map((r) => ({ label: r.label, value: r.id }))} />
+      </Item>
       <View style={{ paddingHorizontal: 16 }}>
         <Field label="Max file size (MB)" value={maxMb} onChangeText={setMaxMb} keyboardType="number-pad" />
       </View>

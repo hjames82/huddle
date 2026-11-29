@@ -204,7 +204,7 @@
   color: var(--text-2);
 }
 
-.profile-full-modal .modal-head {
+.modal.profile-full-modal .modal-head {
   position: absolute;
   top: 0;
   right: 0;
@@ -226,7 +226,7 @@
   position: relative;
   overflow: hidden;
 }
-.profile-full-body {
+.modal-body.profile-full-body {
   padding: 0 0 24px;
 }
 .profile-full-body > .profile-banner {

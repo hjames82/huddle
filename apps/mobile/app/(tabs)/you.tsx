@@ -10,6 +10,7 @@ import { useCommands } from '../../src/commands';
 import { StatusSheet } from '../../src/components/StatusSheet';
 import { WhenModal } from '../../src/components/CommandBits';
 import { ActionSheet, Avatar, Icon, ListRow, SectionHeader, Switch, Text } from '../../src/components/ui';
+import { CompletenessCard } from '../../src/components/ProfileExtras';
 
 export default function You() {
   const t = useTheme();
@@ -102,6 +103,7 @@ export default function You() {
           </Pressable>
         </View>
 
+        <CompletenessCard />
         <View style={{ height: 8 }} />
         <ListRow
           icon={paused ? 'bell-off' : 'bell'}
@@ -145,6 +147,7 @@ export default function You() {
 
         <SectionHeader>Account</SectionHeader>
         <ListRow icon="user" title="Edit profile" onPress={() => router.push('/edit-profile')} chevron />
+        <ListRow icon="briefcase" title="Profile details" subtitle="About, working hours, manager, links, expertise" onPress={() => router.push('/profile-details')} chevron />
         <ListRow icon="shield" title="Account & security" subtitle="Email, password, two-factor, devices" onPress={() => router.push('/security')} chevron />
         {isAdmin(ws.role) ? <ListRow icon="settings" title="Admin" subtitle={`Manage ${ws.name}`} onPress={() => router.push('/admin')} chevron /> : null}
         <ListRow icon="repeat" title="Switch or add workspace" onPress={() => router.push('/workspaces')} chevron />

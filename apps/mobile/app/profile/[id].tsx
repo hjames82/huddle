@@ -10,6 +10,8 @@ import { usePeople } from '../../src/people';
 import { useTheme } from '../../src/theme';
 import { Avatar, Button, Empty, Row, SectionTitle } from '../../src/components/ui';
 import { localTimeText, useNow } from '../../src/components/PeopleUI';
+import { canEditProfileOf, ProfileBannerView, ProfileSections, WorkingLineView } from '../../src/components/ProfileExtras';
+import { useProfileDetail } from '../../src/giphy';
 
 const ROLE_LABEL = { owner: 'Workspace owner', admin: 'Workspace admin', member: 'Member', guest: 'Guest' } as const;
 
@@ -23,6 +25,7 @@ export default function ProfileScreen() {
   const [copied, setCopied] = useState(false);
   const ws = state.workspace;
   const m = state.members[id];
+  const profile = useProfileDetail(id);
   if (!ws) return null;
   if (!m) return <Empty icon="user-x" title="Not in this workspace" body="This person is no longer a member." />;
   const isMe = m.userId === state.user?.id;
@@ -40,8 +43,11 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
-      <View style={{ alignItems: 'center', paddingTop: 24, paddingHorizontal: 16 }}>
-        <Avatar name={m.displayName} url={m.avatarUrl} size={96} />
+      <ProfileBannerView profile={profile} userId={m.userId} />
+      <View style={{ alignItems: 'center', marginTop: -48, paddingHorizontal: 16 }}>
+        <View style={{ borderRadius: 26, borderWidth: 4, borderColor: t.bg, backgroundColor: t.bg }}>
+          <Avatar name={m.displayName} url={m.avatarUrl} size={96} />
+        </View>
         <Text style={{ fontSize: 22, fontWeight: '900', marginTop: 14, textAlign: 'center' }}>
           {m.displayName}
           {m.pronouns ? <Text style={{ color: t.muted, fontWeight: '400', fontSize: 16 }}> ({m.pronouns})</Text> : null}
@@ -53,6 +59,7 @@ export default function ProfileScreen() {
             {online ? 'Active' : 'Away'} · {ROLE_LABEL[m.role]}
           </Text>
         </View>
+        <WorkingLineView member={m} profile={profile} online={online} />
         {m.statusEmoji || m.statusText ? (
           <View style={{ marginTop: 12, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: t.chip }}>
             <Text style={{ fontSize: 15 }}>{`${m.statusEmoji} ${m.statusText}`.trim()}</Text>
@@ -75,7 +82,13 @@ export default function ProfileScreen() {
           }}
         />
       </View>
-      <SectionTitle>Details</SectionTitle>
+      {canEditProfileOf(ws.role, state.user?.id, m.userId) && !m.deactivated ? (
+        <View style={{ paddingHorizontal: 16, marginTop: -6 }}>
+          <Button kind="ghost" size="sm" icon="edit-2" title={isMe ? 'Edit profile details' : 'Edit manager, start date & fields'} onPress={() => router.push({ pathname: '/profile-details', params: isMe ? {} : { id: m.userId } })} style={{ alignSelf: 'flex-start' }} />
+        </View>
+      ) : null}
+      <ProfileSections member={m} profile={profile} />
+      <SectionTitle>Contact</SectionTitle>
       {m.timezone ? <Row title={localTimeText(m.timezone, now, !isMe) ?? ''} subtitle={m.timezone.replace(/_/g, ' ')} icon="clock" /> : null}
       <Row title={m.email} subtitle="Email" icon="mail" onPress={() => Linking.openURL(`mailto:${m.email}`)} />
       {m.phone ? <Row title={m.phone} subtitle="Phone" icon="phone" onPress={() => Linking.openURL(`tel:${m.phone!.replace(/[^0-9+]/g, '')}`)} /> : null}

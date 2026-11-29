@@ -8,12 +8,14 @@ import { usePeople } from '../src/people';
 import { useTheme } from '../src/theme';
 import { Avatar, Empty, Icon, IconButton, Row, SearchField, Segmented } from '../src/components/ui';
 import { memberSubtitle } from '../src/components/PeopleUI';
+import { useDirectoryFilters } from '../src/components/DirectoryFilters';
 
 /** People & user groups directory. */
 export default function Directory() {
   const t = useTheme();
   const nav = useNavigation();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; expertise?: string; manager?: string }>();
+  const filters = useDirectoryFilters({ expertise: params.expertise, manager: params.manager });
   const { state } = useStore();
   const { groups } = usePeople();
   const [tab, setTab] = useState<'people' | 'groups'>(params.tab === 'groups' ? 'groups' : 'people');
@@ -31,9 +33,8 @@ export default function Directory() {
   }, [nav, tab, canManage]);
 
   const ql = q.trim().toLowerCase().replace(/^@/, '');
-  const people = Object.values(state.members)
-    .filter((m) => !m.deactivated && (m.displayName.toLowerCase().includes(ql) || m.email.includes(ql) || m.title.toLowerCase().includes(ql)))
-    .sort((a, b) => Number(!!state.online[b.userId]) - Number(!!state.online[a.userId]) || a.displayName.localeCompare(b.displayName));
+  // giphy: search also covers expertise and profile fields; filters + sort from the bar below the search box.
+  const people = filters.apply(Object.values(state.members), ql);
   const shownGroups = groups.filter((g) => g.handle.includes(ql) || g.name.toLowerCase().includes(ql));
 
   return (
@@ -49,6 +50,7 @@ export default function Directory() {
         />
         <SearchField value={q} onChangeText={setQ} placeholder={tab === 'people' ? 'Search people' : 'Search groups'} accessibilityLabel="Search" />
       </View>
+      {tab === 'people' ? <View style={{ paddingBottom: 8 }}>{filters.bar}</View> : null}
       {tab === 'people' ? (
         <FlatList
           data={people}
@@ -60,7 +62,7 @@ export default function Directory() {
               left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={!!state.online[m.userId]} />}
               title={m.displayName}
               subtitle={memberSubtitle(m)}
-              right={m.statusEmoji ? <Text>{m.statusEmoji}</Text> : undefined}
+              right={filters.workingLabel(m) ?? (m.statusEmoji ? <Text>{m.statusEmoji}</Text> : undefined)}
               onPress={() => router.push(`/profile/${m.userId}`)}
             />
           )}
