@@ -7,6 +7,7 @@ import { PopMenu } from './PopMenu';
 import { Modal } from './Modal';
 import { TimePickerModal } from './TimePicker';
 import { Toggle } from './Toggle';
+import { useNotify } from '../state/notify';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -14,6 +15,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function AvailabilityMenu() {
   const { wid, me } = useWorkspace();
   const cx = useCommands();
+  const { openPrefs } = useNotify();
   const [dialog, setDialog] = useState<'custom' | 'schedule' | null>(null);
   const dnd = isDndActive(me, cx.now);
   const snoozed = !!me.dndUntil && new Date(me.dndUntil) > cx.now;
@@ -36,6 +38,7 @@ export function AvailabilityMenu() {
     ...DND_PRESETS.map((p) => ({ label: `Pause for ${p.label.toLowerCase().replace('until ', 'until ')}`.replace('Pause for until', 'Pause until'), onSelect: () => void pause(p.until(new Date(), cx.tz)) })),
     { label: 'Pause until a custom time…', onSelect: () => setDialog('custom') },
     { label: 'Notification schedule…', hint: me.dndSchedule ? 'on' : undefined, onSelect: () => setDialog('schedule') },
+    { label: 'Notification preferences…', onSelect: openPrefs },
   ];
 
   return (

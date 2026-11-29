@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { emojiByName, messageToPlain, parseMessage, parsePermalink, permalinkPath, type Block, type Inline } from '@huddle/shared';
 import { useWorkspace } from '../state/workspace';
@@ -6,6 +6,7 @@ import { usePeople } from '../state/people';
 import { useEmoji } from '../state/emoji';
 import { useChannelDirectory } from '../lib/channels';
 import { EmojiName } from './Emoji';
+import { KeywordText } from './KeywordText';
 
 const ONLY_EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u;
 
@@ -38,7 +39,7 @@ export function Body({ body, trailing, inert }: { body: string; trailing?: React
     list.map((s, i) => {
       switch (s.type) {
         case 'text':
-          return <Fragment key={i}>{s.text}</Fragment>;
+          return <KeywordText key={i} text={s.text} />;
         case 'br':
           return <br key={i} />;
         case 'bold':

@@ -131,6 +131,46 @@ This setup runs on one server.
 
 ---
 
+## 4. Notifications
+
+Huddle notifies people about DMs, @mentions, @user-group mentions, @channel/@here, their
+highlight keywords and replies in threads they follow — according to each person's
+**Notification preferences** (global level, per-conversation overrides, Do Not Disturb and
+notification schedule). One decision engine on the server drives every channel below.
+
+| Channel | Works out of the box? | What you configure for production |
+| --- | --- | --- |
+| In-app / desktop (browser tab open) | Yes | Nothing. People allow notifications in their browser. |
+| Browser push (no tab open) | Yes, on `localhost` and HTTPS | Nothing required. Keys are generated on first start and stored in the database. Optional: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`) and `VAPID_SUBJECT` (`mailto:you@example.com`). Browsers only allow push over **HTTPS**. |
+| Mobile push (app closed) | Needs a build with an EAS project id | See *Mobile push* below. |
+| Missed-activity email | Logged to the server console until email is set up | Configure outgoing email (`SMTP_URL`, see the email section). Until then, emails are only printed by `docker compose logs server`. |
+
+**Mobile push (Expo).** The server sends through Expo's push service
+(`https://exp.host/--/api/v2/push/send`) — no server-side credentials are needed, and nothing is
+sent until a phone registers. The app needs an EAS project id to get a push token:
+1. `cd apps/mobile && npx eas init` (free Expo account) — it prints the project id.
+2. Put it in `apps/mobile/.env` as `EXPO_PUBLIC_EAS_PROJECT_ID=<id>` (or in `app.json` under
+   `expo.extra.eas.projectId`), then build with `eas build`.
+3. iOS: `eas credentials` sets up the APNs key. Android: upload your FCM V1 service-account key in
+   expo.dev → Project → Credentials.
+4. Optional: if you enable *Enhanced push security* in Expo, set `EXPO_ACCESS_TOKEN` on the server.
+Invalid tokens are removed automatically (from Expo's tickets, and from receipts checked ~15
+minutes later). Phones aren't pushed while the app is open in the foreground, and nobody is pushed
+about a conversation they're looking at on any device.
+
+**Email.** Each person picks: after 15 minutes away (default), after an hour, once a day, or never.
+They get one email listing their unread DMs and mentions, at most once per window, never during Do
+Not Disturb, and every email has a one-click "turn these emails off" link (signed, no sign-in
+needed). `APP_URL` must be the address people use, because email links point there.
+
+**Workspace defaults (Admin → Policies → Notifications).** The level new members start with, the
+size from which a channel counts as *large* (posting @channel/@here there asks for confirmation),
+and whether only admins may use @channel/@here in large channels.
+
+To never contact any push service (e.g. an air-gapped install), set `PUSH_DISABLED=1`.
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -140,4 +180,6 @@ This setup runs on one server.
 | HTTPS certificate isn't issued on the Droplet | DNS must already point at the Droplet, and ports 80 and 443 must be open. Look at `docker compose logs web`. |
 | Invite links point to the wrong address | Set `APP_URL` in `.env` to the address people use, then run `docker compose up -d`. |
 | Build gets killed on a small Droplet | Use 2 GB RAM, add swap, or build the images elsewhere and push them to DigitalOcean Container Registry. |
+| Browser push toggle is greyed out | Browsers only allow push on HTTPS (or `localhost`). Use a domain with HTTPS. |
+| Phones don't get push notifications | The app build needs `EXPO_PUBLIC_EAS_PROJECT_ID` and push credentials (DEPLOY.md → Notifications). Expo Go on Android can't receive push. |
 | Changed the database password in `.env` after the first start | Postgres keeps the original password in its volume. Change it back, or update it inside Postgres. |

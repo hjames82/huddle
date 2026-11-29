@@ -30,6 +30,7 @@ import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
 import { EmojiGlyph } from '../composer/EmojiGlyph';
 import { noteEmojiUsed, useCustomEmoji } from '../composer/customEmoji';
 import { useChannelDirectory } from '../composer/channelDirectory';
+import { confirmBroadcast } from '../broadcast';
 
 interface Props {
   channel: Channel;
@@ -238,6 +239,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         actions.dispatch({ type: 'message', message });
         onDoneEditing();
       } else {
+        if (!(await confirmBroadcast(body, state.channels.find((c) => c.id === channel.id) ?? channel, ws.role, ws.settings))) return;
         const attachmentIds = files.map((f) => f.id);
         const { message } =
           parentId && alsoInChannel

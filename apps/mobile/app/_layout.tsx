@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../src/store';
 import { CommandsProvider } from '../src/commands';
 import { PeopleProvider } from '../src/people';
+import { NotifyProvider } from '../src/notify';
 import { setupNotifications } from '../src/notifications';
 import { themes } from '../src/theme';
 
@@ -22,6 +23,7 @@ export default function RootLayout() {
         <StoreProvider>
           <PeopleProvider>
             <CommandsProvider>
+              <NotifyProvider>
               <StatusBar style="auto" />
               <Stack screenOptions={{ headerBackTitle: 'Back', headerTintColor: t.accent, headerTitleStyle: { color: t.text } }}>
                 <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -48,7 +50,9 @@ export default function RootLayout() {
                 <Stack.Screen name="group-edit" options={{ title: 'User group', presentation: 'modal' }} />
                 <Stack.Screen name="files" options={{ title: 'Files' }} />
                 <Stack.Screen name="sidebar-sections" options={{ title: 'Sidebar', presentation: 'modal' }} />
+                <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
               </Stack>
+              </NotifyProvider>
             </CommandsProvider>
           </PeopleProvider>
         </StoreProvider>

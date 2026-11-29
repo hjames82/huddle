@@ -34,7 +34,7 @@ const msg = (o: Partial<MessageFacts> = {}): MessageFacts => ({
   text: 'hello there',
   ...o,
 });
-const who = (o: Partial<RecipientFacts> & { prefs?: Partial<RecipientFacts['prefs']> } = {}): RecipientFacts => ({
+const who = (o: Omit<Partial<RecipientFacts>, 'prefs'> & { prefs?: Partial<RecipientFacts['prefs']> } = {}): RecipientFacts => ({
   userId: 'me',
   isMember: true,
   deactivated: false,

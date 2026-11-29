@@ -47,8 +47,9 @@ export function registerNotifySocket(socket: Socket) {
     const p = parseFocus(raw);
     if (!p) return;
     const was: ClientFocus = socket.data.focus;
-    // Only conversations this socket is actually subscribed to count as "being viewed".
-    const channelId = p.active && p.channelId && socket.rooms.has(rooms.ch(p.channelId)) ? p.channelId : null;
+    // Only ever suppresses the person's own notifications, so no membership check is needed
+    // (and focus may arrive before the workspace subscription completes).
+    const channelId = p.active ? p.channelId : null;
     socket.data.focus = { client: p.client, active: p.active, channelId } satisfies ClientFocus;
     // Becoming active, or leaving after being active, both count as "seen just now".
     if (p.active || was.active) touchActivity(uid, was.active !== p.active).catch(() => {});

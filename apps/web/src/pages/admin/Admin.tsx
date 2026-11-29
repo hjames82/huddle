@@ -3,7 +3,9 @@ import { Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
 import {
   canChangeRole,
   isAdmin,
+  NOTIFY_LEVELS,
   ROLES,
+  type NotifyLevel,
   type AuditEntry,
   type Channel,
   type Invite,
@@ -493,6 +495,27 @@ function Policies() {
           <select value={d.whoCanDeleteMessages} onChange={(e) => set('whoCanDeleteMessages', e.target.value as WorkspaceSettings['whoCanDeleteMessages'])}>
             <option value="author_and_admins">People can delete their own; admins can delete any</option>
             <option value="admins_only">Only admins can delete messages</option>
+          </select>
+        </Row>
+      </PolicyGroup>
+
+      <PolicyGroup title="Notifications">
+        <Row title="Default for new members" hint="What people are notified about when they join. Everyone can change their own in Notification preferences.">
+          <select value={d.defaultNotifyLevel} onChange={(e) => set('defaultNotifyLevel', e.target.value as NotifyLevel)}>
+            {NOTIFY_LEVELS.map((l) => (
+              <option key={l.value} value={l.value}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row title="Large channels" hint="Posting @channel, @here or @everyone in a channel with more members than this asks for confirmation first.">
+          <input type="number" min={2} max={100000} value={d.largeChannelSize} onChange={(e) => set('largeChannelSize', Math.max(2, Math.min(100000, Number(e.target.value) || 2)))} className="num" /> members
+        </Row>
+        <Row title="Who can notify everyone in large channels" hint="Use of @channel, @here and @everyone in large channels.">
+          <select value={d.whoCanBroadcastInLargeChannels} onChange={(e) => set('whoCanBroadcastInLargeChannels', e.target.value as 'everyone' | 'admins')}>
+            <option value="everyone">Everyone</option>
+            <option value="admins">Admins only</option>
           </select>
         </Row>
       </PolicyGroup>

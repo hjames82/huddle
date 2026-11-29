@@ -12,6 +12,7 @@ import { FilesPage } from './pages/Files';
 import { AdminPage } from './pages/admin/Admin';
 import { ThreadsPage } from './pages/Threads';
 import { DraftsPage, RemindersPage } from './pages/Later';
+import { UnsubscribePage } from './pages/Unsubscribe';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -40,6 +41,7 @@ export function App() {
             <Route path="/signin" element={<AuthPage mode="signin" />} />
             <Route path="/signup" element={<AuthPage mode="signup" />} />
             <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/unsubscribe" element={<UnsubscribePage />} />
             <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
             <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
               <Route index element={<WorkspaceHome />} />

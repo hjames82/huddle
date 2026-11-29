@@ -246,6 +246,12 @@ export default function You() {
         onPress={() => router.push('/availability')}
         right={<Text style={{ color: t.muted }}>›</Text>}
       />
+      <Row
+        title="Notification preferences"
+        subtitle="What you're notified about, keywords, push and email"
+        onPress={() => router.push('/notifications')}
+        right={<Text style={{ color: t.muted }}>›</Text>}
+      />
 
       <SectionTitle>Workspace</SectionTitle>
       <Row title={ws.name} subtitle={`You are ${ws.role === 'admin' || ws.role === 'owner' ? 'an' : 'a'} ${ws.role}`} left={<Avatar name={ws.name} size={30} />} />
