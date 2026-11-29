@@ -2,6 +2,7 @@ import {
   mergeUiPrefs,
   DEFAULT_WORKSPACE_SETTINGS,
   mergeSettings,
+  retentionFromDb,
   type Attachment,
   type Channel,
   type Member,
@@ -59,6 +60,8 @@ export const toMember = (r: any): Member => ({
   pronouns: r.pronouns ?? '',
   phone: r.phone ?? '',
   timezone: r.timezone ?? null,
+  // control
+  guestExpiresAt: r.guest_expires_at ?? null,
 });
 
 export const toChannel = (r: any): Channel => {
@@ -85,6 +88,7 @@ export const toChannel = (r: any): Channel => {
   if (r.mention_count !== undefined) c.mentionCount = Number(r.mention_count ?? 0);
   if (r.notify !== undefined && r.notify !== null) c.notify = r.notify;
   if (r.muted !== undefined && r.muted !== null) c.muted = r.muted;
+  if (r.retention_days !== undefined) c.retentionDays = retentionFromDb(r.retention_days); // control
   return c;
 };
 

@@ -4,14 +4,22 @@ import { runReminders } from './lib/reminders';
 import { runScheduledMessages } from './lib/scheduled';
 import { expireAvailability } from './lib/availability';
 import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/notify';
+import { runGuestExpiry } from './lib/control';
 
-/** Enforce each workspace's message retention policy. Runs hourly. */
+/**
+ * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
+ * 0 = keep forever) overrides the workspace's messageRetentionDays.
+ */
 export async function runRetention(): Promise<number> {
   const rows = await q(
-    `DELETE FROM messages m USING workspaces w
-     WHERE m.workspace_id = w.id
-       AND (w.settings->>'messageRetentionDays') IS NOT NULL
-       AND m.created_at < now() - make_interval(days => (w.settings->>'messageRetentionDays')::int)
+    `DELETE FROM messages m
+     USING channels c JOIN workspaces w ON w.id = c.workspace_id,
+       LATERAL (SELECT CASE WHEN c.retention_days IS NULL THEN (w.settings->>'messageRetentionDays')::int
+                            WHEN c.retention_days = 0 THEN NULL
+                            ELSE c.retention_days END AS days) r
+     WHERE m.channel_id = c.id AND m.workspace_id = w.id
+       AND r.days IS NOT NULL
+       AND m.created_at < now() - make_interval(days => r.days)
      RETURNING m.id`,
   );
   return rows.length;
@@ -26,6 +34,7 @@ export async function runFrequent(app: FastifyInstance) {
   await expireAvailability().catch((e) => console.error('status expiry job failed', e));
   await runEmailDigests().catch((e) => console.error('notification email job failed', e));
   await checkPushReceipts().catch((e) => console.error('push receipts job failed', e));
+  await runGuestExpiry().catch((e) => console.error('guest expiry job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */

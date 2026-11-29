@@ -11,13 +11,12 @@ import { config } from '../config';
 import { emit, kickFromWorkspace, onlineIn, rooms } from '../realtime';
 import { auditSecurityPolicy, authSettingsShape, checkSecurityPolicyChange } from './auth';
 import { sendInviteEmail } from '../lib/security';
+import { controlSettingsShape, inviteGuestExpiry } from '../lib/control';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
   .object({
-    whoCanCreatePublicChannels: Aud,
-    whoCanCreatePrivateChannels: Aud,
-    whoCanInvite: Aud,
+    // whoCanCreatePublicChannels / whoCanCreatePrivateChannels / whoCanInvite: see controlSettingsShape
     allowedEmailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'invalid domain')).max(50),
     autoJoinAllowedDomains: z.boolean(),
     allowGuests: z.boolean(),
@@ -35,6 +34,7 @@ const SettingsPatch = z
     defaultNotifyLevel: z.enum(['all', 'mentions', 'none']),
     largeChannelSize: z.number().int().min(2).max(100000),
     whoCanBroadcastInLargeChannels: Aud,
+    ...controlSettingsShape,
   })
   .partial()
   .strict();
@@ -162,6 +162,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
         email: z.string().trim().toLowerCase().email().optional(),
         role: z.enum(ROLES as [string, ...string[]]).default('member'),
         channelIds: z.array(z.string().uuid()).max(50).default([]),
+        guestExpiresAt: z.string().datetime({ offset: true }).nullable().optional(),
       }),
       req.body,
     );
@@ -171,9 +172,9 @@ export async function workspaceRoutes(app: FastifyInstance) {
     const valid = await q(`SELECT id FROM channels WHERE workspace_id=$1 AND id = ANY($2) AND kind IN ('public','private')`, [t.workspace.id, b.channelIds]);
     const token = randomBytes(18).toString('base64url');
     const row = await one(
-      `INSERT INTO invites (workspace_id, email, token, role, channel_ids, invited_by, expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6, now() + interval '14 days') RETURNING *`,
-      [t.workspace.id, b.email ?? null, token, b.role, valid.map((v) => v.id), t.userId],
+      `INSERT INTO invites (workspace_id, email, token, role, channel_ids, invited_by, expires_at, guest_expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6, now() + interval '14 days', $7) RETURNING *`,
+      [t.workspace.id, b.email ?? null, token, b.role, valid.map((v) => v.id), t.userId, inviteGuestExpiry(t.settings, b.role, b.guestExpiresAt)],
     );
     await audit(t.workspace.id, t.userId, 'invite.created', { type: 'invite', id: row.id }, { email: b.email, role: b.role });
     // The link is also returned so it can be shared anywhere; email-targeted invites are emailed too.
@@ -273,7 +274,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
   });
 }
 
-function toInvite(r: any) {
+export function toInvite(r: any) {
   return {
     id: r.id,
     workspaceId: r.workspace_id,
@@ -285,5 +286,6 @@ function toInvite(r: any) {
     expiresAt: r.expires_at,
     usedAt: r.used_at,
     createdAt: r.created_at,
+    guestExpiresAt: r.guest_expires_at ?? null,
   };
 }

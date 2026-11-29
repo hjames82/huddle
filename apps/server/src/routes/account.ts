@@ -9,6 +9,7 @@ import { toUser, toWorkspace } from '../lib/serialize';
 import { addWorkspaceMember } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { assertCanJoin } from '../lib/security';
+import { recordInviteAccepted } from '../lib/control';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 
@@ -152,8 +153,11 @@ export async function accountRoutes(app: FastifyInstance) {
     if (existing && !existing.deactivated_at) throw badRequest('You are already a member of this workspace', 'already_member');
     if (existing?.deactivated_at) throw forbidden('Your account in this workspace was deactivated');
     await assertCanJoin(uid, settings);
+    if (inv.role === 'guest' && inv.guest_expires_at && new Date(inv.guest_expires_at) <= new Date())
+      throw forbidden('The access period for this guest invite has already ended');
     await tx(async (c) => {
       await addWorkspaceMember(c, inv.workspace_id, uid, inv.role, inv.channel_ids);
+      await recordInviteAccepted(c, inv, uid); // control: inviter + guest expiry
       // Email-targeted invites are single-use; open links stay valid until expiry/revoke.
       if (inv.email) await q(`UPDATE invites SET used_at=now() WHERE id=$1`, [inv.id], c);
       await audit(inv.workspace_id, uid, 'member.joined', { type: 'user', id: uid }, { via: 'invite', role: inv.role }, c);
