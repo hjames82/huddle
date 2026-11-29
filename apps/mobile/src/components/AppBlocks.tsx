@@ -7,6 +7,7 @@ import { Text } from '../ui/Text';
 import { Chip } from '../ui/primitives';
 import { useToast } from '../ui/Toast';
 import { MessageBody } from './MessageBody';
+import { openWorkflowForm } from '../workflows';
 
 /**
  * Block Kit-lite for app messages on mobile: header, section (text, fields, button/image accessory),
@@ -40,6 +41,7 @@ export function AppBlocks({
     try {
       const r = await api.appAction(workspaceId, { messageId, ephemeralId, actionId, blockId: blockId ?? null, value: value ?? null });
       if (!r.ok) toast(r.error ?? 'The app didn’t respond', 'alert-circle');
+      else if (r.workflowForm) openWorkflowForm(r.workflowForm.runId, r.workflowForm.stepId); // workflows: "Fill out form"
     } catch (e) {
       toast(errorMessage(e), 'alert-circle');
     } finally {

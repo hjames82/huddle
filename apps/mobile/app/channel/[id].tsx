@@ -12,6 +12,7 @@ import { MessageItem } from '../../src/components/MessageItem';
 import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
+import { WorkflowShortcutsAction } from '../../src/workflows';
 import { AppHeader, Avatar, Button, ChannelIcon, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
 import { SummarizeAction } from '../../src/components/AiSummary';
 import { DmAvatar } from '../../src/components/ConversationRow';
@@ -208,6 +209,7 @@ export default function ChannelScreen() {
         titleA11y={`${isDm ? label : `${channel.kind === 'private' ? 'Private channel' : 'Channel'} ${channel.name}`}${subtitle ? `, ${subtitle}` : ''}. Show details`}
         right={
           <>
+            {!isDm && state.workspace ? <WorkflowShortcutsAction workspaceId={state.workspace.id} channelId={id} /> : null}
             <SummarizeAction scope={{ scope: 'channel', channelId: id }} title={`Summary of ${isDm ? label : `#${channel.name}`}`} />
             <IconButton icon="info" tone="frame" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />
           </>
