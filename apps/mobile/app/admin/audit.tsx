@@ -6,7 +6,7 @@ import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { relative } from '../../src/time';
-import { Empty, Row } from '../../src/components/ui';
+import { Avatar, Empty, Row } from '../../src/components/ui';
 
 const LABELS: Record<string, string> = {
   'workspace.created': 'created the workspace',
@@ -70,11 +70,17 @@ function Audit() {
         data={entries ?? []}
         keyExtractor={(e) => e.id}
         onEndReached={() => more && !loading && entries?.length && load(entries[entries.length - 1].createdAt).catch(() => {})}
-        ListEmptyComponent={entries ? <Empty title="Nothing logged yet" /> : undefined}
-        ListFooterComponent={loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accent} /> : undefined}
+        ListEmptyComponent={entries ? <Empty icon="list" title="Nothing logged yet" /> : undefined}
+        ListFooterComponent={loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accentInk} /> : undefined}
         renderItem={({ item: e }) => {
           const d = detail(e, name);
-          return <Row title={`${e.actorName ?? 'System'} ${LABELS[e.action] ?? e.action}`} subtitle={`${d ? `${d} · ` : ''}${relative(e.createdAt)}`} />;
+          return (
+            <Row
+              left={<Avatar name={e.actorName ?? 'System'} size={32} />}
+              title={`${e.actorName ?? 'System'} ${LABELS[e.action] ?? e.action}`}
+              subtitle={`${d ? `${d} · ` : ''}${relative(e.createdAt)}`}
+            />
+          );
         }}
       />
     </View>

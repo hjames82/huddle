@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
+import { Switch } from '../../src/ui/primitives';
+import { Text } from '../../src/ui/Text';
 import { mergeSettings, type Audience, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
-import { Button, Field, SectionTitle, Segmented } from '../../src/components/ui';
+import { Button, Field, SectionTitle, Segmented, useToast } from '../../src/components/ui';
 import { SecurityPolicySection } from '../../src/components/SecurityPolicies';
 
 /** Presets keep choices simple; a custom server value still shows up as its own option. */
@@ -22,6 +24,7 @@ function Policies() {
   const [domains, setDomains] = useState(ws.settings.allowedEmailDomains.join(', '));
   const [maxMb, setMaxMb] = useState(String(ws.settings.maxFileSizeMb));
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
 
   const set = (patch: Partial<WorkspaceSettings>) => setS((x) => mergeSettings(x, patch));
 
@@ -38,7 +41,7 @@ function Policies() {
       };
       await api.updateWorkspace(ws.id, { name: name.trim() || ws.name, settings });
       await actions.reloadWorkspace();
-      Alert.alert('Saved', 'Workspace policies updated.');
+      toast('Policies saved');
     } catch (e) {
       Alert.alert('Could not save', errorMessage(e));
     } finally {
@@ -59,19 +62,19 @@ function Policies() {
 
   function Item({ title, help, children }: { title: string; help: string; children: React.ReactNode }) {
     return (
-      <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
-        <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{title}</Text>
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, marginBottom: 8 }}>{help}</Text>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Text style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2, marginBottom: 10 }}>{help}</Text>
         {children}
       </View>
     );
   }
   function Toggle({ title, help, value, onChange }: { title: string; help: string; value: boolean; onChange: (v: boolean) => void }) {
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
         <View style={{ flex: 1, paddingRight: 12 }}>
-          <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{title}</Text>
-          <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>{help}</Text>
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
+          <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }}>{help}</Text>
         </View>
         <Switch value={value} onValueChange={onChange} />
       </View>
@@ -152,7 +155,7 @@ function Policies() {
       <SecurityPolicySection value={s} onChange={set} />
 
       <SectionTitle>Features</SectionTitle>
-      <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 16 }}>Turn off what your team doesn’t need — the app gets simpler for everyone.</Text>
+      <Text style={{ color: t.muted, fontSize: 13, paddingHorizontal: 16 }}>Turn off what your team doesn’t need — the app gets simpler for everyone.</Text>
       <Toggle title="Threads" help="Reply to a message without cluttering the channel." value={s.features.threads} onChange={(threads) => set({ features: { ...s.features, threads } })} />
       <Toggle title="Reactions" help="Emoji responses on messages." value={s.features.reactions} onChange={(reactions) => set({ features: { ...s.features, reactions } })} />
       <Toggle title="File uploads" help="Share photos and files in messages." value={s.features.fileUploads} onChange={(fileUploads) => set({ features: { ...s.features, fileUploads } })} />

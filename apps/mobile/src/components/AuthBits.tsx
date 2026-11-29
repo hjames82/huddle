@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, Share, Text, View } from 'react-native';
+import { Alert, Pressable, Share, View } from 'react-native';
+import { Text } from '../ui/Text';
 import * as Clipboard from 'expo-clipboard';
 import qrcode from 'qrcode-generator';
 import type { AuthProviders, TwoFactorSetup as Setup } from '@huddle/shared';
 import { api, errorMessage } from '../api';
-import { useTheme } from '../theme';
+import { fonts, useTheme } from '../theme';
 import { Button, ErrorText, Field } from './ui';
 
 // ---------------------------------------------------------------- providers
@@ -83,7 +84,7 @@ export function TwoFactorPrompt({ pendingToken, onSignedIn, onCancel }: { pendin
   }
   return (
     <View>
-      <Text style={{ fontSize: 26, fontWeight: '800', color: t.text }}>Two-factor authentication</Text>
+      <Text style={{ fontSize: 24, fontWeight: '900' }}>Two-factor authentication</Text>
       <Text style={{ fontSize: 15, color: t.muted, marginTop: 6, marginBottom: 20 }}>
         {recovery ? 'Enter one of the recovery codes you saved.' : 'Enter the 6-digit code from your authenticator app.'}
       </Text>
@@ -123,7 +124,7 @@ export function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: 
       </Text>
       <View style={{ backgroundColor: t.surface, borderRadius: 10, padding: 14, flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
         {codes.map((c) => (
-          <Text key={c} selectable style={{ width: '50%', color: t.text, fontFamily: 'Courier', fontSize: 15, paddingVertical: 3 }}>
+          <Text key={c} selectable style={{ width: '50%', color: t.text, fontFamily: fonts.mono, fontSize: 15, paddingVertical: 3 }}>
             {c}
           </Text>
         ))}
@@ -168,10 +169,10 @@ export function TwoFactorSetupFlow({ onDone, onCancel }: { onDone: () => void; o
       <View style={{ alignItems: 'center', marginBottom: 12 }}>{setup ? <QrCode text={setup.otpauthUrl} /> : <View style={{ width: 200, height: 200, backgroundColor: t.surface, borderRadius: 8 }} />}</View>
       {setup ? (
         <Pressable onPress={() => Clipboard.setStringAsync(setup.secret).then(() => Alert.alert('Key copied', 'Paste it into your authenticator app.'))} style={{ alignItems: 'center', marginBottom: 14 }}>
-          <Text selectable style={{ color: t.text, fontFamily: 'Courier', fontSize: 14 }}>
+          <Text selectable style={{ color: t.text, fontFamily: fonts.mono, fontSize: 14 }}>
             {setup.secret.replace(/(.{4})/g, '$1 ').trim()}
           </Text>
-          <Text style={{ color: t.accent, fontSize: 13, marginTop: 4 }}>Tap to copy the key</Text>
+          <Text style={{ color: t.accentInk, fontSize: 13, marginTop: 4 }}>Tap to copy the key</Text>
         </Pressable>
       ) : null}
       <Field
@@ -207,9 +208,9 @@ export function VerifyEmailNotice({ userEmail }: { userEmail?: string }) {
     <Pressable
       accessibilityRole="button"
       onPress={() => (sent ? setHidden(true) : api.sendVerificationEmail().finally(() => setSent(true)))}
-      style={{ backgroundColor: t.mention, paddingVertical: 8, paddingHorizontal: 16 }}
+      style={{ backgroundColor: t.warningBg, paddingVertical: 10, paddingHorizontal: 16 }}
     >
-      <Text style={{ color: t.mentionText, fontSize: 13, textAlign: 'center' }}>
+      <Text style={{ fontSize: 14, textAlign: 'center' }}>
         {sent ? `Sent! Check ${userEmail ?? 'your inbox'} for the link. (Tap to hide)` : 'Please confirm your email address. Tap to resend the link.'}
       </Text>
     </Pressable>

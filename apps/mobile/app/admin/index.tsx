@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router } from 'expo-router';
 import type { WorkspaceStats } from '@huddle/shared';
 import { api } from '../../src/api';
@@ -11,9 +12,9 @@ import { Row, SectionTitle } from '../../src/components/ui';
 function Stat({ label, value }: { label: string; value: number | string }) {
   const t = useTheme();
   return (
-    <View style={{ flex: 1, minWidth: '45%', backgroundColor: t.surface, borderRadius: 12, padding: 14 }}>
-      <Text style={{ color: t.text, fontSize: 24, fontWeight: '700' }}>{value}</Text>
-      <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>{label}</Text>
+    <View style={{ flex: 1, minWidth: '45%', borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 14 }}>
+      <Text style={{ fontSize: 26, fontWeight: '900' }}>{value}</Text>
+      <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{label}</Text>
     </View>
   );
 }
@@ -29,7 +30,6 @@ function AdminHome() {
   }, [ws.id]);
 
   const max = Math.max(1, ...(stats?.messagesByDay.map((d) => d.count) ?? [1]));
-  const chevron = <Text style={{ color: t.muted }}>›</Text>;
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
       <SectionTitle>{ws.name} at a glance</SectionTitle>
@@ -41,19 +41,19 @@ function AdminHome() {
       </View>
       {stats ? (
         <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
-          <Text style={{ color: t.muted, fontSize: 12, marginBottom: 6 }}>Messages per day, last 14 days</Text>
+          <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700', marginBottom: 8 }}>Messages per day, last 14 days</Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 60, gap: 3 }} accessibilityLabel="Messages per day chart">
             {stats.messagesByDay.map((d) => (
-              <View key={d.day} style={{ flex: 1, height: Math.max(2, (d.count / max) * 60), backgroundColor: t.accent, borderRadius: 2 }} />
+              <View key={d.day} style={{ flex: 1, height: Math.max(2, (d.count / max) * 60), backgroundColor: t.accent, borderRadius: 3 }} />
             ))}
           </View>
         </View>
       ) : null}
       <SectionTitle>Manage</SectionTitle>
-      <Row title="Members & invites" subtitle="Roles, deactivation, invite links" onPress={() => router.push('/admin/members')} right={chevron} />
-      <Row title="User groups" subtitle="Groups like @design that people can mention" onPress={() => router.push('/directory?tab=groups')} right={chevron} />
-      <Row title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} right={chevron} />
-      <Row title="Audit log" subtitle="Every admin-relevant change" onPress={() => router.push('/admin/audit')} right={chevron} />
+      <Row icon="users" chevron title="Members & invites" subtitle="Roles, deactivation, invite links" onPress={() => router.push('/admin/members')} />
+      <Row icon="at-sign" chevron title="User groups" subtitle="Groups like @design that people can mention" onPress={() => router.push('/directory?tab=groups')} />
+      <Row icon="sliders" chevron title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} />
+      <Row icon="list" chevron title="Audit log" subtitle="Every admin-relevant change" onPress={() => router.push('/admin/audit')} />
     </ScrollView>
   );
 }

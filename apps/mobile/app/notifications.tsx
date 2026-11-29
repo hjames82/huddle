@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
+import { Switch } from '../src/ui/primitives';
+import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { EMAIL_FREQUENCIES, isDndActive, normalizeKeywords, type EmailFrequency, type NotifyLevel } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
@@ -68,10 +70,10 @@ export default function NotificationsScreen() {
   }
 
   const SwitchRow = ({ title, help, value, onChange, disabled }: { title: string; help: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
       <View style={{ flex: 1, paddingRight: 12 }}>
-        <Text style={{ color: t.text, fontSize: 16 }}>{title}</Text>
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>{help}</Text>
+        <Text style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }}>{help}</Text>
       </View>
       <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} />
     </View>
@@ -80,13 +82,13 @@ export default function NotificationsScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {isDndActive(state.me) ? (
-        <Row title="🔕 Notifications are paused" subtitle="Tap to resume or change your schedule" onPress={() => router.push('/availability')} />
+        <Row icon="bell-off" iconColor={t.accentInk} title="Notifications are paused" subtitle="Tap to resume or change your schedule" onPress={() => router.push('/availability')} />
       ) : null}
 
       <SectionTitle>Notify me about</SectionTitle>
       <View style={{ paddingHorizontal: 16 }}>
         <Segmented<NotifyLevel> value={prefs.level} onChange={(level) => run(() => update({ level }))} options={LEVEL_OPTIONS} />
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 6 }}>
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
           {prefs.level === 'all'
             ? 'Every new message in your channels, plus DMs, mentions and keywords.'
             : prefs.level === 'mentions'
@@ -106,13 +108,13 @@ export default function NotificationsScreen() {
       <SwitchRow title="Push notifications" help={pushHint} value={prefs.mobilePush} onChange={(v) => run(async () => (await update({ mobilePush: v }), v && (await registerDevice())))} />
       <SwitchRow title="Sounds" help="Play a sound with notifications" value={prefs.sounds} onChange={(v) => run(() => update({ sounds: v }))} />
       <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
-        <Text style={{ color: t.text, fontSize: 16, marginBottom: 6 }}>Email me about missed messages</Text>
+        <Text style={{ fontSize: 16, fontWeight: '700', marginBottom: 8 }}>Email me about missed messages</Text>
         <Segmented<EmailFrequency>
           value={prefs.email}
           onChange={(email) => run(() => update({ email }))}
           options={EMAIL_FREQUENCIES.map((f) => ({ value: f.value, label: f.value === '15m' ? '15 min' : f.value === '1h' ? '1 hour' : f.value === 'daily' ? 'Daily' : 'Never' }))}
         />
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 6 }}>
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
           One email with your unread DMs and mentions, after you've been away that long.
           {push && !push.emailConfigured ? ' Email delivery isn’t set up on this server yet.' : ''}
         </Text>
@@ -129,24 +131,24 @@ export default function NotificationsScreen() {
             subtitle={`${OVERRIDE[c.notify ?? 'default']}${c.muted ? ' · muted' : ''}`}
             onPress={() => router.push(`/channel-info/${c.id}`)}
             right={
-              <Text
-                style={{ color: t.accent, fontSize: 14 }}
+              <Button
+                kind="ghost"
+                size="sm"
+                title="Reset"
                 onPress={() =>
                   run(async () => {
                     const r = await api.setChannelPrefs(ws.id, c.id, { notify: 'default', muted: false });
                     if (r.channel) actions.dispatch({ type: 'channel', channel: r.channel });
                   })
                 }
-              >
-                Reset
-              </Text>
+              />
             }
           />
         ))
       )}
 
       <View style={{ padding: 16 }}>
-        <Button kind="secondary" title={busy ? 'Sending…' : 'Send test notification'} onPress={test} />
+        <Button kind="secondary" icon="bell" title={busy ? 'Sending…' : 'Send test notification'} onPress={test} />
       </View>
     </ScrollView>
   );

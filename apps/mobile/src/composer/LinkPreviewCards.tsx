@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { canRemoveLinkPreview, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
+import { Icon } from '../ui/Icon';
 
 /** Link preview cards under a message; the author can remove one with ✕. */
 export function LinkPreviewCards({ message }: { message: Message }) {
@@ -32,17 +34,17 @@ export function LinkPreviewCards({ message }: { message: Message }) {
           onPress={() => Linking.openURL(p.url)}
           accessibilityRole="link"
           accessibilityLabel={`${p.siteName}: ${p.title}`}
-          style={[s.card, { borderLeftColor: t.border, backgroundColor: t.surface }]}
+          style={({ pressed }) => [s.card, { borderLeftColor: t.borderStrong }, pressed && { backgroundColor: t.surface }]}
         >
           <View style={{ flex: 1 }}>
-            <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
+            <Text style={{ fontSize: 13, fontWeight: '900' }} numberOfLines={1}>
               {p.siteName}
             </Text>
-            <Text style={{ color: t.accent, fontWeight: '700', fontSize: 15 }} numberOfLines={2}>
+            <Text style={{ color: t.link, fontWeight: '700', fontSize: 15, lineHeight: 21 }} numberOfLines={2}>
               {p.title || p.url}
             </Text>
             {p.description ? (
-              <Text style={{ color: t.muted, fontSize: 13 }} numberOfLines={3}>
+              <Text style={{ fontSize: 15, lineHeight: 21 }} numberOfLines={3}>
                 {p.description}
               </Text>
             ) : null}
@@ -52,7 +54,7 @@ export function LinkPreviewCards({ message }: { message: Message }) {
           ) : null}
           {canRemove ? (
             <Pressable onPress={() => remove(p.url)} hitSlop={10} accessibilityLabel={`Remove preview of ${p.siteName}`} style={s.x}>
-              <Text style={{ color: t.muted }}>✕</Text>
+              <Icon name="x" size={16} color={t.muted} />
             </Pressable>
           ) : null}
         </Pressable>
@@ -62,7 +64,7 @@ export function LinkPreviewCards({ message }: { message: Message }) {
 }
 
 const s = StyleSheet.create({
-  card: { flexDirection: 'row', gap: 10, borderLeftWidth: 3, borderRadius: 8, padding: 10, paddingRight: 28, maxWidth: 520 },
-  img: { width: 64, height: 64, borderRadius: 6 },
-  x: { position: 'absolute', top: 6, right: 8 },
+  card: { flexDirection: 'row', gap: 10, borderLeftWidth: 4, paddingLeft: 12, paddingVertical: 2, paddingRight: 32, maxWidth: 520 },
+  img: { width: 64, height: 64, borderRadius: 8 },
+  x: { position: 'absolute', top: 0, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

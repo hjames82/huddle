@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Role } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
+import { WorkspaceIcon } from '../../src/components/WorkspaceSwitcher';
 import { Avatar, Button, ErrorText, Loading } from '../../src/components/ui';
 
 /** Deep link target: huddle://invite/<token> (and pasted links from the workspace picker). */
@@ -46,13 +48,13 @@ export default function InviteScreen() {
   }
 
   return (
-    <View style={{ flex: 1, padding: 24, backgroundColor: t.bg, alignItems: 'center' }}>
+    <View style={{ flex: 1, padding: 24, paddingTop: 48, backgroundColor: t.bg, alignItems: 'center' }}>
       <ErrorText>{error}</ErrorText>
       {info ? (
         <>
-          <Avatar name={info.workspace.name} size={64} />
-          <Text style={{ color: t.text, fontSize: 22, fontWeight: '700', marginTop: 16, textAlign: 'center' }}>Join {info.workspace.name}</Text>
-          <Text style={{ color: t.muted, marginTop: 6, marginBottom: 24, textAlign: 'center' }}>
+          <WorkspaceIcon name={info.workspace.name} size={72} inverted />
+          <Text style={{ fontSize: 24, fontWeight: '900', marginTop: 18, textAlign: 'center' }}>Join {info.workspace.name}</Text>
+          <Text style={{ color: t.muted, fontSize: 16, lineHeight: 22, marginTop: 6, marginBottom: 28, textAlign: 'center' }}>
             You’ve been invited as {info.role === 'guest' ? 'a guest' : `an ${info.role === 'admin' ? 'admin' : 'member'}`}
             {info.email ? ` (${info.email})` : ''}.
           </Text>

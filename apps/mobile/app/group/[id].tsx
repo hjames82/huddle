@@ -1,12 +1,13 @@
 import React, { useLayoutEffect } from 'react';
-import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { canManageUserGroups } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { usePeople } from '../../src/people';
 import { useTheme } from '../../src/theme';
-import { Avatar, Button, Empty, Row, SectionTitle } from '../../src/components/ui';
+import { Avatar, Button, Empty, Icon, IconButton, Row, SectionTitle } from '../../src/components/ui';
 import { memberSubtitle } from '../../src/components/PeopleUI';
 
 export default function GroupScreen() {
@@ -24,15 +25,13 @@ export default function GroupScreen() {
       title: g ? `@${g.handle}` : 'User group',
       headerRight: () =>
         canManage && g ? (
-          <Pressable onPress={() => router.push(`/group-edit?id=${g.id}`)} style={{ paddingHorizontal: 12 }}>
-            <Text style={{ color: t.accent, fontSize: 16, fontWeight: '600' }}>Edit</Text>
-          </Pressable>
+          <IconButton icon="edit-2" tone="frame" accessibilityLabel="Edit group" onPress={() => router.push(`/group-edit?id=${g.id}`)} />
         ) : null,
     });
-  }, [nav, g, canManage, t.accent]);
+  }, [nav, g, canManage]);
 
   if (!ws) return null;
-  if (!g) return <Empty title="Group not found" body="It may have been deleted." />;
+  if (!g) return <Empty icon="at-sign" title="Group not found" body="It may have been deleted." />;
   const defaults = g.defaultChannelIds.map((cid) => state.channels.find((c) => c.id === cid)?.name).filter(Boolean);
 
   function remove() {
@@ -62,8 +61,12 @@ export default function GroupScreen() {
       ListHeaderComponent={
         <View>
           <View style={{ padding: 16 }}>
-            <Text style={{ color: t.text, fontSize: 20, fontWeight: '700' }}>{g.name}</Text>
-            {g.description ? <Text style={{ color: t.muted, marginTop: 4 }}>{g.description}</Text> : null}
+            <View style={{ width: 56, height: 56, borderRadius: 13, backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+              <Icon name="at-sign" size={26} color={t.accentInk} />
+            </View>
+            <Text style={{ fontSize: 22, fontWeight: '900' }}>{g.name}</Text>
+            <Text style={{ color: t.muted, fontSize: 15 }}>@{g.handle}</Text>
+            {g.description ? <Text style={{ fontSize: 15, lineHeight: 21, marginTop: 8 }}>{g.description}</Text> : null}
             {defaults.length ? <Text style={{ color: t.muted, marginTop: 8, fontSize: 13 }}>Default channels: {defaults.map((n) => `#${n}`).join(', ')}</Text> : null}
           </View>
           <SectionTitle>{`${g.memberIds.length} ${g.memberIds.length === 1 ? 'member' : 'members'}`}</SectionTitle>
@@ -80,7 +83,7 @@ export default function GroupScreen() {
           />
         );
       }}
-      ListFooterComponent={canManage ? <View style={{ padding: 16 }}><Button kind="danger" title="Delete group" onPress={remove} /></View> : undefined}
+      ListFooterComponent={canManage ? <View style={{ padding: 16 }}><Button kind="danger" icon="trash-2" title="Delete group" onPress={remove} /></View> : undefined}
     />
   );
 }

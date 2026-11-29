@@ -1,11 +1,29 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '../ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EMOJI_CATEGORIES, emojiInCategory, emojiName, emojiTokenName, searchEmoji } from '@huddle/shared';
 import { useTheme } from '../theme';
 import { useStore } from '../store';
 import { noteEmojiUsed, useCustomEmoji, useRecentEmoji } from './customEmoji';
 import { EmojiGlyph } from './EmojiGlyph';
+import { Icon, type IconName } from '../ui/Icon';
+import { IconButton, SearchField } from '../ui/primitives';
+
+const CAT_ICONS: Record<string, IconName> = {
+  results: 'search',
+  recent: 'clock',
+  custom: 'star',
+  smileys: 'smile',
+  people: 'users',
+  nature: 'feather',
+  food: 'coffee',
+  travel: 'map-pin',
+  activities: 'award',
+  objects: 'box',
+  symbols: 'heart',
+  flags: 'flag',
+};
 
 interface Item {
   value: string;
@@ -70,21 +88,15 @@ export function EmojiPickerSheet({ visible, onClose, onPick, title = 'Emoji' }: 
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={() => setQuery('')}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close emoji picker" />
       <View style={[s.sheet, { backgroundColor: t.card, height: Math.min(height * 0.72, 560), paddingBottom: insets.bottom }]}>
-        <View style={[s.grabber, { backgroundColor: t.border }]} />
+        <View style={[s.grabber, { backgroundColor: t.borderStrong }]} />
         <View style={s.top}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={`Search ${title.toLowerCase()}`}
-            placeholderTextColor={t.muted}
-            autoCorrect={false}
-            autoCapitalize="none"
-            style={[s.search, { color: t.text, backgroundColor: t.surface, borderColor: t.border }]}
-            accessibilityLabel="Search emoji"
-          />
-          <Pressable onPress={onClose} accessibilityLabel="Close" style={s.close}>
-            <Text style={{ color: t.accent, fontWeight: '600' }}>Done</Text>
-          </Pressable>
+          <Text style={{ fontSize: 17, fontWeight: '900', flex: 1 }} accessibilityRole="header">
+            {title}
+          </Text>
+          <IconButton icon="x" accessibilityLabel="Close emoji picker" onPress={onClose} />
+        </View>
+        <View style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
+          <SearchField value={query} onChangeText={setQuery} placeholder={`Search ${title.toLowerCase()}`} accessibilityLabel="Search emoji" />
         </View>
         {!query ? (
           <View style={[s.cats, { borderBottomColor: t.border }]}>
@@ -94,9 +106,9 @@ export function EmojiPickerSheet({ visible, onClose, onPick, title = 'Emoji' }: 
                 onPress={() => list.current?.scrollToIndex({ index: h.index, animated: false })}
                 accessibilityLabel={h.label}
                 style={s.cat}
-                hitSlop={4}
+                accessibilityRole="button"
               >
-                <Text style={{ fontSize: 18 }}>{h.icon}</Text>
+                <Icon name={CAT_ICONS[h.id] ?? 'smile'} size={18} color={t.muted} />
               </Pressable>
             ))}
           </View>
@@ -120,7 +132,7 @@ export function EmojiPickerSheet({ visible, onClose, onPick, title = 'Emoji' }: 
                     key={it.value}
                     onPress={() => pick(it)}
                     accessibilityLabel={`:${it.name}:`}
-                    style={({ pressed }) => [s.cell, { width: cell, height: cell }, pressed && { backgroundColor: t.accentSoft }]}
+                    style={({ pressed }) => [s.cell, { width: cell, height: cell }, pressed && { backgroundColor: t.chip }]}
                   >
                     <EmojiGlyph value={it.value} size={26} custom={custom.byName} />
                   </Pressable>
@@ -135,14 +147,14 @@ export function EmojiPickerSheet({ visible, onClose, onPick, title = 'Emoji' }: 
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8 },
-  grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
-  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 },
+  grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 8 },
+  top: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4 },
   search: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
   close: { paddingHorizontal: 4, paddingVertical: 8 },
   cats: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  cat: { padding: 2 },
-  head: { fontSize: 12, fontWeight: '600', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 4 },
+  cat: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
+  head: { fontSize: 13, fontWeight: '900', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4 },
   cell: { alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
 });

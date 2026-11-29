@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View, StyleSheet } from 'react-native';
+import { Text, TextInput } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { describeRecurrence, formatWhen, parseWhen, SNOOZE_PRESETS, type Reminder } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
@@ -52,16 +53,17 @@ export default function RemindersScreen() {
 
   const sheetActions: SheetAction[] = menu
     ? [
-        ...(menu.status !== 'completed' ? [{ label: 'Mark complete', onPress: () => void run(() => api.completeReminder(wid!, menu.id)) }] : []),
+        ...(menu.status !== 'completed' ? [{ label: 'Mark complete', icon: 'check' as const, onPress: () => void run(() => api.completeReminder(wid!, menu.id)) }] : []),
         ...(!menu.recurrence
           ? [
-              ...SNOOZE_PRESETS.map((p) => ({ label: `${menu.status === 'pending' ? 'Change to' : 'Snooze'}: ${p.label}`, onPress: () => void run(() => api.updateReminder(wid!, menu.id, { remindAt: p.at(new Date(), cx.tz).toISOString() })) })),
-              { label: 'Custom time…', onPress: () => afterSheet(() => setCustom(menu)) },
+              ...SNOOZE_PRESETS.map((p) => ({ label: `${menu.status === 'pending' ? 'Change to' : 'Snooze'}: ${p.label}`, icon: 'clock' as const, onPress: () => void run(() => api.updateReminder(wid!, menu.id, { remindAt: p.at(new Date(), cx.tz).toISOString() })) })),
+              { label: 'Custom time…', icon: 'calendar' as const, onPress: () => afterSheet(() => setCustom(menu)) },
             ]
           : []),
-        ...(menu.messageId && menu.channelId ? [{ label: 'View conversation', onPress: () => router.push(`/channel/${menu.channelId}`) }] : []),
+        ...(menu.messageId && menu.channelId ? [{ label: 'View conversation', icon: 'message-square' as const, onPress: () => router.push(`/channel/${menu.channelId}`) }] : []),
         {
           label: 'Delete reminder',
+          icon: 'trash-2',
           destructive: true,
           onPress: () =>
             api
@@ -76,10 +78,10 @@ export default function RemindersScreen() {
     <Pressable
       key={r.id}
       onPress={() => setMenu(r)}
-      style={({ pressed }) => [{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 0.5, borderBottomColor: t.border, opacity: r.status === 'completed' ? 0.6 : 1 }, pressed && { backgroundColor: t.surface }]}
+      style={({ pressed }) => [{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border, opacity: r.status === 'completed' ? 0.6 : 1 }, pressed && { backgroundColor: t.surface }]}
       accessibilityHint="Opens reminder options"
     >
-      <Text style={{ color: r.status === 'fired' ? t.danger : t.muted, fontSize: 12, fontWeight: '600' }}>
+      <Text style={{ color: r.status === 'fired' ? t.danger : t.muted, fontSize: 13, fontWeight: '700' }}>
         {r.status === 'completed'
           ? `Completed ${relative(r.completedAt ?? r.remindAt)}`
           : r.status === 'fired'
@@ -88,7 +90,7 @@ export default function RemindersScreen() {
               ? `Repeats ${describeRecurrence(r.recurrence)} · next ${formatWhen(r.remindAt, cx.now)}`
               : formatWhen(r.remindAt, cx.now)}
       </Text>
-      <Text style={{ color: t.text, fontSize: 16, marginTop: 2 }}>{r.text}</Text>
+      <Text style={{ fontSize: 16, lineHeight: 22, marginTop: 2 }}>{r.text}</Text>
     </Pressable>
   );
 
@@ -104,7 +106,7 @@ export default function RemindersScreen() {
               await cx.refreshReminders().catch(() => {});
               setRefreshing(false);
             }}
-            tintColor={t.accent}
+            tintColor={t.accentInk}
           />
         }
       >
@@ -113,25 +115,23 @@ export default function RemindersScreen() {
             value={text}
             onChangeText={setText}
             placeholder="Remind me to…"
-            placeholderTextColor={t.muted}
             accessibilityLabel="Remind me to"
-            style={{ color: t.text, backgroundColor: t.surface, borderColor: t.border, borderWidth: 0.5, borderRadius: 10, padding: 12, fontSize: 16 }}
+            style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
           />
           <TextInput
             value={when}
             onChangeText={setWhen}
             placeholder="tomorrow at 9am"
-            placeholderTextColor={t.muted}
             accessibilityLabel="When"
-            style={{ color: t.text, backgroundColor: t.surface, borderColor: t.border, borderWidth: 0.5, borderRadius: 10, padding: 12, fontSize: 16 }}
+            style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
           />
           <Text style={{ color: parsed || !when.trim() ? t.muted : t.danger, fontSize: 13 }}>
             {parsed ? `→ ${parsed.recurrence ? describeRecurrence(parsed.recurrence) : formatWhen(parsed.at, cx.now)}` : 'Try “in 20 minutes”, “tomorrow at 9am” or “every weekday at 9am”'}
           </Text>
           <Button title="Add reminder" onPress={add} disabled={!text.trim() || !parsed} loading={busy} />
-          <Text style={{ color: t.muted, fontSize: 12 }}>Tip: type /remind me to … in any conversation, or long-press a message.</Text>
+          <Text style={{ color: t.muted, fontSize: 13 }}>Tip: type /remind me to … in any conversation, or long-press a message.</Text>
         </View>
-        {cx.reminders.length === 0 ? <Empty title="No reminders" body="Huddlebot will message you when a reminder is due." /> : null}
+        {cx.reminders.length === 0 ? <Empty icon="clock" title="No reminders" body="Huddlebot will message you when a reminder is due." /> : null}
         {due.length ? <SectionTitle>Due</SectionTitle> : null}
         {due.map(row)}
         {upcoming.length ? <SectionTitle>Upcoming</SectionTitle> : null}

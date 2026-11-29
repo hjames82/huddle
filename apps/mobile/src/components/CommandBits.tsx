@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../ui/Text';
 import { describeRecurrence, formatWhen, parseWhen, SNOOZE_PRESETS, type Reminder } from '@huddle/shared';
 import { api, errorMessage } from '../api';
 import { useStore } from '../store';
@@ -8,7 +8,9 @@ import { useOptionalCommands } from '../commands';
 import { useTheme } from '../theme';
 import { ActionSheet } from './ActionSheet';
 import { MessageBody } from './MessageBody';
-import { Button } from './ui';
+import { Button, Chip, Tag } from '../ui/primitives';
+import { Sheet } from '../ui/Sheet';
+import { Icon } from '../ui/Icon';
 
 /** iOS can't present a modal while another is still animating away. */
 export function afterSheet(fn: () => void) {
@@ -35,7 +37,6 @@ export function WhenModal({
   onClose: () => void;
 }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const cx = useOptionalCommands();
   const tz = cx?.tz ?? 'UTC';
   const [text, setText] = useState('');
@@ -57,35 +58,28 @@ export function WhenModal({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[s.sheet, { backgroundColor: t.card, paddingBottom: insets.bottom + 12 }]}>
-          <Text style={{ color: t.text, fontSize: 17, fontWeight: '700', marginBottom: 10 }}>{title}</Text>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            autoFocus
-            placeholder="e.g. tomorrow at 3pm"
-            placeholderTextColor={t.muted}
-            onSubmitEditing={confirm}
-            accessibilityLabel="When"
-            style={[s.input, { color: t.text, backgroundColor: t.surface, borderColor: t.border }]}
-          />
-          <View style={s.chips}>
-            {SUGGESTIONS.map((x) => (
-              <Pressable key={x} onPress={() => setText(x)} style={[s.chip, { borderColor: t.border, backgroundColor: t.surface }]}>
-                <Text style={{ color: t.text, fontSize: 13 }}>{x}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={{ color: parsed || !text.trim() ? t.muted : t.danger, marginVertical: 8 }} accessibilityLiveRegion="polite">
-            {!text.trim() ? `Times are in ${tz.replace(/_/g, ' ')}` : parsed ? `→ ${formatWhen(parsed.at)}` : 'Not sure when that is — try “in 2 hours” or “friday at 3pm”'}
-          </Text>
-          <Button title={confirmLabel} onPress={confirm} disabled={!parsed} loading={busy} />
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      <View style={{ paddingHorizontal: 16 }}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          autoFocus
+          placeholder="e.g. tomorrow at 3pm"
+          onSubmitEditing={confirm}
+          accessibilityLabel="When"
+          style={[s.input, { backgroundColor: t.card, borderColor: t.borderStrong }]}
+        />
+        <View style={s.chips}>
+          {SUGGESTIONS.map((x) => (
+            <Chip key={x} label={x} selected={text === x} onPress={() => setText(x)} />
+          ))}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        <Text style={{ color: parsed || !text.trim() ? t.muted : t.danger, marginVertical: 12, fontSize: 14 }} accessibilityLiveRegion="polite">
+          {!text.trim() ? `Times are in ${tz.replace(/_/g, ' ')}` : parsed ? `→ ${formatWhen(parsed.at)}` : 'Not sure when that is — try “in 2 hours” or “friday at 3pm”'}
+        </Text>
+        <Button title={confirmLabel} onPress={confirm} disabled={!parsed} loading={busy} />
+      </View>
+    </Sheet>
   );
 }
 
@@ -98,17 +92,27 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
   const list = cx.ephemerals.filter((e) => e.channelId === channelId && (e.parentId ?? null) === parentId);
   if (!list.length) return null;
   return (
-    <View style={{ paddingHorizontal: 10, gap: 6, paddingBottom: 6 }}>
+    <View style={{ gap: 6, paddingBottom: 6 }}>
       {list.map((e) => (
-        <View key={e.id} style={[s.eph, { borderColor: t.accent, backgroundColor: t.accentSoft }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={{ color: t.text, fontWeight: '700' }}>Huddlebot</Text>
-            <Text style={{ color: t.muted, fontSize: 12, marginLeft: 6, flex: 1 }}>Only visible to you</Text>
-            <Pressable onPress={() => cx.dismissEphemeral(e.id)} accessibilityLabel="Dismiss" hitSlop={10}>
-              <Text style={{ color: t.muted, fontSize: 16 }}>✕</Text>
-            </Pressable>
+        <View key={e.id} style={[s.eph, { backgroundColor: t.surface, borderTopColor: t.border }]}>
+          <View style={[s.bot, { backgroundColor: t.accent }]}>
+            <Icon name="zap" size={18} color="#FFFFFF" />
           </View>
-          <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} workspaceId={e.workspaceId} />
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontWeight: '900', fontSize: 16 }}>Huddlebot</Text>
+              <Tag label="App" />
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={() => cx.dismissEphemeral(e.id)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={12}>
+                <Icon name="x" size={18} color={t.muted} />
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}>
+              <Icon name="eye" size={12} color={t.muted} />
+              <Text style={{ color: t.muted, fontSize: 12 }}>Only visible to you</Text>
+            </View>
+            <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} workspaceId={e.workspaceId} />
+          </View>
         </View>
       ))}
     </View>
@@ -134,17 +138,18 @@ export function ReminderActions({ messageId }: { messageId: string }) {
   };
   const snoozeTo = (d: Date) => run(() => api.updateReminder(wid, r.id, { remindAt: d.toISOString() }));
   if (r.status === 'completed' || (r.recurrence && r.completedAt && r.firedAt && r.completedAt >= r.firedAt))
-    return <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>✓ Marked complete</Text>;
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+        <Icon name="check" size={14} color={t.success} />
+        <Text style={{ color: t.muted, fontSize: 13 }}>Marked complete</Text>
+      </View>
+    );
   if (r.status === 'pending' && !r.recurrence) return <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>Snoozed until {formatWhen(r.remindAt)}</Text>;
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-      <Pressable onPress={() => run(() => api.completeReminder(wid, r.id))} style={[s.small, { borderColor: t.border, backgroundColor: t.surface }]} accessibilityRole="button">
-        <Text style={{ color: t.text, fontWeight: '600', fontSize: 13 }}>✓ Mark complete</Text>
-      </Pressable>
+      <Button kind="secondary" size="sm" icon="check" title="Mark complete" onPress={() => run(() => api.completeReminder(wid, r.id))} />
       {!r.recurrence ? (
-        <Pressable onPress={() => setSnooze(true)} style={[s.small, { borderColor: t.border, backgroundColor: t.surface }]} accessibilityRole="button">
-          <Text style={{ color: t.text, fontWeight: '600', fontSize: 13 }}>Snooze…</Text>
-        </Pressable>
+        <Button kind="secondary" size="sm" icon="clock" title="Snooze…" onPress={() => setSnooze(true)} />
       ) : (
         <Text style={{ color: t.muted, fontSize: 12, alignSelf: 'center' }}>Repeats {describeRecurrence(r.recurrence)}</Text>
       )}
@@ -153,8 +158,8 @@ export function ReminderActions({ messageId }: { messageId: string }) {
         onClose={() => setSnooze(false)}
         title="Snooze reminder"
         actions={[
-          ...SNOOZE_PRESETS.map((p) => ({ label: p.label, onPress: () => void snoozeTo(p.at(new Date(), cx.tz)) })),
-          { label: 'Custom…', onPress: () => afterSheet(() => setCustom(true)) },
+          ...SNOOZE_PRESETS.map((p) => ({ label: p.label, icon: 'clock' as const, onPress: () => void snoozeTo(p.at(new Date(), cx.tz)) })),
+          { label: 'Custom…', icon: 'calendar', onPress: () => afterSheet(() => setCustom(true)) },
         ]}
       />
       <WhenModal visible={custom} title="Snooze until…" confirmLabel="Snooze" onPick={snoozeTo} onClose={() => setCustom(false)} />
@@ -163,11 +168,8 @@ export function ReminderActions({ messageId }: { messageId: string }) {
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16 },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  chip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
-  eph: { borderLeftWidth: 3, borderRadius: 10, padding: 10 },
-  small: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  eph: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  bot: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

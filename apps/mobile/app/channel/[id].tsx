@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canPostInChannel, firstUnreadId, type Channel, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
@@ -12,8 +12,10 @@ import { MessageItem } from '../../src/components/MessageItem';
 import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
-import { Button, Empty, Loading } from '../../src/components/ui';
-import { NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../src/components/UnreadBits';
+import { AppHeader, Avatar, Button, ChannelIcon, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
+import { DmAvatar } from '../../src/components/ConversationRow';
+import { useCommands } from '../../src/commands';
+import { DayDivider, NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../src/components/UnreadBits';
 import { EphemeralNotes } from '../../src/components/CommandBits';
 import { localTimeText, useNow } from '../../src/components/PeopleUI';
 
@@ -23,7 +25,6 @@ export default function ChannelScreen() {
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const { state, actions } = useStore();
   const ws = state.workspace;
   const meId = state.user?.id ?? '';
@@ -41,6 +42,23 @@ export default function ChannelScreen() {
     sidebar?.lastReadAt && (sidebar.unreadCount ?? 0) > 0 ? { since: sidebar.lastReadAt, count: sidebar.unreadCount ?? 0 } : null,
   );
   const now = useNow();
+  const cx = useCommands();
+  // Opened before the sidebar loaded (e.g. a link): take the read position once it arrives.
+  const unreadInit = useRef(!!sidebar);
+  useEffect(() => {
+    if (unreadInit.current || !sidebar) return;
+    unreadInit.current = true;
+    if (sidebar.lastReadAt && (sidebar.unreadCount ?? 0) > 0) setUnread({ since: sidebar.lastReadAt, count: sidebar.unreadCount ?? 0 });
+  }, [sidebar]);
+  const [memberCount, setMemberCount] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!ws || channel?.memberCount !== undefined || (channel && channel.kind !== 'public' && channel.kind !== 'private')) return;
+    api
+      .channelMembers(ws.id, id)
+      .then((r) => setMemberCount(r.userIds.length))
+      .catch(() => {});
+  }, [id, ws?.id, channel?.kind, channel?.memberCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Non-members (previewing a public channel) need the channel fetched directly.
   useEffect(() => {
@@ -97,14 +115,10 @@ export default function ChannelScreen() {
         !!older && !newDay && older.userId === item.userId && new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() < GROUP_MS;
       return (
         <View>
-          {newDay ? (
-            <View style={{ alignItems: 'center', paddingVertical: 10 }}>
-              <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }}>{dayOf(item.createdAt)}</Text>
-            </View>
-          ) : null}
+          {newDay ? <DayDivider label={dayOf(item.createdAt)} /> : null}
           {item.id === dividerId ? <NewLine /> : null}
           <View style={highlight === item.id ? { backgroundColor: t.mention } : undefined}>
-          <MessageItem
+            <MessageItem
             message={item}
             members={state.members}
             meId={meId}
@@ -113,22 +127,34 @@ export default function ChannelScreen() {
             reactionsEnabled={ma.reactionsEnabled}
             onLongPress={ma.open}
             onToggleReaction={ma.toggleReaction}
+            onAddReaction={ma.react}
             onOpenThread={(m) => router.push(`/thread/${m.id}`)}
-          />
+            />
           </View>
         </View>
       );
     },
-    [data, state.members, meId, t.muted, t.mention, ma.reactionsEnabled, ma.open, ma.toggleReaction, dividerId, highlight],
+    [data, state.members, meId, t.mention, ma.reactionsEnabled, ma.open, ma.react, ma.toggleReaction, dividerId, highlight],
   );
 
   if (!ws) return null;
   if (!channel) return <Loading />;
 
   const isDm = channel.kind === 'dm' || channel.kind === 'group_dm';
-  const title = isDm ? channelLabel(channel, state.members, meId) : `${channel.kind === 'private' ? '🔒 ' : '# '}${channel.name}`;
+  const label = channelLabel(channel, state.members, meId);
   const canPost = canPostInChannel(ws.role, channel);
   const joinable = !channel.isMember && channel.kind === 'public' && ws.role !== 'guest' && !channel.isArchived;
+  const partner = channel.kind === 'dm' ? (channel.memberIds ?? []).find((u) => u !== meId) : undefined;
+  const presence = partner ? cx.presence(partner, !!state.online[partner]) : null;
+  const localTime = partner ? localTimeText(state.members[partner]?.timezone, now) : null;
+  const members = channel.memberCount ?? memberCount;
+  const subtitle = partner
+    ? [presence?.bot ? 'App' : presence?.dnd ? 'Notifications paused' : presence?.active ? 'Active' : 'Away', localTime].filter(Boolean).join(' · ')
+    : channel.kind === 'group_dm'
+      ? `${(channel.memberIds ?? []).length} people`
+      : members !== undefined
+        ? `${members} ${members === 1 ? 'member' : 'members'}`
+        : null;
 
   async function join() {
     try {
@@ -147,31 +173,41 @@ export default function ChannelScreen() {
     setLoadingOlder(false);
   }
 
+  const intro = (
+    <View style={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12, gap: 8 }}>
+      {isDm ? <DmAvatar channel={channel} size={64} /> : <ChannelIcon channel={channel} size={56} strong />}
+      <Text style={{ fontSize: 22, fontWeight: '900', marginTop: 4 }}>{isDm ? label : `${channel.kind === 'private' ? '' : '#'}${channel.name}`}</Text>
+      <Text style={{ fontSize: 15, lineHeight: 22, color: t.muted }}>
+        {isDm
+          ? `This is the very beginning of your conversation with ${label}. Messages here are only visible to the people in it.`
+          : channel.description || `This is the very beginning of the #${channel.name} channel.`}
+      </Text>
+      {!isDm && channel.isMember ? (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+          {ws.role !== 'guest' ? <Button kind="secondary" size="sm" icon="user-plus" title="Add people" onPress={() => router.push(`/new-dm?addTo=${id}`)} /> : null}
+          <Button kind="secondary" size="sm" icon="info" title="Details" onPress={() => router.push(`/channel-info/${id}`)} />
+        </View>
+      ) : null}
+    </View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <Stack.Screen
-        options={{
-          title,
-          headerRight: () => (
-            <Pressable onPress={() => router.push(`/channel-info/${id}`)} style={{ paddingHorizontal: 8 }} accessibilityLabel="Channel details">
-              <Text style={{ color: t.accent, fontSize: 20 }}>ⓘ</Text>
-            </Pressable>
-          ),
-        }}
+      <AppHeader
+        title={isDm ? label : channel.kind === 'public' && !channel.iconEmoji ? `# ${channel.name}` : channel.name}
+        titleLeft={
+          isDm ? (
+            <DmAvatar channel={channel} size={24} ring={t.frame} />
+          ) : channel.kind === 'private' || channel.iconEmoji ? (
+            <ChannelIcon channel={channel} size={20} color={t.onFrame} strong />
+          ) : undefined
+        }
+        subtitle={subtitle}
+        onTitlePress={() => (partner ? router.push(`/profile/${partner}`) : router.push(`/channel-info/${id}`))}
+        titleA11y={`${isDm ? label : `${channel.kind === 'private' ? 'Private channel' : 'Channel'} ${channel.name}`}${subtitle ? `, ${subtitle}` : ''}. Show details`}
+        right={<IconButton icon="info" tone="frame" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />}
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
-        {channel.kind === 'dm' && (channel.memberIds ?? []).length === 2 && state.members[(channel.memberIds ?? []).find((u) => u !== meId) ?? '']?.timezone ? (
-          <Pressable onPress={() => router.push(`/profile/${(channel.memberIds ?? []).find((u) => u !== meId)}`)} accessibilityRole="button">
-            <Text style={{ color: t.muted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: t.border }}>
-              🕒 {localTimeText(state.members[(channel.memberIds ?? []).find((u) => u !== meId)!]?.timezone, now)}
-            </Text>
-          </Pressable>
-        ) : null}
-        {channel.topic ? (
-          <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: t.border }}>
-            {channel.topic}
-          </Text>
-        ) : null}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {missing ? (
           <Text style={{ color: t.muted, fontSize: 13, padding: 10, textAlign: 'center' }}>That message isn’t available. It may have been deleted.</Text>
         ) : null}
@@ -205,12 +241,9 @@ export default function ChannelScreen() {
             keyboardShouldPersistTaps="handled"
             ListFooterComponent={
               loadingOlder ? (
-                <ActivityIndicator style={{ margin: 12 }} color={t.accent} />
+                <ActivityIndicator style={{ margin: 12 }} color={t.accentInk} />
               ) : !list.hasMore ? (
-                <Empty
-                  title={isDm ? `This is the start of your conversation` : `Welcome to #${channel.name}`}
-                  body={channel.description || (isDm ? 'Messages here are only visible to the people in it.' : undefined)}
-                />
+                intro
               ) : undefined
             }
           />
@@ -225,18 +258,25 @@ export default function ChannelScreen() {
         <TypingIndicator channelId={id} />
         <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
           {channel.isArchived ? (
-            <Text style={{ color: t.muted, textAlign: 'center', padding: 14 }}>This channel is archived. You can read it, but not post.</Text>
+            <View style={[s.banner, { borderTopColor: t.border }]}>
+              <Icon name="archive" size={16} color={t.muted} />
+              <Text style={{ color: t.muted, fontSize: 14, flex: 1 }}>This channel is archived. You can read it, but not post.</Text>
+            </View>
           ) : joinable ? (
-            <View style={{ padding: 12 }}>
-              <Text style={{ color: t.muted, textAlign: 'center', marginBottom: 8 }}>You’re previewing #{channel.name}</Text>
+            <View style={[s.join, { borderTopColor: t.border, backgroundColor: t.surface }]}>
+              <Text style={{ fontSize: 16, fontWeight: '900', textAlign: 'center' }}>#{channel.name}</Text>
+              <Text style={{ color: t.muted, textAlign: 'center', fontSize: 14, marginBottom: 4 }}>You’re previewing this channel</Text>
               <Button title="Join channel" onPress={join} />
             </View>
           ) : !canPost ? (
-            <Text style={{ color: t.muted, textAlign: 'center', padding: 14 }}>Only admins can post in this channel.</Text>
+            <View style={[s.banner, { borderTopColor: t.border }]}>
+              <Icon name="volume-2" size={16} color={t.muted} />
+              <Text style={{ color: t.muted, fontSize: 14, flex: 1 }}>Only admins can post in this channel.</Text>
+            </View>
           ) : (
             <Composer
               channel={channel}
-              placeholder={isDm ? `Message ${channelLabel(channel, state.members, meId)}` : `Message #${channel.name}`}
+              placeholder={isDm ? `Message ${label}` : `Message #${channel.name}`}
               editing={ma.editing && !ma.editing.parentId ? ma.editing : null}
               onDoneEditing={() => ma.setEditing(null)}
               onLeft={() => {
@@ -251,3 +291,8 @@ export default function ChannelScreen() {
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  join: { padding: 16, gap: 6, borderTopWidth: StyleSheet.hairlineWidth },
+});

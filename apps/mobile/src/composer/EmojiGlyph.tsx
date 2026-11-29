@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, Text } from 'react-native';
+import { Image } from 'react-native';
+import { Text } from '../ui/Text';
 import { emojiByName, emojiTokenName, type CustomEmoji } from '@huddle/shared';
 import { customEmojiUri } from './customEmoji';
 

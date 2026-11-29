@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, ScrollView, Text } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { errorMessage } from '../src/api';
 import { useStore } from '../src/store';

@@ -1,32 +1,35 @@
 import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import type { FormatKind } from '@huddle/shared';
 import { useTheme } from '../theme';
+import { Text } from '../ui/Text';
+import { Icon, type IconName } from '../ui/Icon';
 
-const BUTTONS: { kind: FormatKind | 'emoji'; label: string; icon: string; style?: object }[] = [
-  { kind: 'bold', label: 'Bold', icon: 'B', style: { fontWeight: '800' } },
-  { kind: 'italic', label: 'Italic', icon: 'I', style: { fontStyle: 'italic' } },
-  { kind: 'strike', label: 'Strikethrough', icon: 'S', style: { textDecorationLine: 'line-through' } },
-  { kind: 'code', label: 'Code', icon: '</>', style: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13 } },
-  { kind: 'link', label: 'Link', icon: '🔗' },
-  { kind: 'bullet', label: 'Bulleted list', icon: '•≡' },
-  { kind: 'numbered', label: 'Numbered list', icon: '1≡' },
-  { kind: 'quote', label: 'Quote', icon: '❝' },
-  { kind: 'codeblock', label: 'Code block', icon: '{ }', style: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13 } },
-  { kind: 'emoji', label: 'Emoji', icon: '☺' },
+type Btn = { kind: FormatKind; label: string; icon?: IconName; glyph?: string; style?: object };
+const BUTTONS: Btn[] = [
+  { kind: 'bold', label: 'Bold', icon: 'bold' },
+  { kind: 'italic', label: 'Italic', icon: 'italic' },
+  { kind: 'strike', label: 'Strikethrough', glyph: 'S', style: { textDecorationLine: 'line-through', fontWeight: '700' } },
+  { kind: 'link', label: 'Link', icon: 'link' },
+  { kind: 'numbered', label: 'Numbered list', glyph: '1.', style: { fontWeight: '900' } },
+  { kind: 'bullet', label: 'Bulleted list', icon: 'list' },
+  { kind: 'quote', label: 'Quote', glyph: '“', style: { fontSize: 22, fontWeight: '900', marginTop: 6 } },
+  { kind: 'code', label: 'Code', icon: 'code' },
+  { kind: 'codeblock', label: 'Code block', icon: 'terminal' },
 ];
 
-/** Compact, horizontally scrolling formatting row shown above the keyboard while typing. */
-export function FormatBar({ onPress }: { onPress: (kind: FormatKind | 'emoji') => void }) {
+/** Formatting row toggled by the composer's "Aa" button. */
+export function FormatBar({ onPress }: { onPress: (kind: FormatKind) => void }) {
   const t = useTheme();
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="always"
-      style={s.bar}
-      contentContainerStyle={{ gap: 2, paddingHorizontal: 2 }}
+      style={[s.bar, { backgroundColor: t.surface, borderColor: t.border }]}
+      contentContainerStyle={{ gap: 2, paddingHorizontal: 4 }}
       accessibilityRole="toolbar"
+      accessibilityLabel="Formatting"
     >
       {BUTTONS.map((b) => (
         <Pressable
@@ -34,10 +37,9 @@ export function FormatBar({ onPress }: { onPress: (kind: FormatKind | 'emoji') =
           onPress={() => onPress(b.kind)}
           accessibilityRole="button"
           accessibilityLabel={b.label}
-          style={({ pressed }) => [s.btn, pressed && { backgroundColor: t.surface }]}
-          hitSlop={4}
+          style={({ pressed }) => [s.btn, pressed && { backgroundColor: t.chip }]}
         >
-          <Text style={[{ color: t.muted, fontSize: 16 }, b.style]}>{b.icon}</Text>
+          {b.icon ? <Icon name={b.icon} size={18} color={t.muted} /> : <Text style={[{ color: t.muted, fontSize: 17}, b.style]}>{b.glyph}</Text>}
         </Pressable>
       ))}
     </ScrollView>
@@ -45,6 +47,6 @@ export function FormatBar({ onPress }: { onPress: (kind: FormatKind | 'emoji') =
 }
 
 const s = StyleSheet.create({
-  bar: { flexGrow: 0, marginBottom: 6 },
-  btn: { minWidth: 36, height: 32, paddingHorizontal: 6, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexGrow: 0, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, marginBottom: 6 },
+  btn: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

@@ -10,6 +10,8 @@ import { threadSheetActions } from '../threads';
 import { afterSheet, WhenModal } from './CommandBits';
 import { useOptionalCommands } from '../commands';
 import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
+import { useToast } from '../ui/Toast';
+import { MessagePreview } from './MessagePreview';
 
 /**
  * Long-press menu for a message. Every option is gated by the shared permission
@@ -29,6 +31,7 @@ export function useMessageActions(
   const [reactTo, setReactTo] = useState<Message | null>(null);
   const ws = state.workspace;
   const meId = state.user?.id ?? '';
+  const toast = useToast();
 
   const toggleReaction = useCallback(
     async (m: Message, emoji: string) => {
@@ -49,30 +52,32 @@ export function useMessageActions(
     const member = !!channel.isMember;
     if (s.features.reactions && member) {
       // Wait for the action sheet to finish closing: iOS can't present two modals at once.
-      sheetActions.push({ label: 'Add reaction…', onPress: () => setTimeout(() => setReactTo(target), 400) });
     }
     if (s.features.threads && !target.parentId && opts.onReply) {
-      sheetActions.push({ label: 'Reply in thread', onPress: () => opts.onReply!(target) });
+      sheetActions.push({ label: 'Reply in thread', icon: 'message-square', onPress: () => opts.onReply!(target) });
     }
     if (target.body) {
-      sheetActions.push({ label: 'Copy text', onPress: () => void Clipboard.setStringAsync(plainText(target.body, state.members)) });
+      sheetActions.push({ label: 'Copy text', icon: 'copy', onPress: () => void Clipboard.setStringAsync(plainText(target.body, state.members)).then(() => toast('Copied')) });
     }
-    if (cx) sheetActions.push({ label: 'Remind me about this', onPress: () => afterSheet(() => setRemindFor(target)) });
+    if (cx) sheetActions.push({ label: 'Remind me about this', icon: 'clock', onPress: () => afterSheet(() => setRemindFor(target)) });
     sheetActions.push({
-      label: target.saved ? 'Remove from saved' : 'Save for later',
+      label: target.saved ? 'Remove from Later' : 'Save for later',
+      icon: 'bookmark',
       onPress: async () => {
         try {
           await api.setSaved(ws.id, target.id, !target.saved);
           actions.dispatch({ type: 'message/patch', id: target.id, patch: { saved: !target.saved } });
+          toast(target.saved ? 'Removed from Later' : 'Saved for later', 'bookmark');
         } catch (e) {
           Alert.alert('Error', errorMessage(e));
         }
       },
     });
-    sheetActions.push(...threadSheetActions(target, ws, channel, opts.onMarkedUnread));
+    sheetActions.push(...threadSheetActions(target, ws, channel, opts.onMarkedUnread, toast));
     if (s.features.pins && member && ws.role !== 'guest') {
       sheetActions.push({
         label: target.pinned ? 'Unpin from channel' : 'Pin to channel',
+        icon: 'map-pin',
         onPress: () =>
           api
             .setPinned(ws.id, target.id, !target.pinned)
@@ -81,11 +86,12 @@ export function useMessageActions(
       });
     }
     if (target.body && canEditMessage(meId, target, s)) {
-      sheetActions.push({ label: 'Edit message', onPress: () => setEditing(target) });
+      sheetActions.push({ label: 'Edit message', icon: 'edit-2', onPress: () => setEditing(target) });
     }
     if (canDeleteMessage(ws.role, meId, target, s)) {
       sheetActions.push({
         label: 'Delete message',
+        icon: 'trash-2',
         destructive: true,
         onPress: () =>
           Alert.alert('Delete message?', 'This can’t be undone.', [
@@ -110,7 +116,7 @@ export function useMessageActions(
     try {
       const { reminder } = await api.createReminder(ws.id, { messageId: m.id, remindAt: at.toISOString() });
       cx.upsertReminder(reminder);
-      Alert.alert('Reminder set', `I'll remind you ${formatWhen(reminder.remindAt)}.`);
+      toast(`Reminder set for ${formatWhen(reminder.remindAt)}`, 'clock');
     } catch (e) {
       Alert.alert('Could not set reminder', errorMessage(e));
     }
@@ -121,8 +127,11 @@ export function useMessageActions(
       <ActionSheet
         visible={!!target}
         onClose={() => setTarget(null)}
+        header={target ? <MessagePreview message={target} /> : null}
         emojis={reactionsEnabled ? QUICK_REACTIONS : undefined}
         onEmoji={(e) => target && void toggleReaction(target, e)}
+        // Wait for the action sheet to finish closing: iOS can't present two modals at once.
+        onMoreEmoji={() => target && afterSheet(() => setReactTo(target))}
         actions={sheetActions}
       />
       <ActionSheet
@@ -150,5 +159,5 @@ export function useMessageActions(
     </>
   );
 
-  return { open: setTarget, sheet, editing, setEditing, toggleReaction, reactionsEnabled };
+  return { open: setTarget, react: setReactTo, sheet, editing, setEditing, toggleReaction, reactionsEnabled };
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '../src/api';
 import { deviceLabel } from '../src/auth';
@@ -35,7 +36,7 @@ export default function AuthReturn() {
 
   if (pending)
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 72 }} keyboardShouldPersistTaps="handled">
         <TwoFactorPrompt
           pendingToken={pending}
           onCancel={() => router.replace('/sign-in')}
@@ -48,7 +49,7 @@ export default function AuthReturn() {
     );
   if (!error && params.code) return <Loading />;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 72 }}>
       <Text style={{ color: t.danger, fontSize: 16, marginBottom: 16 }}>{error ?? 'Sign-in didn’t finish. Please try again.'}</Text>
       <Button title="Back to sign in" onPress={() => router.replace('/sign-in')} />
     </ScrollView>

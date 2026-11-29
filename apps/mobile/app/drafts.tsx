@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, View, StyleSheet } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { formatWhen, SCHEDULE_PRESETS, shortDate, type ScheduledMessage, type SearchResult } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
@@ -60,11 +61,12 @@ export default function DraftsScreen() {
 
   const sheetActions: SheetAction[] = menu
     ? [
-        { label: 'Send now', onPress: () => void run(async () => cx.upsertScheduled((await api.sendScheduledNow(wid!, menu.id)).scheduled)) },
-        ...SCHEDULE_PRESETS.map((p) => ({ label: `Reschedule: ${p.label} (${shortDate(p.at(new Date(), cx.tz))})`, onPress: () => void reschedule(menu, p.at(new Date(), cx.tz)) })),
-        { label: 'Reschedule: custom time…', onPress: () => afterSheet(() => setCustom(menu)) },
+        { label: 'Send now', icon: 'send', onPress: () => void run(async () => cx.upsertScheduled((await api.sendScheduledNow(wid!, menu.id)).scheduled)) },
+        ...SCHEDULE_PRESETS.map((p) => ({ label: `Reschedule: ${p.label} (${shortDate(p.at(new Date(), cx.tz))})`, icon: 'clock' as const, onPress: () => void reschedule(menu, p.at(new Date(), cx.tz)) })),
+        { label: 'Reschedule: custom time…', icon: 'calendar', onPress: () => afterSheet(() => setCustom(menu)) },
         {
           label: 'Cancel message',
+          icon: 'trash-2',
           destructive: true,
           onPress: () => void run(async () => (await api.cancelScheduled(wid!, menu.id), cx.removeScheduled(menu.id))),
         },
@@ -72,11 +74,11 @@ export default function DraftsScreen() {
     : [];
 
   const drafts = [...cx.drafts.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const rowStyle = { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 0.5, borderBottomColor: t.border } as const;
+  const rowStyle = { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border } as const;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ padding: 12 }}>
+      <View style={{ padding: 16, paddingBottom: 8 }}>
         <Segmented
           value={tab}
           onChange={(v) => setTab(v)}
@@ -91,7 +93,7 @@ export default function DraftsScreen() {
         <FlatList
           data={drafts}
           keyExtractor={(d) => d.id}
-          ListEmptyComponent={<Empty title="No drafts" body="Anything you type and don’t send is saved here, on all your devices." />}
+          ListEmptyComponent={<Empty icon="edit-3" title="No drafts" body="Anything you type and don’t send is saved here, on all your devices." />}
           renderItem={({ item: d }) => (
             <Pressable
               onPress={() => open(d.channelId, d.parentId)}
@@ -104,10 +106,10 @@ export default function DraftsScreen() {
               style={({ pressed }) => [rowStyle, pressed && { backgroundColor: t.surface }]}
               accessibilityHint="Long-press to delete"
             >
-              <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>
                 {where(d.channelId, d.parentId)} · {relative(d.updatedAt)}
               </Text>
-              <Text numberOfLines={3} style={{ color: t.text, marginTop: 2 }}>
+              <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 21, marginTop: 2 }}>
                 {plainText(d.body, state.members)}
               </Text>
             </Pressable>
@@ -117,19 +119,19 @@ export default function DraftsScreen() {
         <FlatList
           data={cx.scheduled}
           keyExtractor={(s) => s.id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.accent} />}
-          ListEmptyComponent={<Empty title="Nothing scheduled" body="Tap 🕒 next to send to schedule a message." />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.accentInk} />}
+          ListEmptyComponent={<Empty icon="clock" title="Nothing scheduled" body="Long-press Send in the composer to schedule a message." />}
           renderItem={({ item: s }) => (
             <Pressable
               onPress={() => s.status !== 'sending' && setMenu(s)}
-              style={({ pressed }) => [rowStyle, s.status === 'failed' && { backgroundColor: t.mention }, pressed && { backgroundColor: t.surface }]}
+              style={({ pressed }) => [rowStyle, s.status === 'failed' && { backgroundColor: t.warningBg }, pressed && { backgroundColor: t.surface }]}
               accessibilityHint="Opens options: send now, reschedule or cancel"
             >
-              <Text style={{ color: s.status === 'failed' ? t.danger : t.muted, fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: s.status === 'failed' ? t.danger : t.muted, fontSize: 13, fontWeight: '700' }}>
                 {where(s.channelId, s.parentId)} · {s.status === 'failed' ? 'Not sent' : s.status === 'sending' ? 'Sending…' : `Sends ${formatWhen(s.sendAt)}`}
               </Text>
-              <Text numberOfLines={3} style={{ color: t.text, marginTop: 2 }}>
-                {plainText(s.body, state.members) || '📎 Attachment'}
+              <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 21, marginTop: 2 }}>
+                {plainText(s.body, state.members) || 'Attachment'}
               </Text>
               {s.error ? <Text style={{ color: t.danger, fontSize: 12, marginTop: 2 }}>{s.error}</Text> : null}
             </Pressable>
@@ -139,15 +141,15 @@ export default function DraftsScreen() {
         <FlatList
           data={sent ?? []}
           keyExtractor={(i) => i.message.id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.accent} />}
-          ListEmptyComponent={sent ? <Empty title="Nothing sent yet" /> : undefined}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.accentInk} />}
+          ListEmptyComponent={sent ? <Empty icon="send" title="Nothing sent yet" /> : undefined}
           renderItem={({ item: { message: m } }) => (
             <Pressable onPress={() => open(m.channelId, m.parentId)} style={({ pressed }) => [rowStyle, pressed && { backgroundColor: t.surface }]}>
-              <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>
                 {where(m.channelId, m.parentId)} · {relative(m.createdAt)}
               </Text>
-              <Text numberOfLines={3} style={{ color: t.text, marginTop: 2 }}>
-                {plainText(m.body, state.members) || '📎 Attachment'}
+              <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 21, marginTop: 2 }}>
+                {plainText(m.body, state.members) || 'Attachment'}
               </Text>
             </Pressable>
           )}

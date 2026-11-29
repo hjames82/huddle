@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { canManageChannel, isAdmin, type Message, type NotifyLevel } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { channelLabel, useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { plainText } from '../../src/notifications';
-import { Avatar, Button, Empty, Field, Loading, Row, SectionTitle, Segmented } from '../../src/components/ui';
+import { Avatar, Button, ChannelIcon, Empty, Field, Loading, Row, SectionTitle, Segmented, SwitchRow } from '../../src/components/ui';
+import { ChannelIconPicker, type IconValue } from '../../src/components/ChannelIconPicker';
+import { DmAvatar } from '../../src/components/ConversationRow';
 
 export default function ChannelInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,15 +50,53 @@ export default function ChannelInfo() {
       (r) => actions.dispatch({ type: 'channel', channel: r.channel }),
     );
 
+  const setIcon = (v: IconValue) =>
+    run(
+      () => api.updateChannel(ws.id, id, v),
+      (r) => actions.dispatch({ type: 'channel', channel: r.channel }),
+    );
+
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: isDm ? 'Conversation details' : `#${channel.name}` }} />
+      <Stack.Screen options={{ title: isDm ? 'Conversation details' : 'Channel details' }} />
+      <View style={[s.hero, { borderBottomColor: t.border }]}>
+        {isDm ? <DmAvatar channel={channel} size={56} /> : <ChannelIcon channel={channel} size={56} strong />}
+        <Text style={{ fontSize: 22, fontWeight: '900', marginTop: 10 }} numberOfLines={2}>
+          {isDm ? channelLabel(channel, state.members, meId) : `${channel.kind === 'private' ? '' : '#'}${channel.name}`}
+        </Text>
+        {!isDm ? (
+          <Text style={{ color: t.muted, fontSize: 14, marginTop: 2 }}>
+            {channel.kind === 'private' ? 'Private channel' : 'Public channel'} · {memberIds.length} {memberIds.length === 1 ? 'member' : 'members'}
+          </Text>
+        ) : null}
+      </View>
+      {canEditTopic && channel.kind !== 'dm' && channel.kind !== 'group_dm' ? (
+        <>
+          <SectionTitle>Icon</SectionTitle>
+          <View style={{ paddingHorizontal: 16 }}>
+            <ChannelIconPicker
+              id={channel.id}
+              kind={channel.kind}
+              value={{ iconEmoji: channel.iconEmoji ?? null, iconColor: channel.iconColor ?? null }}
+              onChange={setIcon}
+            />
+          </View>
+        </>
+      ) : null}
       {canEditTopic ? (
-        <View style={{ padding: 16, paddingBottom: 0 }}>
-          <Field label="Topic" value={topic} onChangeText={setTopic} placeholder="What’s this channel about right now?" />
-          {manage ? <Field label="Description" value={description} onChangeText={setDescription} multiline /> : null}
-          <Button kind="secondary" title="Save details" onPress={saveDetails} />
-        </View>
+        <>
+          <SectionTitle>About</SectionTitle>
+          <View style={{ paddingHorizontal: 16 }}>
+            <Field label="Topic" value={topic} onChangeText={setTopic} placeholder="What’s this channel about right now?" />
+            {manage ? <Field label="Description" value={description} onChangeText={setDescription} multiline /> : null}
+            <Button kind="secondary" title="Save details" onPress={saveDetails} disabled={topic === channel.topic && description === channel.description} />
+          </View>
+        </>
+      ) : channel.topic || channel.description ? (
+        <>
+          <SectionTitle>About</SectionTitle>
+          <Text style={{ paddingHorizontal: 16, fontSize: 15, lineHeight: 21 }}>{[channel.topic, channel.description].filter(Boolean).join('\n\n')}</Text>
+        </>
       ) : null}
 
       <SectionTitle>Notifications</SectionTitle>
@@ -70,24 +111,24 @@ export default function ChannelInfo() {
             { label: 'Nothing', value: 'none' },
           ]}
         />
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 6 }}>“Default” follows your notification preferences (You → Notification preferences).</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-          <Text style={{ color: t.text, flex: 1, fontSize: 16 }}>Mute (hide unread badges)</Text>
-          <Switch
-            value={!!channel.muted}
-            onValueChange={(muted) => run(() => api.setChannelPrefs(ws.id, id, { muted }), (r) => r.channel && actions.dispatch({ type: 'channel', channel: r.channel }))}
-          />
-        </View>
+        <Text style={{ color: t.muted, fontSize: 13, marginTop: 8 }}>“Default” follows your notification preferences (You → Notification preferences).</Text>
       </View>
+      <SwitchRow
+        icon="bell-off"
+        title="Mute"
+        subtitle="Hide unread badges for this conversation"
+        value={!!channel.muted}
+        onValueChange={(muted) => run(() => api.setChannelPrefs(ws.id, id, { muted }), (r) => r.channel && actions.dispatch({ type: 'channel', channel: r.channel }))}
+      />
 
       {pins.length > 0 ? <SectionTitle>Pinned</SectionTitle> : null}
       {pins.map((m) => (
-        <Row key={m.id} title={state.members[m.userId]?.displayName ?? 'Someone'} subtitle={plainText(m.body, state.members)} left={<Text>📌</Text>} />
+        <Row key={m.id} title={state.members[m.userId]?.displayName ?? 'Someone'} subtitle={plainText(m.body, state.members)} icon="map-pin" onPress={() => router.push(`/channel/${id}?focus=${m.id}`)} />
       ))}
 
       <SectionTitle>{`Members (${memberIds.length})`}</SectionTitle>
       {!isDm && ws.role !== 'guest' ? (
-        <Row title="Add people" left={<Text style={{ color: t.accent, fontSize: 20, width: 30, textAlign: 'center' }}>＋</Text>} onPress={() => router.push(`/new-dm?addTo=${id}`)} />
+        <Row title="Add people" icon="user-plus" iconColor={t.accentInk} onPress={() => router.push(`/new-dm?addTo=${id}`)} />
       ) : null}
       {memberIds.map((uid) => {
         const m = state.members[uid];
@@ -97,7 +138,7 @@ export default function ChannelInfo() {
             key={uid}
             title={uid === meId ? `${name} (you)` : name}
             subtitle={[m?.statusEmoji, m?.statusText].filter(Boolean).join(' ') || m?.title}
-            left={<Avatar name={name} url={m?.avatarUrl} size={30} online={!!state.online[uid]} />}
+            left={<Avatar name={name} url={m?.avatarUrl} size={32} online={!!state.online[uid]} />}
             onPress={() => router.push(`/profile/${uid}`)}
             onLongPress={
               manage && uid !== meId && !channel.isDefault && !isDm
@@ -116,6 +157,7 @@ export default function ChannelInfo() {
         {isAdmin(ws.role) && channel.kind === 'public' ? (
           <Button
             kind="secondary"
+            icon="volume-2"
             title={channel.postingPolicy === 'admins' ? 'Let everyone post' : 'Make announcement-only (admins post)'}
             onPress={() =>
               run(() => api.updateChannel(ws.id, id, { postingPolicy: channel.postingPolicy === 'admins' ? 'everyone' : 'admins' }), (r) =>
@@ -127,6 +169,7 @@ export default function ChannelInfo() {
         {!isDm || channel.kind === 'group_dm' ? (
           <Button
             kind="secondary"
+            icon="log-out"
             title={isDm ? 'Leave conversation' : `Leave #${channel.name}`}
             onPress={() =>
               run(
@@ -142,6 +185,7 @@ export default function ChannelInfo() {
         {manage ? (
           <Button
             kind="danger"
+            icon="archive"
             title="Archive channel"
             onPress={() =>
               Alert.alert(`Archive #${channel.name}?`, 'No one will be able to post. History stays searchable.', [
@@ -167,3 +211,7 @@ export default function ChannelInfo() {
     </ScrollView>
   );
 }
+
+const s = StyleSheet.create({
+  hero: { alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+});
