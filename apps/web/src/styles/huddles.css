@@ -1,0 +1,693 @@
+/* huddles: live calls (header control, sidebar dot, floating bar, window, incoming call) and Clips. */
+:root {
+  --huddle-live: var(--presence);
+  --huddle-live-soft: color-mix(in srgb, var(--presence) 14%, var(--bg));
+  /* The call window is always dark, like a video stage, in every theme. */
+  --huddle-stage: #16181c;
+  --huddle-stage-2: #22252b;
+  --huddle-stage-3: #2f333a;
+  --huddle-stage-text: #f2f2f3;
+  --huddle-stage-soft: rgba(242, 242, 243, 0.68);
+  --huddle-leave: var(--danger);
+}
+
+/* ---- header */
+.huddle-start {
+  color: var(--text-soft);
+}
+.huddle-head-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.huddle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 0;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 900;
+  cursor: pointer;
+  background: var(--huddle-live);
+  color: #fff;
+}
+.huddle-pill:not(.in):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--huddle-live) 86%, #000);
+}
+.huddle-pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.huddle-pill.in {
+  background: var(--huddle-live-soft);
+  color: var(--ok);
+  box-shadow: inset 0 0 0 1px var(--huddle-live);
+}
+
+/* ---- sidebar */
+.side-huddle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--huddle-live);
+  color: #fff;
+  flex: none;
+}
+.side-huddle.mine {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--huddle-live) 40%, transparent);
+}
+.huddle-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--huddle-live);
+  flex: none;
+  animation: huddle-pulse 2s ease-in-out infinite;
+}
+@keyframes huddle-pulse {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--huddle-live) 30%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .huddle-live-dot {
+    animation: none;
+  }
+}
+
+/* ---- floating bar (bottom of the sidebar) */
+.huddle-bar {
+  margin: 8px;
+  padding: 10px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-menu);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+.huddle-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.huddle-bar-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.huddle-bar-title b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-sm);
+}
+.huddle-bar-time {
+  font-size: var(--fs-xs);
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.huddle-bar-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.huddle-bar-person {
+  position: relative;
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px transparent;
+  transition: box-shadow 0.15s;
+}
+.huddle-bar-person.speaking {
+  box-shadow: 0 0 0 2px var(--huddle-live);
+}
+.huddle-muted-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--danger);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--surface-raised);
+}
+.huddle-more {
+  font-size: var(--fs-xs);
+  color: var(--text-soft);
+  font-weight: 700;
+}
+.huddle-controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.huddle-controls.big {
+  gap: 10px;
+}
+.huddle-ctl.icon-btn {
+  background: var(--bg-chip);
+  color: var(--text);
+}
+.huddle-ctl.icon-btn:hover:not(:disabled) {
+  background: var(--bg-active);
+  color: var(--text);
+}
+.huddle-ctl.off.icon-btn {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.huddle-ctl.on.icon-btn {
+  background: var(--huddle-live-soft);
+  color: var(--ok);
+}
+.huddle-ctl.leave.icon-btn {
+  background: var(--huddle-leave);
+  color: #fff;
+  margin-left: auto;
+}
+.huddle-ctl.leave.icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--huddle-leave) 86%, #000);
+  color: #fff;
+}
+.huddle-audio-blocked {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.huddle-audio-blocked.big {
+  margin: 0 auto 8px;
+  font-size: var(--fs-sm);
+}
+/* On phones the sidebar is a drawer, so the bar floats over the page instead. */
+.huddle-phone-bar {
+  display: none;
+}
+@media (max-width: 768px) {
+  .sidebar .huddle-bar {
+    display: none;
+  }
+  .huddle-phone-bar {
+    display: block;
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 150;
+  }
+  .huddle-phone-bar .huddle-bar {
+    margin: 0;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px;
+  }
+  /* One compact row on phones; the page leaves room for it so the composer stays visible. */
+  .huddle-phone-bar .huddle-bar-head {
+    flex: 1;
+  }
+  .huddle-phone-bar .huddle-bar-people,
+  .huddle-phone-bar .huddle-ctl[aria-label='Invite people'],
+  .huddle-phone-bar .huddle-ctl[aria-label='Devices and settings'] {
+    display: none;
+  }
+  :root.has-huddle-bar .app {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---- window */
+.huddle-window-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  background: var(--backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fade-in 0.12s ease-out;
+}
+.huddle-window {
+  width: min(1200px, 100%);
+  height: min(820px, 100%);
+  background: var(--huddle-stage);
+  color: var(--huddle-stage-text);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.huddle-window-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--huddle-stage-3);
+}
+.huddle-window-head h2 {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 900;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.huddle-window-head .huddle-bar-time,
+.huddle-count {
+  color: var(--huddle-stage-soft);
+  font-size: var(--fs-sm);
+}
+.huddle-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.huddle-window .btn.ghost {
+  color: var(--huddle-stage-text);
+}
+.huddle-window .btn.ghost:hover {
+  background: var(--huddle-stage-3);
+}
+.huddle-window .huddle-ctl.icon-btn {
+  background: var(--huddle-stage-3);
+  color: var(--huddle-stage-text);
+}
+.huddle-window .huddle-ctl.icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--huddle-stage-3) 70%, #fff);
+}
+.huddle-window .huddle-ctl.off.icon-btn {
+  background: color-mix(in srgb, var(--danger) 30%, var(--huddle-stage-3));
+}
+.huddle-window .huddle-ctl.on.icon-btn {
+  background: color-mix(in srgb, var(--huddle-live) 35%, var(--huddle-stage-3));
+}
+.huddle-window .huddle-ctl.leave.icon-btn {
+  background: var(--huddle-leave);
+  margin-left: 0;
+}
+.huddle-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  padding: 16px;
+  display: flex;
+}
+.huddle-grid {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  align-items: center;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.huddle-stage.with-screen {
+  gap: 12px;
+}
+.huddle-screen {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.huddle-filmstrip {
+  width: 200px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.huddle-tile {
+  margin: 0;
+  position: relative;
+  background: var(--huddle-stage-2);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px transparent;
+  transition: box-shadow 0.15s;
+}
+.huddle-grid .huddle-tile {
+  width: 100%;
+  max-height: 100%;
+}
+.huddle-tile.lg {
+  flex: 1;
+  aspect-ratio: auto;
+}
+.huddle-tile.sm {
+  flex: none;
+}
+.huddle-tile.speaking {
+  box-shadow: 0 0 0 3px var(--huddle-live);
+}
+.huddle-tile.screen {
+  background: #000;
+}
+.huddle-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.huddle-video.contain {
+  object-fit: contain;
+}
+.huddle-video.mirror {
+  transform: scaleX(-1);
+}
+.huddle-tile-avatar .avatar {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.huddle-tile-name {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.huddle-tile-name span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.huddle-tile.sm .huddle-tile-name {
+  left: 4px;
+  bottom: 4px;
+}
+.huddle-window-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px 16px;
+}
+.huddle-emoji-wrap {
+  position: relative;
+}
+.huddle-emoji-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: var(--huddle-stage-2);
+  box-shadow: var(--shadow-modal);
+}
+.huddle-emoji {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.huddle-emoji:hover,
+.huddle-emoji:focus-visible {
+  background: var(--huddle-stage-3);
+}
+.huddle-reactions {
+  position: absolute;
+  left: 24px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  pointer-events: none;
+}
+.huddle-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  animation: huddle-float 3.5s ease-out forwards;
+}
+.huddle-reaction-emoji {
+  font-size: 22px;
+}
+@keyframes huddle-float {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  10%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+@media (max-width: 768px) {
+  .huddle-window-backdrop {
+    padding: 0;
+  }
+  .huddle-window {
+    border-radius: 0;
+    height: 100%;
+  }
+  .huddle-stage.with-screen {
+    flex-direction: column;
+  }
+  .huddle-filmstrip {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .huddle-filmstrip .huddle-tile {
+    width: 120px;
+  }
+  .huddle-window-head .btn {
+    display: none;
+  }
+}
+
+/* ---- incoming call */
+.huddle-incoming {
+  position: fixed;
+  top: calc(var(--topbar-h) + 12px);
+  right: 16px;
+  z-index: 250;
+  width: min(360px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-modal);
+  border-left: 4px solid var(--huddle-live);
+  animation: fade-in 0.12s ease-out;
+}
+.huddle-incoming > .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.huddle-incoming-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---- huddle card (message) */
+.huddle-card {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-soft);
+  max-width: 560px;
+}
+.huddle-card.live {
+  border-color: color-mix(in srgb, var(--huddle-live) 50%, var(--border));
+  background: var(--huddle-live-soft);
+}
+.huddle-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  background: var(--bg-chip);
+  color: var(--text-soft);
+  flex: none;
+}
+.huddle-card.live .huddle-card-icon {
+  background: var(--huddle-live);
+  color: #fff;
+}
+.huddle-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.huddle-card-text b {
+  font-size: var(--fs-body);
+}
+
+/* ---- dialogs */
+.huddle-settings {
+  display: flex;
+  flex-direction: column;
+}
+.huddle-invite-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.huddle-invite-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.huddle-invite-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.huddle-invite-row:hover {
+  background: var(--bg-hover);
+}
+
+/* ---- clips */
+.clip-stage {
+  position: relative;
+  margin-top: 12px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--huddle-stage);
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+}
+.clip-stage.audio {
+  aspect-ratio: auto;
+  min-height: 140px;
+}
+.clip-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.clip-video.mirror {
+  transform: scaleX(-1);
+}
+.clip-audio {
+  width: calc(100% - 32px);
+}
+.clip-audio-idle {
+  color: var(--huddle-stage-soft);
+}
+.clip-rec {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.clip-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger-line);
+}
+.att-media {
+  margin: 6px 0 0;
+}
+.att-media.video video {
+  display: block;
+  width: min(420px, 100%);
+  max-height: 320px;
+  border-radius: var(--radius-lg);
+  background: #000;
+}
+.att-media.audio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  width: min(420px, 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-soft);
+}
+.att-media.audio audio {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+.att-media-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}

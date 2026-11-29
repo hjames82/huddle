@@ -29,6 +29,7 @@ import { useConfirm } from '../../components/ui/Confirm';
 import { ChannelRetentionCell, DataPage, GuestExpiryCell, HealthPanel, PresetCard, RequestsAdmin, RequestsNavBadge } from './Control';
 import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
 import { AiAdmin } from './AiAdmin';
+import { HuddlesAdmin } from './HuddlesAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -42,6 +43,7 @@ const TABS: [string, string, IconName][] = [
   ['emoji', 'Emoji', 'smile'],
   ['profile-fields', 'Profile fields', 'user'],
   ['ai', 'AI', 'bulb'],
+  ['huddles', 'Huddles', 'headphones'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Your data', 'box'],
 ];
@@ -86,6 +88,7 @@ export function AdminPage() {
         {tab === 'emoji' && <EmojiAdmin />}
         {tab === 'profile-fields' && <ProfileFieldsAdmin />}
         {tab === 'ai' && <AiAdmin />}
+        {tab === 'huddles' && <HuddlesAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}

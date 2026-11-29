@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../../components/ui/Icon';
 import { Segmented } from '../../components/ui/Tabs';
 import { useToast } from '../../components/ui/Toast';
 import { SecretField, SourceTag, StatusDot, useLoad } from './bits';
+import { LiveKitCard } from './LiveKitCard';
 
 const ACTIVE_LABEL = { brevo: 'Sending with Brevo', smtp: 'Sending with SMTP', console: 'Not sending — emails go to the server log' } as const;
 
@@ -27,13 +28,14 @@ export function PlatformIntegrations() {
       <GoogleCard i={data} save={save} />
       <AppleCard i={data} save={save} />
       <AiCard i={data} save={save} />
+      <LiveKitCard />
     </>
   );
 }
 
 type CardProps = { i: Integrations; save: (p: IntegrationsPatch) => Promise<void> };
 
-function Card({ icon, title, status, children, hint }: { icon: IconName; title: string; status: ReactNode; hint?: ReactNode; children: ReactNode }) {
+export function Card({ icon, title, status, children, hint }: { icon: IconName; title: string; status: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
     <section className="card policy-group">
       <div className="integration-head">
@@ -49,7 +51,7 @@ function Card({ icon, title, status, children, hint }: { icon: IconName; title: 
   );
 }
 
-function Status({ ok, children }: { ok: boolean; children: ReactNode }) {
+export function Status({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
     <span className="ai-key-status small">
       <StatusDot tone={ok ? 'ok' : 'warn'} />
@@ -59,7 +61,7 @@ function Status({ ok, children }: { ok: boolean; children: ReactNode }) {
 }
 
 /** A plain text setting with Save, a source tag and validation. */
-function TextSetting({ value, source, placeholder, validate, onSave, label, noneLabel }: { value: string; source: 'db' | 'env' | 'none'; placeholder?: string; validate?: (v: string) => string | null; onSave: (v: string | null) => Promise<void>; label: string; noneLabel?: string }) {
+export function TextSetting({ value, source, placeholder, validate, onSave, label, noneLabel }: { value: string; source: 'db' | 'env' | 'none'; placeholder?: string; validate?: (v: string) => string | null; onSave: (v: string | null) => Promise<void>; label: string; noneLabel?: string }) {
   const toast = useToast();
   const [v, setV] = useState(value);
   const [err, setErr] = useState<string | null>(null);
@@ -264,7 +266,7 @@ function GoogleCard({ i, save }: CardProps) {
   );
 }
 
-function CopyField({ value, label }: { value: string; label: string }) {
+export function CopyField({ value, label }: { value: string; label: string }) {
   const toast = useToast();
   return (
     <div className="copy-field">

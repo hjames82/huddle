@@ -415,6 +415,59 @@ const P = {
       <path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18" />
     </>
   ),
+  // ---- huddles
+  headphones: (
+    <>
+      <path d="M4 15v-3a8 8 0 0116 0v3" />
+      <rect x="3" y="14" width="4" height="6" rx="1.5" />
+      <rect x="17" y="14" width="4" height="6" rx="1.5" />
+    </>
+  ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0014 0M12 18v3" />
+    </>
+  ),
+  micOff: (
+    <>
+      <path d="M15 10V6a3 3 0 00-5.7-1.3M9 9v2a3 3 0 004.9 2.3" />
+      <path d="M5 11a7 7 0 0011.5 5.4M19 11a7 7 0 01-.6 2.8M12 18v3M3 3l18 18" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="3" y="6" width="13" height="12" rx="2" />
+      <path d="M16 10l5-3v10l-5-3" />
+    </>
+  ),
+  videoOff: (
+    <>
+      <path d="M10 6h4a2 2 0 012 2v4M16 16a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2M16 10l5-3v10l-3-1.8M3 3l18 18" />
+    </>
+  ),
+  screenShare: (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4M12 13V8M9.5 10.5L12 8l2.5 2.5" />
+    </>
+  ),
+  phoneOff: (
+    <>
+      <path d="M10.7 13.3a16 16 0 003.4 2.6l1.3-1.3a2 2 0 012.1-.4c.8.3 1.6.5 2.5.6a2 2 0 011.7 2v3a2 2 0 01-2.2 2A19.8 19.8 0 013.1 4.2 2 2 0 015.1 2h3a2 2 0 012 1.7c.1.9.3 1.7.6 2.5a2 2 0 01-.4 2.1L9 9.6" />
+      <path d="M22 2L2 22" />
+    </>
+  ),
+  maximize: <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />,
+  minimize: <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />,
+  volume: (
+    <>
+      <path d="M11 5L6 9H3v6h3l5 4z" />
+      <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" />
+    </>
+  ),
+  record: <circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof P;

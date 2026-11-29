@@ -59,6 +59,12 @@ services:
       GIPHY_API_KEY: ${GIPHY_API_KEY:-}
       # inbox: AI summaries use each workspace's own Anthropic key (Admin → AI). Default hourly limit:
       AI_SUMMARIES_PER_HOUR: ${AI_SUMMARIES_PER_HOUR:-}
+      # huddles: LiveKit (setup.sh generates the key/secret). LIVEKIT_URL is the public URL apps connect to;
+      # the server itself talks to LiveKit inside Docker. Can also be set in Platform admin → Integrations.
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_API_URL: http://livekit:7880
     volumes:
       - uploads:/data
     depends_on:
@@ -78,6 +84,35 @@ services:
       - caddy_config:/config
     depends_on:
       server: { condition: service_healthy }
+      livekit: { condition: service_started }
+
+  # huddles: LiveKit, the open-source media server (SFU) that carries huddle audio, video and screen share.
+  # Config: deploy/livekit.yaml. Signalling (7880) is reached through Caddy at /livekit (WebSocket);
+  # media uses 7881/tcp and 50000-50100/udp, which must be open in the firewall (DEPLOY.md → Huddles).
+  livekit:
+    image: livekit/livekit-server:v1.13.10
+    restart: unless-stopped
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_RTC_USE_EXTERNAL_IP: ${LIVEKIT_USE_EXTERNAL_IP:-false}
+      NODE_IP: ${LIVEKIT_NODE_IP:-}
+    # Without keys (an older .env) LiveKit idles instead of crash-looping; huddles stay hidden.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -z "$$LIVEKIT_API_KEY" ] || [ -z "$$LIVEKIT_API_SECRET" ]; then
+          echo "Huddles are off: LIVEKIT_API_KEY/LIVEKIT_API_SECRET are not set. Run ./scripts/setup.sh to generate them."
+          exec sleep 2147483647
+        fi
+        export LIVEKIT_KEYS="$$LIVEKIT_API_KEY: $$LIVEKIT_API_SECRET" LIVEKIT_WEBHOOK_API_KEY="$$LIVEKIT_API_KEY"
+        exec /livekit-server --config /etc/livekit.yaml
+    volumes:
+      - ./deploy/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "${LIVEKIT_TCP_PORT:-7881}:7881"
+      - "50000-50100:50000-50100/udp"
 
   # Local email inbox for testing: docker compose --profile mail up -d, then open http://localhost:8025
   # and set SMTP_URL=smtp://mailpit:1025 in .env. Not started unless the "mail" profile is on.

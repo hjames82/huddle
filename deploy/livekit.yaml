@@ -1,0 +1,45 @@
+# huddles: LiveKit media server (open-source SFU) config, used by docker-compose.yml.
+# API key/secret are NOT in this file: they come from LIVEKIT_API_KEY / LIVEKIT_API_SECRET in .env
+# (./scripts/setup.sh generates them) and are passed in as LIVEKIT_KEYS / LIVEKIT_WEBHOOK_API_KEY.
+# Every option here can also be overridden with an environment variable (LIVEKIT_<SECTION>_<KEY>).
+# Reference: https://docs.livekit.io/home/self-hosting/deployment/
+
+# Signalling (HTTP + WebSocket). Not published to the host: Caddy proxies wss://<site>/livekit → livekit:7880.
+port: 7880
+
+rtc:
+  # Media over TCP when UDP is blocked (publish 7881/tcp and open it in the firewall).
+  tcp_port: 7881
+  # Media over UDP (the normal path). Must match the range published in docker-compose.yml
+  # and opened in the firewall. ~100 ports is plenty for a small team; widen it for more.
+  port_range_start: 50000
+  port_range_end: 50100
+  # Servers with a public IP: LIVEKIT_RTC_USE_EXTERNAL_IP=true (setup.sh sets it for domains) so
+  # the address LiveKit advertises to browsers is the public one, discovered with STUN.
+  # Local machine: setup.sh sets LIVEKIT_NODE_IP=127.0.0.1 instead.
+  use_external_ip: false
+
+room:
+  # Close rooms soon after everyone has left (Huddle also ends the huddle itself).
+  empty_timeout: 60
+  departure_timeout: 20
+
+# Huddle keeps huddle state (who's in, start/end) from these signed webhooks. If they don't
+# arrive, Huddle falls back to polling LiveKit's API every 15 seconds.
+webhook:
+  urls:
+    - http://server:4000/api/huddles/livekit-webhook
+
+logging:
+  level: info
+
+# Built-in TURN, for people behind strict firewalls/proxies that only allow TLS on 443.
+# Needs a domain for the TURN server and a TLS certificate for it (see DEPLOY.md → Huddles → TURN).
+# turn:
+#   enabled: true
+#   domain: turn.chat.example.com
+#   tls_port: 5349          # or 443 on a second IP / with a TLS-passthrough proxy
+#   udp_port: 3478
+#   external_tls: false
+#   cert_file: /certs/turn.crt
+#   key_file: /certs/turn.key

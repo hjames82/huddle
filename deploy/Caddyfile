@@ -4,6 +4,11 @@
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
+	# huddles: LiveKit signalling (WebSocket). Apps connect to wss://<site>/livekit; the prefix is stripped.
+	handle_path /livekit/* {
+		reverse_proxy livekit:7880
+	}
+
 	@api path /api/* /socket.io/* /health
 	handle @api {
 		reverse_proxy server:4000

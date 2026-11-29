@@ -20,6 +20,9 @@ import { QuietHoursNotice } from '../components/actions/QuietHoursNotice';
 import { GiphyProvider } from '../state/giphy';
 import { InboxProvider } from '../state/inbox';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
+import { HuddleProvider } from '../state/huddles';
+import { HuddleLayer } from '../components/huddles/HuddleCall';
+import { IncomingHuddle } from '../components/huddles/HuddleBits';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -48,7 +51,9 @@ function Shell() {
   return (
     <ThreadsProvider wid={wid} enabled={workspace.settings.features.threads}>
       <InboxProvider>
-        <ShellInner />
+        <HuddleProvider>
+          <ShellInner />
+        </HuddleProvider>
       </InboxProvider>
     </ThreadsProvider>
   );
@@ -128,6 +133,8 @@ function ShellFrame({ workspaces, connected }: { workspaces: WorkspaceSummary[];
           </main>
         </div>
       </div>
+      <HuddleLayer />
+      <IncomingHuddle />
     </div>
   );
 }
