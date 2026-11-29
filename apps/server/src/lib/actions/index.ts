@@ -5,6 +5,7 @@
  */
 import {
   defaultIntentTargets,
+  extractMentions,
   isAdmin,
   MAX_ASSIGNEES,
   MAX_SEEN_BATCH,
@@ -95,7 +96,11 @@ export async function prepareMessageMeta(
     targets = await whoCanSee(t.workspace.id, channel, wanted);
     if (targets.length !== wanted.length) throw badRequest("Some assignees can't see this conversation", 'invalid_assignees');
   } else if (kind !== 'fyi') {
-    const base = defaultIntentTargets(t.userId, mentions, { kind: channel.kind, memberIds: await dmMemberIds(channel) });
+    // Keep the order people were mentioned in (group members after direct mentions).
+    const order = extractMentions(body);
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    const ordered = [...mentions].sort((x, y) => rank(x) - rank(y));
+    const base = defaultIntentTargets(t.userId, ordered, { kind: channel.kind, memberIds: await dmMemberIds(channel) });
     targets = await whoCanSee(t.workspace.id, channel, base);
   }
   const dueAt = kind === 'action' && input?.dueAt ? new Date(input.dueAt).toISOString() : null;
