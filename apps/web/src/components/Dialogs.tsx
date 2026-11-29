@@ -259,7 +259,7 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
     <Modal title={`Invite people to ${workspace.name}`} onClose={onClose}>
       <div className="form">
         <label>
-          Email <span className="hint">(optional — leave blank for a shareable link)</span>
+          Email {!asRequest && <span className="hint">(optional — leave blank for a shareable link)</span>}
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
         </label>
         {s.allowedEmailDomains.length > 0 && <p className="hint">Only emails at {s.allowedEmailDomains.join(', ')} can join.</p>}

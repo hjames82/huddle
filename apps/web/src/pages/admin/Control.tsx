@@ -545,8 +545,8 @@ export function DataPage() {
         <div>
           <h3>Your data stays on your server</h3>
           <p>
-            {workspace.name} runs on a self-hosted Huddle server. Messages, files and member details are stored only in your own database and disk — nothing is sent to Huddle or anyone
-            else, and nothing is used to train anything.
+            {workspace.name} runs on a self-hosted Huddle server. Messages, files and member details are stored only in your own database and on your own disk. Nothing is sent to Huddle;
+            the only things that leave your server are the emails and push notifications you set up.
           </p>
         </div>
       </section>

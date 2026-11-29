@@ -386,7 +386,7 @@ export async function computeHealth(t: Tenant, limit = LIMIT): Promise<HealthRep
         id: 'single_owner',
         severity: 'warning',
         title: 'Only one person owns this workspace',
-        detail: 'If they lose access, nobody can manage billing-level settings or delete the workspace. Make a second owner.',
+        detail: 'If they lose access, nobody can add owners, transfer ownership or delete the workspace. Make a second owner.',
         link: { tab: 'members', label: 'Open Members' },
       },
       owners,
