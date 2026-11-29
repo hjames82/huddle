@@ -20,6 +20,8 @@ interface Props {
   onOpenThread?: (m: Message) => void;
   header?: ReactNode;
   empty?: ReactNode;
+  /** Rendered after the last message, inside the scrolling list (ephemeral notes). */
+  footer?: ReactNode;
   /** Changing this key resets scroll to the bottom (e.g. switching channels). */
   resetKey: string;
   /** Draw a "New" line above this message (first unread). */
@@ -131,6 +133,7 @@ export function MessageList(p: Props) {
       {p.hasNewer && (
         <div className="load-older">{p.loadingNewer ? 'Loading newer messages…' : <button className="btn ghost sm" onClick={p.onLoadNewer}>Load newer messages</button>}</div>
       )}
+      {!p.hasNewer && p.footer}
     </div>
     </LightboxProvider>
   );

@@ -10,6 +10,7 @@ import { SignInMethodsSection, GateSignInOptions } from './SignInMethods';
 import { Brand } from './Brand';
 import { Icon } from './ui/Icon';
 import { ApiTokensSection } from './apps/ApiTokens';
+import { ConnectedAppsSection } from './mcp/ConnectedApps';
 
 // ---------------------------------------------------------------- QR code
 
@@ -451,6 +452,7 @@ export function SecurityPanel() {
       <TwoFactorSection s={security} reload={reload} />
       <SessionsList />
       <ApiTokensSection />
+      <ConnectedAppsSection />
     </div>
   );
 }

@@ -336,7 +336,7 @@ Later features should reuse these pieces instead of adding parallel auth or even
 
 Suggestions:
 
-- **MCP server**: accept `hdp_`/`hdb_` tokens via `authenticateApiToken`; expose each `METHODS`
+- **MCP server** (built — see [mcp.md](mcp.md): `lib/mcp/*`, `routes/mcp.ts`): accept `hdp_`/`hdb_` tokens via `authenticateApiToken`; expose each `METHODS`
   entry as a tool (`name`, `summary`, JSON schema from `openApiDocument().paths[...]`), execute with
   `runMethod`, and map `ApiError` to tool errors. Scopes, bot visibility, rate tiers and tenant
   scoping then come for free. Use `onAppEvent` for resource-change notifications (filter to what the

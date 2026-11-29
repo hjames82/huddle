@@ -1,0 +1,272 @@
+/* ===== MCP: Ask Huddle AI, Connected apps, Connected tools, MCP consent ===== */
+
+/* Top bar button */
+.tb-btn.tb-ask {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  background: var(--frame-hover);
+  color: var(--on-frame);
+}
+.tb-btn.tb-ask:hover:not(:disabled),
+.tb-btn.tb-ask.is-open {
+  background: var(--frame-selected);
+}
+
+/* Side panel */
+.ask-panel {
+  position: fixed;
+  top: var(--topbar-h);
+  right: 0;
+  bottom: 0;
+  width: min(440px, 100vw);
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+  animation: ask-in 0.14s ease-out;
+}
+@media (min-width: 1100px) {
+  html.ask-docked .app-body {
+    margin-right: 440px;
+  }
+}
+@keyframes ask-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+.ask-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ask-empty {
+  margin: auto 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 8px;
+}
+.ask-empty h3 {
+  font-size: var(--fs-title);
+  font-weight: 900;
+}
+.ask-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ask-q {
+  align-self: flex-end;
+  max-width: 90%;
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ask-ephemeral .ask-q {
+  align-self: flex-start;
+  background: none;
+  padding: 0;
+  color: var(--text-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ask-answer {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.ask-answer.compact {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.ask-answer[data-status='error'],
+.ask-answer[data-status='refused'] {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+.ask-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.ask-step,
+.ask-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-soft);
+  background: var(--bg-chip);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.ask-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ask-pulse 1s ease-in-out infinite;
+}
+@keyframes ask-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-dot,
+  .ask-panel {
+    animation: none;
+  }
+}
+.ask-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.ask-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ask-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ask-err {
+  margin: 0 16px 8px;
+}
+.ask-composer {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--border);
+}
+.ask-composer textarea {
+  flex: 1;
+  resize: none;
+  min-height: 44px;
+  max-height: 160px;
+}
+
+/* Account & security → Connected apps; Admin → AI */
+.mcp-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-soft);
+}
+.mcp-connect-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.mcp-code {
+  font-size: var(--fs-sm);
+  background: var(--bg-chip);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mcp-url {
+  overflow-wrap: anywhere;
+}
+.mcp-subhead {
+  margin: 14px 0 4px;
+  font-size: var(--fs-sm);
+  font-weight: 900;
+}
+.mcp-server-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.mcp-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+}
+.mcp-servers li {
+  align-items: center;
+}
+.session-list .app-tile {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* Consent page */
+.mcp-scopes {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mcp-scopes legend {
+  margin-bottom: 4px;
+}
+.auth-card label.mcp-scope,
+.mcp-scope {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+  font-size: var(--fs-body);
+  cursor: pointer;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.mcp-scope input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .tb-ask-label {
+    display: none;
+  }
+  .ask-panel {
+    top: 0;
+    width: 100vw;
+    z-index: 210;
+  }
+  .mcp-connect-row,
+  .mcp-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

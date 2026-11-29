@@ -9,6 +9,18 @@
 		reverse_proxy livekit:7880
 	}
 
+	# mcp: the MCP endpoint and OAuth discovery for MCP clients. Streamed responses pass straight
+	# through (no buffering); MCP clients may hold a request open while tools run.
+	@mcp path /mcp /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server
+	handle @mcp {
+		reverse_proxy server:4000 {
+			flush_interval -1
+			transport http {
+				read_timeout 5m
+			}
+		}
+	}
+
 	@api path /api/* /socket.io/* /health
 	handle @api {
 		reverse_proxy server:4000

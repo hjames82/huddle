@@ -384,6 +384,7 @@ export function ChannelView() {
           onOpenThread={workspace.settings.features.threads ? openThread : undefined}
           header={intro}
           empty={<div className="empty-inline">No messages yet. Say hello!</div>}
+          footer={<EphemeralNotes channelId={cid} />}
         />
         </MessageMenuProvider>
         {history.hasNewer && (
@@ -391,7 +392,6 @@ export function ChannelView() {
             Jump to latest <Icon name="arrowDown" size={14} />
           </button>
         )}
-        <EphemeralNotes channelId={cid} />
         <TypingLine typingKey={cid} />
         {!channel.isMember && !channel.isArchived && (
           <div className="preview-bar">

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatWhen, REMINDER_PRESETS, shortDate, SNOOZE_PRESETS, type Message } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
@@ -11,15 +11,21 @@ import { IconButton } from './ui/Button';
 import type { MenuEntry } from './ui/Menu';
 import { GiphyEphemeral } from './Gif';
 import { AppIcon, MessageBlocks } from './apps/Blocks';
+import { AskEphemeral } from './mcp/AskAi';
 
 /** Replies to slash commands that only you can see, shown inline at the bottom of the conversation. */
 export function EphemeralNotes({ channelId, parentId = null }: { channelId: string; parentId?: string | null }) {
   const cx = useOptionalCommands();
-  if (!cx) return null;
-  const list = cx.ephemerals.filter((e) => e.channelId === channelId && (e.parentId ?? null) === parentId);
-  if (!list.length) return null;
+  const ref = useRef<HTMLDivElement>(null);
+  const list = cx ? cx.ephemerals.filter((e) => e.channelId === channelId && (e.parentId ?? null) === parentId) : [];
+  const newest = list[list.length - 1]?.id;
+  // They sit after the last message inside the scrolling list: bring a new one into view.
+  useEffect(() => {
+    if (newest) ref.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+  }, [newest]);
+  if (!cx || !list.length) return null;
   return (
-    <div className="ephemerals" aria-live="polite">
+    <div className="ephemerals" aria-live="polite" ref={ref}>
       {list.map((e) => (
         <div key={e.id} className="ephemeral">
           {e.app ? (
@@ -31,13 +37,13 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
           )}
           <div className="ephemeral-main">
             <div className="ephemeral-head">
-              <span className="ephemeral-who">{e.app?.name ?? 'Huddlebot'}</span>
+              <span className="ephemeral-who">{e.ask ? 'Huddle AI' : (e.app?.name ?? 'Huddlebot')}</span>
               <span className="tag">App</span>
               <span className="ephemeral-only">
                 <Icon name="eye" size={13} /> Only visible to you
               </span>
             </div>
-            <div className="ephemeral-body">{e.gif ? <GiphyEphemeral e={e} preview={e.gif} /> : e.blocks?.length ? <MessageBlocks blocks={e.blocks} ephemeralId={e.id} /> : <Body body={e.text} />}</div>
+            <div className="ephemeral-body">{e.ask ? <AskEphemeral e={{ ...e, ask: e.ask }} /> : e.gif ? <GiphyEphemeral e={e} preview={e.gif} /> : e.blocks?.length ? <MessageBlocks blocks={e.blocks} ephemeralId={e.id} /> : <Body body={e.text} />}</div>
           </div>
           <IconButton icon="close" size="sm" label="Dismiss" className="ephemeral-x" onClick={() => cx.dismissEphemeral(e.id)} />
         </div>

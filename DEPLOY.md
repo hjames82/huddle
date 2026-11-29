@@ -390,6 +390,41 @@ one person can spend is about $2 an hour. Watch usage, and set a monthly spend l
 Console. If the key is wrong or the API is unavailable, people see a friendly error and nothing else
 is affected.
 
+### Ask Huddle AI and connected tools
+
+With a workspace key, people can also ask questions: `/ask what did we decide about the launch?` in any
+conversation, or **Ask AI** in the top bar (mobile: **You → Ask Huddle AI**). Claude reads only what the
+asker can see (it searches and reads conversations as them), answers privately, and **Share to channel**
+posts the answer as the person. Admins can switch it off and set questions per person per hour in
+**Admin → AI → Ask Huddle AI** (default 20). Under **Connected tools** admins can add remote MCP servers
+(https only; optional bearer token, stored encrypted and never shown again; optional allow-list of tool
+names) that Claude may use for members' questions — Anthropic connects to them, so they must be reachable
+from the internet. A question with a few tool calls is typically $0.02–0.10 at medium effort.
+
+---
+
+## 6a. MCP: use Huddle from Claude and other AI apps
+
+Huddle is an MCP server at **`https://chat.example.com/mcp`** (your address + `/mcp`). People connect
+their own AI apps; each connection acts as that person in one workspace with the permissions they allow:
+
+- **Claude Code**: `claude mcp add --transport http huddle https://chat.example.com/mcp`, then `/mcp` →
+  Authenticate.
+- **Claude Desktop / claude.ai**: Settings → Connectors → Add custom connector → paste the URL.
+- Others: `{"mcpServers": {"huddle": {"type": "http", "url": "https://chat.example.com/mcp"}}}`, or with a
+  personal access token: add `"headers": {"Authorization": "Bearer hdp_…"}`.
+
+Sign-in uses OAuth 2.1 with PKCE and dynamic client registration, so there is nothing to configure — but
+the server must know its public address: set `APP_URL=https://chat.example.com` (and `API_PUBLIC_URL` if
+the API lives elsewhere) in `.env`. The included Caddyfile already routes `/mcp` and
+`/.well-known/oauth-*` to the server without buffering. If you run your own proxy, forward those paths to
+the API too and don't buffer responses.
+
+Admins choose who may connect in **Admin → AI → Huddle MCP server** (members, everyone including guests,
+or off) and can see and disconnect everyone's connections there; people manage theirs in **Account &
+security → Connected apps**. Connections are in the audit log (`mcp.authorized`, `mcp.connected`,
+`mcp.disconnected`). Details, tools and security notes: `docs/mcp.md`.
+
 ---
 
 ## 6b. GIFs (GIPHY)

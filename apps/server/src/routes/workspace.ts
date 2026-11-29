@@ -18,6 +18,7 @@ import { checkUploadCap } from '../lib/platform';
 import { canActOnMember, ownerOnlyChanges, OWNER_ONLY_NOTE } from '@huddle/shared';
 import { demoteToGuest, emitMemberUpdated, memberFor, offerableChannels, refreshRoleRooms, removeWorkspaceFiles, visibleMembers } from '../lib/harden';
 import { appsSettingsShape } from '../lib/apps/settings';
+import { mcpSettingsShape } from '../lib/mcp/settings';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -55,6 +56,7 @@ const SettingsPatch = z
     // ---- dataio
     emailToChannels: z.boolean(),
     channelFeeds: z.boolean(),
+    ...mcpSettingsShape, // ---- mcp
   })
   .partial()
   .strict();

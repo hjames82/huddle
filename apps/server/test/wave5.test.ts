@@ -245,3 +245,61 @@ describe('collab × dataio / apps', () => {
     expect(m.blocks).toBeNull();
   });
 });
+
+// =================================================================== mcp × harden / platform
+describe('mcp × harden: tool results and token lifetime', () => {
+  async function mcpCall(token: string, name: string, args: Record<string, unknown>) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json, text/event-stream', 'content-type': 'application/json' },
+    });
+    let body: any = null;
+    try {
+      body = res.json();
+    } catch {
+      const line = res.body.split('\n').find((l) => l.startsWith('data:'));
+      body = line ? JSON.parse(line.slice(5)) : null;
+    }
+    return { status: res.statusCode, body };
+  }
+  const scopes = ['channels:read', 'channels:history', 'search:read', 'users:read'];
+
+  it('a guest’s MCP results never name people they can’t see; deleted authors are "Deleted user"', async () => {
+    const { a, b, d, g, w, gen } = await team();
+    await a.ok('PATCH', `/w/${w}`, { settings: { mcpAccess: 'everyone' } });
+    await a.ok('POST', `/w/${w}/channels/${gen.id}/messages`, { body: `zebra ping <@${d.userId}>` });
+    await b.ok('POST', `/w/${w}/channels/${gen.id}/messages`, { body: 'zebra from bob' });
+    await q(`DELETE FROM users WHERE id=$1`, [b.userId]);
+    const tok = (await g.ok('POST', `/w/${w}/tokens`, { name: 'm', scopes, expiresInDays: 7 })).token;
+    const r = await mcpCall(tok, 'search_messages', { query: 'zebra' });
+    expect(r.status).toBe(200);
+    const text = r.body.result.content[0].text as string;
+    expect(text).not.toContain('Dee'); // d shares no conversation with the guest
+    expect(text).toContain('Deleted user');
+    expect(text).toContain('Ada');
+  });
+
+  it('personal/MCP tokens survive a workspace sign-out (API tokens), but stop for disabled accounts, removed members and suspended workspaces', async () => {
+    const { a, b, w } = await team();
+    const tok = (await b.ok('POST', `/w/${w}/tokens`, { name: 'm', scopes, expiresInDays: 7 })).token;
+    expect((await mcpCall(tok, 'list_channels', {})).status).toBe(200);
+    await a.ok('POST', `/w/${w}/members/${b.userId}/sessions/revoke`);
+    expect((await mcpCall(tok, 'list_channels', {})).status).toBe(200);
+
+    await q(`UPDATE users SET disabled_at=now() WHERE id=$1`, [b.userId]);
+    expect((await mcpCall(tok, 'list_channels', {})).status).toBe(401);
+    const api = await app.inject({ method: 'POST', url: '/api/v1/auth.test', headers: { authorization: `Bearer ${tok}` } });
+    expect(api.statusCode).toBe(401);
+    await q(`UPDATE users SET disabled_at=NULL WHERE id=$1`, [b.userId]);
+    expect((await mcpCall(tok, 'list_channels', {})).status).toBe(200);
+
+    await q(`UPDATE workspaces SET suspended_at=now() WHERE id=$1`, [w]);
+    expect((await mcpCall(tok, 'list_channels', {})).status).toBeGreaterThanOrEqual(401);
+    await q(`UPDATE workspaces SET suspended_at=NULL WHERE id=$1`, [w]);
+
+    await q(`UPDATE workspace_members SET deactivated_at=now() WHERE workspace_id=$1 AND user_id=$2`, [w, b.userId]);
+    expect((await mcpCall(tok, 'list_channels', {})).status).toBe(401);
+  });
+});

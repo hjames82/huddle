@@ -27,6 +27,7 @@ import { hardenRoutes } from './routes/harden';
 import { appsPublicRoutes, appsTenantRoutes, installAppEventTaps } from './routes/apps';
 import { dataioPublicRoutes, dataioRoutes } from './routes/dataio';
 import { collabRoutes } from './routes/collab';
+import { mcpRoutes, mcpTenantRoutes } from './routes/mcp';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
@@ -52,6 +53,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   installAuth(app); // every request: resolve the bearer token to a live session
   installAppEventTaps(app); // apps: turn successful API calls into Events API events
   app.get('/health', async () => ({ ok: true }));
+  await app.register(mcpRoutes); // mcp: /mcp, /.well-known OAuth metadata, /api/mcp/oauth/*
 
   await app.register(
     async (api) => {
@@ -85,6 +87,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(appsTenantRoutes); // apps: build/install apps, tokens, webhooks, interactions
           await w.register(dataioRoutes); // dataio: Slack import, exports, channel feeds + email
           await w.register(collabRoutes); // polls, canvases, lists, channel bookmarks
+          await w.register(mcpTenantRoutes); // mcp: connected apps, connected tools, Ask Huddle AI
         },
         { prefix: '/w/:wid' },
       );

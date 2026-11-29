@@ -21,3 +21,4 @@ export * from './harden';
 export * from './apps';
 export * from './dataio';
 export * from './collab';
+export * from './mcp';

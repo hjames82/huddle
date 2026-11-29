@@ -28,6 +28,7 @@ import { AppSettingsPage } from './pages/apps/AppSettings';
 import { OAuthAuthorizePage } from './pages/apps/OAuthAuthorize';
 import { DevelopersPage } from './pages/apps/Developers';
 import { CanvasPage, CollabLibraryPage, ListPage } from './pages/Collab';
+import { McpAuthorizePage } from './pages/apps/McpAuthorize';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -68,6 +69,7 @@ export function App() {
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
             <Route path="/developers" element={<DevelopersPage />} />
             <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
+            <Route path="/oauth/mcp" element={<RequireAuth><McpAuthorizePage /></RequireAuth>} />
             <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
             <Route path="/platform" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
             <Route path="/platform/:section" element={<RequireAuth><PlatformConsole /></RequireAuth>} />

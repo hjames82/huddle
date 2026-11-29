@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import type { BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { AiKeyCheck } from '@huddle/shared';
 import { fingerprint, getWorkspaceSecret } from '../secrets';
 import { serverAnthropicKey } from '../runtimeConfig';
@@ -22,11 +23,19 @@ export interface ClaudeClient {
   beta: {
     messages: {
       create(params: Anthropic.Beta.MessageCreateParamsNonStreaming, opts?: Anthropic.RequestOptions): Promise<Anthropic.Beta.BetaMessage>;
+      /** mcp: streaming, for the assistant (lib/ai/assistant.ts). */
+      stream?(params: BetaMessageStreamParams, opts?: Anthropic.RequestOptions): ClaudeStream;
     };
   };
   models?: {
     list(params?: Anthropic.ModelListParams, opts?: Anthropic.RequestOptions): PromiseLike<{ data: unknown[] }>;
   };
+}
+
+/** mcp: the part of the SDK's BetaMessageStream the assistant uses. */
+export interface ClaudeStream {
+  on(event: 'text', listener: (delta: string, snapshot: string) => void): unknown;
+  finalMessage(): Promise<Anthropic.Beta.BetaMessage>;
 }
 
 export const CLAUDE_MODEL = 'claude-opus-5-5';

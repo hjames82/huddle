@@ -227,9 +227,9 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
                   </div>
                 </div>
               }
+              footer={<EphemeralNotes channelId={channel.id} parentId={rootId} />}
             />
           </MessageMenuProvider>
-          <EphemeralNotes channelId={channel.id} parentId={rootId} />
           <TypingLine typingKey={`${channel.id}:${rootId}`} />
           <Composer
             channelId={channel.id}

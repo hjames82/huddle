@@ -28,6 +28,9 @@ export interface ApiCaller {
   installationId: string | null;
   scopes: Scope[];
   actor: AppActor;
+  /** mcp: 'mcp' = issued to an MCP client over OAuth, only valid at /mcp (see lib/mcp/oauth.ts). */
+  audience?: 'api' | 'mcp';
+  mcpGrantId?: string | null;
 }
 
 const TOKEN_RE = /^hd[bp]_[A-Za-z0-9_-]{30,64}$/;
@@ -40,7 +43,9 @@ export async function authenticateApiToken(raw: string, ip?: string | null): Pro
      FROM api_tokens t
      LEFT JOIN app_installations i ON i.id = t.installation_id
      LEFT JOIN apps a ON a.id = t.app_id
-     WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())`,
+     JOIN users u ON u.id = t.user_id
+     WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())
+       AND u.disabled_at IS NULL`, // platform: a disabled account's tokens (API and MCP) stop at once
     [hashSecret(raw)],
   );
   if (!row) return null;
@@ -63,6 +68,8 @@ export async function authenticateApiToken(raw: string, ip?: string | null): Pro
     installationId: row.installation_id,
     scopes,
     actor: { tokenId: row.id, appId: row.app_id, installationId: row.installation_id, bot },
+    audience: row.audience === 'mcp' ? 'mcp' : 'api', // mcp
+    mcpGrantId: row.mcp_grant_id ?? null,
   };
 }
 

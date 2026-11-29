@@ -71,6 +71,10 @@ export const SCOPES = {
   'team:read': 'View the workspace name and icon',
   commands: 'Add slash commands',
   'incoming-webhook': 'Post messages to specific channels with a webhook URL',
+  // ---- mcp (personal: what an assistant can do for you)
+  'today:read': 'View your Today inbox and action items',
+  'reminders:write': 'Create reminders for you',
+  'users.profile:write': 'Set your status',
 } as const;
 export type Scope = keyof typeof SCOPES;
 export const SCOPE_LIST = Object.keys(SCOPES) as Scope[];
@@ -85,6 +89,7 @@ export const SCOPE_GROUPS: { label: string; scopes: Scope[] }[] = [
   { label: 'People', scopes: ['users:read', 'users:read.email'] },
   { label: 'Files & search', scopes: ['files:read', 'files:write', 'search:read'] },
   { label: 'Workspace & integrations', scopes: ['team:read', 'commands', 'incoming-webhook'] },
+  { label: 'You', scopes: ['today:read', 'reminders:write', 'users.profile:write'] }, // mcp
 ];
 
 /** Scopes that only make sense for an app's bot (not for personal tokens). */

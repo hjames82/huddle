@@ -945,14 +945,13 @@ button.mention:hover {
 }
 
 /* Ephemeral (only visible to you) */
+/* Inside the message list, after the last message: they scroll with the conversation. */
 .ephemerals {
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 0 var(--row-pad-x) 6px;
-  max-height: 40vh;
-  overflow-y: auto;
+  padding: 6px var(--row-pad-x) 8px;
 }
 .ephemeral {
   position: relative;

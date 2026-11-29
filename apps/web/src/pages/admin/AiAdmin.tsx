@@ -11,6 +11,7 @@ import { Icon } from '../../components/ui/Icon';
 import { useConfirm } from '../../components/ui/Confirm';
 import { useToast } from '../../components/ui/Toast';
 import { OwnerOnlyTag } from './HardenAdmin';
+import { McpAdmin } from './McpAdmin';
 
 /**
  * Admin → AI: this workspace's own Anthropic API key (write-only: only "•••• abcd" ever comes
@@ -169,6 +170,8 @@ export function AiAdmin() {
           </form>
         </SettingRow>
       </section>
+
+      <McpAdmin configured={s.configured} />
     </div>
   );
 }

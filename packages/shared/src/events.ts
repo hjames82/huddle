@@ -9,6 +9,7 @@ import type { InboxUpdatedPayload } from './inbox';
 import type { Huddle, HuddleRing } from './huddles';
 import type { DataioJobPayload } from './dataio';
 import type { Bookmark, BookmarksPolicy, List, ListComment, ListItem, Poll } from './collab';
+import type { AskRun } from './mcp';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -97,6 +98,9 @@ export interface ServerToClientEvents {
   'list.comment': (p: { workspaceId: string; listId: string; itemId: string; comment: ListComment }) => void;
   /** A channel's bookmarks bar changed. */
   'bookmarks.updated': (p: { workspaceId: string; channelId: string; bookmarks: Bookmark[]; policy: BookmarksPolicy }) => void;
+  // ---- mcp (sent only to the asker's own devices)
+  /** An "Ask Huddle AI" answer started, grew or finished. */
+  'ask.updated': (p: { workspaceId: string; run: AskRun }) => void;
 }
 
 export interface ClientToServerEvents {
