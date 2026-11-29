@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import qrcode from 'qrcode-generator';
 import { PASSWORD_MIN_LENGTH, SIGN_IN_METHOD_LABELS, type AccessProblem, type AccountSecurity, type SessionInfo, type TwoFactorSetup as Setup } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
@@ -435,10 +436,11 @@ export function SessionsList() {
   );
 }
 
+/** Rendered into <body> so it can open on top of another dialog (the profile). */
 export function SecurityModal({ onClose }: { onClose: () => void }) {
   const { security, reload } = useAccountSecurity();
   const providers = useProviders();
-  return (
+  return createPortal(
     <Modal title="Account & security" onClose={onClose} wide>
       {!security ? (
         <p className="muted">Loading…</p>
@@ -459,7 +461,8 @@ export function SecurityModal({ onClose }: { onClose: () => void }) {
           <SessionsList />
         </div>
       )}
-    </Modal>
+    </Modal>,
+    document.body,
   );
 }
 
