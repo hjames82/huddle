@@ -6,6 +6,7 @@ import type { FocusPayload, NotificationPayload, NotificationPrefs } from './not
 import type { ApprovalRequest } from './control';
 import type { ReceiptSummary } from './actions';
 import type { InboxUpdatedPayload } from './inbox';
+import type { Bookmark, BookmarksPolicy, List, ListComment, ListItem, Poll } from './collab';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -65,6 +66,22 @@ export interface ServerToClientEvents {
   'workspace.suspended': (p: { workspaceId: string }) => void;
   /** The platform-wide announcement banner changed (clients refetch it). */
   'platform.announcement': (p: Record<string, never>) => void;
+  // ---- collab
+  /** A poll's counts changed or it was closed. `poll.myVotes` is only set on the voter's own devices. */
+  'poll.updated': (p: { workspaceId: string; channelId: string; messageId: string; poll: Poll }) => void;
+  /** Yjs document update for an open canvas (sent to everyone who joined it, except the sender). */
+  'canvas.update': (p: { canvasId: string; update: Uint8Array }) => void;
+  /** Yjs awareness (live cursors, names, colours) for an open canvas. */
+  'canvas.awareness': (p: { canvasId: string; update: Uint8Array }) => void;
+  /** A canvas was renamed, re-shared or deleted (clients refetch or close it). */
+  'canvas.meta': (p: { workspaceId: string; canvasId: string; title?: string; deleted?: boolean }) => void;
+  /** A list's title or columns changed, or it was deleted (sent to people who opened it). */
+  'list.updated': (p: { workspaceId: string; listId: string; list?: Omit<List, 'level' | 'canManage' | 'shares'>; deleted?: boolean }) => void;
+  'list.item': (p: { workspaceId: string; listId: string; item: ListItem }) => void;
+  'list.itemRemoved': (p: { workspaceId: string; listId: string; itemId: string }) => void;
+  'list.comment': (p: { workspaceId: string; listId: string; itemId: string; comment: ListComment }) => void;
+  /** A channel's bookmarks bar changed. */
+  'bookmarks.updated': (p: { workspaceId: string; channelId: string; bookmarks: Bookmark[]; policy: BookmarksPolicy }) => void;
 }
 
 export interface ClientToServerEvents {
@@ -74,4 +91,17 @@ export interface ClientToServerEvents {
   // ---- notify
   /** Which conversation (if any) this client is showing, and whether it's in the foreground. */
   focus: (p: FocusPayload) => void;
+  // ---- collab
+  /** Open a canvas: the server checks access and answers with what the client is missing. */
+  'canvas.join': (
+    p: { workspaceId: string; canvasId: string; stateVector?: Uint8Array },
+    ack?: (r: { ok: boolean; error?: string; update?: Uint8Array; stateVector?: Uint8Array; canEdit?: boolean }) => void,
+  ) => void;
+  'canvas.leave': (p: { canvasId: string }) => void;
+  /** A local Yjs update (editors only). */
+  'canvas.update': (p: { canvasId: string; update: Uint8Array }, ack?: (r: { ok: boolean; error?: string }) => void) => void;
+  'canvas.awareness': (p: { canvasId: string; update: Uint8Array }) => void;
+  /** Watch a list for live row/column/comment changes. */
+  'list.join': (p: { workspaceId: string; listId: string }, ack?: (r: { ok: boolean }) => void) => void;
+  'list.leave': (p: { listId: string }) => void;
 }

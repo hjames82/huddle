@@ -22,6 +22,7 @@ import { giphyRoutes } from './routes/giphy';
 import { inboxRoutes } from './routes/inbox';
 import { platformRoutes, platformTenantRoutes } from './routes/platform';
 import { reloadRuntimeConfig } from './lib/runtimeConfig';
+import { collabRoutes } from './routes/collab';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -72,6 +73,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(actionsRoutes); // intent tags, action items, read receipts, quiet hours
           await w.register(inboxRoutes); // Today inbox + AI catch-up
           await w.register(platformTenantRoutes); // workspace AI key (Admin → AI)
+          await w.register(collabRoutes); // polls, canvases, lists, channel bookmarks
         },
         { prefix: '/w/:wid' },
       );

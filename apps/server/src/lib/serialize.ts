@@ -14,6 +14,7 @@ import {
 import { q, type Queryable } from '../db';
 import { previewsFor } from './previews';
 import { attachActionMeta } from './actions/meta';
+import { attachPolls } from './collab/polls';
 
 export const toUser = (r: any): User => ({
   uiPrefs: mergeUiPrefs(r.ui_prefs),
@@ -169,7 +170,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     gif: r.gif ?? null,
     previews: previews.get(r.id) ?? [],
   }));
-  return attachActionMeta(out, db); // actions: intent tags + read-receipt flag
+  return attachPolls(await attachActionMeta(out, db), db); // actions: intent tags + read-receipt flag; collab: polls
 }
 
 export async function reactionsFor(messageId: string, db?: Queryable): Promise<Reaction[]> {

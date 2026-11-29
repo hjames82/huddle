@@ -5,6 +5,7 @@ import { config } from './config';
 import { authenticateToken, sessionRoom } from './lib/auth';
 import { q, one } from './db';
 import { registerNotifySocket } from './lib/notify/presence';
+import { registerCollabSocket } from './lib/collab/socket';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 let io: IO | null = null;
@@ -72,6 +73,7 @@ export async function attachRealtime(server: HttpServer) {
     const uid: string = socket.data.userId;
     socket.join(rooms.user(uid));
     registerNotifySocket(socket);
+    registerCollabSocket(socket); // collab: canvas sync (Yjs) and list watching
 
     socket.on('workspace.subscribe', async ({ workspaceId }, ack) => {
       try {
