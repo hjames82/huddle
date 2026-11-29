@@ -580,7 +580,7 @@ export async function collabRoutes(app: FastifyInstance) {
         P,
       ),
       q(
-        `SELECT i.id, i.list_id, i.search_text, i.updated_at, l.title AS list_title FROM list_items i JOIN lists l ON l.id=i.list_id,
+        `SELECT i.id, i.list_id, i.search_text, i.updated_at, l.title AS list_title, i."values"->>(l.columns->0->>'id') AS item_title FROM list_items i JOIN lists l ON l.id=i.list_id,
            websearch_to_tsquery('english', $4) query
          WHERE i.workspace_id=$1 AND ${visibleSql('list', 'l', '$2', '$3')}
            AND (i.search @@ query OR i.search_text ILIKE '%' || $5 || '%')
@@ -597,7 +597,7 @@ export async function collabRoutes(app: FastifyInstance) {
     const hits: CollabSearchHit[] = [
       ...canvases.map((r) => ({ kind: 'canvas' as const, id: r.id, title: r.title, snippet: around(r.text_content), channelId: r.channel_id, updatedAt: r.updated_at })),
       ...lists.map((r) => ({ kind: 'list' as const, id: r.id, title: r.title, snippet: snippetOf(r.description), updatedAt: r.updated_at })),
-      ...items.map((r) => ({ kind: 'list_item' as const, id: r.id, listId: r.list_id, listTitle: r.list_title, title: r.search_text.split(' ').slice(0, 12).join(' '), snippet: around(r.search_text), updatedAt: r.updated_at })),
+      ...items.map((r) => ({ kind: 'list_item' as const, id: r.id, listId: r.list_id, listTitle: r.list_title, title: r.item_title ?? 'Untitled item', snippet: around(r.search_text), updatedAt: r.updated_at })),
     ];
     return { hits };
   });

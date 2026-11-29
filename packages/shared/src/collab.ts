@@ -230,14 +230,17 @@ export const CANVAS_MAX_STATE_BYTES = 8 * 1024 * 1024;
 /** The Y.XmlFragment the editor binds to (TipTap's default). */
 export const CANVAS_FRAGMENT = 'default';
 
+/** `@` for people, `#` for channel links (one mention node type with a trigger char, as TipTap stores it). */
+export const mentionChar = (n: CanvasNode) => (n.attrs?.mentionSuggestionChar === '#' ? '#' : '@');
+
 const textOf = (n: CanvasNode): string => (n.type === 'text' ? (n.text ?? '') : (n.content ?? []).map(textOf).join(n.type === 'hardBreak' ? '\n' : ''));
 
 /** Plain text of a canvas (search index, snippets). */
 export function canvasToText(doc: CanvasNode): string {
   const out: string[] = [];
   const walk = (n: CanvasNode) => {
-    if (n.type === 'mention' || n.type === 'channelMention') {
-      out.push(`${n.type === 'mention' ? '@' : '#'}${String(n.attrs?.label ?? '')}`);
+    if (n.type === 'mention') {
+      out.push(`${mentionChar(n)}${String(n.attrs?.label ?? '')}`);
       return;
     }
     if (n.type === 'text') {
@@ -257,8 +260,7 @@ function inlineMd(nodes: CanvasNode[] = []): string {
   return nodes
     .map((n) => {
       if (n.type === 'hardBreak') return '  \n';
-      if (n.type === 'mention') return `@${String(n.attrs?.label ?? 'someone')}`;
-      if (n.type === 'channelMention') return `#${String(n.attrs?.label ?? 'channel')}`;
+      if (n.type === 'mention') return `${mentionChar(n)}${String(n.attrs?.label ?? '')}`;
       if (n.type === 'image') return `![${String(n.attrs?.alt ?? 'image')}]()`;
       if (n.type !== 'text') return inlineMd(n.content);
       let t = n.text ?? '';

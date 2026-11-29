@@ -50,10 +50,11 @@ export function Rail({ workspaces }: { workspaces: WorkspaceSummary[] }) {
   const dmUnread = channels.filter((c) => (c.kind === 'dm' || c.kind === 'group_dm') && !c.muted && (c.unreadCount ?? 0) > 0).length;
   const mentions = channels.reduce((n, c) => n + (c.kind === 'public' || c.kind === 'private' ? (c.muted ? 0 : c.mentionCount ?? 0) : 0), 0);
   const due = reminders.filter((r) => r.status === 'fired').length;
-  const morePages = ['files', 'drafts', 'people', 'browse', 'search', 'admin'];
+  const morePages = ['files', 'canvases', 'canvas', 'list', 'drafts', 'people', 'browse', 'search', 'admin'];
 
   const more: MenuEntry[] = [
     { label: 'Files', icon: 'file', onSelect: () => nav(`${base}/files`) },
+    { label: 'Canvases & lists', icon: 'layers', onSelect: () => nav(`${base}/canvases`) }, // collab
     { label: 'Drafts & sent', icon: 'send', onSelect: () => nav(`${base}/drafts`) },
     { label: 'Reminders', icon: 'alarm', hint: due ? `${due} due` : undefined, onSelect: () => nav(`${base}/reminders`) },
     { label: 'People & groups', icon: 'users', onSelect: () => nav(`${base}/people`) },

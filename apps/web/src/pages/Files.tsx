@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { FileItem, FileTypeFilter } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
@@ -66,7 +66,12 @@ export function FilesPage() {
 
   return (
     <div className="pane page">
-      <PageHead title="Files" icon="file" />
+      <PageHead title="Files" icon="file">
+        {/* collab */}
+        <Link className="btn sm" to={`/w/${wid}/canvases`}>
+          <Icon name="layers" size={14} /> Canvases & lists
+        </Link>
+      </PageHead>
       <div className="page-sub">
         <Tabs<'all' | 'mine'>
           label="Whose files"

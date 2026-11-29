@@ -25,6 +25,7 @@ import { Icon } from './ui/Icon';
 import { MenuPopup, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
 import { IntentLabel, IntentPanel, ReceiptsLine } from './actions/MessageActions';
+import { CollabEmbeds } from './collab/CollabEmbeds';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -192,7 +193,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               }}
             />
           ) : (
-            m.body && (
+            m.body && !m.poll && (
               <div className="msg-body">
                 <Body
                   body={m.body}
@@ -211,6 +212,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
           {m.gif && <GifView gif={m.gif} />}
           {!isEditing && <MessageRefs m={m} />}
           {!isEditing && <LinkPreviews message={m} onChange={onChange} />}
+          {!isEditing && <CollabEmbeds m={m} />}
           {images.length > 0 && (
             <div className={`att-images n${Math.min(images.length, 4)}`}>
               {images.map((a) => (
