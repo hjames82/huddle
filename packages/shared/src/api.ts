@@ -1008,6 +1008,55 @@ export class ApiClient {
   setPlatformApps(b: { allowThirdPartyApps: boolean }) {
     return this.request<import('./apps').PlatformAppsInfo>('PATCH', '/platform/apps', b);
   }
+  // ---- mcp
+  mcpInfo(wid: string) {
+    return this.request<{ url: string; access: import('./mcp').McpAccess; allowed: boolean }>('GET', `/w/${wid}/mcp/info`);
+  }
+  mcpConnections(wid: string) {
+    return this.request<{ connections: import('./mcp').McpConnection[] }>('GET', `/w/${wid}/mcp/connections`);
+  }
+  disconnectMcp(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/mcp/connections/${id}`);
+  }
+  adminMcpConnections(wid: string) {
+    return this.request<{ connections: (import('./mcp').McpConnection & { userId: string; userName: string })[] }>('GET', `/w/${wid}/admin/mcp/connections`);
+  }
+  mcpAuthorizeInfo(p: import('./mcp').McpAuthorizeRequest) {
+    return this.request<import('./mcp').McpAuthorizeInfo>('GET', `/mcp/oauth/authorize/info${qs({ ...p })}`);
+  }
+  mcpAuthorize(b: import('./mcp').McpAuthorizeRequest & { workspaceId: string; decision: 'allow' | 'deny'; scopes?: string[] }) {
+    return this.request<{ redirect: string }>('POST', '/mcp/oauth/authorize', { ...b });
+  }
+  remoteMcpServers(wid: string) {
+    return this.request<{ servers: import('./mcp').RemoteMcpServer[] }>('GET', `/w/${wid}/admin/mcp/servers`);
+  }
+  addRemoteMcpServer(wid: string, b: { name: string; url: string; description?: string; token?: string | null; allowedTools?: string[] | null; enabled?: boolean }) {
+    return this.request<{ server: import('./mcp').RemoteMcpServer }>('POST', `/w/${wid}/admin/mcp/servers`, b);
+  }
+  updateRemoteMcpServer(wid: string, id: string, b: { name?: string; url?: string; description?: string; token?: string | null; allowedTools?: string[] | null; enabled?: boolean }) {
+    return this.request<{ server: import('./mcp').RemoteMcpServer }>('PATCH', `/w/${wid}/admin/mcp/servers/${id}`, b);
+  }
+  deleteRemoteMcpServer(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/admin/mcp/servers/${id}`);
+  }
+  assistantInfo(wid: string) {
+    return this.request<import('./mcp').AssistantInfo>('GET', `/w/${wid}/ask/info`);
+  }
+  askHistory(wid: string) {
+    return this.request<{ runs: import('./mcp').AskRun[] }>('GET', `/w/${wid}/ask`);
+  }
+  ask(wid: string, b: { question: string; channelId?: string | null; parentId?: string | null }) {
+    return this.request<{ run: import('./mcp').AskRun }>('POST', `/w/${wid}/ask`, b);
+  }
+  getAsk(wid: string, id: string) {
+    return this.request<{ run: import('./mcp').AskRun }>('GET', `/w/${wid}/ask/${id}`);
+  }
+  deleteAsk(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/ask/${id}`);
+  }
+  shareAsk(wid: string, id: string, b: { channelId?: string; parentId?: string | null } = {}) {
+    return this.request<{ messageId: string; channelId: string }>('POST', `/w/${wid}/ask/${id}/share`, b);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

@@ -10,6 +10,7 @@ import { useCommands } from '../../src/commands';
 import { StatusSheet } from '../../src/components/StatusSheet';
 import { WhenModal } from '../../src/components/CommandBits';
 import { ActionSheet, Avatar, Icon, ListRow, SectionHeader, Switch, Text } from '../../src/components/ui';
+import { AskAiRow } from '../../src/mcp/AskAiRow';
 import { CompletenessCard } from '../../src/components/ProfileExtras';
 
 export default function You() {
@@ -133,6 +134,7 @@ export default function You() {
         <ListRow icon="layers" title="Sidebar sections" onPress={() => router.push('/sidebar-sections')} chevron />
 
         <SectionHeader>Your stuff</SectionHeader>
+        <AskAiRow />
         <ListRow icon="check-circle" title="Action items" subtitle="Assigned to me · Waiting on others" onPress={() => router.push('/actions')} chevron />
         <ListRow icon="bookmark" title="Later" subtitle="Saved messages" onPress={() => router.push('/later')} chevron />
         <ListRow
@@ -152,6 +154,7 @@ export default function You() {
         <ListRow icon="user" title="Edit profile" onPress={() => router.push('/edit-profile')} chevron />
         <ListRow icon="briefcase" title="Profile details" subtitle="About, working hours, manager, links, expertise" onPress={() => router.push('/profile-details')} chevron />
         <ListRow icon="shield" title="Account & security" subtitle="Email, password, two-factor, devices" onPress={() => router.push('/security')} chevron />
+        <ListRow icon="link" title="Connected apps" subtitle="Claude and other MCP apps" onPress={() => router.push('/connected-apps')} chevron />
         {isAdmin(ws.role) ? <ListRow icon="settings" title="Admin" subtitle={`Manage ${ws.name}`} onPress={() => router.push('/admin')} chevron /> : null}
         <ListRow icon="repeat" title="Switch or add workspace" onPress={() => router.push('/workspaces')} chevron />
         <ListRow icon="log-out" title={`Leave ${ws.name}`} onPress={leave} />

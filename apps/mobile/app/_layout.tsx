@@ -93,6 +93,8 @@ function StoreBound() {
               <Stack.Screen name="auth" options={{ title: 'Signing in', headerShown: false }} />
               <Stack.Screen name="auth/email" options={{ title: 'Signing in', headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="ask" options={{ title: 'Ask Huddle AI' }} />
+              <Stack.Screen name="connected-apps" options={{ title: 'Connected apps' }} />
             </Stack>
             </InboxProvider>
           </ToastProvider>

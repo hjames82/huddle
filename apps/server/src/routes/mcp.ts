@@ -92,8 +92,9 @@ function registerAsk() {
 const connectedAudits = new Map<string, number>();
 
 function oauthError(reply: FastifyReply, e: unknown) {
-  if (e instanceof OAuthError) return reply.code(e.status).header('Cache-Control', 'no-store').send({ error: e.error, error_description: e.message });
-  if (e instanceof HttpError) return reply.code(e.status).send({ error: e.status === 429 ? 'slow_down' : 'invalid_request', error_description: e.message });
+  // OAuth's error shape, plus code/message for Huddle's own clients (the consent page).
+  if (e instanceof OAuthError) return reply.code(e.status).header('Cache-Control', 'no-store').send({ error: e.error, error_description: e.message, code: e.error, message: e.message });
+  if (e instanceof HttpError) return reply.code(e.status).send({ error: e.status === 429 ? 'slow_down' : 'invalid_request', error_description: e.message, code: e.code, message: e.message });
   throw e;
 }
 

@@ -11,6 +11,7 @@ import { IconButton } from './ui/Button';
 import type { MenuEntry } from './ui/Menu';
 import { GiphyEphemeral } from './Gif';
 import { AppIcon, MessageBlocks } from './apps/Blocks';
+import { AskEphemeral } from './mcp/AskAi';
 
 /** Replies to slash commands that only you can see, shown inline at the bottom of the conversation. */
 export function EphemeralNotes({ channelId, parentId = null }: { channelId: string; parentId?: string | null }) {
@@ -31,13 +32,13 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
           )}
           <div className="ephemeral-main">
             <div className="ephemeral-head">
-              <span className="ephemeral-who">{e.app?.name ?? 'Huddlebot'}</span>
+              <span className="ephemeral-who">{e.ask ? 'Huddle AI' : (e.app?.name ?? 'Huddlebot')}</span>
               <span className="tag">App</span>
               <span className="ephemeral-only">
                 <Icon name="eye" size={13} /> Only visible to you
               </span>
             </div>
-            <div className="ephemeral-body">{e.gif ? <GiphyEphemeral e={e} preview={e.gif} /> : e.blocks?.length ? <MessageBlocks blocks={e.blocks} ephemeralId={e.id} /> : <Body body={e.text} />}</div>
+            <div className="ephemeral-body">{e.ask ? <AskEphemeral e={{ ...e, ask: e.ask }} /> : e.gif ? <GiphyEphemeral e={e} preview={e.gif} /> : e.blocks?.length ? <MessageBlocks blocks={e.blocks} ephemeralId={e.id} /> : <Body body={e.text} />}</div>
           </div>
           <IconButton icon="close" size="sm" label="Dismiss" className="ephemeral-x" onClick={() => cx.dismissEphemeral(e.id)} />
         </div>

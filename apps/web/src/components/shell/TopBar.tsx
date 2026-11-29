@@ -10,6 +10,7 @@ import { Icon } from '../ui/Icon';
 import { Menu, type MenuEntry } from '../ui/Menu';
 import { Modal } from '../Modal';
 import { ChannelGlyph } from './ChannelGlyph';
+import { AskAiButton } from '../mcp/AskAi';
 
 const PAGE_LABELS: Record<string, string> = {
   threads: 'Threads',
@@ -82,6 +83,7 @@ export function TopBar() {
         <SearchBox key={wid} wid={wid} name={workspace.name} />
       </div>
       <div className="topbar-right">
+        <AskAiButton />
         <Menu
           label="Help"
           className="tb-btn"
