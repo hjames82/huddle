@@ -23,6 +23,7 @@ import type { FileItem, FileTypeFilter, SearchTab, SidebarPrefs, SidebarSection,
 import type { CustomEmoji } from './composer';
 import type { AccessProblem, AccountSecurity, AuthProviders, LoginResult, SessionInfo, TwoFactorSetup, WorkspaceSecurityOverview } from './auth';
 import type { NotificationPrefs, PushStatus, TestNotificationResult } from './notify';
+import type { ApprovalRequest, ChannelRetention, DataSummary, HealthFixAction, HealthReport, NewApprovalRequest, PresetId, SettingChange } from './control';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -118,7 +119,7 @@ export class ApiClient {
   }
 
   // ---- invites
-  createInvite(wid: string, b: { email?: string; role?: Role; channelIds?: string[] }) {
+  createInvite(wid: string, b: { email?: string; role?: Role; channelIds?: string[]; guestExpiresAt?: string | null }) {
     return this.request<{ invite: Invite; url: string }>('POST', `/w/${wid}/invites`, b);
   }
   listInvites(wid: string) {
@@ -611,5 +612,50 @@ export class ApiClient {
   }
   emailUnsubscribe(token: string) {
     return this.request<{ workspaceName: string }>('POST', '/notify/unsubscribe', { token });
+  }
+  // ---- control
+  /** Preview what a policy preset would change (computed by the server against current settings). */
+  previewPreset(wid: string, preset: PresetId) {
+    return this.request<{ changes: SettingChange[] }>('GET', `/w/${wid}/control/presets/${preset}`);
+  }
+  applyPreset(wid: string, preset: PresetId) {
+    return this.request<{ workspace: Workspace; changes: SettingChange[] }>('POST', `/w/${wid}/control/presets/${preset}/apply`);
+  }
+  createRequest(wid: string, b: NewApprovalRequest) {
+    return this.request<{ request: ApprovalRequest }>('POST', `/w/${wid}/requests`, b);
+  }
+  /** Admins: every request (pending first). Members: their own. */
+  listRequests(wid: string, opts: { status?: 'pending' | 'all'; mine?: boolean } = {}) {
+    const qs = [opts.status ? `status=${opts.status}` : '', opts.mine ? 'mine=1' : ''].filter(Boolean).join('&');
+    return this.request<{ requests: ApprovalRequest[] }>('GET', `/w/${wid}/requests${qs ? `?${qs}` : ''}`);
+  }
+  pendingRequestCount(wid: string) {
+    return this.request<{ pending: number }>('GET', `/w/${wid}/requests/count`);
+  }
+  approveRequest(wid: string, id: string, b: { note?: string } = {}) {
+    return this.request<{ request: ApprovalRequest }>('POST', `/w/${wid}/requests/${id}/approve`, b);
+  }
+  denyRequest(wid: string, id: string, b: { note?: string } = {}) {
+    return this.request<{ request: ApprovalRequest }>('POST', `/w/${wid}/requests/${id}/deny`, b);
+  }
+  cancelRequest(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/requests/${id}`);
+  }
+  /** Admin: set or clear when a guest's access ends (extending an expired guest reactivates them). */
+  setGuestExpiry(wid: string, uid: string, guestExpiresAt: string | null) {
+    return this.request<{ member: Member }>('PUT', `/w/${wid}/members/${uid}/guest-expiry`, { guestExpiresAt });
+  }
+  /** Admin: override the workspace retention for one channel (null = follow the workspace). */
+  setChannelRetention(wid: string, cid: string, retentionDays: ChannelRetention) {
+    return this.request<{ channel: Channel }>('PUT', `/w/${wid}/channels/${cid}/retention`, { retentionDays });
+  }
+  healthCheck(wid: string) {
+    return this.request<{ report: HealthReport }>('GET', `/w/${wid}/control/health`);
+  }
+  fixHealth(wid: string, action: HealthFixAction) {
+    return this.request<{ fixed: number; report: HealthReport }>('POST', `/w/${wid}/control/health/fix`, { action });
+  }
+  dataSummary(wid: string) {
+    return this.request<{ summary: DataSummary }>('GET', `/w/${wid}/control/data`);
   }
 }

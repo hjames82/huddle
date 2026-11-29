@@ -1,4 +1,4 @@
-import type { Audience, Channel, Role, WorkspaceSettings } from './types';
+import type { ApprovalAudience, Channel, Role, WorkspaceSettings } from './types';
 
 /**
  * Single source of truth for "who can do what". The server enforces these;
@@ -9,24 +9,57 @@ export function isAdmin(role: Role): boolean {
   return role === 'owner' || role === 'admin';
 }
 
-function allowed(role: Role, audience: Audience): boolean {
+/**
+ * Can `role` act directly under this audience? 'everyone_with_approval' means only admins act
+ * directly; members go through a request (see canRequestChannel / canRequestInvite).
+ * Unknown values fail closed (admins only).
+ */
+function allowed(role: Role, audience: ApprovalAudience | undefined): boolean {
   if (role === 'guest') return false;
   return audience === 'everyone' || isAdmin(role);
 }
 
-export function canCreateChannel(
-  role: Role,
-  kind: 'public' | 'private',
-  s: WorkspaceSettings,
-): boolean {
+/** Members may ask an admin to do it for them. */
+function mayRequest(role: Role, audience: ApprovalAudience | undefined): boolean {
+  return role === 'member' && audience === 'everyone_with_approval';
+}
+
+type ChannelPolicy = Pick<WorkspaceSettings, 'whoCanCreatePublicChannels' | 'whoCanCreatePrivateChannels'>;
+type InvitePolicy = Pick<WorkspaceSettings, 'whoCanInvite' | 'allowGuests'>;
+
+export function canCreateChannel(role: Role, kind: 'public' | 'private', s: ChannelPolicy): boolean {
   return allowed(role, kind === 'public' ? s.whoCanCreatePublicChannels : s.whoCanCreatePrivateChannels);
 }
 
-export function canInvite(role: Role, s: WorkspaceSettings, inviteRole: Role = 'member'): boolean {
+/** Can't create this kind of channel directly, but may submit a request for an admin to approve. */
+export function canRequestChannel(role: Role, kind: 'public' | 'private', s: ChannelPolicy): boolean {
+  if (canCreateChannel(role, kind, s)) return false;
+  return mayRequest(role, kind === 'public' ? s.whoCanCreatePublicChannels : s.whoCanCreatePrivateChannels);
+}
+
+/** Show a "new channel" entry point at all (create directly, or request). */
+export function canCreateOrRequestChannel(role: Role, s: ChannelPolicy): boolean {
+  return (['public', 'private'] as const).some((k) => canCreateChannel(role, k, s) || canRequestChannel(role, k, s));
+}
+
+export function canInvite(role: Role, s: InvitePolicy, inviteRole: Role = 'member'): boolean {
   if (inviteRole === 'owner') return role === 'owner';
   if (inviteRole === 'admin') return isAdmin(role);
   if (inviteRole === 'guest' && !s.allowGuests) return false;
   return allowed(role, s.whoCanInvite);
+}
+
+/** Can't invite directly, but may ask an admin to invite a member or guest. Never for admins/owners. */
+export function canRequestInvite(role: Role, s: InvitePolicy, inviteRole: Role = 'member'): boolean {
+  if (inviteRole !== 'member' && inviteRole !== 'guest') return false;
+  if (inviteRole === 'guest' && !s.allowGuests) return false;
+  if (canInvite(role, s, inviteRole)) return false;
+  return mayRequest(role, s.whoCanInvite);
+}
+
+/** Show an "invite people" entry point at all (invite directly, or request). */
+export function canInviteOrRequest(role: Role, s: InvitePolicy): boolean {
+  return canInvite(role, s) || canRequestInvite(role, s) || canInvite(role, s, 'guest') || canRequestInvite(role, s, 'guest');
 }
 
 export function canStartDirectMessage(role: Role, s: WorkspaceSettings): boolean {

@@ -3,6 +3,7 @@ import type { MessageRef, QuotedMessage } from './threads';
 import { DEFAULT_PEOPLE_SETTINGS, type PeopleSettings } from './people';
 import { DEFAULT_AUTH_SETTINGS, type AuthSettings } from './auth';
 import { DEFAULT_NOTIFY_SETTINGS } from './notify';
+import { DEFAULT_CONTROL_SETTINGS } from './control';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -10,6 +11,8 @@ export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
 export type ChannelKind = 'public' | 'private' | 'dm' | 'group_dm';
 export type NotifyLevel = 'all' | 'mentions' | 'none';
 export type Audience = 'everyone' | 'admins';
+/** Like Audience, plus "members may ask, an admin approves" (control). */
+export type ApprovalAudience = Audience | 'everyone_with_approval';
 
 /**
  * Workspace-level policies. Every value is plain-language and has a safe default,
@@ -17,11 +20,11 @@ export type Audience = 'everyone' | 'admins';
  */
 export interface WorkspaceSettings extends PeopleSettings, AuthSettings {
   /** Who may create public channels. */
-  whoCanCreatePublicChannels: Audience;
+  whoCanCreatePublicChannels: ApprovalAudience;
   /** Who may create private channels. */
-  whoCanCreatePrivateChannels: Audience;
+  whoCanCreatePrivateChannels: ApprovalAudience;
   /** Who may invite new people. */
-  whoCanInvite: Audience;
+  whoCanInvite: ApprovalAudience;
   /** If non-empty, invites and sign-ups are limited to these email domains. */
   allowedEmailDomains: string[];
   /** People with an allowed domain email can join without an invite. */
@@ -67,6 +70,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   ...DEFAULT_AUTH_SETTINGS,
   whoCanAddEmoji: 'everyone',
   ...DEFAULT_NOTIFY_SETTINGS,
+  ...DEFAULT_CONTROL_SETTINGS,
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */

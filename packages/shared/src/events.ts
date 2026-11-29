@@ -3,6 +3,7 @@ import type { ChannelUnreadPayload, MessageRefsPayload, ThreadUpdatedPayload } f
 import type { Draft, Ephemeral, Reminder, ScheduledMessage } from './commands';
 import type { UserGroup } from './people';
 import type { FocusPayload, NotificationPayload, NotificationPrefs } from './notify';
+import type { ApprovalRequest } from './control';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -43,6 +44,9 @@ export interface ServerToClientEvents {
   notification: (p: NotificationPayload) => void;
   /** Your notification preferences changed on another device. */
   'notify.prefs': (p: { workspaceId: string; prefs: NotificationPrefs }) => void;
+  // ---- control
+  /** A request was created or decided (sent to the workspace's admins and to the requester). */
+  'request.updated': (p: { workspaceId: string; request: ApprovalRequest }) => void;
 }
 
 export interface ClientToServerEvents {
