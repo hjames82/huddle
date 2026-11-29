@@ -6,10 +6,15 @@ import { canCreateChannel, normalizeChannelName } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { Button, ErrorText, Field, Segmented } from '../src/components/ui';
+import { Button, ErrorText, Field, Loading, Segmented } from '../src/components/ui';
 import { ChannelIconPicker, type IconValue } from '../src/components/ChannelIconPicker';
 
-export default function NewChannel() {
+export default function NewChannelScreen() {
+  const { state } = useStore();
+  return state.workspace ? <NewChannel /> : <Loading />;
+}
+
+function NewChannel() {
   const t = useTheme();
   const { state, actions } = useStore();
   const ws = state.workspace!;
