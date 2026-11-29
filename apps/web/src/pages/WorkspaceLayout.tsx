@@ -6,13 +6,16 @@ import { WorkspaceProvider, useWorkspace } from '../state/workspace';
 import { useSocket } from '../state/socket';
 import { Sidebar } from '../components/Sidebar';
 import { QuickSwitcher } from '../components/QuickSwitcher';
+import { EmojiProvider } from '../state/emoji';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
   const nav = useNavigate();
   return (
     <WorkspaceProvider key={wid} wid={wid} fallback={<div className="splash">Loading workspace…</div>} onLost={() => nav('/workspaces', { replace: true })}>
-      <Shell />
+      <EmojiProvider wid={wid}>
+        <Shell />
+      </EmojiProvider>
     </WorkspaceProvider>
   );
 }

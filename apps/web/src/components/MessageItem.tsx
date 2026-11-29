@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { canDeleteMessage, canEditMessage, QUICK_REACTIONS, type Message } from '@huddle/shared';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { decodeMentions } from '../lib/mentions';
@@ -7,6 +7,10 @@ import { useWorkspace } from '../state/workspace';
 import { Avatar } from './Avatar';
 import { Body } from './Body';
 import { Composer } from './Composer';
+import { EmojiGlyph, emojiLabel } from './Emoji';
+import { EmojiPicker } from './EmojiPicker';
+import { LinkPreviews } from './LinkPreviews';
+import { IMAGE_RE, imagesOf, Lightbox, useLightbox } from './Lightbox';
 
 interface Props {
   message: Message;
@@ -25,7 +29,14 @@ interface Props {
 
 export function MessageItem({ message: m, compact, interactive, inThread, editing, onEditingChange, onChange, onRemove, onOpenThread, context }: Props) {
   const { wid, workspace, me, memberMap } = useWorkspace();
-  const [picker, setPicker] = useState(false);
+  /** Which button opened the reaction picker (toolbar or the + next to reactions). */
+  const [picker, setPickerFrom] = useState<'bar' | 'row' | null>(null);
+  const setPicker = (open: boolean | ((p: boolean) => boolean)) =>
+    setPickerFrom((cur) => ((typeof open === 'function' ? open(!!cur) : open) ? cur ?? 'bar' : null));
+  const pickerBtn = useRef<HTMLButtonElement>(null);
+  const rowPickerBtn = useRef<HTMLButtonElement>(null);
+  const lightbox = useLightbox();
+  const [soloImage, setSoloImage] = useState<number | null>(null);
   const [localEditing, setLocalEditing] = useState(false);
   const isEditing = editing ?? localEditing;
   const setEditing = onEditingChange ?? setLocalEditing;
@@ -75,7 +86,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   }
 
   return (
-    <div className={`msg ${compact ? 'compact' : ''} ${m.pinned ? 'pinned' : ''} ${isEditing ? 'editing' : ''}`} data-id={m.id}>
+    <div className={`msg ${picker ? 'picking' : ''} ${compact ? 'compact' : ''} ${m.pinned ? 'pinned' : ''} ${isEditing ? 'editing' : ''}`} data-id={m.id}>
       {context && <div className="msg-context">{context}</div>}
       <div className="msg-gutter">
         {compact ? (
@@ -116,21 +127,39 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
         ) : (
           m.body && (
             <div className="msg-body">
-              <Body body={m.body} />
-              {m.editedAt && (
-                <span className="edited" title={fullLabel(m.editedAt)}>
-                  {' '}
-                  (edited)
-                </span>
-              )}
+              <Body
+                body={m.body}
+                trailing={
+                  m.editedAt && (
+                    <span className="edited" title={fullLabel(m.editedAt)}>
+                      {' '}
+                      (edited)
+                    </span>
+                  )
+                }
+              />
             </div>
           )
         )}
+        {!isEditing && <LinkPreviews message={m} onChange={onChange} />}
         {m.attachments.length > 0 && (
           <div className="attachments">
             {m.attachments.map((a) =>
-              /^image\/(png|jpe?g|gif|webp)$/.test(a.mimeType) ? (
-                <a key={a.id} href={api.fileUrl(a, token)} target="_blank" rel="noreferrer" className="att-image">
+              IMAGE_RE.test(a.mimeType) ? (
+                <a
+                  key={a.id}
+                  href={api.fileUrl(a, token)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="att-image"
+                  aria-label={`View ${a.filename}`}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let people open a new tab
+                    e.preventDefault();
+                    if (lightbox) lightbox.open(a.id);
+                    else setSoloImage(imagesOf([m]).findIndex((x) => x.attachment.id === a.id));
+                  }}
+                >
                   <img src={api.fileUrl(a, token)} alt={a.filename} loading="lazy" />
                 </a>
               ) : (
@@ -145,17 +174,38 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             )}
           </div>
         )}
+        {soloImage !== null && soloImage >= 0 && <Lightbox images={imagesOf([m])} index={soloImage} onIndex={setSoloImage} onClose={() => setSoloImage(null)} />}
         {m.reactions.length > 0 && (
           <div className="reactions">
             {m.reactions.map((r) => {
               const mine = r.userIds.includes(me.userId);
               const names = r.userIds.map((u) => (u === me.userId ? 'You' : memberMap.get(u)?.displayName ?? 'Someone')).join(', ');
               return (
-                <button key={r.emoji} className={`reaction ${mine ? 'mine' : ''}`} title={`${names} reacted with ${r.emoji}`} disabled={!canReact} onClick={() => react(r.emoji)}>
-                  <span>{r.emoji}</span> <span>{r.userIds.length}</span>
+                <button
+                  key={r.emoji}
+                  className={`reaction ${mine ? 'mine' : ''}`}
+                  title={`${names} reacted with ${emojiLabel(r.emoji)}`}
+                  aria-label={`${emojiLabel(r.emoji)} ${r.userIds.length}${mine ? ', including you' : ''}`}
+                  aria-pressed={mine}
+                  disabled={!canReact}
+                  onClick={() => react(r.emoji)}
+                >
+                  <EmojiGlyph value={r.emoji} /> <span>{r.userIds.length}</span>
                 </button>
               );
             })}
+            {canReact && (
+              <button
+                ref={rowPickerBtn}
+                className="reaction add"
+                title="Add reaction"
+                aria-label="Add reaction"
+                aria-expanded={picker === 'row'}
+                onClick={() => setPickerFrom((p) => (p ? null : 'row'))}
+              >
+                ☺︎+
+              </button>
+            )}
           </div>
         )}
         {canThread && m.replyCount > 0 && (
@@ -175,17 +225,18 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             ))}
           {canReact && (
             <span className="picker-wrap">
-              <button className="icon-btn sm" title="More reactions" aria-label="More reactions" onClick={() => setPicker((p) => !p)}>
+              <button
+                ref={pickerBtn}
+                className="icon-btn sm"
+                title="Add reaction"
+                aria-label="Add reaction"
+                aria-expanded={picker === 'bar'}
+                onClick={() => setPickerFrom((p) => (p ? null : 'bar'))}
+              >
                 ☺︎
               </button>
               {picker && (
-                <div className="emoji-picker" onMouseLeave={() => setPicker(false)}>
-                  {[...QUICK_REACTIONS, '🙏', '🔥', '💯', '🚀', '🤔', '😮', '😢', '👏'].map((e) => (
-                    <button key={e} className="icon-btn" onClick={() => react(e)}>
-                      {e}
-                    </button>
-                  ))}
-                </div>
+                <EmojiPicker anchor={picker === 'row' ? rowPickerBtn : pickerBtn} title="Add reaction" onPick={react} onClose={() => setPicker(false)} />
               )}
             </span>
           )}

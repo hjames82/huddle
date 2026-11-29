@@ -18,12 +18,14 @@ import { Avatar } from '../../components/Avatar';
 import { Toggle } from '../../components/Toggle';
 import { InviteModal } from '../../components/Dialogs';
 import { Empty } from '../../components/Empty';
+import { EmojiAdmin } from './EmojiAdmin';
 
 const TABS: [string, string, string][] = [
   ['overview', 'Overview', '📊'],
   ['members', 'Members', '👥'],
   ['channels', 'Channels', '#'],
   ['policies', 'Policies', '🛡'],
+  ['emoji', 'Emoji', '😀'],
   ['audit', 'Audit log', '📜'],
   ['data', 'Data & export', '📦'],
 ];
@@ -53,6 +55,7 @@ export function AdminPage() {
         {tab === 'members' && <Members />}
         {tab === 'channels' && <Channels />}
         {tab === 'policies' && <Policies />}
+        {tab === 'emoji' && <EmojiAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'data' && <DataExport />}
       </div>
@@ -603,6 +606,8 @@ const ACTION_LABELS: Record<string, string> = {
   'channel.members_added': 'added people to a channel',
   'channel.member_removed': 'removed someone from a channel',
   'message.deleted_by_admin': "deleted someone else's message",
+  'emoji.added': 'added a custom emoji',
+  'emoji.removed': 'removed a custom emoji',
 };
 
 function Audit() {
