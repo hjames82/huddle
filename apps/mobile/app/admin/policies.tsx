@@ -1,0 +1,167 @@
+import React, { useState } from 'react';
+import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { mergeSettings, type Audience, type WorkspaceSettings } from '@huddle/shared';
+import { api, errorMessage } from '../../src/api';
+import { useStore } from '../../src/store';
+import { useTheme } from '../../src/theme';
+import { Button, Field, SectionTitle, Segmented } from '../../src/components/ui';
+
+/** Presets keep choices simple; a custom server value still shows up as its own option. */
+function withCurrent<T extends number | null>(presets: { label: string; value: T }[], current: T, fmt: (v: T) => string) {
+  return presets.some((p) => p.value === current) ? presets : [...presets, { label: fmt(current), value: current }];
+}
+
+export default function Policies() {
+  const t = useTheme();
+  const { state, actions } = useStore();
+  const ws = state.workspace!;
+  const [s, setS] = useState<WorkspaceSettings>(ws.settings);
+  const [name, setName] = useState(ws.name);
+  const [domains, setDomains] = useState(ws.settings.allowedEmailDomains.join(', '));
+  const [maxMb, setMaxMb] = useState(String(ws.settings.maxFileSizeMb));
+  const [busy, setBusy] = useState(false);
+
+  const set = (patch: Partial<WorkspaceSettings>) => setS((x) => mergeSettings(x, patch));
+
+  async function save() {
+    setBusy(true);
+    try {
+      const settings: WorkspaceSettings = {
+        ...s,
+        allowedEmailDomains: domains
+          .split(/[\s,]+/)
+          .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
+          .filter(Boolean),
+        maxFileSizeMb: Math.max(1, Math.min(1024, parseInt(maxMb, 10) || s.maxFileSizeMb)),
+      };
+      await api.updateWorkspace(ws.id, { name: name.trim() || ws.name, settings });
+      await actions.reloadWorkspace();
+      Alert.alert('Saved', 'Workspace policies updated.');
+    } catch (e) {
+      Alert.alert('Could not save', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const who = (v: Audience, on: (v: Audience) => void) => (
+    <Segmented<Audience>
+      value={v}
+      onChange={on}
+      options={[
+        { label: 'Everyone', value: 'everyone' },
+        { label: 'Admins only', value: 'admins' },
+      ]}
+    />
+  );
+
+  function Item({ title, help, children }: { title: string; help: string; children: React.ReactNode }) {
+    return (
+      <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+        <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{title}</Text>
+        <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, marginBottom: 8 }}>{help}</Text>
+        {children}
+      </View>
+    );
+  }
+  function Toggle({ title, help, value, onChange }: { title: string; help: string; value: boolean; onChange: (v: boolean) => void }) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 }}>
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{title}</Text>
+          <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>{help}</Text>
+        </View>
+        <Switch value={value} onValueChange={onChange} />
+      </View>
+    );
+  }
+
+  const editOpts = withCurrent<number | null>(
+    [
+      { label: 'Always', value: null },
+      { label: '15 min', value: 15 },
+      { label: '1 hour', value: 60 },
+      { label: '1 day', value: 1440 },
+      { label: 'Never', value: 0 },
+    ],
+    s.messageEditWindowMinutes,
+    (v) => `${v} min`,
+  );
+  const retentionOpts = withCurrent<number | null>(
+    [
+      { label: 'Forever', value: null },
+      { label: '30 days', value: 30 },
+      { label: '90 days', value: 90 },
+      { label: '1 year', value: 365 },
+    ],
+    s.messageRetentionDays,
+    (v) => `${v} days`,
+  );
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+        <Field label="Workspace name" value={name} onChangeText={setName} />
+        <Field label="Welcome message" value={s.welcomeMessage} onChangeText={(welcomeMessage) => set({ welcomeMessage })} multiline hint="Shown at the top of everyone’s home screen. Leave blank to hide." />
+      </View>
+
+      <SectionTitle>Who can…</SectionTitle>
+      <Item title="Create public channels" help="Public channels can be found and joined by any member.">
+        {who(s.whoCanCreatePublicChannels, (v) => set({ whoCanCreatePublicChannels: v }))}
+      </Item>
+      <Item title="Create private channels" help="Private channels are invite-only.">
+        {who(s.whoCanCreatePrivateChannels, (v) => set({ whoCanCreatePrivateChannels: v }))}
+      </Item>
+      <Item title="Invite people" help="Admins can always invite. Guests never can.">
+        {who(s.whoCanInvite, (v) => set({ whoCanInvite: v }))}
+      </Item>
+      <Item title="Delete messages" help="Admins can always remove messages; it’s recorded in the audit log.">
+        <Segmented
+          value={s.whoCanDeleteMessages}
+          onChange={(whoCanDeleteMessages) => set({ whoCanDeleteMessages })}
+          options={[
+            { label: 'Authors & admins', value: 'author_and_admins' },
+            { label: 'Admins only', value: 'admins_only' },
+          ]}
+        />
+      </Item>
+      <Item title="Edit their messages" help="How long after posting people can still edit.">
+        <Segmented value={s.messageEditWindowMinutes} onChange={(messageEditWindowMinutes) => set({ messageEditWindowMinutes })} options={editOpts} />
+      </Item>
+
+      <SectionTitle>Access</SectionTitle>
+      <View style={{ paddingHorizontal: 16 }}>
+        <Field
+          label="Allowed email domains"
+          value={domains}
+          onChangeText={setDomains}
+          placeholder="acme.com, acme.co.uk"
+          autoCapitalize="none"
+          hint="If set, only these domains can be invited. Leave blank to allow anyone."
+        />
+      </View>
+      <Toggle title="Let my domain join without an invite" help="People with an allowed domain can find and join this workspace." value={s.autoJoinAllowedDomains} onChange={(autoJoinAllowedDomains) => set({ autoJoinAllowedDomains })} />
+      <Toggle title="Allow guests" help="Guests only see the channels you pick for them." value={s.allowGuests} onChange={(allowGuests) => set({ allowGuests })} />
+      <Toggle title="Allow direct messages" help="Turn off to keep all conversation in channels." value={s.allowDirectMessages} onChange={(allowDirectMessages) => set({ allowDirectMessages })} />
+
+      <SectionTitle>Features</SectionTitle>
+      <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 16 }}>Turn off what your team doesn’t need — the app gets simpler for everyone.</Text>
+      <Toggle title="Threads" help="Reply to a message without cluttering the channel." value={s.features.threads} onChange={(threads) => set({ features: { ...s.features, threads } })} />
+      <Toggle title="Reactions" help="Emoji responses on messages." value={s.features.reactions} onChange={(reactions) => set({ features: { ...s.features, reactions } })} />
+      <Toggle title="File uploads" help="Share photos and files in messages." value={s.features.fileUploads} onChange={(fileUploads) => set({ features: { ...s.features, fileUploads } })} />
+      <Toggle title="Pins" help="Pin important messages to a channel." value={s.features.pins} onChange={(pins) => set({ features: { ...s.features, pins } })} />
+      <View style={{ paddingHorizontal: 16 }}>
+        <Field label="Max file size (MB)" value={maxMb} onChangeText={setMaxMb} keyboardType="number-pad" />
+      </View>
+
+      <SectionTitle>Data</SectionTitle>
+      <Item title="Keep messages" help="Older messages are deleted automatically, every hour.">
+        <Segmented value={s.messageRetentionDays} onChange={(messageRetentionDays) => set({ messageRetentionDays })} options={retentionOpts} />
+      </Item>
+
+      <View style={{ padding: 16 }}>
+        <Button title="Save policies" onPress={save} loading={busy} />
+      </View>
+    </ScrollView>
+  );
+}

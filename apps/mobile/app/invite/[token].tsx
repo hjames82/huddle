@@ -1,0 +1,68 @@
+import React, { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import type { Role } from '@huddle/shared';
+import { api, errorMessage } from '../../src/api';
+import { useStore } from '../../src/store';
+import { useTheme } from '../../src/theme';
+import { Avatar, Button, ErrorText, Loading } from '../../src/components/ui';
+
+/** Deep link target: huddle://invite/<token> (and pasted links from the workspace picker). */
+export default function InviteScreen() {
+  const t = useTheme();
+  const { token } = useLocalSearchParams<{ token: string }>();
+  const { state, actions } = useStore();
+  const [info, setInfo] = useState<{ workspace: { id: string; name: string }; role: Role; email: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.previewInvite(String(token)).then(setInfo).catch((e) => setError(errorMessage(e)));
+  }, [token]);
+
+  if (!state.ready) return <Loading />;
+  if (!state.user) {
+    return (
+      <View style={{ flex: 1, padding: 24, backgroundColor: t.bg }}>
+        <Text style={{ color: t.text, fontSize: 17, marginBottom: 16 }}>Sign in or create an account first, then open the invite link again.</Text>
+        <Button title="Sign in" onPress={() => router.replace('/sign-in')} />
+      </View>
+    );
+  }
+
+  async function accept() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { workspace } = await api.acceptInvite(String(token));
+      await actions.refreshWorkspaces();
+      await actions.selectWorkspace(workspace.id);
+      router.replace('/home');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={{ flex: 1, padding: 24, backgroundColor: t.bg, alignItems: 'center' }}>
+      <ErrorText>{error}</ErrorText>
+      {info ? (
+        <>
+          <Avatar name={info.workspace.name} size={64} />
+          <Text style={{ color: t.text, fontSize: 22, fontWeight: '700', marginTop: 16, textAlign: 'center' }}>Join {info.workspace.name}</Text>
+          <Text style={{ color: t.muted, marginTop: 6, marginBottom: 24, textAlign: 'center' }}>
+            You’ve been invited as {info.role === 'guest' ? 'a guest' : `an ${info.role === 'admin' ? 'admin' : 'member'}`}
+            {info.email ? ` (${info.email})` : ''}.
+          </Text>
+          <Button title="Accept invitation" onPress={accept} loading={busy} style={{ alignSelf: 'stretch' }} />
+        </>
+      ) : !error ? (
+        <Loading />
+      ) : (
+        <Button kind="secondary" title="Back" onPress={() => router.back()} />
+      )}
+    </View>
+  );
+}

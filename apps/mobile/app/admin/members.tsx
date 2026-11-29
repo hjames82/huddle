@@ -1,0 +1,143 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, ScrollView, Share, Text, View } from 'react-native';
+import { canChangeRole, canInvite, type Invite, type Member, type Role } from '@huddle/shared';
+import { api, errorMessage } from '../../src/api';
+import { useStore } from '../../src/store';
+import { useTheme } from '../../src/theme';
+import { ActionSheet, type SheetAction } from '../../src/components/ActionSheet';
+import { Avatar, Button, Field, Row, SectionTitle, Segmented } from '../../src/components/ui';
+
+const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', guest: 'Guest' };
+
+export default function Members() {
+  const t = useTheme();
+  const { state, actions } = useStore();
+  const ws = state.workspace!;
+  const meId = state.user?.id;
+  const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [target, setTarget] = useState<Member | null>(null);
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('member');
+  const [guestChannels, setGuestChannels] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const [m, i] = await Promise.all([api.listMembers(ws.id), api.listInvites(ws.id)]);
+    setMembers(m.members);
+    setInvites(i.invites);
+  }
+  useEffect(() => {
+    load().catch((e) => Alert.alert('Error', errorMessage(e)));
+  }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function update(m: Member, patch: { role?: Role; deactivated?: boolean }) {
+    try {
+      await api.updateMember(ws.id, m.userId, patch);
+      await load();
+      await actions.refreshMembers();
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
+    }
+  }
+
+  async function invite() {
+    setBusy(true);
+    try {
+      const r = await api.createInvite(ws.id, { email: email.trim() || undefined, role, channelIds: role === 'guest' ? guestChannels : [] });
+      setEmail('');
+      await load();
+      await Share.share({ message: `Join ${ws.name} on Huddle: ${r.url}` });
+    } catch (e) {
+      Alert.alert('Could not create invite', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sheet: SheetAction[] = [];
+  if (target) {
+    for (const r of ['admin', 'member', 'guest', 'owner'] as Role[]) {
+      if (r !== target.role && canChangeRole(ws.role, target.role, r) && (r !== 'guest' || ws.settings.allowGuests)) {
+        sheet.push({ label: `Make ${ROLE_LABEL[r].toLowerCase()}`, onPress: () => update(target, { role: r }) });
+      }
+    }
+    if (canChangeRole(ws.role, target.role)) {
+      sheet.push(
+        target.deactivated
+          ? { label: 'Reactivate', onPress: () => update(target, { deactivated: false }) }
+          : {
+              label: 'Deactivate',
+              destructive: true,
+              onPress: () =>
+                Alert.alert(`Deactivate ${target.displayName}?`, 'They’ll be signed out of this workspace immediately. Their messages stay.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Deactivate', style: 'destructive', onPress: () => update(target, { deactivated: true }) },
+                ]),
+            },
+      );
+    }
+  }
+
+  const inviteRoles = (['member', 'guest', 'admin'] as Role[]).filter((r) => canInvite(ws.role, ws.settings, r));
+  const channelChoices = state.channels.filter((c) => c.kind === 'public' || c.kind === 'private');
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <View style={{ paddingHorizontal: 16 }}>
+        <SectionTitle>Invite people</SectionTitle>
+        <Field value={email} onChangeText={setEmail} placeholder="Email (optional — leave blank for a shareable link)" autoCapitalize="none" keyboardType="email-address" />
+        {inviteRoles.length > 1 ? (
+          <Segmented value={role} onChange={setRole} options={inviteRoles.map((r) => ({ label: ROLE_LABEL[r], value: r }))} />
+        ) : null}
+        {role === 'guest' ? (
+          <View style={{ marginTop: 10 }}>
+            <Text style={{ color: t.muted, fontSize: 12, marginBottom: 6 }}>Guests can only see these channels:</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {channelChoices.map((c) => {
+                const on = guestChannels.includes(c.id);
+                return (
+                  <Button
+                    key={c.id}
+                    kind={on ? 'primary' : 'secondary'}
+                    title={`#${c.name}`}
+                    style={{ height: 32 }}
+                    onPress={() => setGuestChannels((g) => (on ? g.filter((x) => x !== c.id) : [...g, c.id]))}
+                  />
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+        <View style={{ height: 10 }} />
+        <Button title="Create & share invite link" onPress={invite} loading={busy} disabled={role === 'guest' && guestChannels.length === 0} />
+      </View>
+
+      {invites.length > 0 ? <SectionTitle>Pending invites</SectionTitle> : null}
+      {invites.map((i) => (
+        <Row
+          key={i.id}
+          title={i.email ?? 'Open invite link'}
+          subtitle={`${ROLE_LABEL[i.role]} · expires ${new Date(i.expiresAt).toLocaleDateString()}`}
+          right={
+            <Text style={{ color: t.danger }} onPress={() => api.revokeInvite(ws.id, i.id).then(load).catch((e) => Alert.alert('Error', errorMessage(e)))}>
+              Revoke
+            </Text>
+          }
+        />
+      ))}
+
+      <SectionTitle>{`Members (${members.filter((m) => !m.deactivated).length})`}</SectionTitle>
+      {members.map((m) => (
+        <Row
+          key={m.userId}
+          title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}
+          subtitle={`${ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''} · ${m.email}`}
+          left={<Avatar name={m.displayName} size={30} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
+          onPress={m.userId === meId ? undefined : () => setTarget(m)}
+        />
+      ))}
+      <ActionSheet visible={!!target} onClose={() => setTarget(null)} title={target?.displayName} actions={sheet} />
+    </ScrollView>
+  );
+}

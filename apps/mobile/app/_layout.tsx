@@ -1,0 +1,36 @@
+import React, { useEffect } from 'react';
+import { useColorScheme } from 'react-native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StoreProvider } from '../src/store';
+import { setupNotifications } from '../src/notifications';
+import { themes } from '../src/theme';
+
+export default function RootLayout() {
+  const scheme = useColorScheme();
+  const t = scheme === 'dark' ? themes.dark : themes.light;
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  useEffect(() => {
+    setupNotifications();
+  }, []);
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider value={{ ...base, colors: { ...base.colors, primary: t.accent, background: t.bg, card: t.bg, text: t.text, border: t.border } }}>
+        <StoreProvider>
+          <StatusBar style="auto" />
+          <Stack screenOptions={{ headerBackTitle: 'Back', headerTintColor: t.accent, headerTitleStyle: { color: t.text } }}>
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+            <Stack.Screen name="workspaces" options={{ title: 'Workspaces' }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="new-channel" options={{ title: 'New channel', presentation: 'modal' }} />
+            <Stack.Screen name="new-dm" options={{ title: 'New message', presentation: 'modal' }} />
+            <Stack.Screen name="browse" options={{ title: 'Browse channels', presentation: 'modal' }} />
+            <Stack.Screen name="invite/[token]" options={{ title: 'Invitation' }} />
+          </Stack>
+        </StoreProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
