@@ -136,6 +136,12 @@ function Policies() {
       <Item title="Edit their messages" help="How long after posting people can still edit.">
         <Segmented value={s.messageEditWindowMinutes} onChange={(messageEditWindowMinutes) => set({ messageEditWindowMinutes })} options={editOpts} />
       </Item>
+      <Toggle
+        title="Read receipts"
+        help="People can ask who has read an important message (automatic for announcement channels and @channel by admins). Never on ordinary messages; only the sender and admins see who read it."
+        value={s.allowReadReceipts}
+        onChange={(allowReadReceipts) => set({ allowReadReceipts })}
+      />
 
       <SectionTitle>Access</SectionTitle>
       <View style={{ paddingHorizontal: 16 }}>
@@ -183,6 +189,12 @@ function Policies() {
           options={withCurrent<number>([10, 25, 50, 100].map((n) => ({ label: `${n}+`, value: n })), s.largeChannelSize, (v) => `${v}+`)}
         />
       </Item>
+      <Toggle
+        title="Quiet hours for new members"
+        help="New members get notifications on weekdays, 9:00–18:00 in their time zone, until they change it. Existing members aren't affected."
+        value={s.defaultQuietHours}
+        onChange={(defaultQuietHours) => set({ defaultQuietHours })}
+      />
       <Item title="@channel and @here in large channels" help="Who can notify everyone at once in large channels.">
         {who(s.whoCanBroadcastInLargeChannels, (v) => set({ whoCanBroadcastInLargeChannels: v }))}
       </Item>

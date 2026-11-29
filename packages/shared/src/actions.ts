@@ -77,14 +77,14 @@ export interface MessageIntent {
 }
 
 /** What a client sends with a new message (POST /channels/:cid/messages and scheduled messages). */
-export interface MessageMetaInput {
+export type MessageMetaInput = {
   intent?: IntentKind | null;
   /** Action needed: people to assign. Omitted = the people mentioned (or the other people in a DM). */
   assigneeIds?: string[];
   dueAt?: string | null;
   /** Ask for read receipts on this message. */
   requestReceipts?: boolean;
-}
+};
 
 export const MAX_ASSIGNEES = 50;
 

@@ -417,8 +417,8 @@ export function ChannelView() {
             const mine = [...messages].reverse().find((m) => m.userId === me.userId);
             if (mine) setEditingId(mine.id);
           }}
-          onSend={async (body, attachmentIds) => {
-            const r = await api.postMessage(wid, cid, { body, attachmentIds });
+          onSend={async (body, attachmentIds, meta) => {
+            const r = await api.postMessage(wid, cid, { body, attachmentIds, ...meta });
             if (history.hasNewer) nav(`/w/${wid}/c/${cid}`);
             else setMessages((l) => (l.some((x) => x.id === r.message.id) ? l : [...l, r.message]));
             if (!channel.isMember) {

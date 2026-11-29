@@ -520,6 +520,12 @@ function Policies({ groups }: { groups: string[] }) {
             <option value="admins_only">Only admins can delete messages</option>
           </select>
         </Row>
+        <Row
+          title="Read receipts"
+          hint="People can ask to see who has read an important message. On automatically for announcement channels and @channel by admins. Never on ordinary messages; only the sender and admins see who's read it."
+        >
+          <Toggle label="Read receipts" on={d.allowReadReceipts} onChange={(v) => set('allowReadReceipts', v)} />
+        </Row>
       </PolicyGroup>
 
       <PolicyGroup show={show('Notifications')} title="Notifications">
@@ -531,6 +537,9 @@ function Policies({ groups }: { groups: string[] }) {
               </option>
             ))}
           </select>
+        </Row>
+        <Row title="Quiet hours for new members" hint="New members only get notifications on weekdays, 9:00–18:00 in their own time zone, until they change it. Existing members aren't affected.">
+          <Toggle label="Quiet hours for new members" on={d.defaultQuietHours} onChange={(v) => set('defaultQuietHours', v)} />
         </Row>
         <Row title="Large channels" hint="Posting @channel, @here or @everyone in a channel with more members than this asks for confirmation first.">
           <input type="number" min={2} max={100000} value={d.largeChannelSize} onChange={(e) => set('largeChannelSize', Math.max(2, Math.min(100000, Number(e.target.value) || 2)))} className="num" /> members

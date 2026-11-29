@@ -10,6 +10,7 @@ import { useTheme } from '../../src/theme';
 import { usePeople } from '../../src/people';
 import { useUnreadThreads } from '../../src/threads';
 import { VerifyEmailNotice } from '../../src/components/AuthBits';
+import { QuietHoursNotice, useAssignedCount } from '../../src/actions';
 import { ConversationRow } from '../../src/components/ConversationRow';
 import { WorkspaceIcon, WorkspaceSwitcher } from '../../src/components/WorkspaceSwitcher';
 import { ActionSheet, Avatar, Icon, Notice, SectionHeader, Text, type IconName, type SheetAction } from '../../src/components/ui';
@@ -69,6 +70,7 @@ export default function Home() {
   const meId = state.user?.id;
   const unreadThreads = useUnreadThreads();
   const saved = useSavedCount(ws?.id);
+  const assigned = useAssignedCount();
 
   // Starred, custom sections, Channels, DMs — synced with the web sidebar.
   const sections = useMemo(
@@ -159,6 +161,7 @@ export default function Home() {
         </View>
       ) : null}
       <VerifyEmailNotice userEmail={state.user.email} />
+      <QuietHoursNotice />
       {ws.settings.welcomeMessage && !welcomeHidden ? (
         <Notice icon="smile" onPress={() => setWelcomeHidden(true)}>
           {ws.settings.welcomeMessage}
@@ -174,6 +177,13 @@ export default function Home() {
             onPress={() => router.push('/threads')}
           />
         ) : null}
+        <Shortcut
+          icon="check-circle"
+          title="Assigned"
+          detail={assigned ? `${assigned} open` : 'All clear'}
+          highlight={!!assigned}
+          onPress={() => router.push('/actions')}
+        />
         <Shortcut
           icon="bookmark"
           title="Later"

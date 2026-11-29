@@ -1,0 +1,301 @@
+/* Actions: intent tags, action-item progress, read receipts, respectful delivery, quiet hours. */
+
+.intent-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+:root[data-mode='dark'] .intent-label.fyi {
+  color: #c9c7ff;
+}
+.intent-label.reply {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.intent-label.action {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.intent-label.closed {
+  background: var(--bg-chip);
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.msg-main > .intent-label {
+  margin: 2px 0;
+}
+.intent-x {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-right: -3px;
+  border-radius: 999px;
+  color: inherit;
+  opacity: 0.75;
+}
+.intent-x:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+/* ---- progress under a tagged message */
+.intent-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  max-width: 560px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.intent-panel.reply {
+  border-left-color: var(--warn);
+}
+.intent-panel.closed {
+  border-left-color: var(--border-strong);
+  opacity: 0.85;
+}
+.intent-panel .grow {
+  flex: 1;
+}
+.intent-panel .ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+.intent-avatars {
+  display: inline-flex;
+}
+.intent-avatar {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  display: inline-flex;
+  position: relative;
+  margin-right: -4px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.intent-avatar:not(.done) {
+  opacity: 0.7;
+}
+.intent-avatar-check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--ok);
+  color: #fff;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.intent-progress b {
+  color: var(--text);
+}
+.intent-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-soft);
+}
+.intent-due.overdue {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+.intent-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.intent-done.on {
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.intent-done input {
+  accent-color: var(--ok);
+  margin: 0;
+}
+
+/* ---- read receipts */
+.receipt-sentinel {
+  display: block;
+  height: 1px;
+}
+.receipts-line {
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-soft);
+  border-radius: var(--radius);
+  padding: 1px 4px;
+  margin-left: -4px;
+}
+button.receipts-line:hover {
+  color: var(--link);
+  background: var(--bg-hover);
+}
+.receipts-line.passive {
+  color: var(--text-faint);
+}
+.receipts-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 340px;
+  overflow: auto;
+}
+.receipts-person {
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  text-align: left;
+  color: var(--text);
+}
+.receipts-person:hover {
+  background: var(--bg-hover);
+}
+.receipts-person .grow {
+  flex: 1;
+}
+.receipts-empty {
+  padding: 16px 8px;
+}
+.receipts-privacy {
+  margin-top: 12px;
+}
+
+/* ---- composer */
+.composer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 0;
+  font-size: var(--fs-sm);
+}
+.composer-tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-2);
+  background: var(--bg-soft);
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.composer-tag-btn {
+  font: inherit;
+}
+button.composer-tag-btn:hover {
+  background: var(--bg-hover);
+}
+.composer-tag-btn input[type='date'] {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  height: 22px;
+}
+.composer-tag-btn.passive {
+  color: var(--text-soft);
+}
+.composer-tag-hint {
+  color: var(--text-soft);
+}
+.cb-btn.on {
+  color: var(--accent);
+}
+
+.delivery-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.delivery-prompt .grow {
+  flex: 1 1 240px;
+}
+.delivery-prompt > svg {
+  color: var(--accent);
+  flex: none;
+}
+
+.assignee-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.assignee-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.assignee-row:hover {
+  background: var(--bg-hover);
+}
+.assignee-row .grow {
+  flex: 1;
+}
+
+/* ---- quiet hours notice */
+.quiet-banner > svg {
+  color: var(--accent);
+  flex: none;
+}

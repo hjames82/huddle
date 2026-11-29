@@ -29,6 +29,13 @@ button is only shown when the server will actually allow the action.
 - **Live updates:** typing indicators, presence, and unread and mention badges synced across devices. An Activity feed and a quick switcher.
 - **Notifications:** one server-side engine for DMs, mentions, @groups, @channel/@here, highlight keywords and followed threads, honouring per-channel levels, mute, Do Not Disturb and schedules. Delivered in-app, as browser push (tab closed), as mobile push (Expo, with deep links and badges), and as a batched email when you've been away — never for a conversation you're looking at. Preferences on web and mobile, with a test button.
 
+**Getting things done** (actions)
+- **Intent tags:** mark a message *FYI*, *Needs reply* or *Action needed* (composer flag button, or start it with `/fyi`, `/ask`, `/action`). The tag shows as a small coloured label.
+- **Action items:** assign people (default: whoever you mention), with an optional due date. Each assignee ticks their own *Done*; the sender sees "2 of 3 done" and who's outstanding; the sender or an admin can close it. *Needs reply* tracks whether the people you mentioned (or DM'd) replied, in the thread or the DM. Everything updates live. "Assigned to me" / "Waiting on others" collect them across conversations.
+- **Read receipts for important messages only:** the sender can ask for them per message, and they're automatic in announcement (admin-only) channels and for @channel posts by admins. The sender and admins see "Seen by 18 of 24" and who hasn't seen it. *Privacy:* ordinary messages never record or show who has seen them, recipients can see that a message asks for receipts, only the sender and admins see the list, and admins can switch receipts off for the whole workspace.
+- **Respectful delivery:** DMing or @mentioning someone outside their working hours (their notification schedule, or 9–18 on weekdays in their time zone) or with notifications paused suggests "Linus is offline (11:40 PM in Berlin). Deliver at 9:00 AM their time?" — one tap schedules it; *Send now* is always there.
+- **Quiet hours by default:** new members get notifications on weekdays 9:00–18:00 in their own time zone (applied once their zone is known; admins can turn this default off), with a one-line notice and a link to change it. Existing members are unaffected.
+
 **Accounts & security**
 - **Sign-in:** email & password or Google (shown when configured), password reset by email, email confirmation.
 - **Two-factor authentication:** any authenticator app, QR setup, 10 recovery codes.

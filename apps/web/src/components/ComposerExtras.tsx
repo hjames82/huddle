@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type MutableRefObject, type SetStateAction } from 'react';
-import { matchCommands, shortDate, SCHEDULE_PRESETS, splitCommand, type CommandInfo } from '@huddle/shared';
+import { matchCommands, shortDate, SCHEDULE_PRESETS, splitCommand, type CommandInfo, type MessageMetaInput } from '@huddle/shared';
 import { api } from '../lib/api';
 import { decodeMentions, encodeMentions } from '../lib/mentions';
 import { useWorkspace } from '../state/workspace';
@@ -147,8 +147,8 @@ export function useComposerExtras({ channelId, parentId, enabled: wanted, text, 
     return { clear: r.ok, left: !!r.left };
   }
 
-  async function schedule(at: Date, body: string, attachmentIds: string[]) {
-    await api.scheduleMessage(wid, { channelId, parentId: parentId ?? null, body, attachmentIds, sendAt: at.toISOString() });
+  async function schedule(at: Date, body: string, attachmentIds: string[], meta?: MessageMetaInput) {
+    await api.scheduleMessage(wid, { channelId, parentId: parentId ?? null, body, attachmentIds, sendAt: at.toISOString(), ...meta });
   }
 
   return { enabled, menu, onKeyDown, isCommand, runCommand, schedule, tz: cx?.tz ?? 'UTC' };

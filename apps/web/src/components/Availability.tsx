@@ -56,7 +56,7 @@ export function useAvailability() {
   return { items, dialogs, dnd, away: !!me.manualAway, status };
 }
 
-function ScheduleModal({ onClose }: { onClose: () => void }) {
+export function ScheduleModal({ onClose }: { onClose: () => void }) {
   const { wid, me } = useWorkspace();
   const cx = useCommands();
   const cur = me.dndSchedule;

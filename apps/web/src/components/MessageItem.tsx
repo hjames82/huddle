@@ -22,6 +22,7 @@ import { ConfirmDialog } from './Modal';
 import { Icon } from './ui/Icon';
 import { MenuPopup, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
+import { IntentLabel, IntentPanel, ReceiptsLine } from './actions/MessageActions';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -165,8 +166,10 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               <time className="msg-time" dateTime={m.createdAt} title={fullLabel(m.createdAt)}>
                 {timeLabel(m.createdAt)}
               </time>
+              <IntentLabel m={m} />
             </div>
           )}
+          {compact && m.intent && <IntentLabel m={m} />}
           {isEditing ? (
             <Composer
               channelId={m.channelId}
@@ -282,6 +285,8 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               )}
             </div>
           )}
+          {!isEditing && <IntentPanel m={m} onChange={onChange} interactive={interactive} />}
+          {!isEditing && <ReceiptsLine m={m} />}
           {author?.isBot && <ReminderActions messageId={m.id} />}
           {canThread && m.replyCount > 0 && (
             <button type="button" className="thread-chip" onClick={() => onOpenThread!(m)}>
