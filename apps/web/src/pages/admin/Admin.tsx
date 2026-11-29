@@ -20,6 +20,7 @@ import { InviteModal } from '../../components/Dialogs';
 import { Empty } from '../../components/Empty';
 import { AdminGroups } from './Groups';
 import { EmojiAdmin } from './EmojiAdmin';
+import { SecurityPolicyRows, SignOutEverywhereButton } from './SecurityPolicies';
 
 const TABS: [string, string, string][] = [
   ['overview', 'Overview', '📊'],
@@ -216,6 +217,7 @@ function Members() {
                   </td>
                   <td className="muted small">{new Date(m.joinedAt).toLocaleDateString()}</td>
                   <td className="right">
+                    {editable && !m.deactivated && <SignOutEverywhereButton member={m} onError={setErr} />}{' '}
                     {editable &&
                       (m.deactivated ? (
                         <button className="btn sm" onClick={() => run(() => api.updateMember(wid, m.userId, { deactivated: false }))}>
@@ -525,6 +527,7 @@ function Policies() {
         <Row title="Let people with these domains join without an invite" hint="They'll see this workspace on their workspace list after signing up.">
           <Toggle label="Auto-join" on={d.autoJoinAllowedDomains} disabled={parsedDomains.length === 0} onChange={(v) => set('autoJoinAllowedDomains', v)} />
         </Row>
+        <SecurityPolicyRows value={d} onChange={(p) => (setOk(false), setD((x) => ({ ...x, ...p })))} />
       </PolicyGroup>
 
       <PolicyGroup title="Retention">
@@ -618,6 +621,17 @@ const ACTION_LABELS: Record<string, string> = {
   'file.deleted_by_admin': "deleted someone else's file",
   'emoji.added': 'added a custom emoji',
   'emoji.removed': 'removed a custom emoji',
+  // auth
+  'security.policy_changed': 'changed security policies',
+  'security.2fa_enabled': 'turned on two-factor authentication',
+  'security.2fa_disabled': 'turned off two-factor authentication',
+  'security.recovery_codes_regenerated': 'made new 2FA recovery codes',
+  'security.password_changed': 'changed their password',
+  'security.password_set': 'set a password',
+  'security.password_reset': 'reset their password by email',
+  'security.email_changed': 'changed their email address',
+  'security.sessions_revoked': 'signed out their other devices',
+  'member.sessions_revoked': 'signed a member out everywhere',
 };
 
 function Audit() {

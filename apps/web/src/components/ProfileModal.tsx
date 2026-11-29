@@ -8,6 +8,7 @@ import { useAuth } from '../state/auth';
 import { useWorkspace } from '../state/workspace';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
+import { SecurityModal } from './Security';
 
 const STATUS_PRESETS: [string, string][] = [
   ['📅', 'In a meeting'],
@@ -37,6 +38,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   }, [timezone]);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const [security, setSecurity] = useState(false);
   const notifState = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
 
   async function save() {
@@ -218,6 +220,16 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </div>
+        <div className="setting-row">
+          <div>
+            <b>Account & security</b>
+            <div className="hint">Email, password, two-factor authentication and where you’re signed in.</div>
+          </div>
+          <button className="btn sm" onClick={() => setSecurity(true)}>
+            Manage
+          </button>
+        </div>
+        {security && <SecurityModal onClose={() => setSecurity(false)} />}
         {err && <div className="error-box">{err}</div>}
         {ok && <div className="ok-box">Saved</div>}
         <div className="form-actions spread">

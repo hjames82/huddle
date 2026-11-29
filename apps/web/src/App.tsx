@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './state/auth';
 import { SocketProvider } from './state/socket';
 import { AuthPage, InvitePage, WorkspacesPage } from './pages/Auth';
+import { ForgotPasswordPage, GoogleCallbackPage, ResetPasswordPage, VerifyEmailPage } from './pages/AuthExtras';
 import { WorkspaceHome, WorkspaceLayout } from './pages/WorkspaceLayout';
 import { ChannelView } from './pages/ChannelView';
 import { ActivityPage, BrowsePage, SavedPage } from './pages/Discover';
@@ -40,6 +41,10 @@ export function App() {
             <Route path="/signin" element={<AuthPage mode="signin" />} />
             <Route path="/signup" element={<AuthPage mode="signup" />} />
             <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/auth/google" element={<GoogleCallbackPage />} />
             <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
             <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
               <Route index element={<WorkspaceHome />} />

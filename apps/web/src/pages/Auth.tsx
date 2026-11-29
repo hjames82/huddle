@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import type { Workspace, WorkspaceSummary } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../state/auth';
+import { GoogleButton, TwoFactorStep } from './AuthExtras';
 
 function Brand() {
   return (
@@ -19,17 +20,26 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(new URLSearchParams(loc.search).get('error'));
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
   if (user) return <Navigate to={next} replace />;
+  if (pending)
+    return (
+      <div className="auth-page">
+        <TwoFactorStep pendingToken={pending} onCancel={() => (setPending(null), setPassword(''))} />
+      </div>
+    );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
     setBusy(true);
     try {
-      if (mode === 'signin') await signIn(email, password);
-      else await signUp(email, password, name);
+      if (mode === 'signin') {
+        const r = await signIn(email, password);
+        if (r) setPending(r.pendingToken);
+      } else await signUp(email, password, name);
     } catch (e) {
       setErr(errMsg(e));
     } finally {
@@ -44,6 +54,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         <Brand />
         <h1>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
         <p className="muted">{mode === 'signin' ? 'Sign in to pick up where you left off.' : 'Team chat that stays out of your way.'}</p>
+        <GoogleButton next={next} label={mode === 'signin' ? 'Sign in with Google' : 'Sign up with Google'} />
         {mode === 'signup' && (
           <label>
             Your name
@@ -65,6 +76,11 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
           />
           {mode === 'signup' && <span className="hint">At least 8 characters</span>}
+          {mode === 'signin' && (
+            <Link className="hint forgot-link" to={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ''}`}>
+              Forgot your password?
+            </Link>
+          )}
         </label>
         {err && <div className="error-box">{err}</div>}
         <button className="btn primary block" disabled={busy}>

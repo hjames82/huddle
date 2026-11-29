@@ -6,7 +6,10 @@ interface AuthState {
   user: User | null;
   token: string | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Resolves to a pending 2FA token when the account needs a code (finish with acceptToken). */
+  signIn: (email: string, password: string) => Promise<{ pendingToken: string } | void>;
+  /** Use a session token obtained elsewhere (2FA step, Google sign-in). */
+  acceptToken: (token: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => void;
   setUser: (u: User) => void;
@@ -45,18 +48,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(r.token);
   };
 
-  const signIn = useCallback(async (email: string, password: string) => accept(await api.login({ email, password })), []);
+  const signIn = useCallback(async (email: string, password: string) => {
+    const r = await api.signIn({ email, password });
+    if (r.twoFactorRequired) return { pendingToken: r.pendingToken };
+    accept(r);
+  }, []);
+  const acceptToken = useCallback(async (t: string) => {
+    tokenStore.set(t);
+    setLoading(true);
+    setToken(t);
+  }, []);
   const signUp = useCallback(
     async (email: string, password: string, displayName: string) => accept(await api.register({ email, password, displayName })),
     [],
   );
   const signOut = useCallback(() => {
+    api.signOut().catch(() => {}); // revoke this session on the server
     tokenStore.set(null);
     setToken(null);
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, token, loading, signIn, signUp, signOut, setUser }), [user, token, loading, signIn, signUp, signOut]);
+  const value = useMemo(
+    () => ({ user, token, loading, signIn, acceptToken, signUp, signOut, setUser }),
+    [user, token, loading, signIn, acceptToken, signUp, signOut],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
