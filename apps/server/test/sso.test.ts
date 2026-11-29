@@ -7,6 +7,8 @@ import { reloadRuntimeConfig, saveSettings } from '../src/lib/runtimeConfig';
 import { setTxtResolver } from '../src/lib/sso/domains';
 import { resetOidcCaches } from '../src/lib/sso/oidc';
 import { totp } from '../src/lib/totp';
+import { io as connect, type Socket } from 'socket.io-client';
+import { attachRealtime, closeRealtime } from '../src/realtime';
 import { Client, setup, signup, workspaceWith } from './helpers';
 import { idpMetadata, IDP_ENTITY_ID, IDP_SSO_URL, makeKeyPair, requestIdFrom, samlResponse, type TestKeyPair } from './fixtures/samlIdp';
 import { startMockIdp, type MockIdp } from './fixtures/mockIdp';
@@ -22,9 +24,14 @@ let keys: TestKeyPair;
 let otherKeys: TestKeyPair;
 let idp: MockIdp;
 const dns = new Map<string, string[]>();
+let url = '';
+const sockets: Socket[] = [];
 
 beforeAll(async () => {
   app = await setup();
+  await attachRealtime(app.server);
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  url = `http://127.0.0.1:${(app.server.address() as any).port}`;
   keys = makeKeyPair('acme-idp');
   otherKeys = makeKeyPair('evil-idp');
   idp = await startMockIdp({ clientId: 'huddle-client', clientSecret: 'client-s3cret' });
@@ -39,6 +46,8 @@ beforeAll(async () => {
 afterAll(async () => {
   setTxtResolver(null);
   delete process.env.SSO_URL_ALLOW_HOSTS;
+  for (const s of sockets) s.close();
+  closeRealtime();
   await idp.close();
   await app.close();
 });
@@ -323,6 +332,20 @@ describe('SAML', () => {
     expect((await other.req('GET', `/w/${wid}/sso/tests/${testId}`)).status).toBe(404);
   });
 
+  it('supports the HTTP-POST binding for the AuthnRequest', async () => {
+    await owner.ok('PATCH', `/w/${wid}/sso/connections/${conn.id}`, { idpBinding: 'post' });
+    const res = await raw('GET', `/api/auth/sso/start?email=bob@acme.test`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain(`action="${IDP_SSO_URL}"`);
+    const field = (n: string) => new RegExp(`name="${n}" value="([^"]+)"`).exec(res.body)?.[1] ?? '';
+    const xml = Buffer.from(field('SAMLRequest'), 'base64').toString('utf8');
+    const id = /ID="([^"]+)"/.exec(xml)![1];
+    const resp = samlResponse({ keys, acs: conn.saml.sp.acsUrl, audience: conn.saml.sp.entityId, inResponseTo: id, nameId: 'bob@acme.test', attributes: { email: 'bob@acme.test' } });
+    expect(param(await postAcs(conn, resp, field('RelayState')), 'code')).toBeTruthy();
+    await owner.ok('PATCH', `/w/${wid}/sso/connections/${conn.id}`, { idpBinding: 'redirect' });
+  });
+
   it('platform policy can turn SSO off', async () => {
     await saveSettings({ policies: { signInMethods: ['password', 'email_link'] } as any }, null);
     await reloadRuntimeConfig();
@@ -479,7 +502,19 @@ describe('SSO enforcement', () => {
     await pat.ok('POST', `/invites/${invite.token}/accept`);
     await q(`UPDATE users SET email_verified_at=now() WHERE id=$1`, [pat.userId]);
 
+    // Pat is connected (realtime) with a password session when SSO becomes required.
+    const sock = await new Promise<Socket>((resolve, reject) => {
+      const x = connect(url, { auth: { token: pat.token }, transports: ['websocket'], reconnection: false });
+      sockets.push(x);
+      x.on('connect', () => resolve(x));
+      x.on('connect_error', reject);
+    });
+    const subscribe = () => new Promise((res) => sock.emit('workspace.subscribe', { workspaceId: wid }, (x: any) => res(x.ok)));
+    expect(await subscribe()).toBe(true);
+    const told = new Promise((res) => sock.on('workspace.access_changed', (p: any) => res(p.workspaceId)));
     await owner.ok('PATCH', `/w/${wid}/sso/settings`, { enforcement: 'members' });
+    expect(await told).toBe(wid);
+    expect(await subscribe()).toBe(false);
     expect((await raw('POST', '/api/auth/sso/discover', { body: { email: 'pat@enf.test' } })).json().sso.enforcement).toBe('members');
     // Pat (password session) is asked to use SSO; the owner keeps the password break-glass.
     const denied = await pat.req('GET', `/w/${wid}/channels`);

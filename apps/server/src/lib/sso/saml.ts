@@ -172,6 +172,8 @@ function samlFor(c: SamlConnectionRow, requestId?: string) {
     identifierFormat: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
     disableRequestedAuthnContext: true,
     authnRequestBinding: c.idp_binding === 'post' ? 'HTTP-POST' : 'HTTP-Redirect',
+    // HTTP-POST carries the request base64-encoded only (SAML Bindings §3.5.4); HTTP-Redirect deflates it.
+    skipRequestCompression: c.idp_binding === 'post',
     signatureAlgorithm: 'sha256',
     generateUniqueId: () => requestId ?? `_${randomBytes(20).toString('hex')}`,
   });

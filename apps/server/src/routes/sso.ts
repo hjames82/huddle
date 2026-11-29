@@ -46,6 +46,7 @@ import { authorizeUrl, discover, exchangeCode, normalizeIssuer, oidcProfile, oid
 import { SsoHttpError } from '../lib/sso/http';
 import { checkDomainTxt } from '../lib/sso/domains';
 import { ssoUserFor } from '../lib/sso/provision';
+import { evictNonCompliant } from '../lib/sso/evict';
 
 /**
  * sso routes.
@@ -585,6 +586,7 @@ export async function ssoTenantRoutes(app: FastifyInstance) {
       [t.workspace.id, enforcement, b.jitProvisioning ?? before.jitProvisioning, b.trustIdpMfa ?? before.trustIdpMfa, t.userId],
     );
     const after = await loadSettings(t.workspace.id);
+    if (after.enforcement !== before.enforcement && after.enforcement !== 'optional') await evictNonCompliant(t.workspace.id).catch(() => {});
     const changed = (['enforcement', 'jitProvisioning', 'trustIdpMfa'] as const).filter((k) => before[k] !== after[k]);
     if (changed.length)
       await audit(t.workspace.id, t.userId, 'security.policy_changed', { type: 'workspace', id: t.workspace.id }, { sso: Object.fromEntries(changed.map((k) => [k, after[k]])) });

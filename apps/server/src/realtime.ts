@@ -1,12 +1,13 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
-import { DEFAULT_WORKSPACE_SETTINGS, mergeSettings, workspaceAccessProblem, type ClientToServerEvents, type ServerToClientEvents } from '@huddle/shared';
+import { DEFAULT_WORKSPACE_SETTINGS, mergeSettings, type ClientToServerEvents, type ServerToClientEvents } from '@huddle/shared';
 import { config } from './config';
 import { authenticateToken, sessionRoom } from './lib/auth';
 import { q, one } from './db';
 import { registerNotifySocket } from './lib/notify/presence';
 import { emitPresence, roleRooms, sharedPeople } from './lib/harden/people';
 import { sessionEnded } from './lib/harden/sessions';
+import { workspaceAccessFor } from './lib/sso/access';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 let io: IO | null = null;
@@ -89,7 +90,8 @@ export async function attachRealtime(server: HttpServer) {
         );
         if (!m) return ack?.({ ok: false });
         // auth: the workspace's sign-in method / 2FA policy applies to realtime too.
-        if (workspaceAccessProblem(mergeSettings(DEFAULT_WORKSPACE_SETTINGS, m.settings), socket.data.auth)) return ack?.({ ok: false });
+        // sso: plus the workspace's SSO enforcement (and its own SSO sessions count as allowed).
+        if (await workspaceAccessFor(workspaceId, '', m.role, mergeSettings(DEFAULT_WORKSPACE_SETTINGS, m.settings), socket.data.auth)) return ack?.({ ok: false });
         // harden: an admin signed this person out of the workspace after this session started.
         if (sessionEnded(m.sessions_valid_after, socket.data.auth)) return ack?.({ ok: false });
         const chans = await q<{ channel_id: string }>(
