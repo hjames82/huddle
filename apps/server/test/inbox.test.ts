@@ -107,6 +107,9 @@ describe('Today inbox', () => {
     expect(withRem.items.filter((i: any) => i.kind === 'dm')).toHaveLength(1);
     await a.ok('POST', `/w/${w}/inbox/done`, { keys: [`reminder:${reminder.id}`] });
     expect((await a.ok('GET', `/w/${w}/reminders`)).reminders.find((x: any) => x.id === reminder.id).status).toBe('completed');
+    await a.ok('POST', `/w/${w}/inbox/restore`, { keys: [`reminder:${reminder.id}`] });
+    expect((await a.ok('GET', `/w/${w}/reminders`)).reminders.find((x: any) => x.id === reminder.id).status).toBe('fired');
+    expect(keys(await inbox(a, w))[0]).toBe(`reminder:${reminder.id}`);
 
     // Someone else's DM never shows up for Linus.
     expect(keys(await inbox(c, w))).not.toContain(`dm:${dm.id}`);
@@ -165,10 +168,22 @@ describe('Today inbox', () => {
     expect(keys(r)).toEqual([`dm:${dm.id}`]);
     expect(r.items[0].count).toBe(1);
 
-    // Undo after Done: state is forgotten (the item returns if it's still waiting).
+    // Undo after Done puts the read line back, so the DM is unread and in Today again.
     await a.ok('POST', `/w/${w}/inbox/done`, { keys: [`dm:${dm.id}`] });
     expect(keys(await inbox(a, w))).toEqual([]);
-    await post(b, w, dm.id, 'unread again'); // still waiting
+    expect((await a.ok('GET', `/w/${w}/channels`)).channels.find((x: any) => x.id === dm.id).unreadCount).toBe(0);
+    await a.ok('POST', `/w/${w}/inbox/restore`, { keys: [`dm:${dm.id}`] });
+    expect((await a.ok('GET', `/w/${w}/channels`)).channels.find((x: any) => x.id === dm.id).unreadCount).toBe(1);
+    expect((await inbox(a, w)).items[0]).toMatchObject({ key: `dm:${dm.id}`, count: 1 });
+    // Same for a thread.
+    await post(b, w, gen.id, 'another reply', { parentId: root.id });
+    await a.ok('POST', `/w/${w}/inbox/done`, { keys: [`thread:${root.id}`] });
+    expect((await a.ok('GET', `/w/${w}/threads/${root.id}`)).state.unreadCount).toBe(0);
+    await a.ok('POST', `/w/${w}/inbox/restore`, { keys: [`thread:${root.id}`] });
+    expect((await a.ok('GET', `/w/${w}/threads/${root.id}`)).state.unreadCount).toBe(1);
+    await a.ok('POST', `/w/${w}/inbox/done`, { keys: [`thread:${root.id}`] });
+
+    // Undo a snooze.
     await a.ok('POST', `/w/${w}/inbox/snooze`, { keys: [`dm:${dm.id}`], preset: '1h' });
     expect(keys(await inbox(a, w))).toEqual([]);
     await a.ok('POST', `/w/${w}/inbox/restore`, { keys: [`dm:${dm.id}`] });

@@ -81,14 +81,29 @@ export async function markDone(t: Tenant, keys: string[]) {
     `INSERT INTO inbox_state (workspace_id, user_id, item_key, kind, done_at, done_activity_at, snoozed_until, returned_at, updated_at)
      SELECT $1, $2, k, split_part(k, ':', 1), now(), a, NULL, NULL, now() FROM unnest($3::text[], $4::timestamptz[]) AS x(k, a)
      ON CONFLICT (workspace_id, user_id, item_key) DO UPDATE
-       SET done_at = now(), done_activity_at = EXCLUDED.done_activity_at, snoozed_until = NULL, returned_at = NULL, updated_at = now()`,
+       SET done_at = now(), done_activity_at = EXCLUDED.done_activity_at, undo_data = NULL, snoozed_until = NULL, returned_at = NULL, updated_at = now()`,
     [t.workspace.id, t.userId, items.map((i) => i.key), items.map((i) => i.activityAt)],
   );
-  // Provider side effects (mark read, complete…), grouped by kind.
+  // Provider side effects (mark read, complete…), grouped by kind; keep what Undo needs.
   const byKind = new Map<string, string[]>();
   for (const i of items) byKind.set(i.kind, [...(byKind.get(i.kind) ?? []), i.refId]);
+  const undoKeys: string[] = [];
+  const undoData: string[] = [];
   for (const [kind, ids] of byKind) {
-    await inboxProvider(kind)?.done?.(t, ids).catch((e) => console.error(`inbox provider "${kind}" done failed`, e));
+    const data = await Promise.resolve(inboxProvider(kind)?.done?.(t, ids)).catch((e) => console.error(`inbox provider "${kind}" done failed`, e));
+    if (!data) continue;
+    for (const [refId, d] of Object.entries(data)) {
+      if (d === undefined || !ids.includes(refId)) continue;
+      undoKeys.push(inboxKey(kind, refId));
+      undoData.push(JSON.stringify(d));
+    }
+  }
+  if (undoKeys.length) {
+    await q(
+      `UPDATE inbox_state s SET undo_data = x.d::jsonb FROM unnest($3::text[], $4::text[]) AS x(k, d)
+       WHERE s.workspace_id=$1 AND s.user_id=$2 AND s.item_key = x.k`,
+      [t.workspace.id, t.userId, undoKeys, undoData],
+    );
   }
   push(t, { change: 'done', keys: items.map((i) => i.key) });
   return items.map((i) => i.key);
@@ -101,7 +116,7 @@ export async function snooze(t: Tenant, keys: string[], until: Date) {
     `INSERT INTO inbox_state (workspace_id, user_id, item_key, kind, snoozed_until, updated_at)
      SELECT $1, $2, k, split_part(k, ':', 1), $4, now() FROM unnest($3::text[]) AS k
      ON CONFLICT (workspace_id, user_id, item_key) DO UPDATE
-       SET snoozed_until = $4, returned_at = NULL, done_at = NULL, done_activity_at = NULL, updated_at = now()`,
+       SET snoozed_until = $4, returned_at = NULL, done_at = NULL, done_activity_at = NULL, undo_data = NULL, updated_at = now()`,
     [t.workspace.id, t.userId, items.map((i) => i.key), until.toISOString()],
   );
   push(t, { change: 'snoozed', keys: items.map((i) => i.key), snoozedUntil: until.toISOString() });
@@ -109,13 +124,25 @@ export async function snooze(t: Tenant, keys: string[], until: Date) {
 }
 
 /**
- * Undo Done / Snooze: forget the triage state. (Side effects of Done such as "mark as read"
- * stay — the item comes back only if its provider still lists it.)
+ * Undo Done / Snooze: forget the triage state, and revert what Done did (e.g. put the read line
+ * back) for providers that support it — as long as nothing moved it again in the meantime.
  */
 export async function restore(t: Tenant, keys: string[]) {
   const valid = keys.filter((k) => parseInboxKey(k));
   if (!valid.length) return;
-  await q(`DELETE FROM inbox_state WHERE workspace_id=$1 AND user_id=$2 AND item_key = ANY($3)`, [t.workspace.id, t.userId, valid]);
+  const rows = await q<{ item_key: string; kind: string; undo_data: unknown }>(
+    `DELETE FROM inbox_state WHERE workspace_id=$1 AND user_id=$2 AND item_key = ANY($3) RETURNING item_key, kind, undo_data`,
+    [t.workspace.id, t.userId, valid],
+  );
+  const byKind = new Map<string, { refId: string; data: unknown }[]>();
+  for (const r of rows) {
+    if (r.undo_data == null) continue;
+    const refId = parseInboxKey(r.item_key)!.refId;
+    byKind.set(r.kind, [...(byKind.get(r.kind) ?? []), { refId, data: r.undo_data }]);
+  }
+  for (const [kind, list] of byKind) {
+    await Promise.resolve(inboxProvider(kind)?.undo?.(t, list)).catch((e) => console.error(`inbox provider "${kind}" undo failed`, e));
+  }
   push(t, { change: 'restored', keys: valid });
 }
 

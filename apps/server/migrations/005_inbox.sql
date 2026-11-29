@@ -10,6 +10,8 @@ CREATE TABLE inbox_state (
   -- Done: hidden until the item has newer activity than `done_activity_at`.
   done_at timestamptz,
   done_activity_at timestamptz,
+  -- What Done changed (e.g. where the read line was), so Undo can put it back.
+  undo_data jsonb,
   -- Snoozed: hidden until this time, then it comes back (returned_at marks that moment).
   snoozed_until timestamptz,
   returned_at timestamptz,

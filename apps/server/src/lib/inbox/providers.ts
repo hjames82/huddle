@@ -17,7 +17,11 @@ import type { Tenant } from '../tenant';
  * new message). Snooze hides it until a time. The aggregator handles all of that — providers
  * never see the triage state.
  *
- * Optional `done(t, refIds)` runs when the person marks items Done (e.g. mark as read / complete).
+ * Optional hooks:
+ *  - `done(t, refIds)` runs when the person marks items Done (e.g. mark as read / complete). It may
+ *    return `{ [refId]: data }`; that data is kept with the item's state…
+ *  - …and handed to `undo(t, [{ refId, data }])` when the person clicks Undo, so the side effect
+ *    can be reverted (e.g. put the read line back). Undo without these hooks just un-hides items.
  *
  * Register at startup, once per kind:
  *
@@ -43,8 +47,10 @@ export type InboxEntry = Omit<InboxItem, 'key' | 'kind' | 'snoozedUntil' | 'retu
 export interface InboxProvider {
   kind: string;
   list(t: Tenant, userId: string): Promise<InboxEntry[]>;
-  /** Side effects of Done (mark read, complete…). Optional. */
-  done?(t: Tenant, refIds: string[]): Promise<void>;
+  /** Side effects of Done (mark read, complete…). May return per-item data for `undo`. */
+  done?(t: Tenant, refIds: string[]): Promise<void | Record<string, unknown>>;
+  /** Revert what `done` did, given the data it returned. */
+  undo?(t: Tenant, items: { refId: string; data: unknown }[]): Promise<void>;
 }
 
 const providers = new Map<string, InboxProvider>();

@@ -61,14 +61,55 @@ async function listDms(t: Tenant, userId: string): Promise<InboxEntry[]> {
   }));
 }
 
-async function markChannelsRead(t: Tenant, channelIds: string[]) {
-  if (!channelIds.length) return;
-  const rows = await q<{ channel_id: string; last_read_at: string }>(
-    `UPDATE channel_members SET last_read_at = now()
-     WHERE workspace_id = $1 AND user_id = $2 AND channel_id = ANY($3) RETURNING channel_id, last_read_at`,
+/** Undo data for a read-line move: where it was, and where Done put it (exact SQL text). */
+type ReadMove = { channelId?: string; prev: string; at: string };
+
+/** Tell your devices a channel's unread/mention counts after its read line moved. */
+async function emitChannelCounts(t: Tenant, channelId: string) {
+  const r = await one(
+    `SELECT cm.last_read_at, c.kind,
+       (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND (m.parent_id IS NULL OR m.also_in_channel)
+          AND m.created_at > cm.last_read_at AND m.user_id <> $2)::int AS unread,
+       (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.created_at > cm.last_read_at AND m.user_id <> $2
+          AND (c.kind IN ('dm','group_dm') OR $2 = ANY(m.mentions) OR m.broadcast))::int AS mentions
+     FROM channel_members cm JOIN channels c ON c.id = cm.channel_id WHERE cm.channel_id=$1 AND cm.user_id=$2`,
+    [channelId, t.userId],
+  );
+  if (!r) return;
+  emit()?.to(rooms.user(t.userId)).emit('channel.unread', {
+    workspaceId: t.workspace.id,
+    channelId,
+    lastReadAt: r.last_read_at,
+    unreadCount: r.unread,
+    mentionCount: r.mentions,
+  });
+}
+
+/** Put read lines back where they were, unless they moved again since. */
+async function undoReadMoves(t: Tenant, moves: ReadMove[]) {
+  for (const m of moves) {
+    if (!m.channelId) continue;
+    const r = await one(
+      `UPDATE channel_members SET last_read_at = $4::timestamptz
+       WHERE workspace_id=$1 AND user_id=$2 AND channel_id=$3 AND last_read_at = $5::timestamptz RETURNING 1`,
+      [t.workspace.id, t.userId, m.channelId, m.prev, m.at],
+    );
+    if (r) await emitChannelCounts(t, m.channelId);
+  }
+}
+
+async function markChannelsRead(t: Tenant, channelIds: string[]): Promise<Record<string, ReadMove>> {
+  if (!channelIds.length) return {};
+  const rows = await q<{ channel_id: string; last_read_at: string; prev: string; at: string }>(
+    `UPDATE channel_members cm SET last_read_at = now()
+     FROM channel_members old
+     WHERE old.channel_id = cm.channel_id AND old.user_id = cm.user_id
+       AND cm.workspace_id = $1 AND cm.user_id = $2 AND cm.channel_id = ANY($3)
+     RETURNING cm.channel_id, cm.last_read_at, old.last_read_at::text AS prev, cm.last_read_at::text AS at`,
     [t.workspace.id, t.userId, channelIds],
   );
   for (const r of rows) emit()?.to(rooms.user(t.userId)).emit('channel.read', { workspaceId: t.workspace.id, channelId: r.channel_id, lastReadAt: r.last_read_at });
+  return Object.fromEntries(rows.map((r) => [r.channel_id, { channelId: r.channel_id, prev: r.prev, at: r.at }]));
 }
 
 // ---------------------------------------------------------------- mentions
@@ -122,11 +163,11 @@ async function listMentions(t: Tenant, userId: string): Promise<InboxEntry[]> {
  * marked Done — but never past a mention you haven't dealt with yet. (Runs after the Done state
  * is stored, so this batch counts as done.)
  */
-async function mentionsDone(t: Tenant, messageIds: string[]) {
-  if (!messageIds.length) return;
-  const channels = await q<{ channel_id: string; kind: string }>(
-    `SELECT DISTINCT m.channel_id, c.kind FROM messages m JOIN channels c ON c.id = m.channel_id
-     WHERE m.workspace_id = $1 AND m.id = ANY($2)`,
+async function mentionsDone(t: Tenant, messageIds: string[]): Promise<Record<string, ReadMove>> {
+  const undo: Record<string, ReadMove> = {};
+  if (!messageIds.length) return undo;
+  const channels = await q<{ channel_id: string }>(
+    `SELECT DISTINCT m.channel_id FROM messages m WHERE m.workspace_id = $1 AND m.id = ANY($2)`,
     [t.workspace.id, messageIds],
   );
   for (const ch of channels) {
@@ -145,29 +186,22 @@ async function mentionsDone(t: Tenant, messageIds: string[]) {
       upTo = p.id;
     }
     if (!upTo) continue;
-    const r = await one(
-      `UPDATE channel_members SET last_read_at = GREATEST(last_read_at, (SELECT created_at FROM messages WHERE id = $3))
-       WHERE channel_id = $1 AND user_id = $2 RETURNING last_read_at`,
+    const r = await one<{ prev: string; at: string }>(
+      `UPDATE channel_members cm SET last_read_at = GREATEST(cm.last_read_at, (SELECT created_at FROM messages WHERE id = $3))
+       FROM channel_members old
+       WHERE old.channel_id = cm.channel_id AND old.user_id = cm.user_id AND cm.channel_id = $1 AND cm.user_id = $2
+       RETURNING old.last_read_at::text AS prev, cm.last_read_at::text AS at`,
       [ch.channel_id, t.userId, upTo],
     );
     if (!r) continue;
-    const counts = await one(
-      `SELECT
-         (SELECT count(*) FROM messages m WHERE m.channel_id=$1 AND (m.parent_id IS NULL OR m.also_in_channel)
-            AND m.created_at > cm.last_read_at AND m.user_id <> $2)::int AS unread,
-         (SELECT count(*) FROM messages m WHERE m.channel_id=$1 AND m.created_at > cm.last_read_at AND m.user_id <> $2
-            AND ($3 IN ('dm','group_dm') OR $2 = ANY(m.mentions) OR m.broadcast))::int AS mentions
-       FROM channel_members cm WHERE cm.channel_id=$1 AND cm.user_id=$2`,
-      [ch.channel_id, t.userId, ch.kind],
-    );
-    emit()?.to(rooms.user(t.userId)).emit('channel.unread', {
-      workspaceId: t.workspace.id,
-      channelId: ch.channel_id,
-      lastReadAt: r.last_read_at,
-      unreadCount: counts.unread,
-      mentionCount: counts.mentions,
-    });
+    for (const id of messageIds) undo[id] = { channelId: ch.channel_id, prev: r.prev, at: r.at };
+    await emitChannelCounts(t, ch.channel_id);
   }
+  // Only keep entries whose message is in the channel we moved.
+  const inChannel = await q<{ id: string; channel_id: string }>(`SELECT id, channel_id FROM messages WHERE id = ANY($1)`, [Object.keys(undo)]);
+  const where = new Map(inChannel.map((m) => [m.id, m.channel_id]));
+  for (const id of Object.keys(undo)) if (where.get(id) !== undo[id].channelId) delete undo[id];
+  return undo;
 }
 
 // ---------------------------------------------------------------- threads
@@ -214,15 +248,32 @@ async function listThreads(t: Tenant, userId: string): Promise<InboxEntry[]> {
   });
 }
 
-async function threadsDone(t: Tenant, threadIds: string[]) {
-  if (!threadIds.length) return;
-  const rows = await q<{ thread_id: string; channel_id: string }>(
+async function threadsDone(t: Tenant, threadIds: string[]): Promise<Record<string, ReadMove>> {
+  if (!threadIds.length) return {};
+  const rows = await q<{ thread_id: string; channel_id: string; prev: string; at: string }>(
     `UPDATE thread_follows f SET last_read_at = now(), updated_at = now()
-     FROM messages r WHERE r.id = f.thread_id AND f.workspace_id = $1 AND f.user_id = $2 AND f.thread_id = ANY($3)
-     RETURNING f.thread_id, r.channel_id`,
+     FROM messages r, thread_follows old
+     WHERE r.id = f.thread_id AND old.thread_id = f.thread_id AND old.user_id = f.user_id
+       AND f.workspace_id = $1 AND f.user_id = $2 AND f.thread_id = ANY($3)
+     RETURNING f.thread_id, r.channel_id, old.last_read_at::text AS prev, f.last_read_at::text AS at`,
     [t.workspace.id, t.userId, threadIds],
   );
   for (const r of rows) await emitThreadUpdates(t.workspace.id, r.thread_id, r.channel_id, [t.userId]);
+  return Object.fromEntries(rows.map((r) => [r.thread_id, { prev: r.prev, at: r.at }]));
+}
+
+async function threadsUndo(t: Tenant, items: { refId: string; data: unknown }[]) {
+  for (const { refId, data } of items) {
+    const m = data as ReadMove | null;
+    if (!m?.prev) continue;
+    const r = await one<{ channel_id: string }>(
+      `UPDATE thread_follows f SET last_read_at = $4::timestamptz, updated_at = now() FROM messages r
+       WHERE r.id = f.thread_id AND f.workspace_id=$1 AND f.user_id=$2 AND f.thread_id=$3 AND f.last_read_at = $5::timestamptz
+       RETURNING r.channel_id`,
+      [t.workspace.id, t.userId, refId, m.prev, m.at],
+    );
+    if (r) await emitThreadUpdates(t.workspace.id, refId, r.channel_id, [t.userId]);
+  }
 }
 
 // ---------------------------------------------------------------- reminders
@@ -263,14 +314,30 @@ async function listReminders(t: Tenant, userId: string): Promise<InboxEntry[]> {
 }
 
 /** Done on a reminder completes it, like "Mark as complete" (recurring ones keep going). */
-async function remindersDone(t: Tenant, ids: string[]) {
-  if (!ids.length) return;
+async function remindersDone(t: Tenant, ids: string[]): Promise<Record<string, unknown>> {
+  if (!ids.length) return {};
   const rows = await q(
-    `UPDATE reminders SET status = CASE WHEN recurrence IS NULL THEN 'completed' ELSE status END, completed_at = now(), updated_at = now()
-     WHERE workspace_id = $1 AND user_id = $2 AND id = ANY($3) RETURNING *`,
+    `UPDATE reminders r SET status = CASE WHEN r.recurrence IS NULL THEN 'completed' ELSE r.status END, completed_at = now(), updated_at = now()
+     FROM reminders old
+     WHERE old.id = r.id AND r.workspace_id = $1 AND r.user_id = $2 AND r.id = ANY($3)
+     RETURNING r.*, old.status AS prev_status, old.completed_at::text AS prev_completed, r.completed_at::text AS at`,
     [t.workspace.id, t.userId, ids],
   );
   for (const r of rows) pushReminder(t.userId, toReminder(r));
+  return Object.fromEntries(rows.map((r) => [r.id, { status: r.prev_status, completedAt: r.prev_completed, at: r.at }]));
+}
+
+async function remindersUndo(t: Tenant, items: { refId: string; data: unknown }[]) {
+  for (const { refId, data } of items) {
+    const d = data as { status: string; completedAt: string | null; at: string } | null;
+    if (!d?.status) continue;
+    const row = await one(
+      `UPDATE reminders SET status = $4, completed_at = $5::timestamptz, updated_at = now()
+       WHERE workspace_id=$1 AND user_id=$2 AND id=$3 AND completed_at = $6::timestamptz RETURNING *`,
+      [t.workspace.id, t.userId, refId, d.status, d.completedAt, d.at],
+    );
+    if (row) pushReminder(t.userId, toReminder(row));
+  }
 }
 
 // ---------------------------------------------------------------- registration
@@ -279,8 +346,9 @@ let registered = false;
 export function registerBuiltinInboxProviders() {
   if (registered) return;
   registered = true;
-  registerInboxProvider({ kind: 'dm', list: listDms, done: (t, ids) => markChannelsRead(t, ids) });
-  registerInboxProvider({ kind: 'mention', list: listMentions, done: mentionsDone });
-  registerInboxProvider({ kind: 'thread', list: listThreads, done: threadsDone });
-  registerInboxProvider({ kind: 'reminder', list: listReminders, done: remindersDone });
+  const undoReads = (t: Tenant, items: { data: unknown }[]) => undoReadMoves(t, items.map((i) => i.data as ReadMove).filter(Boolean));
+  registerInboxProvider({ kind: 'dm', list: listDms, done: markChannelsRead, undo: undoReads });
+  registerInboxProvider({ kind: 'mention', list: listMentions, done: mentionsDone, undo: undoReads });
+  registerInboxProvider({ kind: 'thread', list: listThreads, done: threadsDone, undo: threadsUndo });
+  registerInboxProvider({ kind: 'reminder', list: listReminders, done: remindersDone, undo: remindersUndo });
 }

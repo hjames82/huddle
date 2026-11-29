@@ -16,10 +16,12 @@ import { nextMondayAt9, tomorrowAt9 } from './commands';
 export interface InboxSettings {
   /**
    * AI summaries ("Summarize", "Catch me up") with Claude. Only offered when the server has an
-   * API key. Missing = on.
+   * API key; on by default then.
    */
-  aiSummaries?: boolean;
+  aiSummaries: boolean;
 }
+
+export const DEFAULT_INBOX_SETTINGS: InboxSettings = { aiSummaries: true };
 
 declare module './types' {
   interface WorkspaceSettings extends InboxSettings {}
