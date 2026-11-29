@@ -23,9 +23,10 @@ import { inboxRoutes } from './routes/inbox';
 import { platformRoutes, platformTenantRoutes } from './routes/platform';
 import { reloadRuntimeConfig } from './lib/runtimeConfig';
 import { huddleRoutes } from './routes/huddles';
+import { hardenRoutes } from './routes/harden';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
   await app.register(cors, { origin: config.corsOrigins.length ? config.corsOrigins : true });
   await app.register(multipart, { limits: { files: 1, fileSize: 1024 * 1024 * 1024 } });
 
@@ -74,6 +75,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(actionsRoutes); // intent tags, action items, read receipts, quiet hours
           await w.register(inboxRoutes); // Today inbox + AI catch-up
           await w.register(platformTenantRoutes); // workspace AI key (Admin → AI)
+          await w.register(hardenRoutes); // harden: admin helpers for the security fixes
         },
         { prefix: '/w/:wid' },
       );

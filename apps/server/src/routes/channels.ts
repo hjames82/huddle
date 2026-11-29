@@ -7,6 +7,7 @@ import { toChannel } from '../lib/serialize';
 import { addChannelMembers, loadChannel, requireAdmin, type Tenant } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { emit, joinChannelRoom, leaveChannelRoom, rooms } from '../realtime';
+import { assertWritable, guestDmBlocked } from '../lib/harden';
 
 const IconEmoji = z.string().trim().min(1).max(16).refine((v) => !/[<>&"']/.test(v), 'invalid emoji');
 const IconColor = z.string().refine((v) => (CHANNEL_COLORS as readonly string[]).includes(v), 'unsupported colour');
@@ -34,7 +35,8 @@ export function broadcastChannel(c: Channel) {
   const io = emit();
   if (!io) return;
   const { isMember, lastReadAt, unreadCount, mentionCount, notify, muted, ...meta } = c;
-  io.to(c.kind === 'public' ? rooms.ws(c.workspaceId) : rooms.ch(c.id)).emit('channel.upserted', { channel: meta });
+  // harden: public channel metadata goes to members (not guests), plus whoever is in the channel.
+  io.to(c.kind === 'public' ? [rooms.members(c.workspaceId), rooms.ch(c.id)] : rooms.ch(c.id)).emit('channel.upserted', { channel: meta });
 }
 
 export async function channelRoutes(app: FastifyInstance) {
@@ -103,6 +105,9 @@ export async function channelRoutes(app: FastifyInstance) {
       [t.workspace.id, ids],
     );
     if (valid.length !== ids.length) throw badRequest('Some of those people are not in this workspace');
+    // harden (P0-3): guests only DM people who share a channel with them (unless the workspace allows more).
+    if (!t.settings.guestsCanMessageAnyone && (await guestDmBlocked(t.workspace.id, ids)))
+      throw forbidden(t.role === 'guest' ? 'Guests can only message people who share a channel with them' : 'You can only message a guest who shares a channel with you');
     const key = ids.join(',');
     let row = await one(`SELECT id FROM channels WHERE workspace_id=$1 AND dm_key=$2`, [t.workspace.id, key]);
     if (!row) {
@@ -132,6 +137,7 @@ export async function channelRoutes(app: FastifyInstance) {
     const t = req.tenant;
     const { cid } = req.params as { cid: string };
     const { channel } = await loadChannel(t, cid);
+    assertWritable(channel); // harden (P0-12): archived channels are read-only
     const b = parse(
       z
         .object({

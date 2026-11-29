@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { emitMemberUpdated } from './harden/people';
 import {
   daysFromNow,
   GUEST_EXPIRY_WARNING_DAYS,
@@ -160,7 +161,7 @@ export async function dropMember(workspaceId: string, userId: string) {
 
 export async function emitMember(workspaceId: string, userId: string) {
   const row = await one(`${MEMBER_SELECT} WHERE wm.workspace_id=$1 AND wm.user_id=$2`, [workspaceId, userId]);
-  if (row) emit()?.to(rooms.ws(workspaceId)).emit('member.updated', { member: toMember(row) });
+  if (row) await emitMemberUpdated(workspaceId, toMember(row)); // harden: per-viewer visibility
   return row ? toMember(row) : null;
 }
 

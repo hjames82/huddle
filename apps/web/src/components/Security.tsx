@@ -510,6 +510,8 @@ export function WorkspaceGate({ wid, children }: { wid: string; children: ReactN
 
   // platform: a workspace suspended while you're in it switches to the suspended screen at once.
   useSocketEvent('workspace.suspended', (p) => p.workspaceId === wid && check());
+  // harden: an admin signed you out of this workspace (only this one).
+  useSocketEvent('workspace.access_changed', (p) => p.workspaceId === wid && check());
 
   if (problem === undefined) return <div className="splash">Loading workspace…</div>;
   if (!problem) return <>{children}</>;
@@ -526,8 +528,8 @@ export function WorkspaceGate({ wid, children }: { wid: string; children: ReactN
           </>
         ) : (
           <>
-            <h1>Sign in another way</h1>
-            <p className="muted">{problem.message}.</p>
+            <h1>{problem.code === 'session_ended' ? 'Sign in again' : 'Sign in another way'}</h1>
+            <p className="muted">{problem.code === 'session_ended' ? problem.message : `${problem.message}.`}</p>
             <GateSignInOptions methods={problem.methods ?? []} wid={wid} />
             <button className="btn block" onClick={() => signOut()}>
               Sign out

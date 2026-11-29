@@ -73,6 +73,9 @@ export interface ServerToClientEvents {
   'huddle.ring': (p: HuddleRing) => void;
   /** Stop ringing: you answered or declined on another device, or the huddle ended. declinedBy is set when someone declined. */
   'huddle.ring.ended': (p: { workspaceId: string; huddleId: string; declinedBy?: string }) => void;
+  // ---- harden
+  /** Your access to this workspace changed (e.g. an admin signed you out of it): re-check access. */
+  'workspace.access_changed': (p: { workspaceId: string }) => void;
 }
 
 export interface ClientToServerEvents {

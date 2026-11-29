@@ -6,6 +6,12 @@ export const config = {
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   uploadDir: process.env.UPLOAD_DIR ?? './uploads',
   redisUrl: process.env.REDIS_URL || null,
+  /**
+   * harden (P1-1): which proxies' X-Forwarded-For to trust for req.ip (rate limits, sessions).
+   * Unset/false: none (the server faces clients directly). docker-compose sets 1 (Caddy in front).
+   * true | a hop count | comma-separated IPs/CIDRs (e.g. "loopback,10.0.0.0/8").
+   */
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   // ---- auth
   /** Outgoing email, e.g. smtp://user:pass@smtp.example.com:587 (unset: emails are printed to the log). */
   smtpUrl: process.env.SMTP_URL || null,
@@ -47,4 +53,16 @@ export const config = {
 
 if (process.env.NODE_ENV === 'production' && config.jwtSecret === 'dev-secret-change-me') {
   throw new Error('JWT_SECRET must be set in production');
+}
+
+/** harden: TRUST_PROXY → Fastify's trustProxy option. */
+export function parseTrustProxy(v: string | undefined): boolean | string | ((addr: string, hop: number) => boolean) {
+  const x = (v ?? '').trim();
+  if (!x || /^(false|0|no|off)$/i.test(x)) return false;
+  if (/^(true|yes|on)$/i.test(x)) return true;
+  if (/^\d+$/.test(x)) {
+    const hops = Number(x);
+    return (_addr: string, hop: number) => hop < hops; // trust the nearest N proxies
+  }
+  return x;
 }

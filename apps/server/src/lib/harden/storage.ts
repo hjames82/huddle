@@ -1,0 +1,98 @@
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+import { q } from '../../db';
+import { config } from '../../config';
+import { storage } from '../storage';
+
+/**
+ * harden (P0-8): file bytes follow their rows.
+ *
+ * AFTER DELETE triggers (migration 008) put the storage key of every deleted attachment,
+ * custom emoji, avatar and profile banner into `storage_gc` — whatever deleted the row
+ * (retention, message / channel / workspace / user deletion, attachment removal, the sweep below).
+ * `runStorageGc` drains it in batches. A key is only removed when no row references it any more,
+ * so a key that's still in use (or was re-used) is never deleted by mistake.
+ */
+
+const BATCH = 500;
+/** Give up on a key after this many failed removals (it stays in the table for a human to look at). */
+const MAX_ATTEMPTS = 5;
+
+export async function runStorageGc(opts: { log?: (msg: string) => void } = {}): Promise<{ removed: number; kept: number; failed: number }> {
+  const log = opts.log ?? ((m: string) => console.log(m));
+  let removed = 0;
+  let kept = 0;
+  let failed = 0;
+  for (;;) {
+    // Removing a file twice is harmless, so instances draining at the same time don't need locks.
+    const rows = await q<{ id: string; storage_key: string; referenced: boolean }>(
+      `WITH batch AS (
+         SELECT id, storage_key FROM storage_gc WHERE attempts < $2 ORDER BY id LIMIT $1
+       )
+       SELECT b.id, b.storage_key,
+         (EXISTS (SELECT 1 FROM attachments a WHERE a.storage_key = b.storage_key)
+          OR EXISTS (SELECT 1 FROM custom_emoji e WHERE e.storage_key = b.storage_key)
+          OR EXISTS (SELECT 1 FROM users u WHERE u.avatar_key = b.storage_key)
+          OR EXISTS (SELECT 1 FROM member_profiles p WHERE p.banner_key = b.storage_key)) AS referenced
+       FROM batch b`,
+      [BATCH, MAX_ATTEMPTS],
+    );
+    if (!rows.length) break;
+    const done: string[] = [];
+    const retry: string[] = [];
+    for (const r of rows) {
+      if (r.referenced) {
+        kept++;
+        done.push(r.id);
+        continue;
+      }
+      try {
+        await storage.remove(r.storage_key);
+        removed++;
+        done.push(r.id);
+      } catch (e: any) {
+        failed++;
+        retry.push(r.id);
+        log(`storage gc: could not remove ${r.storage_key}: ${e?.message ?? e}`);
+      }
+    }
+    if (done.length) await q(`DELETE FROM storage_gc WHERE id = ANY($1::bigint[])`, [done]);
+    if (retry.length) await q(`UPDATE storage_gc SET attempts = attempts + 1 WHERE id = ANY($1::bigint[])`, [retry]);
+    if (rows.length < BATCH) break;
+  }
+  if (removed || failed) log(`storage gc: removed ${removed} file(s), kept ${kept} still in use, ${failed} failed`);
+  return { removed, kept, failed };
+}
+
+/** Uploads never attached to a message are deleted after this long. */
+export const UNATTACHED_UPLOAD_HOURS = 24;
+
+/** Delete uploads that were never attached to a message (their bytes go through storage_gc). */
+export async function sweepUnattachedUploads(): Promise<number> {
+  let total = 0;
+  for (;;) {
+    const rows = await q(
+      `DELETE FROM attachments WHERE id IN (
+         SELECT id FROM attachments WHERE message_id IS NULL AND created_at < now() - make_interval(hours => $1) LIMIT $2)
+       RETURNING id`,
+      [UNATTACHED_UPLOAD_HOURS, BATCH],
+    );
+    total += rows.length;
+    if (rows.length < BATCH) break;
+  }
+  if (total) console.log(`storage gc: swept ${total} unattached upload(s) older than ${UNATTACHED_UPLOAD_HOURS}h`);
+  return total;
+}
+
+/** The job: sweep, then drain. */
+export async function runFileCleanup() {
+  const swept = await sweepUnattachedUploads();
+  const gc = await runStorageGc();
+  return { swept, ...gc };
+}
+
+/** Remove a deleted workspace's upload folder (local disk storage keeps files under <UPLOAD_DIR>/<workspace id>/). */
+export async function removeWorkspaceFiles(workspaceId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(workspaceId)) return;
+  await rm(path.join(path.resolve(config.uploadDir), workspaceId), { recursive: true, force: true }).catch(() => {});
+}

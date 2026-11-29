@@ -48,7 +48,11 @@ function Data() {
       ))}
       <SectionTitle>Export & delete</SectionTitle>
       <View style={{ paddingHorizontal: 16 }}>
-        <Notice icon="monitor">Download a full export, or delete the workspace, from Admin → Your data on the web.</Notice>
+        <Notice icon="monitor">
+          {ws.role === 'owner'
+            ? 'Download a full export, or delete the workspace, from Admin → Your data on the web.'
+            : 'Only workspace owners can export workspace data or delete the workspace.'}
+        </Notice>
       </View>
     </ScrollView>
   );

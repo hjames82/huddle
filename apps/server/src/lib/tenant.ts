@@ -6,6 +6,7 @@ import { forbidden, HttpError, notFound } from './errors';
 import { toChannel, toWorkspace } from './serialize';
 import { joinChannelRoom } from '../realtime';
 import { workspaceSuspended } from './platform';
+import { SESSION_ENDED_MESSAGE, sessionEnded } from './harden/sessions';
 
 export interface Tenant {
   userId: string;
@@ -29,7 +30,7 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
   const { wid } = req.params as { wid: string };
   if (!/^[0-9a-f-]{36}$/.test(wid)) throw notFound('Workspace not found');
   const row = await one(
-    `SELECT w.*, wm.role FROM workspaces w
+    `SELECT w.*, wm.role, wm.sessions_valid_after FROM workspaces w
      JOIN workspace_members wm ON wm.workspace_id = w.id
      WHERE w.id = $1 AND wm.user_id = $2 AND wm.deactivated_at IS NULL`,
     [wid, userId],
@@ -41,6 +42,8 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
   // auth: workspace sign-in method and 2FA policies.
   const problem = workspaceAccessProblem(workspace.settings, req.auth!);
   if (problem) throw new HttpError(403, problem.code, problem.message);
+  // harden: an admin signed this person out of this workspace (their other workspaces are unaffected).
+  if (sessionEnded(row.sessions_valid_after, req.auth)) throw new HttpError(403, 'session_ended', SESSION_ENDED_MESSAGE);
   req.tenant = { userId, workspace, settings: workspace.settings, role: row.role };
 }
 

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import {
+import { DELETED_USER_ID,
   extractPermalinks,
   MAX_UNFURLS,
   type Channel,
@@ -44,7 +44,7 @@ function toRef(r: any): MessageRef {
     channelId: r.channel_id,
     channelName: isRoom ? r.channel_name : '',
     channelKind: r.channel_kind,
-    userId: r.user_id,
+    userId: r.user_id ?? DELETED_USER_ID, // harden: deleted account
     parentId: r.parent_id,
     body: r.body.length > MAX_QUOTE ? `${r.body.slice(0, MAX_QUOTE)}…` : r.body,
     attachmentCount: Number(r.attachment_count ?? 0),

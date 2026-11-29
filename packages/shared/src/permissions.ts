@@ -73,7 +73,8 @@ export function canManageWorkspace(role: Role): boolean {
 /** Can `actor` change `target`'s role to `newRole` (or deactivate them)? */
 export function canChangeRole(actor: Role, target: Role, newRole?: Role): boolean {
   if (!isAdmin(actor)) return false;
-  if (target === 'owner' && actor !== 'owner') return false;
+  // harden: only owners act on admins and owners.
+  if ((target === 'owner' || target === 'admin') && actor !== 'owner') return false;
   if (newRole === 'owner' && actor !== 'owner') return false;
   return true;
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { canDeleteMessage, canEditMessage, mediaKind, type Message } from '@huddle/shared';
+import { canDeleteMessage, canEditMessage, DELETED_USER_NAME, mediaKind, type Message } from '@huddle/shared';
+import { DeletedMessage } from './DeletedMessage';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { decodeMentions } from '../lib/mentions';
 import { agoLabel, formatSize, fullLabel, timeLabel } from '../lib/time';
@@ -93,7 +94,9 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   async function del() {
     try {
       await api.deleteMessage(wid, m.id);
-      onRemove(m.id);
+      // harden: a thread root with replies stays as a placeholder.
+      if (!m.parentId && m.replyCount > 0) onChange({ ...m, deleted: true, body: '', reactions: [], attachments: [], gif: null, pinned: false });
+      else onRemove(m.id);
     } catch (e) {
       toast(errMsg(e), 'error');
     }
@@ -130,6 +133,10 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
 
   const replyIds = (m.replyUserIds?.length ? m.replyUserIds : [m.userId]).slice(0, 5);
   const busy = !!picker || more;
+  // harden (P0-9): placeholders for deleted messages and deleted accounts.
+  if (m.deleted) return <DeletedMessage message={m} onOpenThread={canThread ? onOpenThread : undefined} inThread={inThread} />;
+  const authorName = m.authorDeleted ? DELETED_USER_NAME : (author?.displayName ?? 'Former member');
+  const showProfile = () => !m.authorDeleted && openProfile(m.userId);
 
   return (
     <div
@@ -150,8 +157,8 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             </span>
           ) : (
             <ProfileHover userId={m.userId}>
-              <button type="button" className="avatar-btn" onClick={() => openProfile(m.userId)} aria-label={`View ${author?.displayName ?? 'this person'}'s profile`}>
-                <Avatar name={author?.displayName ?? 'Unknown'} url={author?.avatarUrl} id={m.userId} size={36} />
+              <button type="button" className="avatar-btn" onClick={showProfile} aria-label={`View ${authorName}'s profile`} disabled={m.authorDeleted}>
+                <Avatar name={m.authorDeleted ? '?' : (author?.displayName ?? 'Unknown')} url={author?.avatarUrl} id={m.userId} size={36} />
               </button>
             </ProfileHover>
           )}
@@ -161,8 +168,8 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
           {!compact && (
             <div className="msg-head">
               <ProfileHover userId={m.userId}>
-                <button type="button" className="msg-author" onClick={() => openProfile(m.userId)}>
-                  {author?.displayName ?? 'Former member'}
+                <button type="button" className={`msg-author${m.authorDeleted ? ' deleted' : ''}`} onClick={showProfile} disabled={m.authorDeleted}>
+                  {authorName}
                 </button>
               </ProfileHover>
               {author?.role === 'guest' && <span className="tag">Guest</span>}

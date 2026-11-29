@@ -1,7 +1,8 @@
 import type { DndSchedule, Member } from '@huddle/shared';
 import { one, q } from '../db';
 import { MEMBER_SELECT, toMember } from './serialize';
-import { emit, onlineIn, rooms } from '../realtime';
+import { onlineIn } from '../realtime';
+import { emitMemberUpdated } from './harden/people';
 
 export async function loadMember(workspaceId: string, userId: string): Promise<Member> {
   const m = toMember(await one(`${MEMBER_SELECT} WHERE wm.workspace_id=$1 AND wm.user_id=$2`, [workspaceId, userId]));
@@ -11,7 +12,7 @@ export async function loadMember(workspaceId: string, userId: string): Promise<M
 /** Tell everyone in the workspace (including the person's other devices) about a change. */
 export async function broadcastMember(workspaceId: string, userId: string): Promise<Member> {
   const m = await loadMember(workspaceId, userId);
-  emit()?.to(rooms.ws(workspaceId)).emit('member.updated', { member: m });
+  await emitMemberUpdated(workspaceId, m); // harden: per-viewer visibility
   return m;
 }
 

@@ -34,6 +34,8 @@ services:
       APP_URL: ${APP_URL:-http://localhost:8080}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-}
+      # Which proxies' X-Forwarded-For to trust for client IPs (rate limits). 1 = the Caddy container in front.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       # Email (optional; unset = emails are printed to the server log). Local: smtp://mailpit:1025
       # Email, GIF and Google keys can also be set in the Platform admin console (those win over these).
       BREVO_API_KEY: ${BREVO_API_KEY:-}

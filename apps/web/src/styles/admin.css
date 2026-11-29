@@ -209,3 +209,50 @@
 .audit-list + .btn {
   margin-top: 12px;
 }
+
+/* harden: owner-only policies (read-only for admins) and the "make guest" channel picker */
+.tag.owner-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: 1px;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+fieldset.owner-lock {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: contents;
+}
+.setting-row.locked .setting-control {
+  opacity: 0.6;
+}
+.owner-only-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+.owner-only-note svg {
+  flex: none;
+  margin-top: 3px;
+}
+.demote-list {
+  max-height: 320px;
+}
+.demote-list .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  width: 100%;
+}
+.demote-list .check .grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

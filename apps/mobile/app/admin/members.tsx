@@ -9,6 +9,7 @@ import { AdminOnly } from '../../src/components/AdminOnly';
 import { ActionSheet, type SheetAction } from '../../src/components/ActionSheet';
 import { Avatar, Button, Chip, Field, Row, SectionTitle, Segmented } from '../../src/components/ui';
 import { GuestExpiryChooser, guestExpiryIso } from '../../src/components/ControlBits';
+import { DemoteToGuestSheet } from '../../src/components/HardenBits';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', guest: 'Guest' };
 
@@ -20,6 +21,7 @@ function Members() {
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [target, setTarget] = useState<Member | null>(null);
+  const [demoting, setDemoting] = useState<Member | null>(null); // harden: pick the channels a new guest keeps
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('member');
   const [guestChannels, setGuestChannels] = useState<string[]>([]);
@@ -81,7 +83,11 @@ function Members() {
   if (target) {
     for (const r of ['admin', 'member', 'guest', 'owner'] as Role[]) {
       if (r !== target.role && canChangeRole(ws.role, target.role, r) && (r !== 'guest' || ws.settings.allowGuests)) {
-        sheet.push({ label: `Make ${ROLE_LABEL[r].toLowerCase()}`, icon: 'shield', onPress: () => update(target, { role: r }) });
+        sheet.push({
+          label: `Make ${ROLE_LABEL[r].toLowerCase()}`,
+          icon: 'shield',
+          onPress: () => (r === 'guest' ? setTimeout(() => setDemoting(target), 300) : update(target, { role: r })),
+        });
       }
     }
     if (target.role === 'guest') {
@@ -181,6 +187,12 @@ function Members() {
         />
       ))}
       <ActionSheet visible={!!target} onClose={() => setTarget(null)} title={target?.displayName} actions={sheet} />
+      <DemoteToGuestSheet
+        workspaceId={ws.id}
+        member={demoting}
+        onClose={() => setDemoting(null)}
+        onDone={() => void load().then(() => actions.refreshMembers()).catch((e) => Alert.alert('Error', errorMessage(e)))}
+      />
     </ScrollView>
   );
 }

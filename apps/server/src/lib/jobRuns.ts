@@ -17,6 +17,8 @@ export const JOB_LABELS: Record<string, string> = {
   livekit_webhook: 'LiveKit webhooks (last received)',
   retention: 'Message retention (hourly)',
   notify_prune: 'Notification log cleanup (hourly)',
+  storage_gc: 'Deleted file cleanup', // harden
+  unattached_uploads: 'Unattached upload sweep (hourly)', // harden
 };
 
 export async function tracked<T>(name: string, fn: () => Promise<T>): Promise<T> {

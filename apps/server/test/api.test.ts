@@ -205,6 +205,10 @@ describe('workspace controls', () => {
     expect((await outsider.req('POST', `/invites/${invite.token}/accept`)).status).toBe(403);
     expect((await owner.req('POST', `/w/${w}/invites`, { email: 'z@other.test' })).status).toBe(400);
     expect((await outsider.ok('GET', '/workspaces/joinable')).workspaces).toHaveLength(0);
+    // harden (P0-5): domain auto-join needs a confirmed address (it used to trust any registered email).
+    expect((await insider.ok('GET', '/workspaces/joinable')).workspaces).toHaveLength(0);
+    expect((await insider.req('POST', `/workspaces/${w}/join`)).status).toBe(403);
+    await pool.query(`UPDATE users SET email_verified_at=now() WHERE id=$1`, [insider.userId]);
     const j = await insider.ok('GET', '/workspaces/joinable');
     expect(j.workspaces.map((x: any) => x.id)).toEqual([w]);
     await insider.ok('POST', `/workspaces/${w}/join`);

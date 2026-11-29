@@ -1336,3 +1336,30 @@ body.resizing {
 .thread-panel .day-divider {
   display: none;
 }
+
+/* harden: deleted message placeholder (kept because it has replies) */
+.msg-deleted-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--msg-avatar);
+  height: var(--msg-avatar);
+  border-radius: var(--radius-md);
+  background: var(--bg-soft);
+  color: var(--text-faint);
+}
+.msg-deleted-text {
+  color: var(--text-soft);
+  font-style: italic;
+}
+.msg-deleted-text .msg-time {
+  font-style: normal;
+  margin-left: 4px;
+}
+.msg-author.deleted {
+  color: var(--text-soft);
+  cursor: default;
+}
+.msg-author.deleted:hover {
+  text-decoration: none;
+}

@@ -97,12 +97,16 @@ export function ProfileCard({ userId, onClose }: { userId: string; onClose: () =
             </dd>
           </>
         )}
-        <dt>
-          <Icon name="mail" size={14} /> Email
-        </dt>
-        <dd>
-          <a href={`mailto:${m.email}`}>{m.email}</a>
-        </dd>
+        {m.email && ( // harden: hidden when the workspace doesn't show you email addresses
+          <>
+            <dt>
+              <Icon name="mail" size={14} /> Email
+            </dt>
+            <dd>
+              <a href={`mailto:${m.email}`}>{m.email}</a>
+            </dd>
+          </>
+        )}
         {m.phone && (
           <>
             <dt>

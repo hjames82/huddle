@@ -945,6 +945,15 @@ export class ApiClient {
   platformTestLiveKit() {
     return this.request<import('./huddles').LiveKitTestResult>('POST', '/platform/livekit/test', {});
   }
+  // ---- harden
+  /** Admin: change someone's role. Demoting to guest needs the channels they keep. */
+  changeMemberRole(wid: string, uid: string, b: { role: Role; channelIds?: string[] }) {
+    return this.request<{ member: Member }>('PATCH', `/w/${wid}/members/${uid}`, b);
+  }
+  /** Admin: the public/private channels someone is in. */
+  memberChannels(wid: string, uid: string) {
+    return this.request<{ channelIds: string[] }>('GET', `/w/${wid}/members/${uid}/channels`);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

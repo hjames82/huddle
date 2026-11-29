@@ -111,7 +111,9 @@ describe('sessions', () => {
     const w = await workspaceWith(app, owner, [m]);
     expect((await m.req('POST', `/w/${w}/members/${owner.userId}/sessions/revoke`)).status).toBe(403);
     expect((await owner.ok('POST', `/w/${w}/members/${m.userId}/sessions/revoke`)).revoked).toBe(1);
-    expect((await m.req('GET', '/me')).status).toBe(401);
+    // harden: only this workspace is signed out; the account (and its other workspaces) keep working.
+    expect((await m.req('GET', '/me')).status).toBe(200);
+    expect((await m.req('GET', `/w/${w}`)).body.code).toBe('session_ended');
     const { entries } = await owner.ok('GET', `/w/${w}/audit-log`);
     expect(entries.some((e: any) => e.action === 'member.sessions_revoked' && e.targetId === m.userId)).toBe(true);
     // Outsiders can't use the endpoint against this workspace.
@@ -176,9 +178,10 @@ describe('passwords', () => {
     await signup(app, 'brute@a.test');
     for (let i = 0; i < 10; i++) expect((await anon.req('POST', '/auth/login', { email: 'brute@a.test', password: `guess${i}` })).status).toBe(401);
     expect((await anon.req('POST', '/auth/login', { email: 'brute@a.test', password: 'password123' })).status).toBe(429);
-    // Another IP is counted separately.
+    // harden: the account itself is locked, so another IP doesn't get fresh guesses (it used to).
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'brute@a.test', password: 'password123' }, remoteAddress: '10.0.0.9' });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(429);
+    expect(res.json().code).toBe('account_locked');
   });
 });
 

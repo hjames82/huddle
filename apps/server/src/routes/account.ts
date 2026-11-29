@@ -11,6 +11,11 @@ import { audit } from '../lib/audit';
 import { assertCanJoin } from '../lib/security';
 import { recordInviteAccepted } from '../lib/control';
 import { assertCanCreateWorkspace, newWorkspaceSettings } from '../lib/platform';
+import { activeRole, offerableChannels } from '../lib/harden';
+import { HttpError } from '../lib/errors';
+
+/** harden (P0-5): domain auto-join and domain allowlists only trust confirmed addresses. */
+const unverifiedDomain = () => new HttpError(403, 'email_unverified', 'Confirm your email address first: this workspace only lets in people from its email domains.');
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 
@@ -95,7 +100,9 @@ export async function accountRoutes(app: FastifyInstance) {
   /** Workspaces the user can join without an invite (their email domain is allow-listed). */
   app.get('/workspaces/joinable', async (req) => {
     const uid = requireUser(req);
-    const user = await one(`SELECT email FROM users WHERE id=$1`, [uid]);
+    const user = await one(`SELECT email, email_verified_at FROM users WHERE id=$1`, [uid]);
+    // harden: an unconfirmed address proves nothing about the domain.
+    if (!user?.email_verified_at) return { workspaces: [] };
     const domain = String(user?.email ?? '').split('@')[1] ?? '';
     const rows = await q(
       `SELECT w.* FROM workspaces w
@@ -113,11 +120,12 @@ export async function accountRoutes(app: FastifyInstance) {
     const w = await one(`SELECT * FROM workspaces WHERE id=$1 AND suspended_at IS NULL`, [wid]).catch(() => null);
     if (!w) throw notFound('Workspace not found');
     const ws = toWorkspace(w);
-    const user = await one(`SELECT email FROM users WHERE id=$1`, [uid]);
+    const user = await one(`SELECT email, email_verified_at FROM users WHERE id=$1`, [uid]);
     const existing = await one(`SELECT deactivated_at FROM workspace_members WHERE workspace_id=$1 AND user_id=$2`, [wid, uid]);
     if (existing?.deactivated_at) throw forbidden('Your account in this workspace was deactivated');
     if (!ws.settings.autoJoinAllowedDomains || ws.settings.allowedEmailDomains.length === 0 || !emailDomainAllowed(user.email, ws.settings))
       throw notFound('Workspace not found');
+    if (!user.email_verified_at) throw unverifiedDomain();
     await assertCanJoin(uid, ws.settings);
     await tx(async (c) => {
       await addWorkspaceMember(c, wid, uid, 'member');
@@ -146,10 +154,11 @@ export async function accountRoutes(app: FastifyInstance) {
   app.post('/invites/:token/accept', async (req) => {
     const uid = requireUser(req);
     const inv = await liveInvite((req.params as any).token);
-    const user = await one(`SELECT email FROM users WHERE id=$1`, [uid]);
+    const user = await one(`SELECT email, email_verified_at FROM users WHERE id=$1`, [uid]);
     const settings = mergeSettings(DEFAULT_WORKSPACE_SETTINGS, inv.ws_settings);
     if (inv.email && inv.email !== user.email) throw forbidden(`This invite was sent to ${inv.email}`);
     if (!emailDomainAllowed(user.email, settings)) throw forbidden('Your email domain is not allowed in this workspace');
+    if (settings.allowedEmailDomains.length > 0 && !user.email_verified_at) throw unverifiedDomain();
     if (inv.role === 'guest' && !settings.allowGuests) throw forbidden('Guests are not allowed in this workspace');
     const existing = await one(`SELECT role, deactivated_at FROM workspace_members WHERE workspace_id=$1 AND user_id=$2`, [inv.workspace_id, uid]);
     if (existing && !existing.deactivated_at) throw badRequest('You are already a member of this workspace', 'already_member');
@@ -157,8 +166,11 @@ export async function accountRoutes(app: FastifyInstance) {
     await assertCanJoin(uid, settings);
     if (inv.role === 'guest' && inv.guest_expires_at && new Date(inv.guest_expires_at) <= new Date())
       throw forbidden('The access period for this guest invite has already ended');
+    // harden (P0-1): re-check the invite's channels against what the inviter can see now.
+    const channelIds = await offerableChannels(inv.workspace_id, inv.invited_by, await activeRole(inv.workspace_id, inv.invited_by), inv.channel_ids ?? []);
+    if (inv.role === 'guest' && !channelIds.length) throw forbidden('The channels in this guest invite are no longer available. Ask for a new invite.');
     await tx(async (c) => {
-      await addWorkspaceMember(c, inv.workspace_id, uid, inv.role, inv.channel_ids);
+      await addWorkspaceMember(c, inv.workspace_id, uid, inv.role, channelIds);
       await recordInviteAccepted(c, inv, uid); // control: inviter + guest expiry
       // Email-targeted invites are single-use; open links stay valid until expiry/revoke.
       if (inv.email) await q(`UPDATE invites SET used_at=now() WHERE id=$1`, [inv.id], c);

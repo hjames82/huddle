@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { fileKind, mediaKind, type Attachment, type Member, type Message } from '@huddle/shared';
+import { DELETED_USER_NAME, fileKind, mediaKind, type Attachment, type Member, type Message } from '@huddle/shared';
+import { DeletedMessageRow } from './HardenBits';
 import { api, getToken } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
@@ -149,11 +150,14 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
   const t = useTheme();
   const m = p.message;
   const author = p.members[m.userId];
-  const name = author?.displayName ?? 'Unknown';
+  const name = m.authorDeleted ? DELETED_USER_NAME : (author?.displayName ?? 'Unknown'); // harden
   const custom = useCustomEmoji(m.workspaceId);
   const images = m.attachments.filter((a) => IMAGE_RE.test(a.mimeType));
   const [viewing, setViewing] = useState<number | null>(null);
   const avatar = t.avatarSize;
+  const openProfile = () => !m.authorDeleted && router.push(`/profile/${m.userId}`);
+  // harden (P0-9): a deleted message kept because it has replies.
+  if (m.deleted) return <DeletedMessageRow replyCount={m.replyCount} onOpenThread={p.onOpenThread ? () => p.onOpenThread!(m) : undefined} />;
   return (
     <Pressable
       onLongPress={() => p.onLongPress(m)}
@@ -168,7 +172,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
     >
       <View style={{ width: avatar }}>
         {p.compact ? null : (
-          <Pressable onPress={() => router.push(`/profile/${m.userId}`)} accessibilityRole="button" accessibilityLabel={`View ${name}'s profile`}>
+          <Pressable onPress={openProfile} disabled={m.authorDeleted} accessibilityRole="button" accessibilityLabel={`View ${name}'s profile`}>
             <Avatar name={name} url={author?.avatarUrl} size={avatar} />
           </Pressable>
         )}
@@ -183,7 +187,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
         ) : null}
         {!p.compact ? (
           <View style={s.header}>
-            <Text style={{ fontWeight: '900', fontSize: 16, flexShrink: 1 }} numberOfLines={1} onPress={() => router.push(`/profile/${m.userId}`)} accessibilityRole="link">
+            <Text style={{ fontWeight: '900', fontSize: 16, flexShrink: 1 }} numberOfLines={1} onPress={openProfile} accessibilityRole="link">
               {name}
             </Text>
             {author?.statusEmoji ? <Text style={{ fontSize: 14 }}>{author.statusEmoji}</Text> : null}

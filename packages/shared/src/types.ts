@@ -7,6 +7,7 @@ import { DEFAULT_CONTROL_SETTINGS } from './control';
 import { DEFAULT_ACTIONS_SETTINGS } from './actions';
 import { DEFAULT_GIF_SETTINGS } from './giphy';
 import { DEFAULT_INBOX_SETTINGS } from './inbox';
+import { DEFAULT_HARDEN_SETTINGS, type HardenSettings } from './harden';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -21,7 +22,7 @@ export type ApprovalAudience = Audience | 'everyone_with_approval';
  * Workspace-level policies. Every value is plain-language and has a safe default,
  * so admins only ever change what they care about.
  */
-export interface WorkspaceSettings extends PeopleSettings, AuthSettings {
+export interface WorkspaceSettings extends PeopleSettings, AuthSettings, HardenSettings {
   /** Who may create public channels. */
   whoCanCreatePublicChannels: ApprovalAudience;
   /** Who may create private channels. */
@@ -77,6 +78,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   ...DEFAULT_ACTIONS_SETTINGS,
   gifs: DEFAULT_GIF_SETTINGS,
   ...DEFAULT_INBOX_SETTINGS,
+  ...DEFAULT_HARDEN_SETTINGS,
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */
@@ -205,6 +207,11 @@ export interface Message {
   unfurls?: MessageRef[];
   /** A thread reply that was also sent to the channel timeline. */
   alsoInChannel?: boolean;
+  // ---- harden
+  /** Deleted, kept as a placeholder because it has thread replies (body is empty). */
+  deleted?: boolean;
+  /** The author's account was deleted (userId is DELETED_USER_ID). */
+  authorDeleted?: boolean;
 }
 
 export interface Invite {
