@@ -1,4 +1,5 @@
 import type { Channel, Member, Message, Reaction } from './types';
+import type { UserGroup } from './people';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -13,6 +14,11 @@ export interface ServerToClientEvents {
   'workspace.updated': (p: { workspaceId: string }) => void;
   typing: (p: { workspaceId: string; channelId: string; userId: string; parentId: string | null }) => void;
   presence: (p: { workspaceId: string; userId: string; online: boolean }) => void;
+  // people
+  'group.upserted': (p: { group: UserGroup }) => void;
+  'group.removed': (p: { workspaceId: string; groupId: string }) => void;
+  /** The user's sidebar sections/stars changed on another device. */
+  'sidebar.updated': (p: { workspaceId: string }) => void;
 }
 
 export interface ClientToServerEvents {

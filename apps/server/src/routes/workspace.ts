@@ -26,6 +26,7 @@ const SettingsPatch = z
     features: z.object({ threads: z.boolean(), reactions: z.boolean(), fileUploads: z.boolean(), pins: z.boolean() }).partial(),
     maxFileSizeMb: z.number().int().min(1).max(1024),
     welcomeMessage: z.string().max(2000),
+    whoCanManageUserGroups: Aud,
   })
   .partial()
   .strict();

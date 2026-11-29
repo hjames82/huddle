@@ -17,6 +17,9 @@ export const toUser = (r: any): User => ({
   displayName: r.display_name,
   avatarUrl: r.avatar_url,
   createdAt: r.created_at,
+  pronouns: r.pronouns ?? '',
+  phone: r.phone ?? '',
+  timezone: r.timezone ?? null,
 });
 
 export const toWorkspace = (r: any): Workspace => ({
@@ -29,7 +32,7 @@ export const toWorkspace = (r: any): Workspace => ({
 });
 
 export const MEMBER_SELECT = `
-  SELECT wm.*, u.email, u.display_name, u.avatar_url
+  SELECT wm.*, u.email, u.display_name, u.avatar_url, u.pronouns, u.phone, u.timezone
   FROM workspace_members wm JOIN users u ON u.id = wm.user_id`;
 
 export const toMember = (r: any): Member => ({
@@ -44,6 +47,9 @@ export const toMember = (r: any): Member => ({
   statusEmoji: r.status_emoji,
   deactivated: !!r.deactivated_at,
   joinedAt: r.joined_at,
+  pronouns: r.pronouns ?? '',
+  phone: r.phone ?? '',
+  timezone: r.timezone ?? null,
 });
 
 export const toChannel = (r: any): Channel => {
