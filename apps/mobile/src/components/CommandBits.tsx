@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AppBlocks } from './AppBlocks';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../ui/Text';
 import { describeRecurrence, formatWhen, parseWhen, SNOOZE_PRESETS, type Reminder } from '@huddle/shared';
@@ -101,7 +102,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontWeight: '900', fontSize: 16 }}>Huddlebot</Text>
+              <Text style={{ fontWeight: '900', fontSize: 16 }}>{e.app?.name ?? 'Huddlebot'}</Text>
               <Tag label="App" />
               <View style={{ flex: 1 }} />
               <Pressable onPress={() => cx.dismissEphemeral(e.id)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={12}>
@@ -112,7 +113,13 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
               <Icon name="eye" size={12} color={t.muted} />
               <Text style={{ color: t.muted, fontSize: 12 }}>Only visible to you</Text>
             </View>
-            {e.gif ? <GiphyEphemeral e={e} preview={e.gif} /> : <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} workspaceId={e.workspaceId} />}
+            {e.gif ? (
+              <GiphyEphemeral e={e} preview={e.gif} />
+            ) : e.blocks?.length ? (
+              <AppBlocks blocks={e.blocks} workspaceId={e.workspaceId} ephemeralId={e.id} members={state.members} meId={state.user?.id ?? ''} />
+            ) : (
+              <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} workspaceId={e.workspaceId} />
+            )}
           </View>
         </View>
       ))}

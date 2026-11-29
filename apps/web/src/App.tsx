@@ -23,6 +23,10 @@ import { ToastProvider } from './components/ui/Toast';
 import { TooltipLayer } from './components/ui/Tooltip';
 import { ConfirmProvider } from './components/ui/Confirm';
 import { PlatformConsole } from './pages/platform/PlatformConsole';
+import { AppsPage } from './pages/apps/AppsHome';
+import { AppSettingsPage } from './pages/apps/AppSettings';
+import { OAuthAuthorizePage } from './pages/apps/OAuthAuthorize';
+import { DevelopersPage } from './pages/apps/Developers';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -61,6 +65,8 @@ export function App() {
             <Route path="/auth/apple" element={<OAuthCallbackPage provider="apple" />} />
             <Route path="/auth/email" element={<EmailLinkPage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
+            <Route path="/developers" element={<DevelopersPage />} />
+            <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
             <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
             <Route path="/platform" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
             <Route path="/platform/:section" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
@@ -83,6 +89,9 @@ export function App() {
               <Route path="browse" element={<BrowsePage />} />
               <Route path="admin" element={<AdminPage />} />
               <Route path="admin/:tab" element={<AdminPage />} />
+              <Route path="apps" element={<AppsPage />} />
+              <Route path="apps/:appId" element={<AppSettingsPage />} />
+              <Route path="apps/:appId/:section" element={<AppSettingsPage />} />
             </Route>
             <Route path="*" element={<RequireAuth><LastWorkspace /></RequireAuth>} />
           </Routes>

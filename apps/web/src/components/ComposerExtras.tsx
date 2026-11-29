@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type MutableRefObject, type SetStateAction } from 'react';
+import { AppIcon } from './apps/Blocks';
 import { matchCommands, shortDate, SCHEDULE_PRESETS, splitCommand, type CommandInfo, type MessageMetaInput } from '@huddle/shared';
 import { api } from '../lib/api';
 import { decodeMentions, encodeMentions } from '../lib/mentions';
@@ -132,6 +133,7 @@ export function useComposerExtras({ channelId, parentId, enabled: wanted, text, 
               complete(c);
             }}
           >
+            {c.app && <AppIcon emoji={c.app.iconEmoji} color={c.app.iconColor} size={18} />}
             <span className="cmd-usage">{c.usage}</span>
             <span className="muted">{c.description}</span>
           </li>

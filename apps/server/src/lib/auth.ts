@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { describeUserAgent, SIGN_IN_METHODS, type SessionMethod, type SignInMethod } from '@huddle/shared';
+import { describeUserAgent, isReservedEmail, SIGN_IN_METHODS, type SessionMethod, type SignInMethod } from '@huddle/shared';
 import { config } from '../config';
 import { one, q, type Queryable } from '../db';
 import { HttpError, unauthorized } from './errors';
@@ -22,6 +22,16 @@ export interface AuthContext {
   twoFactorEnabled: boolean;
   /** harden: when the session was created (per-workspace "signed out after" checks). */
   sessionCreatedAt?: string | null;
+  /** apps: set for in-process calls made with an API token (bot or personal), see lib/apps/tokens.ts. */
+  app?: AppActor | null;
+}
+
+/** apps: who is calling through the public API. Bots only see channels they're members of. */
+export interface AppActor {
+  tokenId: string;
+  appId: string | null;
+  installationId: string | null;
+  bot: boolean;
 }
 
 declare module 'fastify' {
@@ -35,7 +45,7 @@ const IDLE_DAYS = 60;
 /** last_used_at is written at most this often per session. */
 const TOUCH_MS = 5 * 60 * 1000;
 
-type Claims = { sub?: string; sid?: string; typ?: string };
+type Claims = { sub?: string; sid?: string; typ?: string; app?: AppActor };
 
 function decode(token: string): Claims | null {
   try {
@@ -50,8 +60,8 @@ export function signSessionToken(userId: string, sessionId: string): string {
 }
 
 /** Short-lived token for in-process API calls as a user (never leaves the server). */
-export function signToken(userId: string): string {
-  return jwt.sign({ sub: userId, typ: 'internal' }, config.jwtSecret, { expiresIn: '5m' });
+export function signToken(userId: string, app?: AppActor | null): string {
+  return jwt.sign({ sub: userId, typ: 'internal', ...(app ? { app } : {}) }, config.jwtSecret, { expiresIn: '5m' });
 }
 
 /** Short-lived "password was right, now enter your 2FA code" token. */
@@ -72,7 +82,7 @@ export async function authenticateToken(token: string): Promise<AuthContext | nu
   if (c.typ === 'internal') {
     const u = await one(`SELECT totp_enabled_at FROM users WHERE id=$1 AND disabled_at IS NULL`, [c.sub]).catch(() => null);
     if (!u) return null;
-    return { userId: c.sub, sessionId: null, method: 'internal', twoFactorEnabled: !!u.totp_enabled_at };
+    return { userId: c.sub, sessionId: null, method: 'internal', twoFactorEnabled: !!u.totp_enabled_at, app: c.app ?? null };
   }
   if (c.typ !== 'session' || !c.sid) return null;
   const s = await one(
@@ -126,7 +136,9 @@ export async function createSession(
   // platform: accounts listed in PLATFORM_ADMIN_EMAILS (with a confirmed email) become platform admins.
   await grantPlatformAdminsFromEnv(userId, db).catch((e) => console.error('platform admin bootstrap failed', e?.message ?? e));
   // harden: bot accounts never hold sessions.
-  if ((await one(`SELECT is_bot FROM users WHERE id=$1`, [userId], db))?.is_bot) throw new HttpError(403, 'cannot_sign_in', 'This account cannot sign in');
+  // Neither do accounts on the reserved domain (app bots, dataio's imported placeholders).
+  const who = await one(`SELECT is_bot, email FROM users WHERE id=$1`, [userId], db);
+  if (who?.is_bot || (who?.email && isReservedEmail(who.email))) throw new HttpError(403, 'cannot_sign_in', 'This account cannot sign in');
   const ua = String(req.headers['user-agent'] ?? '').slice(0, 400);
   const label = (device?.trim() || describeUserAgent(ua)).slice(0, 100);
   const row = await one(

@@ -15,6 +15,7 @@ import {
 import { q, type Queryable } from '../db';
 import { previewsFor } from './previews';
 import { attachActionMeta } from './actions/meta';
+import { attachAppMeta } from './apps/messages';
 
 export const toUser = (r: any): User => ({
   uiPrefs: mergeUiPrefs(r.ui_prefs),
@@ -174,6 +175,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     ...(r.deleted_at ? { deleted: true, body: '', mentions: [], gif: null, sharedMessageId: null } : {}),
     ...(r.user_id ? {} : { authorDeleted: true }),
   }));
+  await attachAppMeta(out, rows, db); // apps: blocks + which app posted it
   return attachActionMeta(out, db); // actions: intent tags + read-receipt flag
 }
 

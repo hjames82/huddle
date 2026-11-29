@@ -12,11 +12,12 @@ import { MessageItem } from './MessageItem';
 import { EmojiPicker } from './EmojiPicker';
 import { Icon } from './ui/Icon';
 import { Tabs } from './ui/Tabs';
+import { ChannelApps } from './apps/ChannelApps';
 import { Switch } from './ui/Field';
 import { useToast } from './ui/Toast';
 import { ChannelRetentionRow } from './ChannelRetention';
 
-export type DetailsTab = 'about' | 'members' | 'settings' | 'notifications';
+export type DetailsTab = 'about' | 'members' | 'settings' | 'notifications' | 'apps';
 
 /** Channel / conversation details: About, Members, Settings (icon, admin options) and Notifications. */
 export function ChannelDetails({
@@ -88,10 +89,12 @@ export function ChannelDetails({
           { id: 'members', label: 'Members', count: userIds.length },
           { id: 'settings', label: 'Settings', hidden: !isChannel },
           { id: 'notifications', label: 'Notifications', hidden: !channel.isMember },
+          { id: 'apps', label: 'Integrations', hidden: me.role === 'guest' }, // apps
         ]}
       />
       {err && <div className="error-box">{err}</div>}
 
+      {tab === 'apps' && <ChannelApps channel={channel} userIds={userIds} onMembers={setUserIds} />}
       {tab === 'about' && (
         <div className="form">
           {isChannel && canManage && (

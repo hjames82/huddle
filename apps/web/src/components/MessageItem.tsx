@@ -28,6 +28,7 @@ import { Icon } from './ui/Icon';
 import { MenuPopup, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
 import { IntentLabel, IntentPanel, ReceiptsLine } from './actions/MessageActions';
+import { AppIcon, MessageBlocks } from './apps/Blocks';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -135,7 +136,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   const busy = !!picker || more;
   // harden (P0-9): placeholders for deleted messages and deleted accounts.
   if (m.deleted) return <DeletedMessage message={m} onOpenThread={canThread ? onOpenThread : undefined} inThread={inThread} />;
-  const authorName = m.authorDeleted ? DELETED_USER_NAME : (author?.displayName ?? 'Former member');
+  const authorName = m.authorDeleted ? DELETED_USER_NAME : m.app?.username || author?.displayName || m.app?.name || 'Former member';
   const showProfile = () => !m.authorDeleted && openProfile(m.userId);
 
   return (
@@ -158,7 +159,11 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
           ) : (
             <ProfileHover userId={m.userId}>
               <button type="button" className="avatar-btn" onClick={showProfile} aria-label={`View ${authorName}'s profile`} disabled={m.authorDeleted}>
-                <Avatar name={m.authorDeleted ? '?' : (author?.displayName ?? 'Unknown')} url={author?.avatarUrl} id={m.userId} size={36} />
+                {m.app ? (
+                  <AppIcon emoji={m.app.iconOverride ?? m.app.iconEmoji} color={m.app.iconColor} size={36} />
+                ) : (
+                  <Avatar name={m.authorDeleted ? '?' : (author?.displayName ?? 'Unknown')} url={author?.avatarUrl} id={m.userId} size={36} />
+                )}
               </button>
             </ProfileHover>
           )}
@@ -203,6 +208,8 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             />
           ) : m.huddleId ? (
             <HuddleCard message={m} />
+          ) : m.blocks?.length ? (
+            <MessageBlocks blocks={m.blocks} messageId={m.id} interactive={interactive} />
           ) : (
             m.body && (
               <div className="msg-body">

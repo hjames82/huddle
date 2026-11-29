@@ -89,6 +89,7 @@ function StoreBound() {
               <Stack.Screen name="group/[id]" options={{ title: 'User group' }} />
               <Stack.Screen name="group-edit" options={{ title: 'User group', presentation: 'modal' }} />
               <Stack.Screen name="files" options={{ title: 'Files' }} />
+              <Stack.Screen name="apps" options={{ title: 'Apps' }} />
               <Stack.Screen name="sidebar-sections" options={{ title: 'Sections', presentation: 'modal' }} />
               <Stack.Screen name="security" options={{ title: 'Account & security' }} />
               <Stack.Screen name="two-factor-setup" options={{ title: 'Two-factor authentication' }} />

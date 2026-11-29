@@ -21,6 +21,7 @@ import { IntentLabel, IntentPanel, ReceiptsLine } from '../actions';
 import { GifView } from './GiphyBits';
 import { HuddleCard } from '../huddles/ui';
 import { MediaAttachment } from '../huddles/clips';
+import { AppAvatar, AppBlocks } from './AppBlocks';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -150,7 +151,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
   const t = useTheme();
   const m = p.message;
   const author = p.members[m.userId];
-  const name = m.authorDeleted ? DELETED_USER_NAME : (author?.displayName ?? 'Unknown'); // harden
+  const name = m.authorDeleted ? DELETED_USER_NAME : m.app?.username || author?.displayName || m.app?.name || 'Unknown'; // harden + apps
   const custom = useCustomEmoji(m.workspaceId);
   const images = m.attachments.filter((a) => IMAGE_RE.test(a.mimeType));
   const [viewing, setViewing] = useState<number | null>(null);
@@ -173,7 +174,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
       <View style={{ width: avatar }}>
         {p.compact ? null : (
           <Pressable onPress={openProfile} disabled={m.authorDeleted} accessibilityRole="button" accessibilityLabel={`View ${name}'s profile`}>
-            <Avatar name={name} url={author?.avatarUrl} size={avatar} />
+            {m.app ? <AppAvatar emoji={m.app.iconOverride ?? m.app.iconEmoji} color={m.app.iconColor} size={avatar} /> : <Avatar name={name} url={author?.avatarUrl} size={avatar} />}
           </Pressable>
         )}
       </View>
@@ -199,7 +200,13 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
         ) : m.intent ? (
           <IntentLabel kind={m.intent.kind} closed={!!m.intent.closedAt} />
         ) : null}
-        {m.huddleId ? <HuddleCard message={m} /> : m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
+        {m.huddleId ? (
+          <HuddleCard message={m} />
+        ) : m.blocks?.length ? (
+          <AppBlocks blocks={m.blocks} workspaceId={m.workspaceId} messageId={m.id} members={p.members} meId={p.meId} />
+        ) : m.body ? (
+          <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} />
+        ) : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
         {m.gif ? <GifView gif={m.gif} /> : null}
         <MessageRefs message={m} members={p.members} />

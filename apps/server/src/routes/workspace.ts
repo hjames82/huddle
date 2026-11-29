@@ -17,6 +17,7 @@ import { MAX_AI_PER_HOUR } from '@huddle/shared';
 import { checkUploadCap } from '../lib/platform';
 import { canActOnMember, ownerOnlyChanges, OWNER_ONLY_NOTE } from '@huddle/shared';
 import { demoteToGuest, emitMemberUpdated, memberFor, offerableChannels, refreshRoleRooms, removeWorkspaceFiles, visibleMembers } from '../lib/harden';
+import { appsSettingsShape } from '../lib/apps/settings';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -50,6 +51,7 @@ const SettingsPatch = z
     // ---- harden
     showEmailTo: z.enum(['everyone', 'members', 'admins']),
     guestsCanMessageAnyone: z.boolean(),
+    ...appsSettingsShape, // ---- apps
   })
   .partial()
   .strict();

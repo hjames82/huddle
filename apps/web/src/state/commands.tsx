@@ -129,7 +129,7 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
   );
 
   const addEphemeral = useCallback((e: Ephemeral) => {
-    setEphemerals((l) => (l.some((x) => x.id === e.id) ? l : [...l.slice(-19), e]));
+    setEphemerals((l) => (l.some((x) => x.id === e.id) ? l.map((x) => (x.id === e.id ? e : x)) : [...l.slice(-19), e]));
   }, []);
   const dismissEphemeral = useCallback((id: string) => setEphemerals((l) => l.filter((e) => e.id !== id)), []);
 

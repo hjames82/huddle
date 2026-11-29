@@ -32,6 +32,7 @@ import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
 import { AiAdmin } from './AiAdmin';
 import { HuddlesAdmin } from './HuddlesAdmin';
 import { ContactPolicyRows, DemoteToGuestDialog, OwnerLock, OwnerOnlyNotice, OwnerOnlyTag } from './HardenAdmin';
+import { AppsAdmin } from './AppsAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -46,6 +47,7 @@ const TABS: [string, string, IconName][] = [
   ['profile-fields', 'Profile fields', 'user'],
   ['ai', 'AI', 'bulb'],
   ['huddles', 'Huddles', 'headphones'],
+  ['apps', 'Apps', 'apps'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Your data', 'box'],
 ];
@@ -91,6 +93,7 @@ export function AdminPage() {
         {tab === 'profile-fields' && <ProfileFieldsAdmin />}
         {tab === 'ai' && <AiAdmin />}
         {tab === 'huddles' && <HuddlesAdmin />}
+        {tab === 'apps' && <AppsAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}

@@ -954,6 +954,112 @@ export class ApiClient {
   memberChannels(wid: string, uid: string) {
     return this.request<{ channelIds: string[] }>('GET', `/w/${wid}/members/${uid}/channels`);
   }
+  // ---- apps
+  /** Apps you can manage in this workspace, and whether you may create one. */
+  listMyApps(wid: string) {
+    return this.request<{ apps: import('./apps').AppSummary[]; canCreate: boolean }>('GET', `/w/${wid}/apps`);
+  }
+  /** Apps installed in this workspace (any member). */
+  appDirectory(wid: string) {
+    return this.request<{ apps: (import('./apps').AppSummary & { scopes: import('./apps').Scope[]; installedAt: string })[] }>('GET', `/w/${wid}/apps/directory`);
+  }
+  /** Returns the client secret and signing secret once. */
+  createApp(wid: string, b: { name: string; description?: string; iconEmoji?: string | null; iconColor?: string | null }) {
+    return this.request<{ app: import('./apps').AppDetail; clientSecret: string; signingSecret: string }>('POST', `/w/${wid}/apps`, b);
+  }
+  getApp(wid: string, id: string) {
+    return this.request<{ app: import('./apps').AppDetail }>('GET', `/w/${wid}/apps/${id}`);
+  }
+  updateApp(
+    wid: string,
+    id: string,
+    b: Partial<{ name: string; description: string; iconEmoji: string | null; iconColor: string | null; botScopes: string[]; redirectUrls: string[]; distributed: boolean; interactivityUrl: string | null; eventTypes: string[] }>,
+  ) {
+    return this.request<{ app: import('./apps').AppDetail }>('PATCH', `/w/${wid}/apps/${id}`, b);
+  }
+  deleteApp(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/apps/${id}`);
+  }
+  /** Verifies the URL with a challenge, then saves it (null clears it). */
+  setAppEventUrl(wid: string, id: string, url: string | null) {
+    return this.request<{ app: import('./apps').AppDetail }>('PUT', `/w/${wid}/apps/${id}/events/url`, { url });
+  }
+  regenerateAppSecret(wid: string, id: string, which: 'client' | 'signing') {
+    return this.request<{ secret: string; hint: string }>('POST', `/w/${wid}/apps/${id}/secrets/${which}`);
+  }
+  installApp(wid: string, id: string) {
+    return this.request<{ status: 'active' | 'pending'; installation: import('./apps').AppInstallation; botToken?: string }>('POST', `/w/${wid}/apps/${id}/install`);
+  }
+  regenerateBotToken(wid: string, id: string) {
+    return this.request<{ botToken: string }>('POST', `/w/${wid}/apps/${id}/token`);
+  }
+  addAppCommand(wid: string, id: string, b: { command: string; url: string; description?: string; usageHint?: string }) {
+    return this.request<{ command: import('./apps').AppCommandDef }>('POST', `/w/${wid}/apps/${id}/commands`, b);
+  }
+  deleteAppCommand(wid: string, id: string, cmdId: string) {
+    return this.request<void>('DELETE', `/w/${wid}/apps/${id}/commands/${cmdId}`);
+  }
+  appDeliveries(wid: string, id: string) {
+    return this.request<{ deliveries: import('./apps').DeliveryInfo[] }>('GET', `/w/${wid}/apps/${id}/deliveries`);
+  }
+  redeliver(wid: string, id: string, deliveryId: string) {
+    return this.request<{ delivery: import('./apps').DeliveryInfo }>('POST', `/w/${wid}/apps/${id}/deliveries/${deliveryId}/redeliver`);
+  }
+  appWebhooks(wid: string, id: string) {
+    return this.request<{ webhooks: import('./apps').IncomingWebhookInfo[] }>('GET', `/w/${wid}/apps/${id}/webhooks`);
+  }
+  channelWebhooks(wid: string, cid: string) {
+    return this.request<{ webhooks: import('./apps').IncomingWebhookInfo[] }>('GET', `/w/${wid}/channels/${cid}/webhooks`);
+  }
+  /** Returns the webhook URL once. */
+  createWebhook(wid: string, b: { appId: string; channelId: string }) {
+    return this.request<{ webhook: import('./apps').IncomingWebhookInfo; url: string }>('POST', `/w/${wid}/webhooks`, b);
+  }
+  revokeWebhook(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/webhooks/${id}`);
+  }
+  /** A click on a button / select in an app's message or ephemeral reply. */
+  appAction(wid: string, b: { messageId?: string; ephemeralId?: string; actionId: string; blockId?: string | null; value?: string | null }) {
+    return this.request<{ ok: boolean; error?: string }>('POST', `/w/${wid}/apps/actions`, b);
+  }
+  listApiTokens(wid: string) {
+    return this.request<{ tokens: import('./apps').ApiTokenInfo[] }>('GET', `/w/${wid}/tokens`);
+  }
+  /** Returns the token once. */
+  createApiToken(wid: string, b: { name: string; scopes: string[]; expiresInDays: number }) {
+    return this.request<{ token: string; info: import('./apps').ApiTokenInfo }>('POST', `/w/${wid}/tokens`, b);
+  }
+  revokeApiToken(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/tokens/${id}`);
+  }
+  adminApps(wid: string) {
+    return this.request<{ apps: import('./apps').InstalledAppRow[]; personalTokens: (import('./apps').ApiTokenInfo & { userId: string; userName: string })[]; thirdPartyAllowed: boolean }>(
+      'GET',
+      `/w/${wid}/admin/apps`,
+    );
+  }
+  /** Approve / re-enable ('active') or turn off ('disabled') an installation. */
+  setAppInstallStatus(wid: string, installationId: string, status: 'active' | 'disabled') {
+    return this.request<{ installation: import('./apps').AppInstallation }>('PATCH', `/w/${wid}/admin/apps/${installationId}`, { status });
+  }
+  uninstallApp(wid: string, installationId: string) {
+    return this.request<void>('DELETE', `/w/${wid}/admin/apps/${installationId}`);
+  }
+  oauthAuthorizeInfo(p: { clientId: string; scope: string; redirectUri?: string; state?: string }) {
+    return this.request<import('./apps').AuthorizeInfo>('GET', `/oauth/authorize/info${qs(p)}`);
+  }
+  oauthAuthorize(b: { clientId: string; scope: string; redirectUri?: string; state?: string; workspaceId: string; decision: 'allow' | 'deny' }) {
+    return this.request<{ redirect?: string; pending?: boolean }>('POST', '/oauth/authorize', b);
+  }
+  openApiSpec() {
+    return this.request<Record<string, any>>('GET', '/v1/openapi.json');
+  }
+  platformApps() {
+    return this.request<import('./apps').PlatformAppsInfo>('GET', '/platform/apps');
+  }
+  setPlatformApps(b: { allowThirdPartyApps: boolean }) {
+    return this.request<import('./apps').PlatformAppsInfo>('PATCH', '/platform/apps', b);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

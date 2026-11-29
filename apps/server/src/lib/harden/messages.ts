@@ -22,7 +22,7 @@ export async function removeMessage(msg: { id: string; parent_id: string | null;
     if (!msg.parent_id && msg.reply_count > 0) {
       await q(
         `UPDATE messages SET body='', mentions='{}', group_mentions='{}', broadcast=false, gif=NULL, shared_message_id=NULL,
-           deleted_at=now() WHERE id=$1`,
+           blocks=NULL, deleted_at=now() WHERE id=$1`,
         [msg.id],
         c,
       );

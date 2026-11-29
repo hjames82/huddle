@@ -83,7 +83,7 @@ function testAllowed(hostname: string): boolean {
 
 export class UnfurlError extends Error {}
 
-function vetUrl(u: URL): { host: string; allowAny: boolean } {
+export function vetUrl(u: URL): { host: string; allowAny: boolean } {
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new UnfurlError('unsupported protocol');
   if (u.username || u.password) throw new UnfurlError('credentials in URL');
   const host = u.hostname.replace(/^\[|\]$/g, '');

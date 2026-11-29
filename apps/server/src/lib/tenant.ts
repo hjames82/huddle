@@ -13,6 +13,8 @@ export interface Tenant {
   workspace: Workspace;
   settings: WorkspaceSettings;
   role: Role;
+  /** apps: the API token behind this call (bot or personal), when there is one. */
+  app?: import('./auth').AppActor | null;
 }
 
 declare module 'fastify' {
@@ -44,7 +46,7 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
   if (problem) throw new HttpError(403, problem.code, problem.message);
   // harden: an admin signed this person out of this workspace (their other workspaces are unaffected).
   if (sessionEnded(row.sessions_valid_after, req.auth)) throw new HttpError(403, 'session_ended', SESSION_ENDED_MESSAGE);
-  req.tenant = { userId, workspace, settings: workspace.settings, role: row.role };
+  req.tenant = { userId, workspace, settings: workspace.settings, role: row.role, app: req.auth!.app ?? null };
 }
 
 export function requireAdmin(t: Tenant) {
@@ -66,8 +68,8 @@ export async function loadChannel(t: Tenant, channelId: string, opts: { requireM
     [channelId, t.workspace.id, t.userId],
   );
   if (!row) throw notFound('Channel not found');
-  // Only public channels are visible to non-members, and never to guests.
-  if (!row.is_member && (row.kind !== 'public' || t.role === 'guest')) throw notFound('Channel not found');
+  // Only public channels are visible to non-members, and never to guests (or apps' bots: apps).
+  if (!row.is_member && (row.kind !== 'public' || t.role === 'guest' || t.app?.bot)) throw notFound('Channel not found');
   if (opts.requireMember && !row.is_member) throw forbidden('Join the channel first');
   return { row, channel: toChannel(row) };
 }
