@@ -2,9 +2,10 @@ import nodemailer from 'nodemailer';
 import { config } from '../config';
 
 /**
- * Outgoing email. With SMTP_URL set, mail goes out over SMTP (Mailpit locally, or any
- * provider in production); otherwise emails are printed to the log so local development
- * never fails.
+ * Outgoing email, picked from configuration:
+ *   BREVO_API_KEY set → Brevo's transactional email API (HTTPS, works on DigitalOcean);
+ *   else SMTP_URL set → SMTP (Mailpit locally, or any provider);
+ *   else → printed to the log, so local development never fails.
  */
 export interface Mail {
   to: string;
@@ -33,7 +34,46 @@ export function smtpMailer(url: string, from: string): Mailer {
   };
 }
 
-let current: Mailer = config.smtpUrl ? smtpMailer(config.smtpUrl, config.mailFrom) : consoleMailer;
+/** Parse `Name <email@x>` or a bare address. */
+export function parseFrom(from: string): { name?: string; email: string } {
+  const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
+  if (m) return m[1] ? { name: m[1].replace(/^"|"$/g, ''), email: m[2].trim() } : { email: m[2].trim() };
+  return { email: from.trim() };
+}
+
+/** Brevo (formerly Sendinblue) transactional email API. */
+export function brevoMailer(apiKey: string, from: string, url = config.brevoApiUrl, fetchImpl: typeof fetch = fetch): Mailer {
+  const sender = parseFrom(from);
+  return {
+    async send(mail) {
+      const res = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'api-key': apiKey, accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: mail.to }],
+          subject: mail.subject,
+          textContent: mail.text,
+          ...(mail.html ? { htmlContent: mail.html } : {}),
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        // Brevo returns {code, message}; never include the API key in errors.
+        const body = await res.text().catch(() => '');
+        throw new Error(`Brevo rejected the email (HTTP ${res.status}): ${body.slice(0, 300)}`);
+      }
+    },
+  };
+}
+
+export function mailerFromConfig(): Mailer {
+  if (config.brevoApiKey) return brevoMailer(config.brevoApiKey, config.mailFrom);
+  if (config.smtpUrl) return smtpMailer(config.smtpUrl, config.mailFrom);
+  return consoleMailer;
+}
+
+let current: Mailer = mailerFromConfig();
 export function setMailer(m: Mailer) {
   current = m;
 }

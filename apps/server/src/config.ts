@@ -9,6 +9,10 @@ export const config = {
   // ---- auth
   /** Outgoing email, e.g. smtp://user:pass@smtp.example.com:587 (unset: emails are printed to the log). */
   smtpUrl: process.env.SMTP_URL || null,
+  /** Brevo transactional email API key. Takes precedence over SMTP_URL when set. */
+  brevoApiKey: process.env.BREVO_API_KEY || null,
+  /** Override for tests only. */
+  brevoApiUrl: process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email',
   mailFrom: process.env.MAIL_FROM || 'Huddle <no-reply@localhost>',
   /** Public URL of this API (used for the Google OAuth redirect URI). Defaults to APP_URL in production. */
   apiPublicUrl: (process.env.API_PUBLIC_URL || (process.env.NODE_ENV === 'production' ? process.env.APP_URL : '') || `http://localhost:${process.env.PORT ?? 4000}`).replace(/\/$/, ''),

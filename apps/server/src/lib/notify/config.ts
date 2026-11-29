@@ -21,5 +21,5 @@ export const notifyConfig = {
   /** Extra browser push service hosts to allow (comma-separated), beyond the well-known ones. */
   webPushExtraHosts: (env.WEB_PUSH_ALLOWED_HOSTS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   /** Emails are really sent only when SMTP is configured (same setting as lib/mailer.ts); otherwise they're logged. */
-  emailConfigured: !!config.smtpUrl,
+  emailConfigured: !!(config.brevoApiKey || config.smtpUrl),
 };

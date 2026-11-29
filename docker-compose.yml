@@ -30,6 +30,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-}
       # Email (optional; unset = emails are printed to the server log). Local: smtp://mailpit:1025
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-Huddle <no-reply@localhost>}
       # Google sign-in (optional; the button only appears when both are set)

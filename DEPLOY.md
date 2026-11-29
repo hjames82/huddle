@@ -139,16 +139,28 @@ server log (`docker compose logs server`), and the "Continue with Google" button
 ### Email
 
 Huddle sends invites (when you invite someone by email), password-reset links, email
-confirmation links, security notices and missed-activity emails (see section 5). It uses plain
-SMTP, configured with two settings in `.env`:
+confirmation links, security notices and missed-activity emails (see section 5).
 
-| Setting | Example |
-| --- | --- |
-| `SMTP_URL` | `smtp://USER:PASSWORD@smtp.example.com:587` (STARTTLS) or `smtps://USER:PASSWORD@smtp.example.com:465` |
-| `MAIL_FROM` | `Huddle <no-reply@chat.yourcompany.com>` |
+**Brevo (recommended).** Huddle sends through Brevo's HTTPS API, which also works on DigitalOcean
+(Droplets block outgoing SMTP ports by default).
+1. In Brevo: **Senders, Domains & Dedicated IPs → Domains**, add your domain and the DNS records Brevo
+   shows (DKIM, DMARC), then add the sender address you'll use.
+2. **SMTP & API → API keys → Generate a new API key.**
+3. In `.env` on the machine that runs Huddle (never commit it):
 
-URL-encode special characters in the password (for example `@` becomes `%40`).
-After changing `.env`, run `docker compose up -d`.
+   | Setting | Example |
+   | --- | --- |
+   | `BREVO_API_KEY` | `xkeysib-…` |
+   | `MAIL_FROM` | `Huddle <no-reply@chat.yourcompany.com>` (must be a verified Brevo sender) |
+
+4. Run `docker compose up -d`. Check delivery in Brevo under **Transactional → Logs**.
+
+`BREVO_API_KEY` takes precedence over `SMTP_URL`. Locally, leave `BREVO_API_KEY` empty to keep
+every email in the Mailpit test inbox; set it only when you want real emails to go out.
+
+**Any other provider (SMTP).** Set `SMTP_URL` instead, e.g. `smtp://USER:PASSWORD@smtp.example.com:587`
+(STARTTLS) or `smtps://USER:PASSWORD@smtp.example.com:465`; URL-encode special characters in the
+password (`@` becomes `%40`). After changing `.env`, run `docker compose up -d`.
 
 **Trying it locally with Mailpit** (a fake inbox; nothing leaves your computer):
 1. Start it: `docker compose --profile mail up -d`
@@ -158,11 +170,8 @@ After changing `.env`, run `docker compose up -d`.
 Running the server outside Docker (`pnpm dev:server`)? Start Mailpit the same way, publish its SMTP port
 with `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`, and use `SMTP_URL=smtp://localhost:1025`.
 
-**On DigitalOcean:** Droplets block outgoing SMTP ports by default, so use an email provider that
-offers SMTP on port 587/465 or 2525 (any provider works: Postmark, Mailgun, Amazon SES, Brevo, your
-Google Workspace or Microsoft 365 SMTP relay…). Create SMTP credentials there, verify your sending
-domain (add the SPF/DKIM DNS records the provider gives you, so mail doesn't land in spam), then set
-`SMTP_URL` and `MAIL_FROM` in `.env` and run `docker compose up -d`.
+**On DigitalOcean:** use Brevo (above). If you use SMTP instead, pick a provider that offers port 587/465
+or 2525, because Droplets block outgoing SMTP on port 25.
 
 ### Google sign-in
 
@@ -217,7 +226,7 @@ notification schedule). One decision engine on the server drives every channel b
 | In-app / desktop (browser tab open) | Yes | Nothing. People allow notifications in their browser. |
 | Browser push (no tab open) | Yes, on `localhost` and HTTPS | Nothing required. Keys are generated on first start and stored in the database. Optional: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`) and `VAPID_SUBJECT` (`mailto:you@example.com`). Browsers only allow push over **HTTPS**. |
 | Mobile push (app closed) | Needs a build with an EAS project id | See *Mobile push* below. |
-| Missed-activity email | Logged to the server console until email is set up | Configure outgoing email (`SMTP_URL`, see section 4 → *Email*). Until then, emails are only printed by `docker compose logs server`. |
+| Missed-activity email | Logged to the server console until email is set up | Configure outgoing email (`BREVO_API_KEY`, see section 4 → *Email*). Until then, emails are only printed by `docker compose logs server`. |
 
 **Mobile push (Expo).** The server sends through Expo's push service
 (`https://exp.host/--/api/v2/push/send`) — no server-side credentials are needed, and nothing is
@@ -254,7 +263,7 @@ To never contact any push service (e.g. an air-gapped install), set `PUSH_DISABL
 | HTTPS certificate isn't issued on the Droplet | DNS must already point at the Droplet, and ports 80 and 443 must be open. Look at `docker compose logs web`. |
 | Invite links point to the wrong address | Set `APP_URL` in `.env` to the address people use, then run `docker compose up -d`. |
 | Build gets killed on a small Droplet | Use 2 GB RAM, add swap, or build the images elsewhere and push them to DigitalOcean Container Registry. |
-| Emails don't arrive | Check `docker compose logs server` for `[mail]` lines. Without `SMTP_URL`, emails are only printed there. With a provider, check its sending logs and your SPF/DKIM records. |
+| Emails don't arrive | Check `docker compose logs server` for `[mail]` lines. Without `BREVO_API_KEY` or `SMTP_URL`, emails are only printed there. With Brevo, failures appear as `[mail] could not send … (HTTP 401/400)` lines — 401 means a wrong key, 400 usually an unverified `MAIL_FROM` sender. With a provider, check its sending logs and your SPF/DKIM records. |
 | Google says `redirect_uri_mismatch` | The redirect URI in the Google console must be exactly `<APP_URL>/api/auth/google/callback` (or `<API_PUBLIC_URL>/…`). |
 | Browser push toggle is greyed out | Browsers only allow push on HTTPS (or `localhost`). Use a domain with HTTPS. |
 | Phones don't get push notifications | The app build needs `EXPO_PUBLIC_EAS_PROJECT_ID` and push credentials (see section 5, *Notifications*). Expo Go on Android can't receive push. |
