@@ -449,10 +449,11 @@
 }
 .huddle-reactions {
   position: absolute;
-  left: 24px;
+  right: 24px;
   bottom: 16px;
   display: flex;
   flex-direction: column-reverse;
+  align-items: flex-end;
   gap: 6px;
   pointer-events: none;
 }

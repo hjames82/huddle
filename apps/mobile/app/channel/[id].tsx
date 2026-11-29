@@ -19,6 +19,7 @@ import { useCommands } from '../../src/commands';
 import { DayDivider, NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../src/components/UnreadBits';
 import { EphemeralNotes } from '../../src/components/CommandBits';
 import { localTimeText, useNow } from '../../src/components/PeopleUI';
+import { HuddleHeaderAction } from '../../src/huddles/ui';
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -208,6 +209,7 @@ export default function ChannelScreen() {
         titleA11y={`${isDm ? label : `${channel.kind === 'private' ? 'Private channel' : 'Channel'} ${channel.name}`}${subtitle ? `, ${subtitle}` : ''}. Show details`}
         right={
           <>
+            <HuddleHeaderAction channel={channel} />
             <SummarizeAction scope={{ scope: 'channel', channelId: id }} title={`Summary of ${isDm ? label : `#${channel.name}`}`} />
             <IconButton icon="info" tone="frame" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />
           </>

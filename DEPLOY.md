@@ -91,7 +91,9 @@ This setup runs on one server.
    - Add your SSH key.
 2. **Point a domain at it.** Create an `A` record, e.g. `chat.yourcompany.com`, with the Droplet's IP.
    Wait until `ping chat.yourcompany.com` shows that IP.
-3. **Open the firewall.** In Networking → Firewalls (or with `ufw`), allow **22, 80 and 443** only.
+3. **Open the firewall.** In Networking → Firewalls (or with `ufw`), allow **22, 80 and 443**, plus
+   **7881/tcp and 50000–50100/udp** for huddle audio/video (see [Huddles](#6c-huddles-audio--video-calls)).
+   Nothing else.
 4. **Install Huddle:**
    ```bash
    ssh root@<droplet-ip>
@@ -410,6 +412,58 @@ in **Admin → Policies → Messaging**. GIFs are attributed "Powered by GIPHY" 
 messages may only contain GIFs hosted on GIPHY's own media servers. A free key's limits are generous
 for a team; results are cached for a few minutes and each person is rate-limited, so a busy workspace
 stays well within them.
+
+## 6c. Huddles (audio & video calls)
+
+Huddles (live audio/video calls with screen sharing in any channel or DM) and Clips run on
+**LiveKit**, an open-source media server (SFU) that is part of `docker-compose.yml`
+(`livekit/livekit-server`, pinned; config in `deploy/livekit.yaml`). Nothing goes through a third party.
+
+**Setup.** `./scripts/setup.sh` generates `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` into `.env` and
+sets `LIVEKIT_URL` to `wss://<your domain>/livekit` (or `ws://localhost:8080/livekit` locally).
+Running it again on an older install adds the keys without touching anything else. Then
+`docker compose up -d`. Huddle buttons appear once URL, key and secret are set; without them
+LiveKit idles and huddles stay hidden. You can also enter or change the three values in
+**Platform admin → Integrations → Huddles (LiveKit)** (the secret is stored encrypted), and
+check them there with **Test connection**.
+
+**How traffic flows.**
+
+| Port | Protocol | What | Open in the firewall? |
+| --- | --- | --- | --- |
+| 443 (80) | TCP | Signalling: apps connect to `wss://<site>/livekit`; Caddy proxies the WebSocket to `livekit:7880` | yes (already open) |
+| 7881 | TCP | Media over TCP when UDP is blocked | **yes** |
+| 50000–50100 | UDP | Media (the normal path) — ~100 ports covers a small team; widen both `deploy/livekit.yaml` and the compose port range for more | **yes** |
+| 7880 | TCP | LiveKit API/signalling, only inside Docker | no |
+
+DigitalOcean: Networking → Firewalls → your firewall → Inbound rules → add *Custom TCP 7881* and
+*Custom UDP 50000-50100* (sources: All IPv4/IPv6). With `ufw`:
+`ufw allow 7881/tcp && ufw allow 50000:50100/udp`.
+
+On a server with a public IP, setup sets `LIVEKIT_USE_EXTERNAL_IP=true` so LiveKit advertises
+its public address (found with STUN). Locally it uses `LIVEKIT_NODE_IP=127.0.0.1`. If people on
+other machines of your LAN should join a local install, set `LIVEKIT_NODE_IP` to your LAN IP.
+
+**Huddle state.** LiveKit sends signed webhooks (participant joined/left, room finished) to
+`http://server:4000/api/huddles/livekit-webhook` (set in `deploy/livekit.yaml`); the server
+checks the signature with the API secret. If webhooks don't arrive, the server also checks
+LiveKit's API every 15 seconds, so huddles still end when everyone has gone. The Integrations
+card shows when the last webhook arrived.
+
+**TURN (strict networks).** Most people connect over UDP or 7881/tcp. For networks that only
+allow TLS on 443 (some corporate proxies), enable LiveKit's built-in TURN/TLS: give it its own
+name (e.g. `turn.chat.example.com` → same IP), a certificate for that name (e.g. from certbot,
+mounted into the container), uncomment the `turn:` block in `deploy/livekit.yaml` with
+`tls_port: 5349` and `udp_port: 3478`, publish those ports in `docker-compose.yml`, and open
+5349/tcp and 3478/udp. TURN on 443 itself needs a second IP (Caddy already uses 443) or a
+TLS-passthrough proxy; see LiveKit's self-hosting docs.
+
+**Workspace controls.** Admin → Huddles turns huddles on/off (off ends live huddles at once) and
+sets the most people in one huddle (default 50). DM huddles ring the other person; nobody is
+rung during Do Not Disturb or outside their notification hours.
+
+**Mobile.** Huddles on iOS/Android need a development or store build (EAS) because they use
+native WebRTC; in Expo Go the app works with huddles hidden. See `apps/mobile/README.md` → Huddles.
 
 ## 7. Platform admin console
 

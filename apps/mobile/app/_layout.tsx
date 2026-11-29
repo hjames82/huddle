@@ -14,6 +14,8 @@ import { fonts, ThemeProvider, useTheme } from '../src/theme';
 import { useAppFonts } from '../src/ui/fonts';
 import { ToastProvider } from '../src/ui/Toast';
 import { InboxProvider } from '../src/inbox';
+import { HuddleProvider } from '../src/huddles/state';
+import { HuddleFrame } from '../src/huddles/ui';
 
 function ThemedApp() {
   const t = useTheme();
@@ -39,6 +41,8 @@ function StoreBound() {
         <NotifyProvider>
           <ToastProvider>
             <InboxProvider>
+            <HuddleProvider>
+            <HuddleFrame>
             <StatusBar style="light" />
             <Stack
               screenOptions={{
@@ -92,7 +96,10 @@ function StoreBound() {
               <Stack.Screen name="auth" options={{ title: 'Signing in', headerShown: false }} />
               <Stack.Screen name="auth/email" options={{ title: 'Signing in', headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="huddle" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
             </Stack>
+            </HuddleFrame>
+            </HuddleProvider>
             </InboxProvider>
           </ToastProvider>
         </NotifyProvider>

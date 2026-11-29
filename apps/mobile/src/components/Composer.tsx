@@ -37,6 +37,7 @@ import { noteEmojiUsed, useCustomEmoji } from '../composer/customEmoji';
 import { useChannelDirectory } from '../composer/channelDirectory';
 import { confirmBroadcast } from '../broadcast';
 import { useComposerActions } from '../actions';
+import { ClipRecorderSheet } from '../huddles/clips';
 
 interface Props {
   channel: Channel;
@@ -91,6 +92,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [clipOpen, setClipOpen] = useState(false); // huddles: Clips
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const uploadsOn = ws.settings.features.fileUploads;
   const [notice, setNotice] = useState<string | null>(null);
@@ -488,8 +490,10 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         actions={[
           { label: 'Photo library', icon: 'image', onPress: () => void pickPhoto() },
           { label: 'File', icon: 'file', onPress: () => void pickFile() },
+          { label: 'Record a clip', icon: 'video', onPress: () => setClipOpen(true) },
         ]}
       />
+      <ClipRecorderSheet visible={clipOpen} onClose={() => setClipOpen(false)} onRecorded={(c) => void addFiles([c])} />
     </View>
   );
 }
