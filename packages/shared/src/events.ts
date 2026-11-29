@@ -6,6 +6,7 @@ import type { FocusPayload, NotificationPayload, NotificationPrefs } from './not
 import type { ApprovalRequest } from './control';
 import type { ReceiptSummary } from './actions';
 import type { InboxUpdatedPayload } from './inbox';
+import type { Huddle, HuddleRing } from './huddles';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -65,6 +66,13 @@ export interface ServerToClientEvents {
   'workspace.suspended': (p: { workspaceId: string }) => void;
   /** The platform-wide announcement banner changed (clients refetch it). */
   'platform.announcement': (p: Record<string, never>) => void;
+  // ---- huddles
+  /** A huddle started, someone joined or left, or it ended (to the channel's members). */
+  'huddle.updated': (p: { workspaceId: string; channelId: string; huddle: Huddle }) => void;
+  /** Someone is calling you / invited you to a huddle (your own devices; not sent during Do Not Disturb). */
+  'huddle.ring': (p: HuddleRing) => void;
+  /** Stop ringing: you answered or declined on another device, or the huddle ended. declinedBy is set when someone declined. */
+  'huddle.ring.ended': (p: { workspaceId: string; huddleId: string; declinedBy?: string }) => void;
 }
 
 export interface ClientToServerEvents {

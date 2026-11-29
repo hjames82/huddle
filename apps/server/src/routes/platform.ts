@@ -89,7 +89,7 @@ declare module 'fastify' {
 
 const hidden = () => new HttpError(404, 'not_found', 'Not found');
 
-async function requirePlatformAdmin(req: FastifyRequest) {
+export async function requirePlatformAdmin(req: FastifyRequest) {
   // Real device sessions only (no internal tokens), and a 404 rather than 401/403 for everyone else.
   if (!req.auth?.sessionId) throw hidden();
   const u = await one(`SELECT is_platform_admin, disabled_at FROM users WHERE id=$1`, [req.auth.userId]);

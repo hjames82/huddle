@@ -321,6 +321,7 @@ export const PLATFORM_ACTION_LABELS: Record<string, string> = {
   'integrations.updated': 'changed integrations',
   'integrations.email_test': 'sent a test email',
   'integrations.giphy_test': 'tested GIF search',
+  'integrations.livekit_test': 'tested the LiveKit connection',
   'policies.updated': 'changed platform policies',
 };
 

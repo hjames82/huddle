@@ -22,6 +22,7 @@ import { giphyRoutes } from './routes/giphy';
 import { inboxRoutes } from './routes/inbox';
 import { platformRoutes, platformTenantRoutes } from './routes/platform';
 import { reloadRuntimeConfig } from './lib/runtimeConfig';
+import { huddleRoutes } from './routes/huddles';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -56,6 +57,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(notifyRoutes); // push devices, unsubscribe + /w/:wid notification prefs
       await api.register(giphyRoutes); // GIF prefs + /w/:wid GIF proxy, extended profiles, profile fields
       await api.register(platformRoutes); // platform console (/api/platform/*), announcement banner
+      await api.register(huddleRoutes); // huddles: /w/:wid/huddles/*, /platform/livekit*, LiveKit webhook
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {

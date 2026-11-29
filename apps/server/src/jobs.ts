@@ -7,6 +7,7 @@ import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/not
 import { runGuestExpiry } from './lib/control';
 import { runInboxSnoozes } from './lib/inbox';
 import { tracked } from './lib/jobRuns';
+import { reconcileHuddles } from './lib/huddles';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -38,6 +39,7 @@ export async function runFrequent(app: FastifyInstance) {
   await tracked('push_receipts', checkPushReceipts).catch((e) => console.error('push receipts job failed', e));
   await tracked('guest_expiry', runGuestExpiry).catch((e) => console.error('guest expiry job failed', e));
   await tracked('inbox_snoozes', runInboxSnoozes).catch((e) => console.error('inbox snooze job failed', e));
+  await tracked('huddles', reconcileHuddles).catch((e) => console.error('huddle reconcile job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */
