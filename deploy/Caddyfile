@@ -21,7 +21,7 @@
 		}
 	}
 
-	@api path /api/* /socket.io/* /health
+	@api path /api/* /socket.io/* /health /scim/*
 	handle @api {
 		reverse_proxy server:4000
 	}
