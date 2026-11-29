@@ -8,6 +8,7 @@ import { StoreProvider } from '../src/store';
 import { CommandsProvider } from '../src/commands';
 import { PeopleProvider } from '../src/people';
 import { NotifyProvider } from '../src/notify';
+import { GiphyProvider } from '../src/giphy';
 import { setupNotifications } from '../src/notifications';
 import { fonts, ThemeProvider, useTheme } from '../src/theme';
 import { useAppFonts } from '../src/ui/fonts';
@@ -31,6 +32,7 @@ function ThemedApp() {
 function StoreBound() {
   const t = useTheme();
   return (
+    <GiphyProvider>
     <PeopleProvider>
       <CommandsProvider>
         <NotifyProvider>
@@ -76,6 +78,7 @@ function StoreBound() {
               <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
               <Stack.Screen name="edit-profile" options={{ title: 'Edit profile', presentation: 'modal' }} />
               <Stack.Screen name="profile/[id]" options={{ title: 'Profile', presentation: 'modal' }} />
+              <Stack.Screen name="profile-details" options={{ title: 'Profile details', presentation: 'modal' }} />
               <Stack.Screen name="directory" options={{ title: 'People & groups' }} />
               <Stack.Screen name="group/[id]" options={{ title: 'User group' }} />
               <Stack.Screen name="group-edit" options={{ title: 'User group', presentation: 'modal' }} />
@@ -91,6 +94,7 @@ function StoreBound() {
         </NotifyProvider>
       </CommandsProvider>
     </PeopleProvider>
+    </GiphyProvider>
   );
 }
 

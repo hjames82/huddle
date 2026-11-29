@@ -254,6 +254,22 @@ To never contact any push service (e.g. an air-gapped install), set `PUSH_DISABL
 
 ---
 
+## 6. GIFs (GIPHY)
+
+GIF search (the **GIF** button in the composer and the `/giphy cats` command) is powered by GIPHY and
+appears only when the server has a GIPHY API key. The key stays on the server: apps search through
+Huddle's own `/api/w/:wid/gifs/*` proxy, so it is never sent to a browser or phone.
+
+1. Go to **https://developers.giphy.com**, sign in (free) and choose **Create an App → API**.
+2. Give it a name and description, accept the terms and copy the **API key**.
+3. In `.env`, set `GIPHY_API_KEY=<your key>` and run `docker compose up -d`.
+
+Workspace admins choose whether GIFs are allowed and the content rating (G, PG, PG-13 or R; default PG)
+in **Admin → Policies → Messaging**. GIFs are attributed "Powered by GIPHY" as GIPHY's terms require, and
+messages may only contain GIFs hosted on GIPHY's own media servers. A free key's limits are generous
+for a team; results are cached for a few minutes and each person is rate-limited, so a busy workspace
+stays well within them.
+
 ## Troubleshooting
 
 | Problem | Fix |

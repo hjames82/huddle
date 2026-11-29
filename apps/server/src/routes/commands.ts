@@ -296,8 +296,8 @@ export async function commandRoutes(app: FastifyInstance) {
     const { channel } = await loadChannel(t, b.channelId);
     await checkParent(t, b.channelId, b.parentId);
     const parentId = b.parentId ?? null;
-    const reply = (text: string): Ephemeral => {
-      const e: Ephemeral = { id: randomUUID(), workspaceId: t.workspace.id, channelId: b.channelId, parentId, text, createdAt: new Date().toISOString() };
+    const reply = (text: string, gif?: Ephemeral['gif']): Ephemeral => {
+      const e: Ephemeral = { id: randomUUID(), workspaceId: t.workspace.id, channelId: b.channelId, parentId, text, createdAt: new Date().toISOString(), ...(gif ? { gif } : {}) };
       emit()?.to(rooms.user(t.userId)).emit('command.ephemeral', { ephemeral: e });
       return e;
     };
@@ -318,7 +318,7 @@ export async function commandRoutes(app: FastifyInstance) {
     });
     return {
       ok: res.ok !== false,
-      ephemeral: res.reply ? reply(res.reply) : undefined,
+      ephemeral: res.reply ? reply(res.reply, res.gif) : undefined,
       messageId: res.messageId,
       left: res.left,
     };

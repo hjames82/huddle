@@ -10,6 +10,7 @@ import { LocalTime } from '../components/LocalTime';
 import { PageHead } from './Discover';
 import { Icon } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
+import { PeopleDirectory } from './PeopleDirectory';
 
 /** Directory: everyone in the workspace, and its user groups. */
 export function DirectoryPage() {
@@ -38,7 +39,7 @@ export function DirectoryPage() {
           ]}
         />
       </div>
-      {tab === 'groups' ? <GroupsList /> : <PeopleList />}
+      {tab === 'groups' ? <GroupsList /> : <PeopleDirectory />}
       {creating && <GroupEditor onClose={() => setCreating(false)} />}
     </div>
   );

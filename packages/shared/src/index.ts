@@ -12,3 +12,4 @@ export * from './notify';
 export * from './design';
 export * from './control';
 export * from './actions';
+export * from './giphy';

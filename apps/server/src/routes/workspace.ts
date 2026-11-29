@@ -37,6 +37,8 @@ const SettingsPatch = z
     whoCanBroadcastInLargeChannels: Aud,
     ...controlSettingsShape,
     ...actionsSettingsShape, // ---- actions
+    // ---- giphy
+    gifs: z.object({ enabled: z.boolean(), rating: z.enum(['g', 'pg', 'pg-13', 'r']) }).strict(),
   })
   .partial()
   .strict();

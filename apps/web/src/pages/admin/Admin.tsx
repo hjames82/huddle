@@ -26,6 +26,7 @@ import { SecurityPolicyRows, SignOutEverywhereButton } from './SecurityPolicies'
 import { Icon, type IconName } from '../../components/ui/Icon';
 import { useConfirm } from '../../components/ui/Confirm';
 import { ChannelRetentionCell, DataPage, GuestExpiryCell, HealthPanel, PresetCard, RequestsAdmin, RequestsNavBadge } from './Control';
+import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -37,6 +38,7 @@ const TABS: [string, string, IconName][] = [
   ['security', 'Security', 'shield'],
   ['notifications', 'Notifications', 'bell'],
   ['emoji', 'Emoji', 'smile'],
+  ['profile-fields', 'Profile fields', 'user'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Your data', 'box'],
 ];
@@ -79,6 +81,7 @@ export function AdminPage() {
         {tab === 'channels' && <Channels />}
         {POLICY_TABS[tab] && <Policies key={tab} groups={POLICY_TABS[tab]} />}
         {tab === 'emoji' && <EmojiAdmin />}
+        {tab === 'profile-fields' && <ProfileFieldsAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}
@@ -554,6 +557,7 @@ function Policies({ groups }: { groups: string[] }) {
         >
           <Toggle label="Read receipts" on={d.allowReadReceipts} onChange={(v) => set('allowReadReceipts', v)} />
         </Row>
+        <GifPolicyRows value={d.gifs} onChange={(v) => set('gifs', v)} />
       </PolicyGroup>
 
       <PolicyGroup show={show('Notifications')} title="Notifications">

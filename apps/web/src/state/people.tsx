@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { useAuth } from './auth';
 import { useSocket, useSocketEvent } from './socket';
 import { useWorkspace } from './workspace';
-import { ProfileCard } from '../components/ProfileCard';
+import { ProfilePanel } from '../components/FullProfile';
 
 /**
  * Workspace-scoped "people" state: user groups, the synced sidebar layout,
@@ -108,7 +108,7 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      {profileId && <ProfileCard userId={profileId} onClose={() => setProfileId(null)} />}
+      {profileId && <ProfilePanel userId={profileId} onClose={() => setProfileId(null)} />}
     </Ctx.Provider>
   );
 }

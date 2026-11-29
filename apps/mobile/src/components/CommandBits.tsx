@@ -8,6 +8,7 @@ import { useOptionalCommands } from '../commands';
 import { useTheme } from '../theme';
 import { ActionSheet } from './ActionSheet';
 import { MessageBody } from './MessageBody';
+import { GiphyEphemeral } from './GiphyBits';
 import { Button, Chip, Tag } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
 import { Icon } from '../ui/Icon';
@@ -111,7 +112,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
               <Icon name="eye" size={12} color={t.muted} />
               <Text style={{ color: t.muted, fontSize: 12 }}>Only visible to you</Text>
             </View>
-            <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} workspaceId={e.workspaceId} />
+            {e.gif ? <GiphyEphemeral e={e} preview={e.gif} /> : <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} workspaceId={e.workspaceId} />}
           </View>
         </View>
       ))}

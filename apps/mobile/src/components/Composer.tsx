@@ -31,6 +31,7 @@ import { Icon } from '../ui/Icon';
 import { ChannelIcon } from '../ui/ChannelIcon';
 import { FormatBar } from '../composer/FormatBar';
 import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
+import { GifComposerButton } from './GiphyBits';
 import { EmojiGlyph } from '../composer/EmojiGlyph';
 import { noteEmojiUsed, useCustomEmoji } from '../composer/customEmoji';
 import { useChannelDirectory } from '../composer/channelDirectory';
@@ -451,6 +452,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         <Pressable onPress={() => setEmojiOpen(true)} accessibilityRole="button" accessibilityLabel="Emoji" style={({ pressed }) => [s.tool, pressed && { backgroundColor: t.chip }]}>
           <Icon name="smile" size={20} color={t.muted} />
         </Pressable>
+        {!editing ? <GifComposerButton channelId={channel.id} parentId={parentId} onSent={onSent} /> : null}
         <Pressable onPress={insertAt} accessibilityRole="button" accessibilityLabel="Mention someone" style={({ pressed }) => [s.tool, pressed && { backgroundColor: t.chip }]}>
           <Icon name="at-sign" size={20} color={t.muted} />
         </Pressable>

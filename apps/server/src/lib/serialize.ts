@@ -25,6 +25,7 @@ export const toUser = (r: any): User => ({
   pronouns: r.pronouns ?? '',
   phone: r.phone ?? '',
   timezone: r.timezone ?? null,
+  autoplayGifs: r.gif_autoplay ?? true,
 });
 
 export const toWorkspace = (r: any): Workspace => ({
@@ -163,6 +164,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     saved: savedSet.has(r.id),
     sharedMessageId: r.shared_message_id ?? null,
     alsoInChannel: !!r.also_in_channel,
+    gif: r.gif ?? null,
     previews: previews.get(r.id) ?? [],
   }));
   return attachActionMeta(out, db); // actions: intent tags + read-receipt flag

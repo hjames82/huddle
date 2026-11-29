@@ -51,6 +51,11 @@ export interface ServerToClientEvents {
   // ---- actions
   /** New "Seen by N of M" counts for a message that requested read receipts (sender's and admins' devices only). */
   'receipts.updated': (p: { workspaceId: string; channelId: string; summary: ReceiptSummary }) => void;
+  // ---- giphy (profiles)
+  /** Someone's extended profile changed (clients refetch it: field visibility differs per viewer). */
+  'profile.updated': (p: { workspaceId: string; userIds: string[] }) => void;
+  /** Admin changed the workspace's custom profile fields. */
+  'profileFields.updated': (p: { workspaceId: string }) => void;
 }
 
 export interface ClientToServerEvents {

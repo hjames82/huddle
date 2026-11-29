@@ -4,6 +4,7 @@ import { THEMES, type ThemeName } from '@huddle/shared';
 import { useTheme, useUiPrefs } from '../src/theme';
 import { useStore } from '../src/store';
 import { Avatar, Icon, SectionHeader, SegmentedControl, Text } from '../src/components/ui';
+import { AutoplayGifsRow } from '../src/components/GiphyBits';
 
 /** Theme, light/dark mode and density. Saved on your account, so the web app matches. */
 export default function Appearance() {
@@ -88,6 +89,8 @@ export default function Appearance() {
           </View>
         </View>
       </View>
+      <SectionHeader>GIFs</SectionHeader>
+      <AutoplayGifsRow />
       <Text style={{ color: t.muted, fontSize: 13, paddingHorizontal: 16, marginTop: 12, lineHeight: 18 }}>
         Your appearance is saved to your account and applies on the web too.
       </Text>

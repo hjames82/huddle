@@ -9,6 +9,7 @@ import { TimePickerModal } from './TimePicker';
 import { Icon } from './ui/Icon';
 import { IconButton } from './ui/Button';
 import type { MenuEntry } from './ui/Menu';
+import { GiphyEphemeral } from './Gif';
 
 /** Replies to slash commands that only you can see, shown inline at the bottom of the conversation. */
 export function EphemeralNotes({ channelId, parentId = null }: { channelId: string; parentId?: string | null }) {
@@ -31,9 +32,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
                 <Icon name="eye" size={13} /> Only visible to you
               </span>
             </div>
-            <div className="ephemeral-body">
-              <Body body={e.text} />
-            </div>
+            <div className="ephemeral-body">{e.gif ? <GiphyEphemeral e={e} preview={e.gif} /> : <Body body={e.text} />}</div>
           </div>
           <IconButton icon="close" size="sm" label="Dismiss" className="ephemeral-x" onClick={() => cx.dismissEphemeral(e.id)} />
         </div>

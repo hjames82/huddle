@@ -19,6 +19,8 @@ import { LinkPreviews } from './LinkPreviews';
 import { IMAGE_RE, imagesOf, Lightbox, useLightbox } from './Lightbox';
 import { ShareModal } from './ShareModal';
 import { ConfirmDialog } from './Modal';
+import { GifView } from './Gif';
+import { ProfileHover } from './ProfileHover';
 import { Icon } from './ui/Icon';
 import { MenuPopup, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
@@ -144,18 +146,22 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               {timeLabel(m.createdAt).replace(/\s?[AP]M$/i, '')}
             </span>
           ) : (
-            <button type="button" className="avatar-btn" onClick={() => openProfile(m.userId)} aria-label={`View ${author?.displayName ?? 'this person'}'s profile`}>
-              <Avatar name={author?.displayName ?? 'Unknown'} url={author?.avatarUrl} id={m.userId} size={36} />
-            </button>
+            <ProfileHover userId={m.userId}>
+              <button type="button" className="avatar-btn" onClick={() => openProfile(m.userId)} aria-label={`View ${author?.displayName ?? 'this person'}'s profile`}>
+                <Avatar name={author?.displayName ?? 'Unknown'} url={author?.avatarUrl} id={m.userId} size={36} />
+              </button>
+            </ProfileHover>
           )}
         </div>
         <div className="msg-main">
           {!inThread && <ReplyContext m={m} />}
           {!compact && (
             <div className="msg-head">
-              <button type="button" className="msg-author" onClick={() => openProfile(m.userId)}>
-                {author?.displayName ?? 'Former member'}
-              </button>
+              <ProfileHover userId={m.userId}>
+                <button type="button" className="msg-author" onClick={() => openProfile(m.userId)}>
+                  {author?.displayName ?? 'Former member'}
+                </button>
+              </ProfileHover>
               {author?.role === 'guest' && <span className="tag">Guest</span>}
               {author?.isBot && <span className="tag">App</span>}
               {author?.statusEmoji && (
@@ -202,6 +208,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               </div>
             )
           )}
+          {m.gif && <GifView gif={m.gif} />}
           {!isEditing && <MessageRefs m={m} />}
           {!isEditing && <LinkPreviews message={m} onChange={onChange} />}
           {images.length > 0 && (

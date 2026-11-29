@@ -8,6 +8,7 @@ import { Segmented } from './ui/Tabs';
 import { NotificationPrefsPanel } from './NotificationPrefs';
 import { SecurityPanel } from './Security';
 import { useToast } from './ui/Toast';
+import { GifPrefsSection } from './Gif';
 
 export type PrefsSection = 'appearance' | 'notifications' | 'account';
 
@@ -115,6 +116,7 @@ export function AppearancePanel() {
           ))}
         </fieldset>
       </section>
+      <GifPrefsSection />
     </div>
   );
 }
