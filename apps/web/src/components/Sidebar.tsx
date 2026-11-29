@@ -52,7 +52,7 @@ export function Sidebar() {
   const inviter = canInviteOrRequest(me.role, s);
 
   // Apps: the built-in bot's DM lives here rather than under Direct messages.
-  const bot = members.find((m) => m.isBot);
+  const bot = members.find((m) => m.isBot && m.email === 'huddlebot@bots.huddle.invalid'); // not app / Workflows bots
   const botDm = bot ? channels.find((c) => c.kind === 'dm' && (c.memberIds ?? []).includes(bot.userId)) : undefined;
   async function openBot() {
     if (botDm) return nav(`/w/${wid}/c/${botDm.id}`);
