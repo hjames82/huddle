@@ -192,13 +192,18 @@ registerCommand({
 registerCommand({
   ...info('msg'),
   async handler(ctx) {
-    const m = /^#([\w-]+)\s+([\s\S]+)$/.exec(ctx.args);
+    // `#name`, or a `<#id>` channel link as the composer encodes it.
+    const m = /^(?:#([\w-]+)|<#([0-9a-f-]{36})>)\s+([\s\S]+)$/.exec(ctx.args);
     if (!m) return usage('/msg #general Deploy is done ✅');
-    const ch = await one(`SELECT id, name FROM channels WHERE workspace_id=$1 AND name=$2 AND kind IN ('public','private')`, [ctx.t.workspace.id, m[1].toLowerCase()]);
-    if (!ch) return { ok: false, reply: `I couldn't find #${m[1]}.` };
-    const r = await ctx.call<{ message: Message }>('POST', `/channels/${ch.id}/messages`, { body: m[2].trim() });
+    const ch = await one(
+      `SELECT id, name FROM channels WHERE workspace_id=$1 AND kind IN ('public','private') AND (name=$2 OR id::text=$3)`,
+      [ctx.t.workspace.id, m[1]?.toLowerCase() ?? null, m[2] ?? null],
+    );
+    const shown = m[1] ? `#${m[1]}` : 'that channel';
+    if (!ch) return { ok: false, reply: `I couldn't find ${shown}.` };
+    const r = await ctx.call<{ message: Message }>('POST', `/channels/${ch.id}/messages`, { body: m[3].trim() });
     // Don't reveal that a private channel exists to people who can't see it.
-    if (r.status === 404) return { ok: false, reply: `I couldn't find #${m[1]}.` };
+    if (r.status === 404) return { ok: false, reply: `I couldn't find ${shown}.` };
     if (!r.ok) return { ok: false, reply: `Couldn't post in #${ch.name}: ${r.error}` };
     return { reply: `Posted in #${ch.name}.` };
   },

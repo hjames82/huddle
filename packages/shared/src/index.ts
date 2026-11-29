@@ -6,3 +6,4 @@ export * from './api';
 export * from './threads';
 export * from './commands';
 export * from './people';
+export * from './composer';

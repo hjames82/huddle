@@ -1,7 +1,8 @@
-import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Message } from '@huddle/shared';
 import { dayKey, dayLabel } from '../lib/time';
 import { MessageItem } from './MessageItem';
+import { imagesOf, LightboxProvider } from './Lightbox';
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -81,8 +82,12 @@ export function MessageList(p: Props) {
     if (p.hasNewer && !p.loadingNewer && el.scrollHeight - el.scrollTop - el.clientHeight < 200) p.onLoadNewer?.();
   }
 
+  // Clicking an image opens a viewer that can step through every image in this list.
+  const images = useMemo(() => imagesOf(p.messages), [p.messages]);
+
   let lastDay = '';
   return (
+    <LightboxProvider images={images}>
     <div className="msg-list" ref={ref} onScroll={onScroll}>
       {p.hasMore ? (
         <div className="load-older">{p.loadingOlder ? 'Loading older messages…' : <button className="btn ghost sm" onClick={p.onLoadOlder}>Load older messages</button>}</div>
@@ -127,5 +132,6 @@ export function MessageList(p: Props) {
         <div className="load-older">{p.loadingNewer ? 'Loading newer messages…' : <button className="btn ghost sm" onClick={p.onLoadNewer}>Load newer messages</button>}</div>
       )}
     </div>
+    </LightboxProvider>
   );
 }

@@ -9,6 +9,7 @@ import { ActionSheet, type SheetAction } from './ActionSheet';
 import { threadSheetActions } from '../threads';
 import { afterSheet, WhenModal } from './CommandBits';
 import { useOptionalCommands } from '../commands';
+import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
 
 /**
  * Long-press menu for a message. Every option is gated by the shared permission
@@ -24,6 +25,8 @@ export function useMessageActions(
   const [remindFor, setRemindFor] = useState<Message | null>(null);
   const [remindCustom, setRemindCustom] = useState<Message | null>(null);
   const cx = useOptionalCommands();
+  /** Message the full emoji picker is open for. */
+  const [reactTo, setReactTo] = useState<Message | null>(null);
   const ws = state.workspace;
   const meId = state.user?.id ?? '';
 
@@ -44,6 +47,10 @@ export function useMessageActions(
   if (target && ws && channel) {
     const s = ws.settings;
     const member = !!channel.isMember;
+    if (s.features.reactions && member) {
+      // Wait for the action sheet to finish closing: iOS can't present two modals at once.
+      sheetActions.push({ label: 'Add reaction…', onPress: () => setTimeout(() => setReactTo(target), 400) });
+    }
     if (s.features.threads && !target.parentId && opts.onReply) {
       sheetActions.push({ label: 'Reply in thread', onPress: () => opts.onReply!(target) });
     }
@@ -133,6 +140,12 @@ export function useMessageActions(
         confirmLabel="Set reminder"
         onPick={(d) => (remindCustom ? remind(remindCustom, d) : undefined)}
         onClose={() => setRemindCustom(null)}
+      />
+      <EmojiPickerSheet
+        visible={!!reactTo}
+        title="Reactions"
+        onClose={() => setReactTo(null)}
+        onPick={(e) => reactTo && void toggleReaction(reactTo, e)}
       />
     </>
   );

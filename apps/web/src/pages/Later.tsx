@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  decodeChannelLinks,
   describeRecurrence,
+  encodeChannelLinks,
   encodeGroupMentions,
   formatWhen,
   parseWhen,
@@ -15,6 +17,7 @@ import {
 import { api, errMsg } from '../lib/api';
 import { decodeMentions, encodeMentions } from '../lib/mentions';
 import { usePeople } from '../state/people';
+import { useChannelDirectory } from '../lib/channels';
 import { useWorkspace } from '../state/workspace';
 import { useCommands } from '../state/commands';
 import { Body } from '../components/Body';
@@ -99,7 +102,7 @@ function DraftsTab() {
           <button className="later-main" onClick={() => nav(`/w/${wid}/c/${d.channelId}${d.parentId ? `?thread=${d.parentId}` : ''}`)}>
             <span className="later-where">{where(d.channelId, d.parentId)}</span>
             <span className="later-body">
-              <Body body={d.body} />
+              <Body body={d.body} inert />
             </span>
             <span className="muted small">Edited {relLabel(d.updatedAt)}</span>
           </button>
@@ -156,7 +159,7 @@ function ScheduledTab() {
                 {s.status === 'failed' ? <span className="error-text">Not sent</span> : s.status === 'sending' ? 'Sending…' : <>Sends {formatWhen(s.sendAt, now)}</>}
               </span>
               <span className="later-body">
-                <Body body={s.body} />
+                <Body body={s.body} inert />
                 {s.attachmentIds.length > 0 && <span className="muted small"> · 📎 {s.attachmentIds.length}</span>}
               </span>
               {s.error && <span className="error-text small">{s.error}</span>}
@@ -201,12 +204,13 @@ function EditScheduled({ s, memberMap, onClose }: { s: ScheduledMessage; memberM
   const { wid } = useWorkspace();
   const { upsertScheduled, toast } = useCommands();
   const { groups, groupMap } = usePeople();
+  const dir = useChannelDirectory();
   const [init] = useState(() => decodeMentions(s.body, memberMap, groupMap));
-  const [text, setText] = useState(init.text);
+  const [text, setText] = useState(() => decodeChannelLinks(init.text, dir.nameOf));
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
-      upsertScheduled((await api.updateScheduled(wid, s.id, { body: encodeGroupMentions(encodeMentions(text.trim(), init.picked), groups) })).scheduled);
+      upsertScheduled((await api.updateScheduled(wid, s.id, { body: encodeChannelLinks(encodeGroupMentions(encodeMentions(text.trim(), init.picked), groups), dir.channels) })).scheduled);
       toast('Scheduled message updated');
       onClose();
     } catch (e) {
@@ -257,7 +261,7 @@ function SentTab() {
             <span className="later-where">
               {where(m.channelId, m.parentId)} · {relLabel(m.createdAt)}
             </span>
-            <span className="later-body">{m.body ? <Body body={m.body} /> : <span className="muted">📎 Attachment</span>}</span>
+            <span className="later-body">{m.body ? <Body body={m.body} inert /> : <span className="muted">📎 Attachment</span>}</span>
           </button>
         </li>
       ))}

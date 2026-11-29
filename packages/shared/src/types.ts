@@ -62,6 +62,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   maxFileSizeMb: 25,
   welcomeMessage: '',
   ...DEFAULT_PEOPLE_SETTINGS,
+  whoCanAddEmoji: 'everyone',
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */

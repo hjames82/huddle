@@ -9,17 +9,20 @@ import { Sidebar } from '../components/Sidebar';
 import { QuickSwitcher } from '../components/QuickSwitcher';
 import { ThreadsProvider } from '../state/threads';
 import { CommandsProvider } from '../state/commands';
+import { EmojiProvider } from '../state/emoji';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
   const nav = useNavigate();
   return (
     <WorkspaceProvider key={wid} wid={wid} fallback={<div className="splash">Loading workspace…</div>} onLost={() => nav('/workspaces', { replace: true })}>
-      <PeopleProvider>
-        <CommandsProvider>
-          <Shell />
-        </CommandsProvider>
-      </PeopleProvider>
+      <EmojiProvider wid={wid}>
+        <PeopleProvider>
+          <CommandsProvider>
+            <Shell />
+          </CommandsProvider>
+        </PeopleProvider>
+      </EmojiProvider>
     </WorkspaceProvider>
   );
 }

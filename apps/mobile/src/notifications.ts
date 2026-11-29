@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { decodeGroupMentions, type Member } from '@huddle/shared';
+import { emojiByName, messageToPlain, type Member } from '@huddle/shared';
 import { groupRegistry } from './groupRegistry';
 
 /**
@@ -53,8 +53,9 @@ export function notify(title: string, body: string, data: Record<string, unknown
 
 /** Message body → plain text with names instead of mention tokens. */
 export function plainText(body: string, members: Record<string, Member>): string {
-  return decodeGroupMentions(body, groupRegistry)
-    .replace(/<@([0-9a-f-]{36})>/g, (_, id) => `@${members[id]?.displayName ?? 'someone'}`)
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1');
+  return messageToPlain(body, {
+    userName: (id) => members[id]?.displayName ?? 'someone',
+    groupName: (id) => groupRegistry[id]?.handle,
+    emoji: emojiByName,
+  });
 }

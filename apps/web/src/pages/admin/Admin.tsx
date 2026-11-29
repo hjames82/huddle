@@ -19,6 +19,7 @@ import { Toggle } from '../../components/Toggle';
 import { InviteModal } from '../../components/Dialogs';
 import { Empty } from '../../components/Empty';
 import { AdminGroups } from './Groups';
+import { EmojiAdmin } from './EmojiAdmin';
 
 const TABS: [string, string, string][] = [
   ['overview', 'Overview', '📊'],
@@ -26,6 +27,7 @@ const TABS: [string, string, string][] = [
   ['groups', 'User groups', '@'],
   ['channels', 'Channels', '#'],
   ['policies', 'Policies', '🛡'],
+  ['emoji', 'Emoji', '😀'],
   ['audit', 'Audit log', '📜'],
   ['data', 'Data & export', '📦'],
 ];
@@ -56,6 +58,7 @@ export function AdminPage() {
         {tab === 'groups' && <AdminGroups />}
         {tab === 'channels' && <Channels />}
         {tab === 'policies' && <Policies />}
+        {tab === 'emoji' && <EmojiAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'data' && <DataExport />}
       </div>
@@ -613,6 +616,8 @@ const ACTION_LABELS: Record<string, string> = {
   'group.updated': 'updated a user group',
   'group.deleted': 'deleted a user group',
   'file.deleted_by_admin': "deleted someone else's file",
+  'emoji.added': 'added a custom emoji',
+  'emoji.removed': 'removed a custom emoji',
 };
 
 function Audit() {

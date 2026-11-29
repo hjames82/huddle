@@ -1,5 +1,21 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { encodeGroupMentions, formatWhen, type Attachment, type Member, type UserGroup } from '@huddle/shared';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  activeChannelQuery,
+  activeEmojiQuery,
+  applyFormat,
+  decodeChannelLinks,
+  encodeChannelLinks,
+  encodeGroupMentions,
+  formatWhen,
+  replaceTrigger,
+  searchEmoji,
+  shortcutFormat,
+  type Attachment,
+  type FormatKind,
+  type Member,
+  type Trigger,
+  type UserGroup,
+} from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { encodeMentions } from '../lib/mentions';
 import { formatSize } from '../lib/time';
@@ -8,7 +24,22 @@ import { useSocket } from '../state/socket';
 import { usePeople } from '../state/people';
 import { Avatar } from './Avatar';
 import { ScheduleButton, useComposerExtras } from './ComposerExtras';
+import { useChannelDirectory } from '../lib/channels';
+import { useEmoji } from '../state/emoji';
+import { FormatToolbar } from './FormatToolbar';
+import { EmojiPicker } from './EmojiPicker';
+import { EmojiGlyph } from './Emoji';
 
+/** `#channel` / `:emoji:` autocomplete entries. */
+interface AutoItem {
+  key: string;
+  icon: ReactNode;
+  label: string;
+  sub?: string;
+  insert: string;
+}
+
+/** `@` autocomplete entries: people, then user groups. */
 type Suggestion = { kind: 'member'; m: Member } | { kind: 'group'; g: UserGroup };
 
 interface Props {
@@ -45,7 +76,9 @@ export function Composer({
   const { wid, members, workspace } = useWorkspace();
   const { socket } = useSocket();
   const { groups } = usePeople();
-  const [text, setText] = useState(initial?.text ?? '');
+  const dir = useChannelDirectory();
+  const emoji = useEmoji();
+  const [text, setText] = useState(() => decodeChannelLinks(initial?.text ?? '', dir.nameOf));
   const picked = useRef(new Map<string, string>(initial?.picked ?? []));
   const [files, setFiles] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -58,6 +91,12 @@ export function Composer({
   const fileInput = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
   const pendingCaret = useRef<number | null>(null);
+  const pendingSel = useRef<[number, number] | null>(null);
+  const [auto, setAuto] = useState<(Trigger & { kind: 'channel' | 'emoji' }) | null>(null);
+  const [autoSel, setAutoSel] = useState(0);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const emojiBtn = useRef<HTMLButtonElement>(null);
   const canUpload = allowFiles && workspace.settings.features.fileUploads;
   // Drafts, slash commands and scheduling (not for the inline edit composer).
   const extras = useComposerExtras({ channelId, parentId, enabled: !onCancel && !initial, text, setText, picked });
@@ -68,11 +107,13 @@ export function Composer({
 
   // Place the caret after an inserted mention before the next keystroke lands.
   useLayoutEffect(() => {
-    if (pendingCaret.current === null || !ta.current) return;
-    ta.current.focus();
-    ta.current.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    if (pendingCaret.current !== null) pendingSel.current = [pendingCaret.current, pendingCaret.current];
     pendingCaret.current = null;
-  }, [text]);
+    if (pendingSel.current === null || !ta.current) return;
+    ta.current.focus();
+    ta.current.setSelectionRange(pendingSel.current[0], pendingSel.current[1]);
+    pendingSel.current = null;
+  });
 
   // Auto-grow
   useEffect(() => {
@@ -96,6 +137,72 @@ export function Composer({
       .map((g) => ({ kind: 'group', g }));
     return [...people, ...gs].slice(0, 8);
   }, [mention, members, groups]);
+
+  const autoItems: AutoItem[] = useMemo(() => {
+    if (!auto) return [];
+    const q = auto.query;
+    if (auto.kind === 'channel') {
+      return dir.channels
+        .filter((c) => c.name.includes(q))
+        .sort((a, b) => Number(!a.name.startsWith(q)) - Number(!b.name.startsWith(q)))
+        .slice(0, 8)
+        .map((c) => ({ key: c.id, icon: c.kind === 'private' ? '🔒' : '#', label: c.name, sub: c.topic, insert: `#${c.name}` }));
+    }
+    const custom = emoji.custom
+      .filter((c) => c.name.includes(q))
+      .slice(0, 4)
+      .map((c) => ({ key: c.id, icon: <EmojiGlyph value={`:${c.name}:`} />, label: `:${c.name}:`, insert: `:${c.name}:` }));
+    const std = searchEmoji(q, 8).map((e) => ({ key: e.emoji, icon: e.emoji, label: `:${e.names[0]}:`, insert: e.emoji }));
+    return [...custom, ...std].slice(0, 8);
+  }, [auto, dir.channels, emoji.custom]);
+
+  const autoOpen = !!auto && autoItems.length > 0;
+
+  function updateAuto(value: string, caret: number) {
+    const c = activeChannelQuery(value, caret);
+    const e = c ? null : activeEmojiQuery(value, caret);
+    const next = c ? { ...c, kind: 'channel' as const } : e ? { ...e, kind: 'emoji' as const } : null;
+    setAuto((prev) => {
+      if (!next) return null;
+      if (!prev || prev.start !== next.start || prev.kind !== next.kind) setAutoSel(0);
+      return next;
+    });
+  }
+
+  function pickAuto(item: AutoItem) {
+    if (!auto) return;
+    const caret = ta.current?.selectionStart ?? text.length;
+    const r = replaceTrigger(text, caret, auto, item.insert);
+    if (auto.kind === 'emoji') emoji.noteUsed(item.insert);
+    pendingSel.current = [r.start, r.end];
+    setText(r.value);
+    setAuto(null);
+  }
+
+  function format(kind: FormatKind, url?: string) {
+    const el = ta.current;
+    if (!el) return;
+    const r = applyFormat({ value: text, start: el.selectionStart, end: el.selectionEnd }, kind, url);
+    pendingSel.current = [r.start, r.end];
+    if (r.value !== text) setText(r.value);
+    else {
+      el.focus();
+      el.setSelectionRange(r.start, r.end);
+    }
+  }
+
+  function insertEmoji(value: string) {
+    const el = ta.current;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    const before = text.slice(0, start);
+    // Custom emoji are `:name:` tokens and need a word boundary to render.
+    const pre = value.startsWith(':') && before && !/\s$/.test(before) ? ' ' : '';
+    const ins = pre + value;
+    pendingCaret.current = start + ins.length;
+    setText(before + ins + text.slice(end));
+    setPicker(false);
+  }
 
   function updateMention(value: string, caret: number) {
     const before = value.slice(0, caret);
@@ -122,6 +229,7 @@ export function Composer({
     setError(null);
     setNotice(null);
     updateMention(v, ta.current?.selectionStart ?? v.length);
+    updateAuto(v, ta.current?.selectionStart ?? v.length);
     const now = Date.now();
     if (v && socket && now - lastTyping.current > 2500) {
       lastTyping.current = now;
@@ -149,8 +257,11 @@ export function Composer({
     }
   }
 
+  /** What's typed → stored markup: `<@user>`, `<@&group>` and `<#channel>` tokens. */
+  const encodeBody = () => encodeChannelLinks(encodeGroupMentions(encodeMentions(text.trim(), picked.current), groups), dir.channels);
+
   async function submit() {
-    const body = encodeGroupMentions(encodeMentions(text.trim(), picked.current), groups);
+    const body = encodeBody();
     if ((!body && files.length === 0) || sending || uploading) return;
     setSending(true);
     try {
@@ -176,7 +287,7 @@ export function Composer({
   }
 
   async function scheduleSend(at: Date) {
-    const body = encodeGroupMentions(encodeMentions(text.trim(), picked.current), groups);
+    const body = encodeBody();
     if (!body && files.length === 0) return;
     setError(null);
     try {
@@ -191,7 +302,32 @@ export function Composer({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // One popover at a time, in this order: / commands, #channel / :emoji:, @mentions.
     if (extras.onKeyDown(e)) return;
+    const fmt = shortcutFormat(e);
+    if (fmt) {
+      e.preventDefault();
+      if (fmt === 'link') setLinkOpen(true);
+      else format(fmt);
+      return;
+    }
+    if (autoOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const d = e.key === 'ArrowDown' ? 1 : -1;
+        setAutoSel((s) => (s + d + autoItems.length) % autoItems.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        pickAuto(autoItems[Math.min(autoSel, autoItems.length - 1)]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setAuto(null);
+        return;
+      }
+    }
     if (mention && suggestions.length) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -236,7 +372,8 @@ export function Composer({
         if (e.dataTransfer.files.length) upload(e.dataTransfer.files);
       }}
     >
-      {mention && suggestions.length > 0 && (
+      {extras.menu}
+      {!extras.menu && !autoOpen && mention && suggestions.length > 0 && (
         <ul className="mention-menu" role="listbox">
           {suggestions.map((sg, i) => (
             <li
@@ -270,7 +407,29 @@ export function Composer({
           ))}
         </ul>
       )}
-      {extras.menu}
+      {!extras.menu && autoOpen && auto && (
+        <ul className="mention-menu" role="listbox" aria-label={auto.kind === 'channel' ? 'Channels' : 'Emoji'}>
+          {autoItems.map((it, i) => (
+            <li
+              key={it.key}
+              role="option"
+              aria-selected={i === autoSel}
+              className={i === autoSel ? 'sel' : ''}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                pickAuto(it);
+              }}
+            >
+              <span className="auto-icon" aria-hidden>
+                {it.icon}
+              </span>
+              <span>{it.label}</span>
+              {it.sub && <span className="muted">{it.sub}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} />
       {files.length > 0 && (
         <div className="composer-files">
           {files.map((f) => (
@@ -309,7 +468,8 @@ export function Composer({
           aria-label={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          onClick={(e) => updateMention(text, e.currentTarget.selectionStart)}
+          onClick={(e) => (updateMention(text, e.currentTarget.selectionStart), updateAuto(text, e.currentTarget.selectionStart))}
+          onBlur={() => setAuto(null)}
           onPaste={(e) => {
             if (canUpload && e.clipboardData.files.length) {
               e.preventDefault();
@@ -317,6 +477,18 @@ export function Composer({
             }
           }}
         />
+        <button
+          ref={emojiBtn}
+          type="button"
+          className="icon-btn"
+          title="Emoji"
+          aria-label="Insert emoji"
+          aria-expanded={picker}
+          onClick={() => setPicker((p) => !p)}
+        >
+          ☺
+        </button>
+        {picker && <EmojiPicker anchor={emojiBtn} onPick={insertEmoji} onClose={() => setPicker(false)} title="Insert emoji" />}
         {onCancel && (
           <button className="btn ghost" onClick={onCancel}>
             Cancel
@@ -337,7 +509,7 @@ export function Composer({
       )}
       {!onCancel && (
         <div className="composer-hint">
-          <b>Enter</b> to send · <b>Shift+Enter</b> new line · <b>@</b> to mention · <b>/</b> for commands · **bold** _italic_ `code`
+          <b>Enter</b> to send · <b>Shift+Enter</b> new line · <b>@</b> mention · <b>#</b> channel · <b>:</b> emoji · <b>/</b> commands
         </div>
       )}
     </div>

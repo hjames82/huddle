@@ -3,6 +3,8 @@
  * Mentions are stored as `<@userId>`; `@here` and `@channel` are literal.
  * Clients render bodies with these helpers so web and mobile look the same.
  */
+import { inlineToPlain, parseInline } from './composer-markdown';
+import { emojiByName } from './composer-emoji';
 
 export const MENTION_RE = /<@([0-9a-f-]{36})>/g;
 
@@ -25,24 +27,45 @@ export type Segment =
   | { type: 'link'; url: string }
   | { type: 'broadcast'; text: string };
 
-/** Tokenise a message body into renderable segments (a small, safe markdown subset). */
+/**
+ * Tokenise a message body into flat renderable segments (legacy API, kept for compatibility).
+ * New renderers should use `parseMessage`, which also returns blocks (lists, quotes, code)
+ * and nested inline formatting. Here strike-through, channel links, emoji and line breaks are
+ * flattened into text, and nested formatting into plain text of the outer style.
+ */
 export function parseBody(body: string): Segment[] {
-  const re =
-    /<@([0-9a-f-]{36})>|`([^`]+)`|\*\*([^*]+)\*\*|(?<!\\)_([^_]+)_|(https?:\/\/[^\s<]+)|(@(?:here|channel|everyone))\b/g;
   const out: Segment[] = [];
-  let last = 0;
-  for (const m of body.matchAll(re)) {
-    const i = m.index ?? 0;
-    if (i > last) out.push({ type: 'text', text: body.slice(last, i) });
-    if (m[1]) out.push({ type: 'mention', userId: m[1] });
-    else if (m[2]) out.push({ type: 'code', text: m[2] });
-    else if (m[3]) out.push({ type: 'bold', text: m[3] });
-    else if (m[4]) out.push({ type: 'italic', text: m[4] });
-    else if (m[5]) out.push({ type: 'link', url: m[5] });
-    else if (m[6]) out.push({ type: 'broadcast', text: m[6] });
-    last = i + m[0].length;
+  const text = (t: string) => {
+    const last = out[out.length - 1];
+    if (last?.type === 'text') last.text += t;
+    else if (t) out.push({ type: 'text', text: t });
+  };
+  const plain = { emoji: emojiByName };
+  for (const s of parseInline(body)) {
+    switch (s.type) {
+      case 'bold':
+      case 'italic':
+        out.push({ type: s.type, text: inlineToPlain(s.children, plain) });
+        break;
+      case 'link':
+        out.push({ type: 'link', url: s.url });
+        break;
+      case 'text':
+        text(s.text);
+        break;
+      case 'group':
+        // Left as its token: `parseBodyWithGroups` (people.ts) turns it into a group segment.
+        text(`<@&${s.groupId}>`);
+        break;
+      case 'code':
+      case 'mention':
+      case 'broadcast':
+        out.push({ ...s });
+        break;
+      default:
+        text(inlineToPlain([s], plain));
+    }
   }
-  if (last < body.length) out.push({ type: 'text', text: body.slice(last) });
   return out;
 }
 

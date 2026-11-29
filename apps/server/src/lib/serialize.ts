@@ -10,6 +10,7 @@ import {
   type Workspace,
 } from '@huddle/shared';
 import { q, type Queryable } from '../db';
+import { previewsFor } from './previews';
 
 export const toUser = (r: any): User => ({
   id: r.id,
@@ -95,7 +96,7 @@ export const toAttachment = (r: any): Attachment => ({
 export async function hydrateMessages(rows: any[], viewerId: string, db?: Queryable): Promise<Message[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [reacts, atts, pins, saved] = await Promise.all([
+  const [reacts, atts, pins, saved, previews] = await Promise.all([
     q(
       `SELECT message_id, emoji, array_agg(user_id ORDER BY created_at) AS user_ids, min(created_at) AS first
        FROM reactions WHERE message_id = ANY($1) GROUP BY message_id, emoji ORDER BY first`,
@@ -105,6 +106,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     q(`SELECT * FROM attachments WHERE message_id = ANY($1) ORDER BY created_at`, [ids], db),
     q(`SELECT message_id FROM pins WHERE message_id = ANY($1)`, [ids], db),
     q(`SELECT message_id FROM saved_items WHERE message_id = ANY($1) AND user_id = $2`, [ids, viewerId], db),
+    previewsFor(ids, db),
   ]);
   const rmap = new Map<string, Reaction[]>();
   for (const r of reacts) {
@@ -136,6 +138,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     saved: savedSet.has(r.id),
     sharedMessageId: r.shared_message_id ?? null,
     alsoInChannel: !!r.also_in_channel,
+    previews: previews.get(r.id) ?? [],
   }));
 }
 

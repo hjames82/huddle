@@ -11,6 +11,7 @@ import { messageRoutes } from './routes/messages';
 import { threadRoutes } from './routes/threads';
 import { commandRoutes } from './routes/commands';
 import { peopleRoutes } from './routes/people';
+import { composerRoutes } from './routes/composer';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -43,6 +44,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(messageRoutes);
           await w.register(threadRoutes);
           await w.register(commandRoutes);
+          await w.register(composerRoutes);
         },
         { prefix: '/w/:wid' },
       );

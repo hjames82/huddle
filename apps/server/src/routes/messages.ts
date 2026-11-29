@@ -10,6 +10,7 @@ import { storage } from '../lib/storage';
 import { emit, rooms } from '../realtime';
 import { afterPost, channelPage, emitRefs, withRefs } from './threads';
 import { resolveMentions } from '../lib/groups';
+import { scheduleUnfurl } from '../lib/unfurl';
 
 const MAX_BODY = 40_000;
 
@@ -109,6 +110,7 @@ export async function messageRoutes(app: FastifyInstance) {
       const parent = await messageById(t, b.parentId);
       if (parent) io?.to(rooms.ch(cid)).emit('message.updated', { message: { ...parent, saved: undefined } });
     }
+    scheduleUnfurl(t.workspace.id, id, body);
     await afterPost(t, message, channel);
     return { message: (await withRefs(t, [message]))[0] };
   });
@@ -124,6 +126,7 @@ export async function messageRoutes(app: FastifyInstance) {
     await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body), groupMentions]);
     const message = (await messageById(t, mid))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
+    scheduleUnfurl(t.workspace.id, mid, b.body);
     await emitRefs(t, message);
     return { message: (await withRefs(t, [message]))[0] };
   });

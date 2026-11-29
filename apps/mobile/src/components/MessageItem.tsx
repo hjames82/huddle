@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Attachment, Member, Message } from '@huddle/shared';
@@ -9,6 +9,12 @@ import { Avatar } from './ui';
 import { MessageBody } from './MessageBody';
 import { MessageRefs, ReplyContext } from './MessageRefs';
 import { ReminderActions } from './CommandBits';
+import { LinkPreviewCards } from '../composer/LinkPreviewCards';
+import { ImageViewer } from '../composer/ImageViewer';
+import { EmojiGlyph } from '../composer/EmojiGlyph';
+import { useCustomEmoji } from '../composer/customEmoji';
+
+const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
 interface Props {
   message: Message;
@@ -23,12 +29,12 @@ interface Props {
   onOpenThread?: (m: Message) => void;
 }
 
-function AttachmentView({ a }: { a: Attachment }) {
+function AttachmentView({ a, onOpenImage }: { a: Attachment; onOpenImage: () => void }) {
   const t = useTheme();
   const url = api.fileUrl(a, getToken());
-  if (/^image\/(png|jpe?g|gif|webp)$/.test(a.mimeType)) {
+  if (IMAGE_RE.test(a.mimeType)) {
     return (
-      <Pressable onPress={() => Linking.openURL(url)}>
+      <Pressable onPress={onOpenImage} accessibilityRole="imagebutton" accessibilityLabel={`View ${a.filename}`}>
         <Image source={{ uri: url }} style={[s.image, { backgroundColor: t.surface }]} resizeMode="cover" accessibilityLabel={a.filename} />
       </Pressable>
     );
@@ -57,6 +63,9 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
   const m = p.message;
   const author = p.members[m.userId];
   const name = author?.displayName ?? 'Unknown';
+  const custom = useCustomEmoji(m.workspaceId);
+  const images = m.attachments.filter((a) => IMAGE_RE.test(a.mimeType));
+  const [viewing, setViewing] = useState<number | null>(null);
   return (
     <Pressable
       onLongPress={() => p.onLongPress(m)}
@@ -84,13 +93,15 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
             {m.pinned ? <Text style={{ marginLeft: 6, fontSize: 12 }}>📌</Text> : null}
           </View>
         ) : null}
-        {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} /> : null}
+        {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 11 }}>(edited)</Text> : null}
         <MessageRefs message={m} members={p.members} />
         {author?.isBot ? <ReminderActions messageId={m.id} /> : null}
+        {m.previews?.length ? <LinkPreviewCards message={m} /> : null}
         {m.attachments.map((a) => (
-          <AttachmentView key={a.id} a={a} />
+          <AttachmentView key={a.id} a={a} onOpenImage={() => setViewing(images.findIndex((x) => x.id === a.id))} />
         ))}
+        {images.length > 0 ? <ImageViewer images={images} index={viewing} onClose={() => setViewing(null)} /> : null}
         {m.reactions.length > 0 ? (
           <View style={s.reactions}>
             {m.reactions.map((r) => {
@@ -101,11 +112,13 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
                   disabled={!p.reactionsEnabled}
                   onPress={() => p.onToggleReaction(m, r.emoji)}
                   accessibilityLabel={`${r.emoji} ${r.userIds.length}`}
+                  accessibilityState={{ selected: mine }}
                   style={[s.reaction, { borderColor: mine ? t.accent : t.border, backgroundColor: mine ? t.accentSoft : t.surface }]}
                 >
-                  <Text style={{ color: t.text, fontSize: 13 }}>
-                    {r.emoji} {r.userIds.length}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <EmojiGlyph value={r.emoji} size={13} custom={custom.byName} />
+                    <Text style={{ color: t.text, fontSize: 13 }}>{r.userIds.length}</Text>
+                  </View>
                 </Pressable>
               );
             })}

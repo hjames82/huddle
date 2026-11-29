@@ -27,6 +27,7 @@ const SettingsPatch = z
     maxFileSizeMb: z.number().int().min(1).max(1024),
     welcomeMessage: z.string().max(2000),
     whoCanManageUserGroups: Aud,
+    whoCanAddEmoji: Aud,
   })
   .partial()
   .strict();

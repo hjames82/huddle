@@ -108,7 +108,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
               <Text style={{ color: t.muted, fontSize: 16 }}>✕</Text>
             </Pressable>
           </View>
-          <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} />
+          <MessageBody body={e.text} members={state.members} meId={state.user?.id ?? ''} workspaceId={e.workspaceId} />
         </View>
       ))}
     </View>

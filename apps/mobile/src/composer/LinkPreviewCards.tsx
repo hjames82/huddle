@@ -1,0 +1,68 @@
+import React, { useState } from 'react';
+import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { canRemoveLinkPreview, type Message } from '@huddle/shared';
+import { api, errorMessage } from '../api';
+import { useStore } from '../store';
+import { useTheme } from '../theme';
+
+/** Link preview cards under a message; the author can remove one with ✕. */
+export function LinkPreviewCards({ message }: { message: Message }) {
+  const t = useTheme();
+  const { state, actions } = useStore();
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
+  const previews = message.previews ?? [];
+  if (!previews.length || !state.workspace) return null;
+  const canRemove = canRemoveLinkPreview(state.user?.id ?? '', message);
+  const wid = state.workspace.id;
+
+  async function remove(url: string) {
+    try {
+      const r = await api.removeLinkPreview(wid, message.id, url);
+      actions.dispatch({ type: 'message', message: r.message });
+    } catch (e) {
+      Alert.alert('Could not remove preview', errorMessage(e));
+    }
+  }
+
+  return (
+    <View style={{ gap: 6, marginTop: 6 }}>
+      {previews.map((p) => (
+        <Pressable
+          key={p.url}
+          onPress={() => Linking.openURL(p.url)}
+          accessibilityRole="link"
+          accessibilityLabel={`${p.siteName}: ${p.title}`}
+          style={[s.card, { borderLeftColor: t.border, backgroundColor: t.surface }]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
+              {p.siteName}
+            </Text>
+            <Text style={{ color: t.accent, fontWeight: '700', fontSize: 15 }} numberOfLines={2}>
+              {p.title || p.url}
+            </Text>
+            {p.description ? (
+              <Text style={{ color: t.muted, fontSize: 13 }} numberOfLines={3}>
+                {p.description}
+              </Text>
+            ) : null}
+          </View>
+          {p.imageUrl && !broken[p.url] ? (
+            <Image source={{ uri: p.imageUrl }} style={s.img} onError={() => setBroken((b) => ({ ...b, [p.url]: true }))} accessibilityIgnoresInvertColors />
+          ) : null}
+          {canRemove ? (
+            <Pressable onPress={() => remove(p.url)} hitSlop={10} accessibilityLabel={`Remove preview of ${p.siteName}`} style={s.x}>
+              <Text style={{ color: t.muted }}>✕</Text>
+            </Pressable>
+          ) : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  card: { flexDirection: 'row', gap: 10, borderLeftWidth: 3, borderRadius: 8, padding: 10, paddingRight: 28, maxWidth: 520 },
+  img: { width: 64, height: 64, borderRadius: 6 },
+  x: { position: 'absolute', top: 6, right: 8 },
+});

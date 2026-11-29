@@ -206,6 +206,9 @@ describe('slash commands', () => {
     // b can no longer see #crew, so /msg must not reveal it exists
     expect((await cmd(b, w, gen.id, '/msg #crew hi')).ephemeral.text).toMatch(/couldn't find #crew/);
     expect((await cmd(a, w, gen.id, '/msg #crew hello crew')).ok).toBe(true);
+    // The composer encodes #channel as a <#id> link; /msg accepts that too, with the same privacy.
+    expect((await cmd(a, w, gen.id, `/msg <#${channel.id}> linked hello`)).ok).toBe(true);
+    expect((await cmd(b, w, gen.id, `/msg <#${channel.id}> hi`)).ephemeral.text).toMatch(/couldn't find that channel/);
 
     const dm = await cmd(a, w, gen.id, '/dm @bob psst');
     expect(dm.ephemeral.text).toBe('Sent to Bob.');
