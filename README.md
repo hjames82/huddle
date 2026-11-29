@@ -91,14 +91,19 @@ Tests (need a `huddle_test` database, or set `TEST_DATABASE_URL`):
 pnpm typecheck && pnpm test
 ```
 
-## Docker
+## Run it in Docker (local machine or DigitalOcean)
 
 ```bash
-JWT_SECRET=$(openssl rand -hex 32) docker compose up --build
+./scripts/setup.sh                       # local: http://localhost:8080
 ```
 
-This starts Postgres, Redis, the API on `:4000` and the web app on `:8080`. Setting `REDIS_URL`
-turns on the Socket.IO Redis adapter, so you can run several API instances behind a load balancer.
+```bash
+./scripts/setup.sh chat.example.com      # server with a domain: automatic HTTPS
+```
+
+This starts three containers: Postgres, the API server, and Caddy (which serves the web app and
+proxies the API). Backup and restore scripts are included. See **[DEPLOY.md](DEPLOY.md)** for the
+full guide, including moving to DigitalOcean.
 
 ## Production notes / next steps
 

@@ -1,5 +1,6 @@
 import { ApiClient } from '@huddle/shared';
 
+// '' means "same origin" — used by the Docker image, where Caddy serves web + API together.
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
 const KEY = 'huddle.token';
 

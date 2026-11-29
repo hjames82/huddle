@@ -16,7 +16,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!token) return;
-    const s: HSocket = io(API_URL, { auth: { token }, transports: ['websocket', 'polling'] });
+    // Empty API_URL = same origin (production behind the reverse proxy).
+    const s: HSocket = io(API_URL || window.location.origin, { auth: { token }, transports: ['websocket', 'polling'] });
     s.on('connect', () => setConnected(true));
     s.on('disconnect', () => setConnected(false));
     setSocket(s);

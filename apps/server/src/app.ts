@@ -10,7 +10,7 @@ import { channelRoutes } from './routes/channels';
 import { messageRoutes } from './routes/messages';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
   await app.register(cors, { origin: config.corsOrigins.length ? config.corsOrigins : true });
   await app.register(multipart, { limits: { files: 1, fileSize: 1024 * 1024 * 1024 } });
 
