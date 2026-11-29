@@ -8,7 +8,7 @@ import { channelLabel, useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { plainText } from '../src/notifications';
 import { relative } from '../src/time';
-import { Avatar, Badge, Empty } from '../src/components/ui';
+import { Avatar, Badge, EmptyState, IconButton } from '../src/components/ui';
 
 /** Threads you follow, unread first. Tap one to read and reply. */
 export default function Threads() {
@@ -45,16 +45,10 @@ export default function Threads() {
     nav.setOptions({
       headerRight: () =>
         unread && wid ? (
-          <Pressable
-            onPress={() => api.markAllThreadsRead(wid).then(load).catch(() => {})}
-            accessibilityRole="button"
-            style={{ paddingHorizontal: 16 }}
-          >
-            <Text style={{ color: t.accent, fontWeight: '600' }}>Mark all read</Text>
-          </Pressable>
+          <IconButton icon="check-circle" tone="frame" accessibilityLabel="Mark all threads read" onPress={() => api.markAllThreadsRead(wid).then(load).catch(() => {})} />
         ) : null,
     });
-  }, [nav, unread, wid, load, t.accent]);
+  }, [nav, unread, wid, load]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -69,12 +63,13 @@ export default function Threads() {
               await load();
               setRefreshing(false);
             }}
-            tintColor={t.accent}
+            tintColor={t.accentInk}
           />
         }
         ListEmptyComponent={
           threads ? (
-            <Empty
+            <EmptyState
+              icon="message-square"
               title={enabled ? 'No threads yet' : 'Threads are turned off'}
               body={enabled ? 'Threads you start, reply to, or are mentioned in show up here.' : undefined}
             />
@@ -88,9 +83,10 @@ export default function Threads() {
               : channel
                 ? channelLabel(channel, state.members, state.user?.id)
                 : 'Direct message';
-          const root = state.members[item.root.userId]?.displayName ?? 'Someone';
+          const rootAuthor = state.members[item.root.userId];
+          const root = rootAuthor?.displayName ?? 'Someone';
           const last = item.replies.at(-1);
-          const lastName = last ? state.members[last.userId]?.displayName ?? 'Someone' : '';
+          const lastAuthor = last ? state.members[last.userId] : undefined;
           const bold = item.unreadCount > 0;
           return (
             <Pressable
@@ -100,29 +96,35 @@ export default function Threads() {
               style={({ pressed }) => [s.row, { borderBottomColor: t.border, backgroundColor: pressed ? t.surface : 'transparent' }]}
             >
               <View style={s.head}>
-                <Text style={{ color: t.text, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                <Text style={{ color: bold ? t.text : t.muted, fontWeight: '900', fontSize: 14, flex: 1 }} numberOfLines={1}>
                   {place}
                 </Text>
-                {bold ? <Badge count={item.unreadCount} strong /> : null}
+                <Badge count={item.unreadCount} />
               </View>
-              <View style={{ flexDirection: 'row', marginTop: 6 }}>
-                <Avatar name={root} size={28} />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={{ color: t.text, fontWeight: bold ? '700' : '600' }}>{root}</Text>
-                  <Text style={{ color: t.text }} numberOfLines={2}>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                <Avatar name={root} url={rootAuthor?.avatarUrl} size={36} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '900', fontSize: 15 }}>{root}</Text>
+                  <Text style={{ fontSize: 15, lineHeight: 21 }} numberOfLines={2}>
                     {plainText(item.root.body, state.members) || 'Shared a message'}
-                  </Text>
-                  {last ? (
-                    <Text style={{ color: bold ? t.text : t.muted, marginTop: 4, fontSize: 13 }} numberOfLines={2}>
-                      {lastName}: {plainText(last.body, state.members) || 'Sent an attachment'}
-                    </Text>
-                  ) : null}
-                  <Text style={{ color: t.muted, fontSize: 12, marginTop: 4 }}>
-                    {item.root.replyCount} {item.root.replyCount === 1 ? 'reply' : 'replies'}
-                    {item.root.lastReplyAt ? ` · ${relative(item.root.lastReplyAt)}` : ''}
                   </Text>
                 </View>
               </View>
+              {last ? (
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                  <Avatar name={lastAuthor?.displayName ?? '?'} url={lastAuthor?.avatarUrl} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: '900', fontSize: 15 }}>{lastAuthor?.displayName ?? 'Someone'}</Text>
+                    <Text style={{ fontSize: 15, lineHeight: 21, color: bold ? t.text : t.muted }} numberOfLines={2}>
+                      {plainText(last.body, state.members) || 'Sent an attachment'}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              <Text style={{ color: t.link, fontSize: 14, fontWeight: '900', marginTop: 8, marginLeft: 46 }}>
+                {item.root.replyCount} {item.root.replyCount === 1 ? 'reply' : 'replies'}
+                <Text style={{ color: t.muted, fontWeight: '400', fontSize: 13 }}>{item.root.lastReplyAt ? `  ${relative(item.root.lastReplyAt)}` : ''}</Text>
+              </Text>
             </Pressable>
           );
         }}
@@ -132,6 +134,6 @@ export default function Threads() {
 }
 
 const s = StyleSheet.create({
-  row: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  head: { flexDirection: 'row', alignItems: 'center' },
+  row: { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });
