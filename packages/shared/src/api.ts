@@ -21,6 +21,7 @@ import type { ThreadState, ThreadSummary } from './threads';
 import type { CommandInfo, CommandResponse, DndSchedule, Draft, Reminder, ScheduledMessage } from './commands';
 import type { FileItem, FileTypeFilter, SearchTab, SidebarPrefs, SidebarSection, SidebarState, UserGroup } from './people';
 import type { CustomEmoji } from './composer';
+import type { AccessProblem, AccountSecurity, AuthProviders, LoginResult, SessionInfo, TwoFactorSetup, WorkspaceSecurityOverview } from './auth';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -475,5 +476,86 @@ export class ApiClient {
   /** Remove one link preview from your own message. */
   removeLinkPreview(wid: string, mid: string, url: string) {
     return this.request<{ message: Message }>('POST', `/w/${wid}/messages/${mid}/previews/remove`, { url });
+  }
+
+  // ---- auth
+  /** Which sign-in buttons to show (Google only when the server is configured for it). */
+  authProviders() {
+    return this.request<AuthProviders>('GET', '/auth/providers');
+  }
+  /** Password sign-in. May ask for a 2FA code instead of signing in (see verifyTwoFactor). */
+  signIn(b: { email: string; password: string; device?: string }) {
+    return this.request<LoginResult>('POST', '/auth/login', b);
+  }
+  verifyTwoFactor(b: { pendingToken: string; code: string; device?: string }) {
+    return this.request<{ token: string; user: User }>('POST', '/auth/2fa/verify', b);
+  }
+  /** Trade the one-time code from the Google callback redirect for a session. */
+  exchangeLoginCode(b: { code: string; device?: string }) {
+    return this.request<LoginResult>('POST', '/auth/exchange', b);
+  }
+  /** URL to open (browser redirect / auth session) to sign in with Google. */
+  googleSignInUrl(o: { platform: 'web' | 'mobile'; next?: string; redirect?: string }) {
+    const p = new URLSearchParams({ platform: o.platform });
+    if (o.next) p.set('next', o.next);
+    if (o.redirect) p.set('redirect', o.redirect);
+    return `${this.opts.baseUrl}/api/auth/google/start?${p}`;
+  }
+  /** Revokes this device's session on the server. */
+  signOut() {
+    return this.request<void>('POST', '/auth/logout');
+  }
+  accountSecurity() {
+    return this.request<{ security: AccountSecurity }>('GET', '/auth/account');
+  }
+  listSessions() {
+    return this.request<{ sessions: SessionInfo[] }>('GET', '/auth/sessions');
+  }
+  revokeSession(id: string) {
+    return this.request<void>('DELETE', `/auth/sessions/${id}`);
+  }
+  revokeOtherSessions() {
+    return this.request<{ revoked: number }>('POST', '/auth/sessions/revoke-others');
+  }
+  changePassword(b: { currentPassword?: string; newPassword: string }) {
+    return this.request<{ ok: true }>('POST', '/auth/password', b);
+  }
+  requestPasswordReset(b: { email: string }) {
+    return this.request<{ ok: true }>('POST', '/auth/password/forgot', b);
+  }
+  resetPassword(b: { token: string; password: string }) {
+    return this.request<{ ok: true }>('POST', '/auth/password/reset', b);
+  }
+  sendVerificationEmail() {
+    return this.request<{ ok: true }>('POST', '/auth/email/verify/send');
+  }
+  verifyEmail(b: { token: string }) {
+    return this.request<{ ok: true; email: string }>('POST', '/auth/email/verify', b);
+  }
+  changeEmail(b: { email: string; password?: string }) {
+    return this.request<{ ok: true }>('POST', '/auth/email/change', b);
+  }
+  startTwoFactorSetup() {
+    return this.request<TwoFactorSetup>('POST', '/auth/2fa/setup');
+  }
+  enableTwoFactor(b: { code: string }) {
+    return this.request<{ recoveryCodes: string[] }>('POST', '/auth/2fa/enable', b);
+  }
+  disableTwoFactor(b: { password?: string; code: string }) {
+    return this.request<{ ok: true }>('POST', '/auth/2fa/disable', b);
+  }
+  regenerateRecoveryCodes(b: { code: string }) {
+    return this.request<{ recoveryCodes: string[] }>('POST', '/auth/2fa/recovery-codes', b);
+  }
+  /** null when the caller can use the workspace; otherwise what they must do first. */
+  workspaceAccess(wid: string) {
+    return this.request<{ problem: AccessProblem | null }>('GET', `/workspaces/${wid}/access`);
+  }
+  workspaceSecurity(wid: string) {
+    return this.request<{ overview: WorkspaceSecurityOverview }>('GET', `/w/${wid}/security`);
+  }
+  /** Admin: sign a member out on every device. */
+  revokeMemberSessions(wid: string, uid: string) {
+    return this.request<{ revoked: number }>('POST', `/w/${wid}/members/${uid}/sessions/revoke`);
   }
 }

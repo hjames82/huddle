@@ -16,7 +16,7 @@ const people = [
 const ids: string[] = [];
 for (const [email, name] of people) {
   const u = await one(
-    `INSERT INTO users (email, password_hash, display_name) VALUES ($1,$2,$3)
+    `INSERT INTO users (email, password_hash, display_name, email_verified_at) VALUES ($1,$2,$3,now())
      ON CONFLICT (email) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING id`,
     [email, pw, name],
   );

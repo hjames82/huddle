@@ -2,8 +2,15 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app';
 import { migrate } from '../src/migrate';
 import { pool } from '../src/db';
+import { setMailer, type Mail } from '../src/lib/mailer';
+import { resetRateLimits } from '../src/lib/ratelimit';
+
+/** Emails "sent" during tests (newest last). */
+export const mailbox: Mail[] = [];
 
 export async function setup() {
+  setMailer({ async send(m) { mailbox.push(m); } });
+  resetRateLimits();
   await migrate();
   await pool.query(`TRUNCATE users, workspaces RESTART IDENTITY CASCADE`);
   return buildApp();

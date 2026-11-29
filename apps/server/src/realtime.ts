@@ -1,8 +1,8 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
-import type { ClientToServerEvents, ServerToClientEvents } from '@huddle/shared';
+import { DEFAULT_WORKSPACE_SETTINGS, mergeSettings, workspaceAccessProblem, type ClientToServerEvents, type ServerToClientEvents } from '@huddle/shared';
 import { config } from './config';
-import { verifyToken } from './lib/auth';
+import { authenticateToken, sessionRoom } from './lib/auth';
 import { q, one } from './db';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -54,11 +54,15 @@ export async function attachRealtime(server: HttpServer) {
 
   io.use((socket, next) => {
     const token = (socket.handshake.auth?.token as string) ?? '';
-    const uid = verifyToken(token);
-    if (!uid) return next(new Error('unauthorized'));
-    socket.data.userId = uid;
-    socket.data.workspaces = new Set<string>();
-    next();
+    authenticateToken(token).then((auth) => {
+      // Only device sessions may hold a socket; revoking the session disconnects it.
+      if (!auth?.sessionId) return next(new Error('unauthorized'));
+      socket.data.userId = auth.userId;
+      socket.data.auth = auth;
+      socket.data.workspaces = new Set<string>();
+      socket.join(sessionRoom(auth.sessionId));
+      next();
+    }, () => next(new Error('unauthorized')));
   });
 
   io.on('connection', (socket) => {
@@ -68,10 +72,13 @@ export async function attachRealtime(server: HttpServer) {
     socket.on('workspace.subscribe', async ({ workspaceId }, ack) => {
       try {
         const m = await one(
-          `SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 AND deactivated_at IS NULL`,
+          `SELECT w.settings FROM workspace_members wm JOIN workspaces w ON w.id = wm.workspace_id
+           WHERE wm.workspace_id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL`,
           [workspaceId, uid],
         );
         if (!m) return ack?.({ ok: false });
+        // auth: the workspace's sign-in method / 2FA policy applies to realtime too.
+        if (workspaceAccessProblem(mergeSettings(DEFAULT_WORKSPACE_SETTINGS, m.settings), socket.data.auth)) return ack?.({ ok: false });
         const chans = await q<{ channel_id: string }>(
           `SELECT channel_id FROM channel_members WHERE workspace_id=$1 AND user_id=$2`,
           [workspaceId, uid],

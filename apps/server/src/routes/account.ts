@@ -2,36 +2,19 @@ import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { emailDomainAllowed, slugify, DEFAULT_WORKSPACE_SETTINGS, mergeSettings } from '@huddle/shared';
 import { one, q, tx } from '../db';
-import { checkPassword, hashPassword, requireUser, signToken } from '../lib/auth';
-import { badRequest, conflict, forbidden, notFound, unauthorized } from '../lib/errors';
+import { requireUser } from '../lib/auth';
+import { badRequest, forbidden, notFound, unauthorized } from '../lib/errors';
 import { parse, z } from '../lib/validate';
 import { toUser, toWorkspace } from '../lib/serialize';
 import { addWorkspaceMember } from '../lib/tenant';
 import { audit } from '../lib/audit';
+import { assertCanJoin } from '../lib/security';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 
 /** Routes that aren't scoped to a single workspace: auth, profile, workspace list/create, invites. */
 export async function accountRoutes(app: FastifyInstance) {
-  app.post('/auth/register', async (req) => {
-    const b = parse(
-      z.object({ email: Email, password: z.string().min(8).max(200), displayName: z.string().trim().min(1).max(80) }),
-      req.body,
-    );
-    if (await one(`SELECT 1 FROM users WHERE email=$1`, [b.email])) throw conflict('An account with that email already exists');
-    const row = await one(
-      `INSERT INTO users (email, password_hash, display_name) VALUES ($1,$2,$3) RETURNING *`,
-      [b.email, await hashPassword(b.password), b.displayName],
-    );
-    return { token: signToken(row.id), user: toUser(row) };
-  });
-
-  app.post('/auth/login', async (req) => {
-    const b = parse(z.object({ email: Email, password: z.string() }), req.body);
-    const row = await one(`SELECT * FROM users WHERE email=$1`, [b.email]);
-    if (!row || !(await checkPassword(b.password, row.password_hash))) throw unauthorized('Wrong email or password');
-    return { token: signToken(row.id), user: toUser(row) };
-  });
+  // Sign-up and sign-in live in routes/auth.ts (sessions, 2FA, Google).
 
   app.get('/me', async (req) => {
     const row = await one(`SELECT * FROM users WHERE id=$1`, [requireUser(req)]);
@@ -119,6 +102,7 @@ export async function accountRoutes(app: FastifyInstance) {
     if (existing?.deactivated_at) throw forbidden('Your account in this workspace was deactivated');
     if (!ws.settings.autoJoinAllowedDomains || ws.settings.allowedEmailDomains.length === 0 || !emailDomainAllowed(user.email, ws.settings))
       throw notFound('Workspace not found');
+    await assertCanJoin(uid, ws.settings);
     await tx(async (c) => {
       await addWorkspaceMember(c, wid, uid, 'member');
       await audit(wid, uid, 'member.joined', { type: 'user', id: uid }, { via: 'domain' }, c);
@@ -154,6 +138,7 @@ export async function accountRoutes(app: FastifyInstance) {
     const existing = await one(`SELECT role, deactivated_at FROM workspace_members WHERE workspace_id=$1 AND user_id=$2`, [inv.workspace_id, uid]);
     if (existing && !existing.deactivated_at) throw badRequest('You are already a member of this workspace', 'already_member');
     if (existing?.deactivated_at) throw forbidden('Your account in this workspace was deactivated');
+    await assertCanJoin(uid, settings);
     await tx(async (c) => {
       await addWorkspaceMember(c, inv.workspace_id, uid, inv.role, inv.channel_ids);
       // Email-targeted invites are single-use; open links stay valid until expiry/revoke.

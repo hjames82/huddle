@@ -12,6 +12,8 @@ import { threadRoutes } from './routes/threads';
 import { commandRoutes } from './routes/commands';
 import { peopleRoutes } from './routes/people';
 import { composerRoutes } from './routes/composer';
+import { authRoutes, authTenantRoutes } from './routes/auth';
+import { installAuth } from './lib/auth';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -28,11 +30,13 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     return reply.code(500).send({ code: 'internal', message: 'Something went wrong' });
   });
 
+  installAuth(app); // every request: resolve the bearer token to a live session
   app.get('/health', async () => ({ ok: true }));
 
   await app.register(
     async (api) => {
       await api.register(accountRoutes);
+      await api.register(authRoutes); // sign-in, sessions, password, email, 2FA, Google
       await api.register(peopleRoutes); // profiles + /w/:wid groups, sidebar, search, files
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
@@ -45,6 +49,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(threadRoutes);
           await w.register(commandRoutes);
           await w.register(composerRoutes);
+          await w.register(authTenantRoutes);
         },
         { prefix: '/w/:wid' },
       );

@@ -1,6 +1,7 @@
 // Core domain types shared by server, web and mobile.
 import type { MessageRef, QuotedMessage } from './threads';
 import { DEFAULT_PEOPLE_SETTINGS, type PeopleSettings } from './people';
+import { DEFAULT_AUTH_SETTINGS, type AuthSettings } from './auth';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -13,7 +14,7 @@ export type Audience = 'everyone' | 'admins';
  * Workspace-level policies. Every value is plain-language and has a safe default,
  * so admins only ever change what they care about.
  */
-export interface WorkspaceSettings extends PeopleSettings {
+export interface WorkspaceSettings extends PeopleSettings, AuthSettings {
   /** Who may create public channels. */
   whoCanCreatePublicChannels: Audience;
   /** Who may create private channels. */
@@ -62,6 +63,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   maxFileSizeMb: 25,
   welcomeMessage: '',
   ...DEFAULT_PEOPLE_SETTINGS,
+  ...DEFAULT_AUTH_SETTINGS,
   whoCanAddEmoji: 'everyone',
 };
 

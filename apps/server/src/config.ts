@@ -6,6 +6,20 @@ export const config = {
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   uploadDir: process.env.UPLOAD_DIR ?? './uploads',
   redisUrl: process.env.REDIS_URL || null,
+  // ---- auth
+  /** Outgoing email, e.g. smtp://user:pass@smtp.example.com:587 (unset: emails are printed to the log). */
+  smtpUrl: process.env.SMTP_URL || null,
+  mailFrom: process.env.MAIL_FROM || 'Huddle <no-reply@localhost>',
+  /** Public URL of this API (used for the Google OAuth redirect URI). Defaults to APP_URL in production. */
+  apiPublicUrl: (process.env.API_PUBLIC_URL || (process.env.NODE_ENV === 'production' ? process.env.APP_URL : '') || `http://localhost:${process.env.PORT ?? 4000}`).replace(/\/$/, ''),
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID || '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    authUrl: process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth',
+    tokenUrl: process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',
+  },
+  /** Deep-link prefixes the mobile app may ask to be sent back to after Google sign-in. */
+  mobileRedirects: (process.env.MOBILE_AUTH_REDIRECTS || 'huddle://').split(',').map((s) => s.trim()).filter(Boolean),
 };
 
 if (process.env.NODE_ENV === 'production' && config.jwtSecret === 'dev-secret-change-me') {

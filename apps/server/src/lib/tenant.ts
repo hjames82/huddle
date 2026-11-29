@@ -1,8 +1,8 @@
 import type { FastifyRequest } from 'fastify';
-import { isAdmin, type Role, type Workspace, type WorkspaceSettings } from '@huddle/shared';
+import { isAdmin, workspaceAccessProblem, type Role, type Workspace, type WorkspaceSettings } from '@huddle/shared';
 import { one, q, type Queryable } from '../db';
 import { requireUser } from './auth';
-import { forbidden, notFound } from './errors';
+import { forbidden, HttpError, notFound } from './errors';
 import { toChannel, toWorkspace } from './serialize';
 import { joinChannelRoom } from '../realtime';
 
@@ -35,6 +35,9 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
   );
   if (!row) throw notFound('Workspace not found');
   const workspace = toWorkspace(row);
+  // auth: workspace sign-in method and 2FA policies.
+  const problem = workspaceAccessProblem(workspace.settings, req.auth!);
+  if (problem) throw new HttpError(403, problem.code, problem.message);
   req.tenant = { userId, workspace, settings: workspace.settings, role: row.role };
 }
 

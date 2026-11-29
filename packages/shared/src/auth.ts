@@ -1,0 +1,164 @@
+/**
+ * Accounts & security: sessions, password reset, email verification, Google sign-in,
+ * two-factor authentication and the workspace security policies that use them.
+ * Shared by server, web and mobile so all three agree on who may enter a workspace.
+ *
+ * Only type imports from ./types here — types.ts imports DEFAULT_AUTH_SETTINGS from this file.
+ */
+import type { User, WorkspaceSettings } from './types';
+
+// ---------------------------------------------------------------- settings
+
+export type SignInMethod = 'password' | 'google';
+export const SIGN_IN_METHODS: SignInMethod[] = ['password', 'google'];
+export const SIGN_IN_METHOD_LABELS: Record<SignInMethod, string> = { password: 'Email & password', google: 'Google' };
+
+export interface AuthSettings {
+  /** How people must have signed in to use this workspace. At least one. */
+  allowedSignInMethods: SignInMethod[];
+  /** Members must turn on two-factor authentication before they can use the workspace. */
+  require2fa: boolean;
+  /** People must confirm their email address before they can join. */
+  requireVerifiedEmail: boolean;
+}
+
+export const DEFAULT_AUTH_SETTINGS: AuthSettings = {
+  allowedSignInMethods: ['password', 'google'],
+  require2fa: false,
+  requireVerifiedEmail: false,
+};
+
+/** Settings keys that count as security policy (audited separately). */
+export const SECURITY_SETTING_KEYS = [
+  'allowedSignInMethods',
+  'require2fa',
+  'requireVerifiedEmail',
+  'allowedEmailDomains',
+  'autoJoinAllowedDomains',
+] as const;
+
+export const PASSWORD_MIN_LENGTH = 8;
+
+// ---------------------------------------------------------------- policy checks
+
+export type AccessProblemCode = 'sign_in_method_required' | 'two_factor_setup_required';
+export interface AccessProblem {
+  code: AccessProblemCode;
+  message: string;
+  /** For sign_in_method_required: the methods the workspace accepts. */
+  methods?: SignInMethod[];
+}
+
+/** How the current session was established. 'internal' = server-side calls on a user's behalf. */
+export type SessionMethod = SignInMethod | 'internal';
+
+/**
+ * Can someone signed in with `method` (with or without 2FA) use a workspace with these settings?
+ * null when they can.
+ */
+export function workspaceAccessProblem(
+  s: Pick<WorkspaceSettings, 'allowedSignInMethods' | 'require2fa'>,
+  who: { method: SessionMethod; twoFactorEnabled: boolean },
+): AccessProblem | null {
+  if (who.method === 'internal') return null;
+  const methods = s.allowedSignInMethods?.length ? s.allowedSignInMethods : DEFAULT_AUTH_SETTINGS.allowedSignInMethods;
+  if (!methods.includes(who.method)) {
+    const names = methods.map((m) => SIGN_IN_METHOD_LABELS[m]).join(' or ');
+    return { code: 'sign_in_method_required', message: `This workspace requires signing in with ${names}`, methods };
+  }
+  if (s.require2fa && !who.twoFactorEnabled)
+    return { code: 'two_factor_setup_required', message: 'This workspace requires two-factor authentication. Set it up to continue.' };
+  return null;
+}
+
+/** Can a person with this email status join? null when they can. */
+export function joinProblem(s: Pick<WorkspaceSettings, 'requireVerifiedEmail'>, who: { emailVerified: boolean }): string | null {
+  if (s.requireVerifiedEmail && !who.emailVerified) return 'Confirm your email address before joining this workspace';
+  return null;
+}
+
+// ---------------------------------------------------------------- API shapes
+
+export interface AuthProviders {
+  password: boolean;
+  google: boolean;
+}
+
+/** A signed-in result, or "now enter your 2FA code". */
+export type LoginResult =
+  | { token: string; user: User; twoFactorRequired?: false }
+  | { twoFactorRequired: true; pendingToken: string; token?: undefined; user?: undefined };
+
+export interface AccountSecurity {
+  email: string;
+  emailVerified: boolean;
+  /** Address waiting for confirmation after a change, if any. */
+  pendingEmail: string | null;
+  hasPassword: boolean;
+  googleLinked: boolean;
+  twoFactorEnabled: boolean;
+  recoveryCodesLeft: number;
+}
+
+export interface SessionInfo {
+  id: string;
+  label: string;
+  method: SignInMethod;
+  ip: string;
+  createdAt: string;
+  lastUsedAt: string;
+  current: boolean;
+}
+
+export interface TwoFactorSetup {
+  secret: string;
+  /** otpauth:// URL to render as a QR code. */
+  otpauthUrl: string;
+}
+
+export interface WorkspaceSecurityOverview {
+  members: number;
+  twoFactorEnabled: number;
+  emailVerified: number;
+  /** Active members who haven't turned on 2FA yet. */
+  withoutTwoFactor: string[];
+}
+
+// ---------------------------------------------------------------- helpers
+
+/** "Chrome on macOS" from a user-agent string (best effort, never throws). */
+export function describeUserAgent(ua: string | null | undefined): string {
+  const s = ua ?? '';
+  if (!s) return 'Unknown device';
+  const browser = /Edg\//.test(s)
+    ? 'Edge'
+    : /OPR\/|Opera/.test(s)
+      ? 'Opera'
+      : /Firefox\//.test(s)
+        ? 'Firefox'
+        : /Chrome\//.test(s)
+          ? 'Chrome'
+          : /Safari\//.test(s)
+            ? 'Safari'
+            : /okhttp|Expo|CFNetwork|Dalvik/i.test(s)
+              ? 'Huddle app'
+              : null;
+  const os = /iPhone|iPad|iOS/.test(s)
+    ? 'iOS'
+    : /Android/.test(s)
+      ? 'Android'
+      : /Mac OS X|Macintosh/.test(s)
+        ? 'macOS'
+        : /Windows/.test(s)
+          ? 'Windows'
+          : /Linux/.test(s)
+            ? 'Linux'
+            : null;
+  if (browser && os) return `${browser} on ${os}`;
+  return browser ?? os ?? s.slice(0, 60);
+}
+
+/** Normalize what a person typed as a 2FA code: digits for TOTP, or a recovery code. */
+export function normalizeOtpInput(s: string): string {
+  return s.replace(/[\s-]/g, '').toLowerCase();
+}

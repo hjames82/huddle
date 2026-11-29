@@ -9,6 +9,8 @@ import { requireAdmin } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { config } from '../config';
 import { emit, kickFromWorkspace, onlineIn, rooms } from '../realtime';
+import { auditSecurityPolicy, authSettingsShape, checkSecurityPolicyChange } from './auth';
+import { sendInviteEmail } from '../lib/security';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -28,6 +30,7 @@ const SettingsPatch = z
     welcomeMessage: z.string().max(2000),
     whoCanManageUserGroups: Aud,
     whoCanAddEmoji: Aud,
+    ...authSettingsShape,
   })
   .partial()
   .strict();
@@ -46,6 +49,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
       z.object({ name: z.string().trim().min(1).max(80).optional(), iconUrl: z.string().url().nullable().optional(), settings: SettingsPatch.optional() }).strict(),
       req.body,
     );
+    checkSecurityPolicyChange(req, b.settings as any);
     const settings = mergeSettings(t.settings, b.settings as any);
     const row = await one(
       `UPDATE workspaces SET name=COALESCE($2,name), icon_url=CASE WHEN $3::boolean THEN $4 ELSE icon_url END, settings=$5
@@ -57,6 +61,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
       name: b.name,
       settings: changed.length ? Object.fromEntries(changed.map((k) => [k, (settings as any)[k]])) : undefined,
     });
+    await auditSecurityPolicy(t, t.settings, settings);
     emit()?.to(rooms.ws(t.workspace.id)).emit('workspace.updated', { workspaceId: t.workspace.id });
     return { workspace: toWorkspace(row) };
   });
@@ -167,7 +172,8 @@ export async function workspaceRoutes(app: FastifyInstance) {
       [t.workspace.id, b.email ?? null, token, b.role, valid.map((v) => v.id), t.userId],
     );
     await audit(t.workspace.id, t.userId, 'invite.created', { type: 'invite', id: row.id }, { email: b.email, role: b.role });
-    // Email delivery is intentionally pluggable; the link is returned so it can be shared anywhere.
+    // The link is also returned so it can be shared anywhere; email-targeted invites are emailed too.
+    await sendInviteEmail(t.workspace.id, t.userId, row, `${config.appUrl}/invite/${token}`);
     return { invite: toInvite(row), url: `${config.appUrl}/invite/${token}` };
   });
 
