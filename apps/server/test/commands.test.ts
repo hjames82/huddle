@@ -2,16 +2,34 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { pool, q } from '../src/db';
 import { expireAvailability, runReminders, runScheduledMessages } from '../src/jobs';
+import { io as connect, type Socket } from 'socket.io-client';
+import { attachRealtime, closeRealtime } from '../src/realtime';
 import { setup, signup, workspaceWith, type Client } from './helpers';
 
 let app: FastifyInstance;
+let url = '';
+const sockets: Socket[] = [];
 beforeAll(async () => {
   app = await setup();
+  await attachRealtime(app.server);
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  url = `http://127.0.0.1:${(app.server.address() as any).port}`;
 });
 afterAll(async () => {
+  sockets.forEach((s) => s.close());
+  closeRealtime();
   await app.close();
   await pool.end();
 });
+
+function sock(token: string, wid: string) {
+  return new Promise<Socket>((resolve, reject) => {
+    const s = connect(url, { auth: { token }, transports: ['websocket'] });
+    sockets.push(s);
+    s.on('connect_error', reject);
+    s.on('connect', () => s.emit('workspace.subscribe', { workspaceId: wid }, (r: { ok: boolean }) => (r.ok ? resolve(s) : reject(new Error('subscribe failed')))));
+  });
+}
 
 async function general(c: Client, w: string) {
   return (await c.ok('GET', `/w/${w}/channels`)).channels.find((x: any) => x.name === 'general');
@@ -241,5 +259,30 @@ describe('slash commands', () => {
     expect((await mine()).dndSchedule).toEqual(sched);
     expect((await a.req('PATCH', `/w/${w}/me/availability`, { dndSchedule: { ...sched, tz: 'Mars/Base' } })).status).toBe(400);
     expect((await a.req('PATCH', `/w/${w}/me/availability`, { timezone: 'Nope/Nope' })).status).toBe(400);
+  });
+});
+
+describe('realtime for commands', () => {
+  it('ephemeral replies, drafts and reminders reach only your own devices', async () => {
+    const a = await signup(app, 'a@cmdrt.test');
+    const b = await signup(app, 'b@cmdrt.test');
+    const w = await workspaceWith(app, a, [b]);
+    const gen = await general(a, w);
+    const [a1, a2, b1] = await Promise.all([sock(a.token, w), sock(a.token, w), sock(b.token, w)]);
+    const seen: Record<string, string[]> = { a1: [], a2: [], b1: [] };
+    for (const [name, s] of Object.entries({ a1, a2, b1 }))
+      for (const ev of ['command.ephemeral', 'draft.updated', 'reminder.updated', 'message.created']) s.on(ev, () => seen[name].push(ev));
+    await cmd(a, w, gen.id, '/remind me to test sockets in 5 minutes');
+    await a.ok('PUT', `/w/${w}/drafts`, { channelId: gen.id, body: 'typing…' });
+    await new Promise((r) => setTimeout(r, 300));
+    for (const n of ['a1', 'a2']) expect(seen[n].sort()).toEqual(['command.ephemeral', 'draft.updated', 'reminder.updated']);
+    expect(seen.b1).toEqual([]);
+
+    // A fired reminder arrives as a Huddlebot DM on the person's devices only.
+    await q(`UPDATE reminders SET remind_at=now() WHERE user_id=$1`, [a.userId]);
+    await runReminders();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(seen.a1).toContain('message.created');
+    expect(seen.b1).toEqual([]);
   });
 });

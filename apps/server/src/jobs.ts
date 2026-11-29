@@ -25,16 +25,20 @@ export async function runFrequent(app: FastifyInstance) {
   await expireAvailability().catch((e) => console.error('status expiry job failed', e));
 }
 
+/** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */
 export function startJobs(app?: FastifyInstance) {
   const tick = () => runRetention().catch((e) => console.error('retention job failed', e));
   tick();
-  const hourly = setInterval(tick, 60 * 60 * 1000);
-  if (!app) return hourly;
-  let running = false;
-  const frequent = setInterval(() => {
-    if (running) return; // never overlap on one instance
-    running = true;
-    runFrequent(app).finally(() => (running = false));
-  }, 15 * 1000);
-  return { hourly, frequent };
+  const timers = [setInterval(tick, 60 * 60 * 1000)];
+  if (app) {
+    let running = false;
+    timers.push(
+      setInterval(() => {
+        if (running) return; // never overlap on one instance; other instances are kept apart by row locks
+        running = true;
+        runFrequent(app).finally(() => (running = false));
+      }, 15 * 1000),
+    );
+  }
+  return () => timers.forEach(clearInterval);
 }
