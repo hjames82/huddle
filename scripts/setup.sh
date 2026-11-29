@@ -15,7 +15,7 @@ if [[ -f .env ]]; then
   echo "Using existing .env (delete it to regenerate secrets)."
 else
   cp .env.example .env
-  sed -i.bak "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(rand)/; s/^JWT_SECRET=.*/JWT_SECRET=$(rand)/" .env
+  sed -i.bak "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(rand)/; s/^JWT_SECRET=.*/JWT_SECRET=$(rand)/; s/^SECRETS_KEY=.*/SECRETS_KEY=$(rand)/" .env
   if [[ -z "$DOMAIN" ]]; then
     # Local install: catch all emails in the Mailpit test inbox (http://localhost:8025).
     sed -i.bak "s#^SMTP_URL=.*#SMTP_URL=smtp://mailpit:1025#" .env
@@ -62,5 +62,6 @@ URL=$(grep '^APP_URL=' .env | cut -d= -f2-)
 echo
 echo "Huddle is running at: $URL"
 echo "Create your account there, then create your workspace."
+echo "To manage the whole server (keys, workspaces, accounts): ./scripts/make-platform-admin.sh <your email>, then open $URL/platform"
 grep -q '^COMPOSE_PROFILES=mail' .env && echo "Emails (invites, password resets) arrive at: http://localhost:8025"
 echo "Optional demo data: ./scripts/seed-demo.sh"

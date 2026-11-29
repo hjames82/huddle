@@ -37,7 +37,9 @@ The setup script:
 3. waits until the server is healthy, then prints the address.
 
 Open **http://localhost:8080**, create your account, then create your workspace. The first
-person to create a workspace becomes its owner.
+person to create a workspace becomes its owner. To run the whole server from the browser (email,
+GIF and Google keys, every workspace and account), make yourself a **platform admin** — see
+[Platform admin console](#7-platform-admin-console).
 
 **Windows:** run the script from Git Bash or WSL. Or do it by hand: copy `.env.example` to `.env`,
 replace both `change-me` values with long random strings, then run `docker compose up -d --build`.
@@ -138,6 +140,10 @@ server log (`docker compose logs server`), and the "Continue with Google" button
 
 ### Email
 
+> **Tip:** everything in this section can also be entered in the **Platform admin console →
+> Integrations** (no restart, keys stored encrypted). Values set there win over `.env`; `.env` keeps
+> working as the fallback. See [Platform admin console](#7-platform-admin-console).
+
 Huddle sends invites (when you invite someone by email), password-reset links, email
 confirmation links, security notices and missed-activity emails (see section 5).
 
@@ -185,7 +191,8 @@ or 2525, because Droplets block outgoing SMTP on port 25.
    - Local Docker: `http://localhost:8080/api/auth/google/callback`
    - Dev server: `http://localhost:4000/api/auth/google/callback`
 5. Copy the client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then run
-   `docker compose up -d`. The button appears on the sign-in page.
+   `docker compose up -d` — or paste them into **Platform admin console → Integrations → Google sign-in**
+   (it also shows the exact redirect URI to copy). The button appears on the sign-in page.
 
 The redirect URI is built from `APP_URL` in Docker (web and API share one address). If your API lives
 somewhere else, set `API_PUBLIC_URL` to its public address. The mobile app uses the same web client:
@@ -259,18 +266,28 @@ them — unread DMs, @mentions, new replies in threads they follow, and reminder
 with Done, Snooze and Undo. It needs no configuration.
 
 **AI summaries** add a *Summarize* button to channels and threads and *Catch me up* on Today. They
-use Claude (`claude-opus-5-5`) through Anthropic's API and are **off until you add a key**:
+use Claude (`claude-opus-5-5`) through Anthropic's API. **Each workspace brings its own key**, so
+usage is billed to that workspace's Anthropic account and one workspace's key is never used for
+another:
 
-1. Create an API key at https://platform.claude.com (Settings → API keys).
-2. Put it in `.env` as `ANTHROPIC_API_KEY=sk-ant-…` and run `docker compose up -d` again.
-3. Admins can switch summaries off per workspace in **Admin → Policies → Features → AI summaries**.
+1. A workspace owner or admin creates an API key at https://platform.claude.com (Settings → API keys).
+2. In Huddle: **Admin → AI → Add key** (web), or **Admin → Policies → AI** (mobile). **Verify** checks
+   the key with a free Models API call. The key is stored encrypted and never shown again — only
+   `•••• abcd`. Members never see it.
+3. On the same page, admins can switch summaries off and set how many summaries each person may ask
+   for per hour (default 20; `AI_SUMMARIES_PER_HOUR` in `.env` changes the default).
+
+Workspaces without a key simply don't show the AI buttons. **Upgrading from an older install that set
+`ANTHROPIC_API_KEY` in `.env`?** That server-wide key is no longer used by default. Either add a key per
+workspace, or (to keep the old behaviour for now) leave `ANTHROPIC_API_KEY` in `.env` and turn on
+**Platform admin console → Integrations → AI summaries → Let workspaces without a key use the server's
+key**. It is off by default.
 
 What is sent: only messages the person asking can already see (author names, channel names and
 text; never files), wrapped as untrusted data with instructions not to follow anything inside it.
 At most the latest 300 messages / ~60,000 characters go into one summary, and the summary says
-when older messages were left out. Each person can ask for 20 summaries an hour
-(`AI_SUMMARIES_PER_HOUR`); asking again for the same messages within a few minutes is served from a
-cache and costs nothing.
+when older messages were left out. Asking again for the same messages within a few minutes is served
+from a cache and costs nothing.
 
 **Cost.** Summaries run at low effort. A typical channel catch-up (a few dozen messages) is a few
 thousand input tokens and a few hundred output tokens — roughly $0.01–0.03 at $4 / $20 per million
@@ -281,7 +298,7 @@ is affected.
 
 ---
 
-## 6. GIFs (GIPHY)
+## 6b. GIFs (GIPHY)
 
 GIF search (the **GIF** button in the composer and the `/giphy cats` command) is powered by GIPHY and
 appears only when the server has a GIPHY API key. The key stays on the server: apps search through
@@ -289,13 +306,77 @@ Huddle's own `/api/w/:wid/gifs/*` proxy, so it is never sent to a browser or pho
 
 1. Go to **https://developers.giphy.com**, sign in (free) and choose **Create an App → API**.
 2. Give it a name and description, accept the terms and copy the **API key**.
-3. In `.env`, set `GIPHY_API_KEY=<your key>` and run `docker compose up -d`.
+3. Paste it into **Platform admin console → Integrations → GIFs** and press **Test search** — or, in
+   `.env`, set `GIPHY_API_KEY=<your key>` and run `docker compose up -d` (the console value wins when
+   both are set).
+
+Platform admins can also switch GIFs off for the whole server and choose the content rating new
+workspaces start with (Integrations → GIFs).
 
 Workspace admins choose whether GIFs are allowed and the content rating (G, PG, PG-13 or R; default PG)
 in **Admin → Policies → Messaging**. GIFs are attributed "Powered by GIPHY" as GIPHY's terms require, and
 messages may only contain GIFs hosted on GIPHY's own media servers. A free key's limits are generous
 for a team; results are cached for a few minutes and each person is rate-limited, so a busy workspace
 stays well within them.
+
+## 7. Platform admin console
+
+Workspace admins run *their* workspace (Admin in the app). **Platform admins** run the whole install:
+every workspace and account, the email / GIF / Google keys and server-wide policies. The console is at
+**`/platform`** (e.g. `https://chat.yourcompany.com/platform`; also *Platform admin* in your account
+menu). To everyone else it doesn't exist: every `/api/platform/*` request answers *404 Not found*.
+
+### Becoming a platform admin
+
+Pick any of these:
+
+- **`.env`** — list emails in `PLATFORM_ADMIN_EMAILS=you@example.com,ops@example.com` and run
+  `docker compose up -d`. Matching accounts become platform admins on startup and whenever they sign
+  in, once their email address is confirmed. Removing an email from the list never takes the role
+  away (do that in the console).
+- **Command line** — for an account that already exists:
+  ```bash
+  ./scripts/make-platform-admin.sh you@example.com
+  # same as: docker compose exec server node_modules/.bin/tsx apps/server/src/cli/make-platform-admin.ts you@example.com
+  ```
+- **In the console** — a platform admin can grant (and revoke) others under **Users**. There must
+  always be at least one platform admin, and nobody can remove their own access.
+
+The demo data (`./scripts/seed-demo.sh`) makes `ada@acme.test` a platform admin.
+
+**Use two-factor authentication.** The console shows a warning until you turn 2FA on (Preferences →
+Security). **Platform policies → Require two-factor authentication for platform admins** blocks the
+console for any platform admin without 2FA until they set it up.
+
+### What each page does
+
+| Page | What it's for |
+| --- | --- |
+| **Overview** | Totals (workspaces, people, active in 7 days, messages in 24 h / 7 days), storage used by uploads, the running version (`GIT_COMMIT` if you set it, else the package version), and health: database, applied migrations, when each background job last ran, email / GIF / Google status and live realtime connections. |
+| **Workspaces** | Search all workspaces (members, owners, created, last activity, status). Open one for a read-only settings summary and its members, then **suspend / unsuspend** (with a reason), **transfer ownership** to a member, or **delete** it (type its name to confirm). Suspended workspaces are blocked for everyone — web, mobile, API and realtime — with “This workspace is suspended”; nothing is deleted. The console never shows message content. |
+| **Users** | Search every account. Open one to see memberships and roles, sessions, 2FA and email status, then **disable / enable** (disabled = can't sign in; all sessions end and live connections drop at once), **sign out everywhere**, **reset 2FA** (lost phone), **confirm the email** or resend the link, **grant / revoke platform admin**, or **delete** the account (type the email to confirm; blocked while they are the only owner of a workspace). |
+| **Integrations** | Email (Brevo API, SMTP, or off = log only; Brevo key; SMTP URL; sender; *Send test email* shows the provider's error if it fails), GIFs (GIPHY key, on/off for the whole server, rating for new workspaces, *Test search*), Google sign-in (client ID and secret, plus the redirect URI to copy), and whether workspaces without their own Anthropic key may use `ANTHROPIC_API_KEY`. Each value says where it comes from: **Set here**, **From .env** or **Not set**. |
+| **Platform policies** | Who can create workspaces (anyone / platform admins only), open sign-up (off = only people with an invite can register), an announcement banner shown to everyone signed in on web and mobile (dismissible per person until you change it), the maximum upload size no workspace can exceed, and *Require 2FA for platform admins*. |
+| **Audit log** | Every change made in the console — who, what, when, from which IP — filterable by action, person and target. |
+
+Changes apply immediately, without a restart. With several server containers (Option B), the others
+pick them up within seconds (Postgres `LISTEN/NOTIFY`, with a 30-second check as a fallback).
+
+### Secrets and `SECRETS_KEY`
+
+Keys entered in the console (Brevo, SMTP URL, GIPHY, Google secret, and each workspace's Anthropic
+key) are **write-only**: the API only ever returns whether one is set, its last four characters, when
+and by whom. They are stored encrypted (AES-256-GCM) in the database. The encryption key is
+`SECRETS_KEY` from `.env` (at least 32 characters; `./scripts/setup.sh` generates one), or — if
+`SECRETS_KEY` is empty — a key derived from `JWT_SECRET`, the same way two-factor secrets are protected.
+
+**Keep `SECRETS_KEY` (and `JWT_SECRET`) safe and stable.** Back them up with your database: a backup is
+useless for these keys without them. If you change `SECRETS_KEY` (or change `JWT_SECRET` while
+`SECRETS_KEY` is empty), stored keys can no longer be decrypted — they show as *Not set* and must be
+entered again; nothing else breaks. To add `SECRETS_KEY` to an existing install *before* entering keys
+in the console, generate one with `openssl rand -hex 32`.
+
+---
 
 ## Troubleshooting
 
@@ -306,7 +387,9 @@ stays well within them.
 | HTTPS certificate isn't issued on the Droplet | DNS must already point at the Droplet, and ports 80 and 443 must be open. Look at `docker compose logs web`. |
 | Invite links point to the wrong address | Set `APP_URL` in `.env` to the address people use, then run `docker compose up -d`. |
 | Build gets killed on a small Droplet | Use 2 GB RAM, add swap, or build the images elsewhere and push them to DigitalOcean Container Registry. |
-| Emails don't arrive | Check `docker compose logs server` for `[mail]` lines. Without `BREVO_API_KEY` or `SMTP_URL`, emails are only printed there. With Brevo, failures appear as `[mail] could not send … (HTTP 401/400)` lines — 401 means a wrong key, 400 usually an unverified `MAIL_FROM` sender. With a provider, check its sending logs and your SPF/DKIM records. |
+| Emails don't arrive | Use **Platform admin console → Integrations → Send test email**: it shows the provider's own error. Also check `docker compose logs server` for `[mail]` lines. Without a Brevo key or SMTP URL (console or `.env`), emails are only printed there. With Brevo, failures appear as `[mail] could not send … (HTTP 401/400)` lines — 401 means a wrong key, 400 usually an unverified `MAIL_FROM` sender. With a provider, check its sending logs and your SPF/DKIM records. |
+| Locked out of the platform console | `./scripts/make-platform-admin.sh you@example.com` (re-enables the account too). |
+| A console key shows *Not set* after a restore or move | `SECRETS_KEY` / `JWT_SECRET` differ from the old server. Put the old values back in `.env`, or enter the keys again. |
 | Google says `redirect_uri_mismatch` | The redirect URI in the Google console must be exactly `<APP_URL>/api/auth/google/callback` (or `<API_PUBLIC_URL>/…`). |
 | Browser push toggle is greyed out | Browsers only allow push on HTTPS (or `localhost`). Use a domain with HTTPS. |
 | Phones don't get push notifications | The app build needs `EXPO_PUBLIC_EAS_PROJECT_ID` and push credentials (see section 5, *Notifications*). Expo Go on Android can't receive push. |

@@ -64,7 +64,8 @@ export async function workspaceRoutes(app: FastifyInstance) {
       req.body,
     );
     checkSecurityPolicyChange(req, b.settings as any);
-    checkUploadCap(b.settings?.maxFileSizeMb); // platform: the install-wide upload cap
+    // platform: the install-wide upload cap (only checked when the limit changes, so other edits always save).
+    if (b.settings?.maxFileSizeMb !== t.settings.maxFileSizeMb) checkUploadCap(b.settings?.maxFileSizeMb);
     const settings = mergeSettings(t.settings, b.settings as any);
     const row = await one(
       `UPDATE workspaces SET name=COALESCE($2,name), icon_url=CASE WHEN $3::boolean THEN $4 ELSE icon_url END, settings=$5

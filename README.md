@@ -17,7 +17,7 @@ button is only shown when the server will actually allow the action.
 
 **Messaging**
 - **Today:** the landing view — unread DMs, @mentions (people, groups, @here/@channel), new thread replies and due reminders in one prioritised list. Triage like email: Done, Snooze (in your time zone) and Undo, with `j`/`k`/`e`/`s`/`Enter` on the web and swipe actions on mobile, synced live across devices. Other features can add their own item kinds.
-- **AI catch-up (optional):** "Summarize" a channel or thread and "Catch me up" on Today with Claude — only messages you can see, with an "Action items for you" section. Shown when the server has an Anthropic API key; admins can turn it off.
+- **AI catch-up (optional):** "Summarize" a channel or thread and "Catch me up" on Today with Claude — only messages you can see, with an "Action items for you" section. Each workspace adds its own Anthropic API key in Admin → AI (stored encrypted, never shown again, checked with "Verify"); admins set an hourly limit per person or turn it off.
 - **Channels and conversations:** public and private channels, 1:1 and group DMs.
 - **Threads:** "Also send to channel", plus a Threads view of followed threads with their own unread counts.
 - **Formatting:** bold, italic, strike, code, code blocks, quotes and lists, with a toolbar and shortcuts. `#channel` links.
@@ -64,6 +64,20 @@ button is only shown when the server will actually allow the action.
 | Retention | Automatically delete messages older than N days (an hourly job). |
 | Files | On/off, plus a per-file size limit. |
 | Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners can include DMs). |
+| AI | The workspace's own Anthropic API key (write-only, verify button), AI summaries on/off, summaries per person per hour. |
+
+**Platform control** (Platform admin console at `/platform`, for the people who run the server)
+
+| Area | Controls |
+| --- | --- |
+| Overview | Totals, storage, version, health (database, migrations, background jobs, email / GIF / Google status, realtime connections). |
+| Workspaces | Search all workspaces; suspend / unsuspend with a reason (blocks web, mobile, API and realtime), transfer ownership, delete. Never shows message content. |
+| Users | Search all accounts; disable (signs out everywhere at once), sign out, reset 2FA, confirm email, grant / revoke platform admin, delete. |
+| Integrations | Brevo / SMTP / off with a test email, GIPHY key with test search, Google sign-in — entered in the browser, encrypted at rest, write-only, live without a restart; `.env` still works as a fallback. |
+| Policies | Who can create workspaces, invite-only sign-up, an announcement banner for everyone, a server-wide upload cap, required 2FA for platform admins. |
+| Audit | Every console action, filterable. |
+
+Platform admins come from `PLATFORM_ADMIN_EMAILS`, `./scripts/make-platform-admin.sh <email>`, or another platform admin. Everyone else gets `404` from `/api/platform/*`. See DEPLOY.md → Platform admin console.
 
 ## Multi-tenancy
 

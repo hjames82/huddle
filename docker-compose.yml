@@ -26,10 +26,16 @@ services:
     environment:
       DATABASE_URL: postgres://huddle:${POSTGRES_PASSWORD}@db:5432/huddle
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      # platform: encrypts keys entered in the Platform admin console; PLATFORM_ADMIN_EMAILS bootstraps admins
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      # Shown in Platform admin → Overview (e.g. GIT_COMMIT=$(git rev-parse HEAD) docker compose up -d)
+      GIT_COMMIT: ${GIT_COMMIT:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-}
       # Email (optional; unset = emails are printed to the server log). Local: smtp://mailpit:1025
+      # Email, GIF and Google keys can also be set in the Platform admin console (those win over these).
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-Huddle <no-reply@localhost>}
@@ -45,8 +51,7 @@ services:
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       # giphy (optional; GIF search and /giphy appear only when set — see DEPLOY.md → GIFs)
       GIPHY_API_KEY: ${GIPHY_API_KEY:-}
-      # inbox: AI summaries with Claude (optional; unset = the Summarize / Catch me up buttons are hidden)
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # inbox: AI summaries use each workspace's own Anthropic key (Admin → AI). Default hourly limit:
       AI_SUMMARIES_PER_HOUR: ${AI_SUMMARIES_PER_HOUR:-}
     volumes:
       - uploads:/data

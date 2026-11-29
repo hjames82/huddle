@@ -10,6 +10,7 @@ import { useInbox } from '../../src/inbox';
 import { Text } from '../../src/ui/Text';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { Badge } from '../../src/ui/primitives';
+import { AnnouncementBanner } from '../../src/components/AnnouncementBanner';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   today: { label: 'Today', icon: 'sun' },
@@ -31,6 +32,8 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   ).length;
   const badges: Record<string, number> = { today, dms: dmUnread, activity };
   return (
+    <>
+    <AnnouncementBanner />
     <View style={[s.bar, { backgroundColor: t.bg, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
       {state.routes.map((route, i) => {
         const meta = TABS[route.name];
@@ -63,6 +66,7 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         );
       })}
     </View>
+    </>
   );
 }
 

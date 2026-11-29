@@ -502,6 +502,12 @@ function useStoreValue() {
         }
       });
       sock.on('workspace.updated', (p) => inWs(p.workspaceId) && reloadWorkspace().catch(() => {}));
+      // platform: a suspended workspace is closed right away (the workspace list shows why).
+      sock.on('workspace.suspended', (p) => {
+        if (!inWs(p.workspaceId)) return;
+        selectWorkspace(null).catch(() => {});
+        refreshWorkspaces().catch(() => {});
+      });
       sock.on('typing', (p) => {
         if (!inWs(p.workspaceId) || p.userId === ref.current.user?.id) return;
         dispatch({ type: 'typing', key: typingKey(p.channelId, p.parentId), userId: p.userId, until: Date.now() + 4000 });

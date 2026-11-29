@@ -24,10 +24,12 @@ export default function Workspaces() {
   const [invite, setInvite] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [canCreate, setCanCreate] = useState(true); // platform: who can create workspaces
 
   useEffect(() => {
     actions.refreshWorkspaces().catch(() => {});
     api.joinableWorkspaces().then((r) => setJoinable(r.workspaces)).catch(() => {});
+    api.platformInfo().then((r) => setCanCreate(r.canCreateWorkspaces)).catch(() => {});
   }, [actions]);
 
   async function open(id: string) {
@@ -39,6 +41,9 @@ export default function Workspaces() {
       // auth: the workspace's security policy needs something first.
       const code = (e as { code?: string })?.code;
       if (code === 'two_factor_setup_required') return router.push(`/two-factor-setup?wid=${id}`);
+      // platform: suspended by the people who run the server.
+      if (code === 'workspace_suspended')
+        return Alert.alert('This workspace is suspended', 'The people who run this Huddle server have paused it. Nothing has been deleted. Ask your workspace owner for details.');
       if (code === 'sign_in_method_required')
         return Alert.alert('Sign in another way', `${errorMessage(e)}. Sign out, then sign in that way.`, [
           { text: 'Cancel', style: 'cancel' },
@@ -84,7 +89,7 @@ export default function Workspaces() {
         <Row
           key={w.id}
           title={w.name}
-          subtitle={w.role === 'owner' ? 'Owner' : w.role === 'admin' ? 'Admin' : w.role === 'guest' ? 'Guest' : 'Member'}
+          subtitle={`${w.role === 'owner' ? 'Owner' : w.role === 'admin' ? 'Admin' : w.role === 'guest' ? 'Guest' : 'Member'}${w.suspended ? ' · Suspended' : ''}`}
           left={<WorkspaceIcon name={w.name} size={40} inverted />}
           right={state.workspace?.id === w.id ? <Icon name="check" size={20} color={t.accentInk} /> : busy === w.id ? <ActivityIndicator color={t.accentInk} /> : <Icon name="chevron-right" size={18} color={t.faint} />}
           onPress={() => open(w.id)}
@@ -100,9 +105,15 @@ export default function Workspaces() {
         <Field value={invite} onChangeText={setInvite} placeholder="Paste the invite link" autoCapitalize="none" autoCorrect={false} />
         <Button kind="secondary" icon="mail" title="Open invite" disabled={!invite.trim()} onPress={() => router.push(`/invite/${inviteToken(invite)}`)} />
 
-        <SectionTitle style={{ paddingHorizontal: 0 }}>Start a new workspace</SectionTitle>
-        <Field value={name} onChangeText={setName} placeholder="e.g. Acme Inc" hint="You’ll be the owner. #general and #random are created for you." />
-        <Button title="Create workspace" onPress={create} loading={busy === 'create'} disabled={!name.trim()} />
+        {canCreate ? (
+          <>
+            <SectionTitle style={{ paddingHorizontal: 0 }}>Start a new workspace</SectionTitle>
+            <Field value={name} onChangeText={setName} placeholder="e.g. Acme Inc" hint="You’ll be the owner. #general and #random are created for you." />
+            <Button title="Create workspace" onPress={create} loading={busy === 'create'} disabled={!name.trim()} />
+          </>
+        ) : (
+          <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 16 }}>Only the people who run this server can create new workspaces.</Text>
+        )}
 
         <View style={{ height: 24 }} />
         <Button kind="ghost" icon="log-out" title="Sign out" onPress={() => actions.signOut().then(() => router.replace('/sign-in'))} />

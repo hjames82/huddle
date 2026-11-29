@@ -4,6 +4,7 @@ import { Switch } from '../../src/ui/primitives';
 import { useInbox } from '../../src/inbox';
 import { Text } from '../../src/ui/Text';
 import {
+  aiPerHour,
   GIF_RATINGS,
   gifSettings,
   mergeSettings,
@@ -20,6 +21,7 @@ import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { Button, Field, Icon, SectionTitle, Segmented, useToast } from '../../src/components/ui';
 import { SecurityPolicySection } from '../../src/components/SecurityPolicies';
+import { AiKeySection } from '../../src/components/AiKeySection';
 
 /** Presets keep choices simple; a custom server value still shows up as its own option. */
 function withCurrent<T extends number | null>(presets: { label: string; value: T }[], current: T, fmt: (v: T) => string) {
@@ -230,12 +232,25 @@ function Policies() {
       <Item title="GIF content rating" help="The most mature GIPHY rating search results may include.">
         <Segmented<GifRating> value={gifSettings(s).rating} onChange={(rating) => set({ gifs: { ...gifSettings(s), rating } })} options={GIF_RATINGS.map((r) => ({ label: r.label, value: r.id }))} />
       </Item>
-      {aiConfigured ? (
-        <Toggle title="AI summaries" help="“Summarize” and “Catch me up” with Claude. Only messages a person can already see are sent." value={s.aiSummaries} onChange={(aiSummaries) => set({ aiSummaries })} />
-      ) : null}
       <View style={{ paddingHorizontal: 16 }}>
         <Field label="Max file size (MB)" value={maxMb} onChangeText={setMaxMb} keyboardType="number-pad" />
       </View>
+
+      {/* platform: the workspace's own Anthropic key (write-only), plus the AI switch and hourly limit */}
+      <SectionTitle>AI</SectionTitle>
+      <AiKeySection workspaceId={ws.id} />
+      {aiConfigured ? (
+        <>
+          <Toggle title="AI summaries" help="“Summarize” and “Catch me up” with Claude. Only messages a person can already see are sent." value={s.aiSummaries} onChange={(aiSummaries) => set({ aiSummaries })} />
+          <Item title="Summaries per person per hour" help="Keeps costs predictable. Asking again for the same messages within a few minutes is free.">
+            <Segmented<number>
+              value={aiPerHour(s)}
+              onChange={(aiSummariesPerHour) => set({ aiSummariesPerHour })}
+              options={withCurrent<number>([5, 10, 20, 50].map((n) => ({ label: String(n), value: n })), aiPerHour(s), (v) => String(v))}
+            />
+          </Item>
+        </>
+      ) : null}
 
       <SectionTitle>Notifications</SectionTitle>
       <Item title="Default for new members" help="What people are notified about when they join. Everyone can change their own.">
