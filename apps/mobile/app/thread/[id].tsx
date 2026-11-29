@@ -11,6 +11,7 @@ import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { Empty, Loading } from '../../src/components/ui';
+import { EphemeralNotes } from '../../src/components/CommandBits';
 
 export default function ThreadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -67,6 +68,7 @@ export default function ThreadScreen() {
             </View>
           )}
         />
+        <EphemeralNotes channelId={thread.parent.channelId} parentId={id} />
         <TypingIndicator channelId={thread.parent.channelId} parentId={id} />
         <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
           {channel && channel.isMember && canPostInChannel(ws.role, channel) ? (

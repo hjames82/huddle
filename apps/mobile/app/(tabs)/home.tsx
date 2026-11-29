@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, SectionList, Text, View } from 'react-native
 import { router, useNavigation } from 'expo-router';
 import { canCreateChannel, canStartDirectMessage, type Channel } from '@huddle/shared';
 import { channelLabel, useStore } from '../../src/store';
+import { draftKey, useCommands } from '../../src/commands';
 import { useTheme } from '../../src/theme';
 import { ActionSheet } from '../../src/components/ActionSheet';
 import { Avatar, Badge, Empty, Row } from '../../src/components/ui';
@@ -11,6 +12,7 @@ export default function Home() {
   const t = useTheme();
   const nav = useNavigation();
   const { state, actions } = useStore();
+  const cx = useCommands();
   const [refreshing, setRefreshing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [welcomeHidden, setWelcomeHidden] = useState(false);
@@ -98,7 +100,10 @@ export default function Home() {
               subtitle={!isDm && c.topic ? c.topic : undefined}
               left={
                 isDm ? (
-                  <Avatar name={label} size={30} online={c.kind === 'dm' && other ? !!state.online[other] : undefined} />
+                  (() => {
+                    const p = c.kind === 'dm' && other ? cx.presence(other, !!state.online[other]) : null;
+                    return <Avatar name={label} size={30} online={p && !p.bot ? p.active : undefined} dnd={p?.dnd} />;
+                  })()
                 ) : (
                   <View style={{ width: 30, alignItems: 'center' }}>
                     <Text style={{ color: t.muted, fontSize: 18 }}>{c.kind === 'private' ? '🔒' : '#'}</Text>
@@ -107,6 +112,7 @@ export default function Home() {
               }
               right={
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {cx.drafts.has(draftKey(c.id)) ? <Text style={{ color: t.muted }} accessibilityLabel="Draft">✎</Text> : null}
                   {c.muted ? <Text style={{ color: t.muted }}>🔕</Text> : null}
                   <Badge count={c.muted ? 0 : (c.mentionCount ?? 0) || 0} strong />
                   {!c.mentionCount && unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.accent }} /> : null}

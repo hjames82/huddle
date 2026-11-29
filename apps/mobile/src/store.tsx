@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 import {
   hasBroadcast,
+  isDndActive,
   type Channel,
   type ClientToServerEvents,
   type Member,
@@ -16,6 +17,7 @@ import { api, getToken, loadToken, setToken } from './api';
 import { API_URL } from './config';
 import { kv, KEYS } from './storage';
 import { notify, plainText } from './notifications';
+import { publish } from './bus';
 
 type HSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -415,6 +417,8 @@ function useStoreValue() {
         if (open) loadMessages(open).catch(() => {});
       });
       sock.on('disconnect', () => dispatch({ type: 'connected', value: false }));
+      // Let feature modules (src/commands.tsx) hear every event too.
+      sock.onAny((event: string, payload: unknown) => publish(event, payload));
 
       sock.on('message.created', ({ message: m }) => {
         if (!inWs(m.workspaceId)) return;
@@ -435,7 +439,7 @@ function useStoreValue() {
         } else {
           dispatch({ type: 'channel/bump', id: m.channelId, unread: !m.parentId, mention });
         }
-        if (mention && !channel.muted && channel.notify !== 'none' && activeChannel.current !== m.channelId) {
+        if (mention && !channel.muted && channel.notify !== 'none' && activeChannel.current !== m.channelId && !isDndActive(s.me)) {
           const author = s.members[m.userId]?.displayName ?? 'Someone';
           const where = isDm ? author : `${author} in #${channel.name}`;
           notify(where, plainText(m.body, s.members) || 'Sent an attachment', { channelId: m.channelId, parentId: m.parentId });

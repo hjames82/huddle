@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { timeOf } from '../time';
 import { Avatar } from './ui';
 import { MessageBody } from './MessageBody';
+import { ReminderActions } from './CommandBits';
 
 interface Props {
   message: Message;
@@ -67,12 +68,14 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
             <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>{name}</Text>
             {author?.statusEmoji ? <Text style={{ marginLeft: 4 }}>{author.statusEmoji}</Text> : null}
             {author?.role === 'guest' ? <Text style={[s.tag, { color: t.muted, borderColor: t.border }]}>guest</Text> : null}
+            {author?.isBot ? <Text style={[s.tag, { color: t.muted, borderColor: t.border }]}>bot</Text> : null}
             <Text style={{ color: t.muted, fontSize: 12, marginLeft: 8 }}>{timeOf(m.createdAt)}</Text>
             {m.pinned ? <Text style={{ marginLeft: 6, fontSize: 12 }}>📌</Text> : null}
           </View>
         ) : null}
         {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} /> : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 11 }}>(edited)</Text> : null}
+        {author?.isBot ? <ReminderActions messageId={m.id} /> : null}
         {m.attachments.map((a) => (
           <AttachmentView key={a.id} a={a} />
         ))}
