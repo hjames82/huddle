@@ -15,10 +15,18 @@ button is only shown when the server will actually allow the action.
 
 ## Features
 
-**Messaging** — public & private channels, 1:1 and group DMs, threads, emoji reactions,
-@mentions plus `@here`/`@channel`, edit/delete, pins, "save for later", file & image uploads,
-full-text search, typing indicators, presence, unread and mention badges synced across devices,
-and an Activity feed (mentions + replies to your threads).
+**Messaging**
+- **Channels and conversations:** public and private channels, 1:1 and group DMs.
+- **Threads:** "Also send to channel", plus a Threads view of followed threads with their own unread counts.
+- **Formatting:** bold, italic, strike, code, code blocks, quotes and lists, with a toolbar and shortcuts. `#channel` links.
+- **Emoji:** a full picker, `:shortcodes:`, and custom workspace emoji. Reactions.
+- **Mentions:** @people, @user groups (`@design`), and `@here`/`@channel`.
+- **Message actions:** edit and delete, pins, saved items, message links, share/forward, and mark as unread with a "New messages" line.
+- **Media:** link previews (protected against SSRF), file and image uploads with an image viewer, and a Files browser.
+- **Writing:** drafts synced across devices, scheduled messages, reminders from Huddlebot, and a `/` command menu (`/remind`, `/status`, `/dnd`, `/invite`, `/msg`, `/shrug`…).
+- **Search:** Slack-style filters (`from:`, `in:`, `has:link`, `before:`, `during:`…) across messages, files, channels and people.
+- **People and sidebar:** profiles with photos, pronouns and local time. Status that clears itself, Away, and Do Not Disturb with schedules. Custom sidebar sections, starred channels and sorting.
+- **Live updates:** typing indicators, presence, and unread and mention badges synced across devices. An Activity feed and a quick switcher.
 
 **Easier to use**
 - New members are put in the workspace's default channels automatically, and see the admin's welcome message.
@@ -111,4 +119,8 @@ full guide, including moving to DigitalOcean.
 - **Email**: invites return a shareable link. Plug an email provider into `POST /w/:wid/invites` to send them.
 - **Push notifications**: the mobile app uses local notifications. Wire the Expo push service to `message.created` for mentions and DMs.
 - **Stronger isolation**: add Postgres row-level security keyed on `workspace_id` as defence in depth, or move large tenants to their own database.
-- **Not built yet**: SSO/SAML, user groups (`@design`), huddles (audio/video), scheduled messages, integrations and bots, message drafts.
+- **Roadmap**:
+  - Phase 2: push and email notifications, password reset, Google sign-in, 2FA.
+  - Phase 3: Huddles (audio and video calls).
+  - Phase 4: webhooks, bots, workflows, polls and canvases.
+  - Phase 5: SSO/SCIM, shared channels, and import from Slack.
