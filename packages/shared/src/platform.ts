@@ -177,7 +177,7 @@ export const DEFAULT_PLATFORM_POLICIES: PlatformPolicies = {
   announcement: null,
   maxUploadMb: null,
   require2faForAdmins: false,
-  signInMethods: ['password', 'email_link', 'google', 'apple'],
+  signInMethods: ['password', 'email_link', 'google', 'apple', 'sso'],
 };
 
 export const HARD_MAX_UPLOAD_MB = 1024;

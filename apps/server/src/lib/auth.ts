@@ -24,6 +24,15 @@ export interface AuthContext {
   sessionCreatedAt?: string | null;
   /** apps: set for in-process calls made with an API token (bot or personal), see lib/apps/tokens.ts. */
   app?: AppActor | null;
+  /** sso: the workspace whose identity provider created this session, and whether it vouches for MFA. */
+  ssoWorkspaceId?: string | null;
+  ssoMfa?: boolean;
+}
+
+/** sso: recorded on SSO sessions (see lib/sso). */
+export interface SsoSessionInfo {
+  workspaceId: string;
+  mfa: boolean;
 }
 
 /** apps: who is calling through the public API. Bots only see channels they're members of. */
@@ -65,13 +74,13 @@ export function signToken(userId: string, app?: AppActor | null): string {
 }
 
 /** Short-lived "password was right, now enter your 2FA code" token. */
-export function signPendingTwoFactor(userId: string, method: SignInMethod): string {
-  return jwt.sign({ sub: userId, typ: '2fa', method }, config.jwtSecret, { expiresIn: '10m' });
+export function signPendingTwoFactor(userId: string, method: SignInMethod, sso?: SsoSessionInfo | null): string {
+  return jwt.sign({ sub: userId, typ: '2fa', method, ...(sso ? { sso } : {}) }, config.jwtSecret, { expiresIn: '10m' });
 }
-export function verifyPendingTwoFactor(token: string): { userId: string; method: SignInMethod } | null {
-  const c = decode(token) as (Claims & { method?: SignInMethod }) | null;
+export function verifyPendingTwoFactor(token: string): { userId: string; method: SignInMethod; sso: SsoSessionInfo | null } | null {
+  const c = decode(token) as (Claims & { method?: SignInMethod; sso?: SsoSessionInfo }) | null;
   if (!c || c.typ !== '2fa' || !c.sub || !c.method || !SIGN_IN_METHODS.includes(c.method)) return null;
-  return { userId: c.sub, method: c.method };
+  return { userId: c.sub, method: c.method, sso: c.method === 'sso' && c.sso?.workspaceId ? c.sso : null };
 }
 
 /** Resolve a bearer token to a live session (or an internal call). */
@@ -86,7 +95,7 @@ export async function authenticateToken(token: string): Promise<AuthContext | nu
   }
   if (c.typ !== 'session' || !c.sid) return null;
   const s = await one(
-    `SELECT s.id, s.method, s.last_used_at, s.created_at, u.totp_enabled_at FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT s.id, s.method, s.last_used_at, s.created_at, s.sso_workspace_id, s.sso_mfa, u.totp_enabled_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.last_used_at > now() - make_interval(days => $3)
        AND u.disabled_at IS NULL AND NOT u.is_bot`,
     [c.sid, c.sub, IDLE_DAYS],
@@ -95,7 +104,15 @@ export async function authenticateToken(token: string): Promise<AuthContext | nu
   if (Date.now() - new Date(s.last_used_at).getTime() > TOUCH_MS) {
     q(`UPDATE sessions SET last_used_at=now() WHERE id=$1`, [s.id]).catch(() => {});
   }
-  return { userId: c.sub, sessionId: s.id, method: s.method, twoFactorEnabled: !!s.totp_enabled_at, sessionCreatedAt: s.created_at };
+  return {
+    userId: c.sub,
+    sessionId: s.id,
+    method: s.method,
+    twoFactorEnabled: !!s.totp_enabled_at,
+    sessionCreatedAt: s.created_at,
+    ssoWorkspaceId: s.sso_workspace_id ?? null, // sso
+    ssoMfa: !!s.sso_mfa,
+  };
 }
 
 function tokenFrom(req: FastifyRequest): string | null {
@@ -132,6 +149,7 @@ export async function createSession(
   req: FastifyRequest,
   device?: string | null,
   db?: Queryable,
+  sso?: SsoSessionInfo | null,
 ): Promise<string> {
   // platform: accounts listed in PLATFORM_ADMIN_EMAILS (with a confirmed email) become platform admins.
   await grantPlatformAdminsFromEnv(userId, db).catch((e) => console.error('platform admin bootstrap failed', e?.message ?? e));
@@ -142,8 +160,8 @@ export async function createSession(
   const ua = String(req.headers['user-agent'] ?? '').slice(0, 400);
   const label = (device?.trim() || describeUserAgent(ua)).slice(0, 100);
   const row = await one(
-    `INSERT INTO sessions (user_id, method, label, user_agent, ip) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-    [userId, method, label, ua, req.ip ?? ''],
+    `INSERT INTO sessions (user_id, method, label, user_agent, ip, sso_workspace_id, sso_mfa) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+    [userId, method, label, ua, req.ip ?? '', method === 'sso' ? (sso?.workspaceId ?? null) : null, method === 'sso' && !!sso?.mfa],
     db,
   );
   return signSessionToken(userId, row.id);

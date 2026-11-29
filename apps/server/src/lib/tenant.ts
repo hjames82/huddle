@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import { isAdmin, workspaceAccessProblem, type Role, type Workspace, type WorkspaceSettings } from '@huddle/shared';
+import { isAdmin, type Role, type Workspace, type WorkspaceSettings } from '@huddle/shared';
 import { one, q, type Queryable } from '../db';
 import { requireUser } from './auth';
 import { forbidden, HttpError, notFound } from './errors';
@@ -8,6 +8,7 @@ import { joinChannelRoom } from '../realtime';
 import { workspaceSuspended } from './platform';
 import { SESSION_ENDED_MESSAGE, sessionEnded } from './harden/sessions';
 import { autoClaim } from './dataio/claim';
+import { workspaceAccessFor } from './sso/access';
 
 export interface Tenant {
   userId: string;
@@ -42,8 +43,8 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
   // platform: a suspended workspace can't be used at all (platform admins manage it from the console).
   if (row.suspended_at) throw workspaceSuspended();
   const workspace = toWorkspace(row);
-  // auth: workspace sign-in method and 2FA policies.
-  const problem = workspaceAccessProblem(workspace.settings, req.auth!);
+  // auth: workspace sign-in method and 2FA policies (sso: and its SSO enforcement).
+  const problem = await workspaceAccessFor(workspace.id, workspace.name, row.role, workspace.settings, req.auth!);
   if (problem) throw new HttpError(403, problem.code, problem.message);
   // harden: an admin signed this person out of this workspace (their other workspaces are unaffected).
   if (sessionEnded(row.sessions_valid_after, req.auth)) throw new HttpError(403, 'session_ended', SESSION_ENDED_MESSAGE);

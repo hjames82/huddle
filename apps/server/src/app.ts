@@ -26,6 +26,8 @@ import { huddleRoutes } from './routes/huddles';
 import { hardenRoutes } from './routes/harden';
 import { appsPublicRoutes, appsTenantRoutes, installAppEventTaps } from './routes/apps';
 import { dataioPublicRoutes, dataioRoutes } from './routes/dataio';
+import { ssoPublicRoutes, ssoTenantRoutes } from './routes/sso';
+import { scimRoutes } from './routes/scim';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
@@ -64,6 +66,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(huddleRoutes); // huddles: /w/:wid/huddles/*, /platform/livekit*, LiveKit webhook
       await api.register(appsPublicRoutes); // apps: /api/v1 public API, OAuth, webhooks, response URLs, platform apps
       await api.register(dataioPublicRoutes); // dataio: signed export downloads, inbound email webhook
+      await api.register(ssoPublicRoutes); // sso: SAML/OIDC sign-in, SP metadata, ACS, OIDC callback
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {
@@ -83,11 +86,13 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(hardenRoutes); // harden: admin helpers for the security fixes
           await w.register(appsTenantRoutes); // apps: build/install apps, tokens, webhooks, interactions
           await w.register(dataioRoutes); // dataio: Slack import, exports, channel feeds + email
+          await w.register(ssoTenantRoutes); // sso: Admin → Security → Single sign-on, domains, SCIM tokens
         },
         { prefix: '/w/:wid' },
       );
     },
     { prefix: '/api' },
   );
+  await app.register(scimRoutes, { prefix: '/scim/v2/:wid' }); // sso: SCIM 2.0 provisioning
   return app;
 }
