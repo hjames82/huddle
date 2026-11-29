@@ -16,6 +16,7 @@ import { api, getToken, loadToken, setToken } from './api';
 import { API_URL } from './config';
 import { kv, KEYS } from './storage';
 import { notify, plainText } from './notifications';
+import { invalidateCustomEmoji } from './composer/customEmoji';
 
 type HSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -468,6 +469,7 @@ function useStoreValue() {
         }
       });
       sock.on('workspace.updated', (p) => inWs(p.workspaceId) && reloadWorkspace().catch(() => {}));
+      sock.on('emoji.updated', (p) => invalidateCustomEmoji(p.workspaceId));
       sock.on('typing', (p) => {
         if (!inWs(p.workspaceId) || p.userId === ref.current.user?.id) return;
         dispatch({ type: 'typing', key: typingKey(p.channelId, p.parentId), userId: p.userId, until: Date.now() + 4000 });

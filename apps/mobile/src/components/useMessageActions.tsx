@@ -6,6 +6,7 @@ import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { plainText } from '../notifications';
 import { ActionSheet, type SheetAction } from './ActionSheet';
+import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
 
 /**
  * Long-press menu for a message. Every option is gated by the shared permission
@@ -15,6 +16,8 @@ export function useMessageActions(channel: Channel | undefined, opts: { onReply?
   const { state, actions } = useStore();
   const [target, setTarget] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
+  /** Message the full emoji picker is open for. */
+  const [reactTo, setReactTo] = useState<Message | null>(null);
   const ws = state.workspace;
   const meId = state.user?.id ?? '';
 
@@ -35,6 +38,10 @@ export function useMessageActions(channel: Channel | undefined, opts: { onReply?
   if (target && ws && channel) {
     const s = ws.settings;
     const member = !!channel.isMember;
+    if (s.features.reactions && member) {
+      // Wait for the action sheet to finish closing: iOS can't present two modals at once.
+      sheetActions.push({ label: 'Add reaction…', onPress: () => setTimeout(() => setReactTo(target), 400) });
+    }
     if (s.features.threads && !target.parentId && opts.onReply) {
       sheetActions.push({ label: 'Reply in thread', onPress: () => opts.onReply!(target) });
     }
@@ -88,13 +95,21 @@ export function useMessageActions(channel: Channel | undefined, opts: { onReply?
 
   const reactionsEnabled = !!ws?.settings.features.reactions && !!channel?.isMember;
   const sheet = (
-    <ActionSheet
-      visible={!!target}
-      onClose={() => setTarget(null)}
-      emojis={reactionsEnabled ? QUICK_REACTIONS : undefined}
-      onEmoji={(e) => target && void toggleReaction(target, e)}
-      actions={sheetActions}
-    />
+    <>
+      <ActionSheet
+        visible={!!target}
+        onClose={() => setTarget(null)}
+        emojis={reactionsEnabled ? QUICK_REACTIONS : undefined}
+        onEmoji={(e) => target && void toggleReaction(target, e)}
+        actions={sheetActions}
+      />
+      <EmojiPickerSheet
+        visible={!!reactTo}
+        title="Reactions"
+        onClose={() => setReactTo(null)}
+        onPick={(e) => reactTo && void toggleReaction(reactTo, e)}
+      />
+    </>
   );
 
   return { open: setTarget, sheet, editing, setEditing, toggleReaction, reactionsEnabled };

@@ -2,13 +2,30 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import type { Attachment, Channel, Message } from '@huddle/shared';
+import {
+  activeChannelQuery,
+  activeEmojiQuery,
+  applyFormat,
+  decodeChannelLinks,
+  encodeChannelLinks,
+  replaceTrigger,
+  searchEmoji,
+  type Attachment,
+  type Channel,
+  type FormatKind,
+  type Message,
+} from '@huddle/shared';
 import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { activeMentionQuery, fromEditable, toEditable } from '../mentions';
 import { ActionSheet } from './ActionSheet';
 import { Avatar } from './ui';
+import { FormatBar } from '../composer/FormatBar';
+import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
+import { EmojiGlyph } from '../composer/EmojiGlyph';
+import { noteEmojiUsed, useCustomEmoji } from '../composer/customEmoji';
+import { useChannelDirectory } from '../composer/channelDirectory';
 
 interface Props {
   channel: Channel;
@@ -45,6 +62,14 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   const ws = state.workspace!;
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
+  const [selStart, setSelStart] = useState(0);
+  /** A selection to apply once after a programmatic edit (formatting, autocomplete). */
+  const [forcedSel, setForcedSel] = useState<{ start: number; end: number } | undefined>(undefined);
+  const [focused, setFocused] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState<string | null>(null);
+  const dir = useChannelDirectory();
+  const custom = useCustomEmoji(ws.id);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
@@ -54,7 +79,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
 
   useEffect(() => {
     if (editing) {
-      setText(toEditable(editing.body, state.members));
+      setText(decodeChannelLinks(toEditable(editing.body, state.members), dir.nameOf));
       input.current?.focus();
     }
   }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -74,6 +99,63 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
             .map((x) => ({ key: x, label: `@${x}`, insert: x, sub: x === 'here' ? 'Notify people online' : 'Notify everyone in this channel' }));
     return [...people, ...special];
   }, [mq?.query, mq?.start, state.members, channel.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // `#channel` and `:emoji:` autocomplete (only when no @mention is being typed).
+  const cq = mq ? null : activeChannelQuery(text, cursor);
+  const eq = mq || cq ? null : activeEmojiQuery(text, cursor);
+  const autoItems = useMemo(() => {
+    if (cq) {
+      return dir.channels
+        .filter((c) => c.name.includes(cq.query))
+        .sort((a, b) => Number(!a.name.startsWith(cq.query)) - Number(!b.name.startsWith(cq.query)))
+        .slice(0, 6)
+        .map((c) => ({ key: c.id, icon: <Text style={{ color: t.muted, fontSize: 16 }}>{c.kind === 'private' ? '🔒' : '#'}</Text>, label: c.name, sub: c.topic, insert: `#${c.name}` }));
+    }
+    if (eq) {
+      const cust = custom.list
+        .filter((c) => c.name.includes(eq.query))
+        .slice(0, 3)
+        .map((c) => ({ key: c.id, icon: <EmojiGlyph value={`:${c.name}:`} size={18} custom={custom.byName} />, label: `:${c.name}:`, sub: '', insert: `:${c.name}:` }));
+      const std = searchEmoji(eq.query, 6).map((e) => ({ key: e.emoji, icon: <Text style={{ fontSize: 20 }}>{e.emoji}</Text>, label: `:${e.names[0]}:`, sub: '', insert: e.emoji }));
+      return [...cust, ...std].slice(0, 6);
+    }
+    return [];
+  }, [cq?.query, cq?.start, eq?.query, eq?.start, dir.channels, custom, t.muted]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function setEdit(r: { value: string; start: number; end: number }) {
+    setText(r.value);
+    setSelStart(r.start);
+    setCursor(r.end);
+    setForcedSel({ start: r.start, end: r.end });
+  }
+
+  function pickAuto(insert: string) {
+    const trig = cq ?? eq;
+    if (!trig) return;
+    if (eq) noteEmojiUsed(insert);
+    setEdit(replaceTrigger(text, cursor, trig, insert));
+  }
+
+  function format(kind: FormatKind | 'emoji') {
+    if (kind === 'emoji') return setEmojiOpen(true);
+    if (kind === 'link') return setLinkUrl('');
+    setEdit(applyFormat({ value: text, start: selStart, end: cursor }, kind));
+    input.current?.focus();
+  }
+
+  function addLink() {
+    if (linkUrl?.trim()) setEdit(applyFormat({ value: text, start: selStart, end: cursor }, 'link', linkUrl));
+    setLinkUrl(null);
+    input.current?.focus();
+  }
+
+  function insertEmoji(value: string) {
+    const before = text.slice(0, selStart);
+    const pre = value.startsWith(':') && before && !/\s$/.test(before) ? ' ' : '';
+    const ins = pre + value;
+    const pos = selStart + ins.length;
+    setEdit({ value: before + ins + text.slice(cursor), start: pos, end: pos });
+  }
 
   function pickSuggestion(insert: string) {
     if (!mq) return;
@@ -121,7 +203,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   }
 
   async function submit() {
-    const body = fromEditable(text.trim(), state.members);
+    const body = encodeChannelLinks(fromEditable(text.trim(), state.members), dir.channels);
     if (!body && files.length === 0) return;
     setSending(true);
     try {
@@ -159,6 +241,46 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
               </Text>
             </Pressable>
           ))}
+        </View>
+      ) : null}
+      {autoItems.length > 0 ? (
+        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.border }]}>
+          {autoItems.map((sg) => (
+            <Pressable
+              key={sg.key}
+              onPress={() => pickAuto(sg.insert)}
+              accessibilityLabel={sg.label}
+              style={({ pressed }) => [s.suggestRow, pressed && { backgroundColor: t.surface }]}
+            >
+              <View style={{ width: 26, alignItems: 'center' }}>{sg.icon}</View>
+              <Text style={{ color: t.text, marginLeft: 8, fontWeight: '600' }}>{sg.label}</Text>
+              <Text numberOfLines={1} style={{ color: t.muted, marginLeft: 8, flex: 1, fontSize: 12 }}>
+                {sg.sub}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {focused || text ? <FormatBar onPress={format} /> : null}
+      {linkUrl !== null ? (
+        <View style={[s.linkRow, { borderColor: t.border, backgroundColor: t.surface }]}>
+          <TextInput
+            autoFocus
+            value={linkUrl}
+            onChangeText={setLinkUrl}
+            onSubmitEditing={addLink}
+            placeholder="Paste a link"
+            placeholderTextColor={t.muted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            returnKeyType="done"
+            style={{ flex: 1, color: t.text, fontSize: 15, paddingVertical: 6 }}
+            accessibilityLabel="Link address"
+          />
+          <Pressable onPress={addLink} accessibilityLabel="Add link" hitSlop={8}>
+            <Text style={{ color: t.accent, fontWeight: '700', marginLeft: 10 }}>{linkUrl.trim() ? 'Add' : 'Cancel'}</Text>
+          </Pressable>
         </View>
       ) : null}
       {editing ? (
@@ -200,11 +322,20 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           value={text}
           onChangeText={(v) => {
             // Keep the cursor in step with typing; onSelectionChange can lag behind on some platforms.
-            setCursor((c) => (c >= text.length ? v.length : Math.max(0, c + v.length - text.length)));
+            const nc = cursor >= text.length ? v.length : Math.max(0, cursor + v.length - text.length);
+            setCursor(nc);
+            setSelStart(nc);
             setText(v);
             if (v) actions.sendTyping(channel.id, parentId);
           }}
-          onSelectionChange={(e) => setCursor(e.nativeEvent.selection.end)}
+          onSelectionChange={(e) => {
+            setCursor(e.nativeEvent.selection.end);
+            setSelStart(e.nativeEvent.selection.start);
+            if (forcedSel) setForcedSel(undefined);
+          }}
+          selection={forcedSel}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           placeholder={placeholder}
           placeholderTextColor={t.muted}
           multiline
@@ -219,6 +350,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           {sending ? <ActivityIndicator color={t.accentText} /> : <Text style={{ color: canSend ? t.accentText : t.muted, fontWeight: '700' }}>{editing ? 'Save' : '↑'}</Text>}
         </Pressable>
       </View>
+      <EmojiPickerSheet visible={emojiOpen} onClose={() => setEmojiOpen(false)} onPick={insertEmoji} />
       <ActionSheet
         visible={attachOpen}
         onClose={() => setAttachOpen(false)}
@@ -242,4 +374,5 @@ const s = StyleSheet.create({
   suggestRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
   editBar: { flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 6 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 10, marginBottom: 6 },
 });
