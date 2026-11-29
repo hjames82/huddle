@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from '
 import type { WorkspaceSummary } from '@huddle/shared';
 import { api } from '../lib/api';
 import { WorkspaceProvider, useWorkspace } from '../state/workspace';
+import { PeopleProvider } from '../state/people';
 import { useSocket } from '../state/socket';
 import { Sidebar } from '../components/Sidebar';
 import { QuickSwitcher } from '../components/QuickSwitcher';
@@ -14,9 +15,11 @@ export function WorkspaceLayout() {
   const nav = useNavigate();
   return (
     <WorkspaceProvider key={wid} wid={wid} fallback={<div className="splash">Loading workspace…</div>} onLost={() => nav('/workspaces', { replace: true })}>
-      <CommandsProvider>
-        <Shell />
-      </CommandsProvider>
+      <PeopleProvider>
+        <CommandsProvider>
+          <Shell />
+        </CommandsProvider>
+      </PeopleProvider>
     </WorkspaceProvider>
   );
 }

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { canAlsoSendToChannel, canDeleteMessage, canEditMessage, canPostInChannel, extractMentions, hasBroadcast } from '@huddle/shared';
+import { canAlsoSendToChannel, canDeleteMessage, canEditMessage, canPostInChannel, hasBroadcast } from '@huddle/shared';
 import { one, pool, q, tx } from '../db';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { parse, z } from '../lib/validate';
@@ -9,6 +9,7 @@ import { audit } from '../lib/audit';
 import { storage } from '../lib/storage';
 import { emit, rooms } from '../realtime';
 import { afterPost, channelPage, emitRefs, withRefs } from './threads';
+import { resolveMentions } from '../lib/groups';
 
 const MAX_BODY = 40_000;
 
@@ -75,17 +76,14 @@ export async function messageRoutes(app: FastifyInstance) {
     if (b.attachmentIds.length) requireFeature(t, 'fileUploads');
     if (b.alsoInChannel && !canAlsoSendToChannel(t.role, channel)) throw forbidden('Only admins can post in this channel');
 
-    // Only keep mentions of people who are actually in this workspace.
-    const raw = extractMentions(body);
-    const mentions = raw.length
-      ? (await q(`SELECT user_id FROM workspace_members WHERE workspace_id=$1 AND user_id = ANY($2)`, [t.workspace.id, raw])).map((r) => r.user_id)
-      : [];
+    // Only keep mentions of people who are actually in this workspace (user groups expand to their members).
+    const { mentions, groupMentions } = await resolveMentions(t.workspace.id, body);
 
     const id = await tx(async (c) => {
       const row = await one(
-        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, created_at`,
-        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel],
+        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel, group_mentions)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, created_at`,
+        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel, groupMentions],
         c,
       );
       if (b.attachmentIds.length) {
@@ -122,11 +120,8 @@ export async function messageRoutes(app: FastifyInstance) {
     const b = parse(z.object({ body: z.string().trim().min(1).max(MAX_BODY) }), req.body);
     if (!canEditMessage(t.userId, { userId: msg.user_id, createdAt: msg.created_at }, t.settings))
       throw forbidden(msg.user_id === t.userId ? 'The edit window for this message has passed' : 'You can only edit your own messages');
-    const raw = extractMentions(b.body);
-    const mentions = raw.length
-      ? (await q(`SELECT user_id FROM workspace_members WHERE workspace_id=$1 AND user_id = ANY($2)`, [t.workspace.id, raw])).map((r) => r.user_id)
-      : [];
-    await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body)]);
+    const { mentions, groupMentions } = await resolveMentions(t.workspace.id, b.body);
+    await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body), groupMentions]);
     const message = (await messageById(t, mid))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
     await emitRefs(t, message);

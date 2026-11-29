@@ -428,7 +428,7 @@ function useStoreValue() {
         if (activeThread.current) loadThread(activeThread.current).catch(() => {});
       });
       sock.on('disconnect', () => dispatch({ type: 'connected', value: false }));
-      // Let feature modules (src/commands.tsx) hear every event too.
+      // Let feature modules (src/commands.tsx, src/people.tsx, …) hear every event too (see src/bus.ts).
       sock.onAny((event: string, payload: unknown) => publish(event, payload));
 
       sock.on('message.created', ({ message: m }) => {

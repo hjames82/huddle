@@ -84,9 +84,7 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
     refreshScheduled().catch(() => {});
     refreshReminders().catch(() => {});
     api.listCommands(wid).then((r) => setCommands(r.commands)).catch(() => {});
-    // Server uses this to read "tomorrow at 9am" in /remind and /dnd.
-    api.updateAvailability(wid, { timezone: tz }).catch(() => {});
-  }, [wid, tz, refreshScheduled, refreshReminders]);
+  }, [wid, refreshScheduled, refreshReminders]);
 
   useEffect(() => {
     const i = window.setInterval(() => setNow(new Date()), 30_000);

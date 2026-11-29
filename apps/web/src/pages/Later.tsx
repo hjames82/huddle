@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   describeRecurrence,
+  encodeGroupMentions,
   formatWhen,
   parseWhen,
   SCHEDULE_PRESETS,
@@ -13,6 +14,7 @@ import {
 } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { decodeMentions, encodeMentions } from '../lib/mentions';
+import { usePeople } from '../state/people';
 import { useWorkspace } from '../state/workspace';
 import { useCommands } from '../state/commands';
 import { Body } from '../components/Body';
@@ -198,12 +200,13 @@ function ScheduledTab() {
 function EditScheduled({ s, memberMap, onClose }: { s: ScheduledMessage; memberMap: ReturnType<typeof useWorkspace>['memberMap']; onClose: () => void }) {
   const { wid } = useWorkspace();
   const { upsertScheduled, toast } = useCommands();
-  const [init] = useState(() => decodeMentions(s.body, memberMap));
+  const { groups, groupMap } = usePeople();
+  const [init] = useState(() => decodeMentions(s.body, memberMap, groupMap));
   const [text, setText] = useState(init.text);
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     try {
-      upsertScheduled((await api.updateScheduled(wid, s.id, { body: encodeMentions(text.trim(), init.picked) })).scheduled);
+      upsertScheduled((await api.updateScheduled(wid, s.id, { body: encodeGroupMentions(encodeMentions(text.trim(), init.picked), groups) })).scheduled);
       toast('Scheduled message updated');
       onClose();
     } catch (e) {

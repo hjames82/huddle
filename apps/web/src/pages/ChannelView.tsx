@@ -29,6 +29,8 @@ import { UnreadBanner } from '../components/UnreadBanner';
 import { useChannelMessages } from '../state/useChannelMessages';
 import { useMarkAllRead } from '../lib/useMarkAllRead';
 import { EphemeralNotes } from '../components/CommandBits';
+import { LocalTime } from '../components/LocalTime';
+import { usePeople } from '../state/people';
 
 export function ChannelView() {
   const { cid = '', mid } = useParams();
@@ -221,6 +223,9 @@ export function ChannelView() {
               {channel.postingPolicy === 'admins' && <span className="tag">announcements</span>}
             </h1>
             {channel.topic && <div className="topic">{channel.topic}</div>}
+            {channel.kind === 'dm' && dmOthers.length === 1 && memberMap.get(dmOthers[0])?.timezone && (
+              <LocalTime className="topic" tz={memberMap.get(dmOthers[0])!.timezone} />
+            )}
           </div>
           <div className="channel-actions">
             {isChannel && (
@@ -406,6 +411,7 @@ function ChannelDetails({
   onLeft: () => void;
 }) {
   const { wid, me, members, memberMap, online } = useWorkspace();
+  const { openProfile } = usePeople();
   const [tab, setTab] = useState<'about' | 'members' | 'settings'>('about');
   const [userIds, setUserIds] = useState<string[]>([]);
   const [topic, setTopic] = useState(channel.topic);
@@ -582,7 +588,10 @@ function ChannelDetails({
                   <Avatar name={m?.displayName ?? '?'} url={m?.avatarUrl} id={id} size={32} online={online.has(id)} />
                   <div className="grow">
                     <div>
-                      {m?.displayName ?? 'Former member'} {id === me.userId && <span className="muted">(you)</span>}
+                      <button type="button" className="link" onClick={() => openProfile(id)}>
+                        {m?.displayName ?? 'Former member'}
+                      </button>{' '}
+                      {id === me.userId && <span className="muted">(you)</span>}
                     </div>
                     <div className="muted small">{m?.title || m?.email}</div>
                   </div>

@@ -1,4 +1,5 @@
 import { useOptionalCommands } from '../state/commands';
+import { api, tokenStore } from '../lib/api';
 
 const COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#2563eb'];
 
@@ -24,6 +25,8 @@ export function Avatar({
   // Manual away and Do Not Disturb (shown as a small "z") come from the commands feature.
   const p = useOptionalCommands()?.presence(id ?? '', !!online);
   const active = p ? p.active : !!online;
+  // Uploaded photos live behind auth; external URLs pass through unchanged.
+  const src = api.avatarSrc(url, tokenStore.get());
   const initials = name
     .split(/\s+/)
     .map((p) => p[0])
@@ -33,8 +36,8 @@ export function Avatar({
     .toUpperCase();
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.4 }}>
-      {url ? (
-        <img src={url} alt="" />
+      {src ? (
+        <img src={src} alt="" />
       ) : (
         <span className="avatar-fallback" style={{ background: COLORS[hash(id ?? name) % COLORS.length] }}>
           {initials || '?'}

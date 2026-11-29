@@ -19,6 +19,7 @@ import type {
 } from './types';
 import type { ThreadState, ThreadSummary } from './threads';
 import type { CommandInfo, CommandResponse, DndSchedule, Draft, Reminder, ScheduledMessage } from './commands';
+import type { FileItem, FileTypeFilter, SearchTab, SidebarPrefs, SidebarSection, SidebarState, UserGroup } from './people';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -374,5 +375,85 @@ export class ApiClient {
   }
   setStatus(wid: string, b: { statusEmoji: string; statusText: string; expiresAt: string | null }) {
     return this.request<{ member: Member }>('PUT', `/w/${wid}/me/status`, b);
+  }
+  // ---- people
+  // user groups
+  listGroups(wid: string) {
+    return this.request<{ groups: UserGroup[] }>('GET', `/w/${wid}/groups`);
+  }
+  createGroup(wid: string, b: { handle: string; name: string; description?: string; memberIds?: string[]; defaultChannelIds?: string[] }) {
+    return this.request<{ group: UserGroup }>('POST', `/w/${wid}/groups`, b);
+  }
+  updateGroup(
+    wid: string,
+    gid: string,
+    b: Partial<{ handle: string; name: string; description: string; memberIds: string[]; defaultChannelIds: string[] }>,
+  ) {
+    return this.request<{ group: UserGroup }>('PATCH', `/w/${wid}/groups/${gid}`, b);
+  }
+  deleteGroup(wid: string, gid: string) {
+    return this.request<void>('DELETE', `/w/${wid}/groups/${gid}`);
+  }
+  // sidebar sections, stars and sorting (synced across devices)
+  getSidebar(wid: string) {
+    return this.request<{ sidebar: SidebarState }>('GET', `/w/${wid}/sidebar`);
+  }
+  createSidebarSection(wid: string, name: string) {
+    return this.request<{ section: SidebarSection }>('POST', `/w/${wid}/sidebar/sections`, { name });
+  }
+  updateSidebarSection(wid: string, id: string, b: { name?: string; collapsed?: boolean }) {
+    return this.request<{ section: SidebarSection }>('PATCH', `/w/${wid}/sidebar/sections/${id}`, b);
+  }
+  reorderSidebarSections(wid: string, ids: string[]) {
+    return this.request<void>('PUT', `/w/${wid}/sidebar/sections/order`, { ids });
+  }
+  deleteSidebarSection(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/sidebar/sections/${id}`);
+  }
+  setSidebarChannel(wid: string, cid: string, b: { sectionId?: string | null; starred?: boolean }) {
+    return this.request<void>('PUT', `/w/${wid}/sidebar/channels/${cid}`, b);
+  }
+  setSidebarPrefs(wid: string, b: Partial<SidebarPrefs>) {
+    return this.request<void>('PATCH', `/w/${wid}/sidebar/prefs`, b);
+  }
+  // profile
+  updateProfile(b: Partial<{ pronouns: string; phone: string; timezone: string | null }>) {
+    return this.request<{ user: User }>('PATCH', '/me/profile', b);
+  }
+  uploadAvatar(form: FormData) {
+    return this.request<{ user: User }>('POST', '/me/avatar', form);
+  }
+  removeAvatar() {
+    return this.request<{ user: User }>('DELETE', '/me/avatar');
+  }
+  /** Absolute avatar URL; uploaded photos need the token appended for <img> tags. */
+  avatarSrc(url: string | null | undefined, token?: string | null) {
+    if (!url) return null;
+    if (!url.startsWith('/api/')) return url;
+    return `${this.opts.baseUrl}${url}${token ? `${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : ''}`;
+  }
+  // search (Slack-style modifiers are parsed on the server too)
+  searchAll<T extends SearchTab>(wid: string, tab: T, q: string, opts: { tz?: string } = {}) {
+    const p = new URLSearchParams({ q });
+    if (opts.tz) p.set('tz', opts.tz);
+    return this.request<
+      T extends 'messages'
+        ? { results: SearchResult[]; terms: string[]; invalid: string[] }
+        : T extends 'files'
+          ? { files: FileItem[]; terms: string[]; invalid: string[] }
+          : T extends 'channels'
+            ? { channels: Channel[] }
+            : { members: Member[] }
+    >('GET', `/w/${wid}/search/${tab}?${p}`);
+  }
+  // files browser
+  listFiles(wid: string, q: { scope?: 'all' | 'mine'; channelId?: string; type?: FileTypeFilter; q?: string; before?: string } = {}) {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v) p.set(k, v);
+    const qs = p.toString();
+    return this.request<{ files: FileItem[]; hasMore: boolean }>('GET', `/w/${wid}/files${qs ? `?${qs}` : ''}`);
+  }
+  deleteFile(wid: string, fid: string) {
+    return this.request<void>('DELETE', `/w/${wid}/files/${fid}`);
   }
 }

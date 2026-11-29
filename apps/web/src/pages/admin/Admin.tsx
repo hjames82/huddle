@@ -18,10 +18,12 @@ import { Avatar } from '../../components/Avatar';
 import { Toggle } from '../../components/Toggle';
 import { InviteModal } from '../../components/Dialogs';
 import { Empty } from '../../components/Empty';
+import { AdminGroups } from './Groups';
 
 const TABS: [string, string, string][] = [
   ['overview', 'Overview', '📊'],
   ['members', 'Members', '👥'],
+  ['groups', 'User groups', '@'],
   ['channels', 'Channels', '#'],
   ['policies', 'Policies', '🛡'],
   ['audit', 'Audit log', '📜'],
@@ -51,6 +53,7 @@ export function AdminPage() {
       <div className="page-body admin-body">
         {tab === 'overview' && <Overview />}
         {tab === 'members' && <Members />}
+        {tab === 'groups' && <AdminGroups />}
         {tab === 'channels' && <Channels />}
         {tab === 'policies' && <Policies />}
         {tab === 'audit' && <Audit />}
@@ -433,7 +436,7 @@ function Policies() {
     }
   }
 
-  const aud = (k: 'whoCanCreatePublicChannels' | 'whoCanCreatePrivateChannels' | 'whoCanInvite') => (
+  const aud = (k: 'whoCanCreatePublicChannels' | 'whoCanCreatePrivateChannels' | 'whoCanInvite' | 'whoCanManageUserGroups') => (
     <select value={d[k]} onChange={(e) => set(k, e.target.value as 'everyone' | 'admins')}>
       <option value="everyone">Everyone (except guests)</option>
       <option value="admins">Admins only</option>
@@ -458,6 +461,9 @@ function Policies() {
         <Row title="Who can create private channels">{aud('whoCanCreatePrivateChannels')}</Row>
         <Row title="Who can invite people" hint="Only admins can ever invite other admins.">
           {aud('whoCanInvite')}
+        </Row>
+        <Row title="Who can manage user groups" hint="Create, edit and delete groups like @design. Guests never can.">
+          {aud('whoCanManageUserGroups')}
         </Row>
         <Row title="Allow direct messages" hint="Turn off to keep all conversation in channels.">
           <Toggle label="Allow direct messages" on={d.allowDirectMessages} onChange={(v) => set('allowDirectMessages', v)} />
@@ -603,6 +609,10 @@ const ACTION_LABELS: Record<string, string> = {
   'channel.members_added': 'added people to a channel',
   'channel.member_removed': 'removed someone from a channel',
   'message.deleted_by_admin': "deleted someone else's message",
+  'group.created': 'created a user group',
+  'group.updated': 'updated a user group',
+  'group.deleted': 'deleted a user group',
+  'file.deleted_by_admin': "deleted someone else's file",
 };
 
 function Audit() {

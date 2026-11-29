@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { decodeMentions, encodeMentions } from '../lib/mentions';
 import { useWorkspace } from '../state/workspace';
 import { draftKey, useOptionalCommands } from '../state/commands';
+import { usePeople } from '../state/people';
 import { PopMenu } from './PopMenu';
 import { TimePickerModal } from './TimePicker';
 
@@ -24,6 +25,7 @@ interface Opts {
 export function useComposerExtras({ channelId, parentId, enabled: wanted, text, setText, picked }: Opts) {
   const cx = useOptionalCommands();
   const { wid, memberMap } = useWorkspace();
+  const { groupMap } = usePeople();
   const enabled = wanted && !!cx;
   const key = draftKey(channelId, parentId);
   const loadedKey = useRef<string | null>(null);
@@ -53,7 +55,7 @@ export function useComposerExtras({ channelId, parentId, enabled: wanted, text, 
       return;
     }
     lastSaved.current = body;
-    const d = decodeMentions(body, memberMap);
+    const d = decodeMentions(body, memberMap, groupMap);
     picked.current = d.picked;
     setText(d.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps

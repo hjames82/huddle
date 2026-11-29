@@ -10,6 +10,7 @@ import { channelRoutes } from './routes/channels';
 import { messageRoutes } from './routes/messages';
 import { threadRoutes } from './routes/threads';
 import { commandRoutes } from './routes/commands';
+import { peopleRoutes } from './routes/people';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -31,6 +32,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   await app.register(
     async (api) => {
       await api.register(accountRoutes);
+      await api.register(peopleRoutes); // profiles + /w/:wid groups, sidebar, search, files
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {

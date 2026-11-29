@@ -116,6 +116,9 @@ function Policies() {
       <Item title="Invite people" help="Admins can always invite. Guests never can.">
         {who(s.whoCanInvite, (v) => set({ whoCanInvite: v }))}
       </Item>
+      <Item title="Manage user groups" help="Create, edit and delete groups like @design. Guests never can.">
+        {who(s.whoCanManageUserGroups, (v) => set({ whoCanManageUserGroups: v }))}
+      </Item>
       <Item title="Delete messages" help="Admins can always remove messages; it’s recorded in the audit log.">
         <Segmented
           value={s.whoCanDeleteMessages}

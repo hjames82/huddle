@@ -213,7 +213,13 @@ export async function commandRoutes(app: FastifyInstance) {
             (r) => [r.id, r.display_name],
           ),
         );
+        const groups = new Map(
+          (msg.group_mentions?.length ? await q(`SELECT id, handle FROM user_groups WHERE id = ANY($1) AND workspace_id=$2`, [msg.group_mentions, t.workspace.id]) : []).map(
+            (r) => [r.id, r.handle],
+          ),
+        );
         const plain = String(msg.body)
+          .replace(/<@&([0-9a-f-]{36})>/g, (_, id) => `@${groups.get(id) ?? 'group'}`)
           .replace(/<@([0-9a-f-]{36})>/g, (_, id) => `@${names.get(id) ?? 'someone'}`)
           .replace(/\*\*([^*]+)\*\*|`([^`]+)`/g, '$1$2')
           .replace(/\s+/g, ' ')

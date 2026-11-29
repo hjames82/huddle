@@ -96,7 +96,8 @@ export default function ChannelInfo() {
             key={uid}
             title={uid === meId ? `${name} (you)` : name}
             subtitle={[m?.statusEmoji, m?.statusText].filter(Boolean).join(' ') || m?.title}
-            left={<Avatar name={name} size={30} online={!!state.online[uid]} />}
+            left={<Avatar name={name} url={m?.avatarUrl} size={30} online={!!state.online[uid]} />}
+            onPress={() => router.push(`/profile/${uid}`)}
             onLongPress={
               manage && uid !== meId && !channel.isDefault && !isDm
                 ? () =>

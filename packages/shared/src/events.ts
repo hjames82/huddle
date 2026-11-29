@@ -1,6 +1,7 @@
 import type { Channel, Member, Message, Reaction } from './types';
 import type { ChannelUnreadPayload, MessageRefsPayload, ThreadUpdatedPayload } from './threads';
 import type { Draft, Ephemeral, Reminder, ScheduledMessage } from './commands';
+import type { UserGroup } from './people';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -29,6 +30,11 @@ export interface ServerToClientEvents {
   'reminder.updated': (p: { workspaceId: string; reminder: Reminder }) => void;
   'reminder.removed': (p: { workspaceId: string; id: string }) => void;
   'command.ephemeral': (p: { ephemeral: Ephemeral }) => void;
+  // ---- people
+  'group.upserted': (p: { group: UserGroup }) => void;
+  'group.removed': (p: { workspaceId: string; groupId: string }) => void;
+  /** The user's sidebar sections/stars changed on another device. */
+  'sidebar.updated': (p: { workspaceId: string }) => void;
 }
 
 export interface ClientToServerEvents {

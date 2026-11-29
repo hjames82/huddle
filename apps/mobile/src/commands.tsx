@@ -58,8 +58,7 @@ function useCommandsValue() {
     refreshScheduled().catch(() => {});
     refreshReminders().catch(() => {});
     api.listCommands(wid).then((r) => setCommands(r.commands)).catch(() => {});
-    api.updateAvailability(wid, { timezone: tz }).catch(() => {});
-  }, [wid, tz, refreshScheduled, refreshReminders]);
+  }, [wid, refreshScheduled, refreshReminders]);
 
   useEffect(() => {
     const i = setInterval(() => setNow(new Date()), 30_000);

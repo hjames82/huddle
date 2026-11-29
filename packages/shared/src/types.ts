@@ -1,5 +1,6 @@
 // Core domain types shared by server, web and mobile.
 import type { MessageRef, QuotedMessage } from './threads';
+import { DEFAULT_PEOPLE_SETTINGS, type PeopleSettings } from './people';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -12,7 +13,7 @@ export type Audience = 'everyone' | 'admins';
  * Workspace-level policies. Every value is plain-language and has a safe default,
  * so admins only ever change what they care about.
  */
-export interface WorkspaceSettings {
+export interface WorkspaceSettings extends PeopleSettings {
   /** Who may create public channels. */
   whoCanCreatePublicChannels: Audience;
   /** Who may create private channels. */
@@ -60,6 +61,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   features: { threads: true, reactions: true, fileUploads: true, pins: true },
   maxFileSizeMb: 25,
   welcomeMessage: '',
+  ...DEFAULT_PEOPLE_SETTINGS,
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */
@@ -81,6 +83,10 @@ export interface User {
   displayName: string;
   avatarUrl: string | null;
   createdAt: string;
+  pronouns?: string;
+  phone?: string;
+  /** IANA time zone, e.g. "Europe/London". */
+  timezone?: string | null;
 }
 
 export interface Workspace {
@@ -109,6 +115,9 @@ export interface Member {
   deactivated: boolean;
   joinedAt: string;
   online?: boolean;
+  pronouns?: string;
+  phone?: string;
+  timezone?: string | null;
 }
 
 export interface Channel {

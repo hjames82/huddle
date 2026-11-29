@@ -1,15 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { canCreateChannel, type ActivityItem, type Channel, type Message, type SearchResult } from '@huddle/shared';
-import { api, errMsg } from '../lib/api';
+import { api } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { MessageItem } from '../components/MessageItem';
 import { Empty } from '../components/Empty';
-import { Avatar } from '../components/Avatar';
-import { NewChannelModal, NewDmModal } from '../components/Dialogs';
+import { NewChannelModal } from '../components/Dialogs';
 import { relLabel } from '../lib/time';
 
-function PageHead({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
   const nav = useNavigate();
   const { wid } = useWorkspace();
   return (
@@ -56,65 +55,6 @@ function ResultList({ items, onChange }: { items: { message: Message; context: s
 function ctx(name: string, kind: string | undefined, m: Message) {
   const where = name.includes(',') || kind === 'dm' || /^[0-9a-f-]{36}/.test(name) ? 'Direct message' : `#${name}`;
   return `${where}${m.parentId ? ' · in a thread' : ''} · ${relLabel(m.createdAt)}`;
-}
-
-export function SearchPage() {
-  const { wid, channels } = useWorkspace();
-  const [params, setParams] = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
-  const [results, setResults] = useState<SearchResult[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const kindOf = (id: string) => channels.find((c) => c.id === id)?.kind;
-
-  useEffect(() => {
-    const term = params.get('q');
-    if (!term) {
-      setResults(null);
-      return;
-    }
-    setQ(term);
-    setErr(null);
-    api
-      .search(wid, term)
-      .then((r) => setResults(r.results))
-      .catch((e) => setErr(errMsg(e)));
-  }, [params, wid]);
-
-  return (
-    <div className="pane page">
-      <PageHead title="Search" />
-      <form
-        className="search-bar"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (q.trim()) setParams({ q: q.trim() });
-        }}
-      >
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search messages in channels you can see" />
-        <button className="btn primary">Search</button>
-      </form>
-      {err && <div className="error-box">{err}</div>}
-      <div className="page-body">
-        {results === null ? (
-          <Empty icon="🔍" title="Find anything">
-            Search for words, phrases (in "quotes"), or exclude words with a minus, like <code>launch -draft</code>.
-          </Empty>
-        ) : results.length === 0 ? (
-          <Empty icon="🤷" title="No results">
-            Try fewer or different words.
-          </Empty>
-        ) : (
-          <>
-            <p className="muted small">{results.length} results</p>
-            <ResultList
-              items={results.map((r) => ({ message: r.message, context: ctx(r.channelName, kindOf(r.message.channelId), r.message) }))}
-              onChange={(m) => setResults((l) => l!.map((x) => (x.message.id === m.id ? { ...x, message: m } : x)))}
-            />
-          </>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export function SavedPage() {
@@ -255,58 +195,6 @@ export function BrowsePage() {
         )}
       </div>
       {creating && <NewChannelModal onClose={() => setCreating(false)} />}
-    </div>
-  );
-}
-
-export function PeoplePage() {
-  const { wid, members, online, me } = useWorkspace();
-  const nav = useNavigate();
-  const [q, setQ] = useState('');
-  const [dm, setDm] = useState(false);
-  const shown = members.filter(
-    (m) => !m.deactivated && (m.displayName.toLowerCase().includes(q.toLowerCase()) || m.email.includes(q.toLowerCase()) || m.title.toLowerCase().includes(q.toLowerCase())),
-  );
-  const sorted = [...shown].sort((a, b) => Number(online.has(b.userId)) - Number(online.has(a.userId)) || a.displayName.localeCompare(b.displayName));
-  return (
-    <div className="pane page">
-      <PageHead title="People" />
-      <div className="search-bar">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, title or email" />
-      </div>
-      <div className="page-body">
-        <ul className="people-grid">
-          {sorted.map((m) => (
-            <li key={m.userId} className="person">
-              <Avatar name={m.displayName} url={m.avatarUrl} id={m.userId} size={48} online={online.has(m.userId)} />
-              <div className="grow">
-                <b>{m.displayName}</b> {m.role !== 'member' && <span className="tag">{m.role}</span>}
-                <div className="muted small">{m.title || m.email}</div>
-                {(m.statusEmoji || m.statusText) && (
-                  <div className="small">
-                    {m.statusEmoji} {m.statusText}
-                  </div>
-                )}
-              </div>
-              <button
-                className="btn sm"
-                onClick={async () => {
-                  try {
-                    const r = await api.openDm(wid, [m.userId]);
-                    nav(`/w/${wid}/c/${r.channel.id}`);
-                  } catch (e) {
-                    alert(errMsg(e));
-                  }
-                }}
-              >
-                {m.userId === me.userId ? 'Notes' : 'Message'}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {sorted.length === 0 && <Empty icon="👤" title="No one matches that search" />}
-      </div>
-      {dm && <NewDmModal onClose={() => setDm(false)} />}
     </div>
   );
 }

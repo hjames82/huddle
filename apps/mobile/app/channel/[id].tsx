@@ -15,6 +15,7 @@ import { useMessageActions } from '../../src/components/useMessageActions';
 import { Button, Empty, Loading } from '../../src/components/ui';
 import { NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../src/components/UnreadBits';
 import { EphemeralNotes } from '../../src/components/CommandBits';
+import { localTimeText, useNow } from '../../src/components/PeopleUI';
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -39,6 +40,7 @@ export default function ChannelScreen() {
   const [unread, setUnread] = useState<{ since: string; count: number } | null>(() =>
     sidebar?.lastReadAt && (sidebar.unreadCount ?? 0) > 0 ? { since: sidebar.lastReadAt, count: sidebar.unreadCount ?? 0 } : null,
   );
+  const now = useNow();
 
   // Non-members (previewing a public channel) need the channel fetched directly.
   useEffect(() => {
@@ -158,6 +160,13 @@ export default function ChannelScreen() {
         }}
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
+        {channel.kind === 'dm' && (channel.memberIds ?? []).length === 2 && state.members[(channel.memberIds ?? []).find((u) => u !== meId) ?? '']?.timezone ? (
+          <Pressable onPress={() => router.push(`/profile/${(channel.memberIds ?? []).find((u) => u !== meId)}`)} accessibilityRole="button">
+            <Text style={{ color: t.muted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: t.border }}>
+              🕒 {localTimeText(state.members[(channel.memberIds ?? []).find((u) => u !== meId)!]?.timezone, now)}
+            </Text>
+          </Pressable>
+        ) : null}
         {channel.topic ? (
           <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: t.border }}>
             {channel.topic}
