@@ -1,0 +1,56 @@
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { AuthProvider, useAuth } from './state/auth';
+import { SocketProvider } from './state/socket';
+import { AuthPage, InvitePage, WorkspacesPage } from './pages/Auth';
+import { WorkspaceHome, WorkspaceLayout } from './pages/WorkspaceLayout';
+import { ChannelView } from './pages/ChannelView';
+import { ActivityPage, BrowsePage, PeoplePage, SavedPage, SearchPage } from './pages/Discover';
+import { AdminPage } from './pages/admin/Admin';
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const loc = useLocation();
+  if (loading) return <div className="splash">Loading…</div>;
+  if (!user) return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  return <>{children}</>;
+}
+
+function LastWorkspace() {
+  let last: string | null = null;
+  try {
+    last = localStorage.getItem('huddle.lastWorkspace');
+  } catch {
+    /* ignore */
+  }
+  return <Navigate to={last ? `/w/${last}` : '/workspaces'} replace />;
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <SocketProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/signin" element={<AuthPage mode="signin" />} />
+            <Route path="/signup" element={<AuthPage mode="signup" />} />
+            <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
+            <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
+              <Route index element={<WorkspaceHome />} />
+              <Route path="c/:cid" element={<ChannelView />} />
+              <Route path="activity" element={<ActivityPage />} />
+              <Route path="saved" element={<SavedPage />} />
+              <Route path="search" element={<SearchPage />} />
+              <Route path="people" element={<PeoplePage />} />
+              <Route path="browse" element={<BrowsePage />} />
+              <Route path="admin" element={<AdminPage />} />
+              <Route path="admin/:tab" element={<AdminPage />} />
+            </Route>
+            <Route path="*" element={<RequireAuth><LastWorkspace /></RequireAuth>} />
+          </Routes>
+        </BrowserRouter>
+      </SocketProvider>
+    </AuthProvider>
+  );
+}

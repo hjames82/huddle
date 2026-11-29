@@ -1,0 +1,731 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
+import {
+  canChangeRole,
+  isAdmin,
+  ROLES,
+  type AuditEntry,
+  type Channel,
+  type Invite,
+  type Role,
+  type WorkspaceSettings,
+  type WorkspaceStats,
+} from '@huddle/shared';
+import { api, errMsg, tokenStore } from '../../lib/api';
+import { fullLabel, relLabel } from '../../lib/time';
+import { useWorkspace } from '../../state/workspace';
+import { Avatar } from '../../components/Avatar';
+import { Toggle } from '../../components/Toggle';
+import { InviteModal } from '../../components/Dialogs';
+import { Empty } from '../../components/Empty';
+
+const TABS: [string, string, string][] = [
+  ['overview', 'Overview', '📊'],
+  ['members', 'Members', '👥'],
+  ['channels', 'Channels', '#'],
+  ['policies', 'Policies', '🛡'],
+  ['audit', 'Audit log', '📜'],
+  ['data', 'Data & export', '📦'],
+];
+
+export function AdminPage() {
+  const { tab = 'overview' } = useParams();
+  const { wid, me, workspace } = useWorkspace();
+  const nav = useNavigate();
+  if (!isAdmin(me.role)) return <Navigate to={`/w/${wid}`} replace />;
+  return (
+    <div className="pane page admin">
+      <header className="page-head">
+        <button className="icon-btn mobile-only" onClick={() => nav(`/w/${wid}`)} aria-label="Back">
+          ←
+        </button>
+        <h1>Admin · {workspace.name}</h1>
+      </header>
+      <nav className="admin-tabs" aria-label="Admin sections">
+        {TABS.map(([k, l, i]) => (
+          <NavLink key={k} to={`/w/${wid}/admin/${k}`} className={() => (tab === k ? 'on' : '')}>
+            <span aria-hidden>{i}</span> {l}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="page-body admin-body">
+        {tab === 'overview' && <Overview />}
+        {tab === 'members' && <Members />}
+        {tab === 'channels' && <Channels />}
+        {tab === 'policies' && <Policies />}
+        {tab === 'audit' && <Audit />}
+        {tab === 'data' && <DataExport />}
+      </div>
+    </div>
+  );
+}
+
+function Overview() {
+  const { wid } = useWorkspace();
+  const [stats, setStats] = useState<WorkspaceStats | null>(null);
+  useEffect(() => {
+    api.stats(wid).then((r) => setStats(r.stats));
+  }, [wid]);
+  if (!stats) return <p className="muted">Loading…</p>;
+  const max = Math.max(1, ...stats.messagesByDay.map((d) => d.count));
+  return (
+    <>
+      <div className="stat-row">
+        <Stat label="Members" value={stats.members} />
+        <Stat label="Active this week" value={stats.activeMembers7d} hint="Posted at least once in 7 days" />
+        <Stat label="Channels" value={stats.channels} />
+        <Stat label="Messages this week" value={stats.messages7d} />
+      </div>
+      <section className="card">
+        <h3>Messages per day</h3>
+        <p className="muted small">Last 14 days</p>
+        <div className="bars" role="img" aria-label="Bar chart of messages per day">
+          {stats.messagesByDay.map((d) => (
+            <div key={d.day} className="bar-col" title={`${d.day}: ${d.count} messages`}>
+              <span className="bar-val">{d.count || ''}</span>
+              <div className="bar" style={{ height: `${(d.count / max) * 100}%` }} />
+              <span className="bar-label">{new Date(d.day + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
+  return (
+    <div className="stat" title={hint}>
+      <div className="stat-label">{label}</div>
+      <div className="stat-value">{value.toLocaleString()}</div>
+    </div>
+  );
+}
+
+const ROLE_HELP: Record<Role, string> = {
+  owner: 'Full control, including deleting the workspace',
+  admin: 'Manages people, channels and policies',
+  member: 'Regular access to public channels',
+  guest: 'Only sees channels they are added to',
+};
+
+function Members() {
+  const { wid, me, workspace, members, refreshMembers, online } = useWorkspace();
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'active' | 'deactivated' | Role>('active');
+  const [inviting, setInviting] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const loadInvites = () => api.listInvites(wid).then((r) => setInvites(r.invites));
+  useEffect(() => {
+    loadInvites();
+    refreshMembers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wid]);
+
+  const shown = members.filter((m) => {
+    if (filter === 'active' && m.deactivated) return false;
+    if (filter === 'deactivated' && !m.deactivated) return false;
+    if (ROLES.includes(filter as Role) && (m.role !== filter || m.deactivated)) return false;
+    const ql = q.toLowerCase();
+    return m.displayName.toLowerCase().includes(ql) || m.email.includes(ql);
+  });
+
+  async function run(fn: () => Promise<unknown>) {
+    setErr(null);
+    try {
+      await fn();
+      await refreshMembers();
+    } catch (e) {
+      setErr(errMsg(e));
+    }
+  }
+
+  return (
+    <>
+      <div className="toolbar">
+        <input placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter">
+          <option value="active">Everyone active</option>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>
+              {r[0].toUpperCase() + r.slice(1)}s
+            </option>
+          ))}
+          <option value="deactivated">Deactivated</option>
+        </select>
+        <div className="grow" />
+        <button className="btn primary" onClick={() => setInviting(true)}>
+          ＋ Invite people
+        </button>
+      </div>
+      {err && <div className="error-box">{err}</div>}
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Person</th>
+              <th>Role</th>
+              <th>Joined</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((m) => {
+              const editable = m.userId !== me.userId && canChangeRole(me.role, m.role);
+              return (
+                <tr key={m.userId} className={m.deactivated ? 'dim' : ''}>
+                  <td>
+                    <div className="person-cell">
+                      <Avatar name={m.displayName} url={m.avatarUrl} id={m.userId} size={30} online={m.deactivated ? undefined : online.has(m.userId)} />
+                      <div>
+                        <div>
+                          {m.displayName} {m.userId === me.userId && <span className="muted">(you)</span>}
+                        </div>
+                        <div className="muted small">{m.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    {editable && !m.deactivated ? (
+                      <select
+                        value={m.role}
+                        aria-label={`Role for ${m.displayName}`}
+                        onChange={(e) => {
+                          const role = e.target.value as Role;
+                          if (role === 'owner' && !confirm(`Make ${m.displayName} an owner? Owners have full control.`)) return;
+                          run(() => api.updateMember(wid, m.userId, { role }));
+                        }}
+                      >
+                        {ROLES.filter((r) => canChangeRole(me.role, m.role, r) && (r !== 'guest' || workspace.settings.allowGuests || m.role === 'guest')).map((r) => (
+                          <option key={r} value={r} title={ROLE_HELP[r]}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="tag">{m.role}</span>
+                    )}
+                  </td>
+                  <td className="muted small">{new Date(m.joinedAt).toLocaleDateString()}</td>
+                  <td className="right">
+                    {editable &&
+                      (m.deactivated ? (
+                        <button className="btn sm" onClick={() => run(() => api.updateMember(wid, m.userId, { deactivated: false }))}>
+                          Reactivate
+                        </button>
+                      ) : (
+                        <button
+                          className="btn sm danger"
+                          onClick={() => {
+                            if (confirm(`Deactivate ${m.displayName}? They are signed out of this workspace immediately. Their messages stay.`))
+                              run(() => api.updateMember(wid, m.userId, { deactivated: true }));
+                          }}
+                        >
+                          Deactivate
+                        </button>
+                      ))}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {shown.length === 0 && <p className="muted pad">No one matches.</p>}
+      </div>
+      <dl className="role-legend">
+        {ROLES.map((r) => (
+          <div key={r}>
+            <dt>{r}</dt>
+            <dd>{ROLE_HELP[r]}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <h3 className="section-title">Pending invites</h3>
+      {invites.length === 0 ? (
+        <p className="muted">No pending invites.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Invite</th>
+                <th>Role</th>
+                <th>Expires</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {invites.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.email ?? <span className="muted">Shareable link</span>}</td>
+                  <td>
+                    <span className="tag">{i.role}</span>
+                  </td>
+                  <td className="muted small">{new Date(i.expiresAt).toLocaleDateString()}</td>
+                  <td className="right">
+                    <button
+                      className="btn sm"
+                      onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/invite/${i.token}`)}
+                      title="Copy invite link"
+                    >
+                      Copy link
+                    </button>{' '}
+                    <button className="btn sm danger" onClick={() => run(async () => (await api.revokeInvite(wid, i.id), loadInvites()))}>
+                      Revoke
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {inviting && <InviteModal onClose={() => setInviting(false)} onInvited={loadInvites} />}
+    </>
+  );
+}
+
+function Channels() {
+  const { wid, refreshChannels } = useWorkspace();
+  const [list, setList] = useState<Channel[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const load = () => api.request<{ channels: Channel[] }>('GET', `/w/${wid}/admin/channels`).then((r) => setList(r.channels));
+  useEffect(() => {
+    load().catch((e) => setErr(errMsg(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wid]);
+
+  async function run(fn: () => Promise<unknown>) {
+    setErr(null);
+    try {
+      await fn();
+      await Promise.all([load(), refreshChannels()]);
+    } catch (e) {
+      setErr(errMsg(e));
+    }
+  }
+
+  if (!list) return <p className="muted">Loading…</p>;
+  const shown = list.filter((c) => c.name.includes(q.toLowerCase()));
+  return (
+    <>
+      <p className="muted">Every public and private channel in the workspace. Private channels' messages stay private — you only see their names here.</p>
+      <div className="toolbar">
+        <input placeholder="Filter channels" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {err && <div className="error-box">{err}</div>}
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Channel</th>
+              <th>Members</th>
+              <th title="New members join automatically">Default</th>
+              <th title="Only admins can post">Admins-only posting</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((c) => (
+              <tr key={c.id} className={c.isArchived ? 'dim' : ''}>
+                <td>
+                  <b>
+                    {c.kind === 'private' ? '🔒' : '#'} {c.name}
+                  </b>{' '}
+                  {c.isArchived && <span className="tag">archived</span>}
+                  {c.description && <div className="muted small">{c.description}</div>}
+                </td>
+                <td>{c.memberCount}</td>
+                <td>
+                  <Toggle
+                    label={`Default channel ${c.name}`}
+                    on={c.isDefault}
+                    disabled={c.kind !== 'public' || c.isArchived}
+                    onChange={(v) => run(() => api.updateChannel(wid, c.id, { isDefault: v }))}
+                  />
+                </td>
+                <td>
+                  <Toggle
+                    label={`Admins-only posting ${c.name}`}
+                    on={c.postingPolicy === 'admins'}
+                    disabled={c.isArchived}
+                    onChange={(v) => run(() => api.updateChannel(wid, c.id, { postingPolicy: v ? 'admins' : 'everyone' }))}
+                  />
+                </td>
+                <td className="right">
+                  <button
+                    className={`btn sm ${c.isArchived ? '' : 'danger'}`}
+                    onClick={() => {
+                      if (!c.isArchived && !confirm(`Archive #${c.name}? It becomes read-only.`)) return;
+                      run(() => api.archiveChannel(wid, c.id, !c.isArchived));
+                    }}
+                  >
+                    {c.isArchived ? 'Unarchive' : 'Archive'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+// ---------- Policies
+
+type Draft = WorkspaceSettings & { name: string };
+
+function Policies() {
+  const { wid, workspace, refreshWorkspace } = useWorkspace();
+  const initial: Draft = useMemo(() => ({ ...workspace.settings, features: { ...workspace.settings.features }, name: workspace.name }), [workspace]);
+  const [d, setD] = useState<Draft>(initial);
+  const [domains, setDomains] = useState(initial.allowedEmailDomains.join(', '));
+  const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setD(initial);
+    setDomains(initial.allowedEmailDomains.join(', '));
+  }, [initial]);
+
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
+    setOk(false);
+    setD((x) => ({ ...x, [k]: v }));
+  };
+  const setFeature = (k: keyof WorkspaceSettings['features'], v: boolean) => {
+    setOk(false);
+    setD((x) => ({ ...x, features: { ...x.features, [k]: v } }));
+  };
+
+  const parsedDomains = domains
+    .split(/[\s,]+/)
+    .map((s) => s.trim().toLowerCase().replace(/^@/, ''))
+    .filter(Boolean);
+
+  const changes = useMemo(() => {
+    const patch: Partial<WorkspaceSettings> = {};
+    const cur = { ...d, allowedEmailDomains: parsedDomains };
+    for (const k of Object.keys(workspace.settings) as (keyof WorkspaceSettings)[]) {
+      if (JSON.stringify(cur[k]) !== JSON.stringify(workspace.settings[k])) (patch as any)[k] = cur[k];
+    }
+    return patch;
+  }, [d, parsedDomains, workspace.settings]);
+  const nameChanged = d.name.trim() !== workspace.name;
+  const dirty = nameChanged || Object.keys(changes).length > 0;
+
+  async function save() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.updateWorkspace(wid, { ...(nameChanged ? { name: d.name.trim() } : {}), ...(Object.keys(changes).length ? { settings: changes } : {}) });
+      await refreshWorkspace();
+      setOk(true);
+    } catch (e) {
+      setErr(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const aud = (k: 'whoCanCreatePublicChannels' | 'whoCanCreatePrivateChannels' | 'whoCanInvite') => (
+    <select value={d[k]} onChange={(e) => set(k, e.target.value as 'everyone' | 'admins')}>
+      <option value="everyone">Everyone (except guests)</option>
+      <option value="admins">Admins only</option>
+    </select>
+  );
+
+  return (
+    <div className="policies">
+      <p className="muted">Each setting says exactly what it does. Nothing changes until you press Save, and every change is recorded in the audit log.</p>
+
+      <PolicyGroup title="General">
+        <Row title="Workspace name">
+          <input value={d.name} onChange={(e) => set('name', e.target.value)} maxLength={80} />
+        </Row>
+        <Row title="Welcome message" hint="Shown once to people when they first open the workspace. Leave blank for none.">
+          <textarea rows={3} value={d.welcomeMessage} onChange={(e) => set('welcomeMessage', e.target.value)} maxLength={2000} placeholder="e.g. Start in #general and say hi!" />
+        </Row>
+      </PolicyGroup>
+
+      <PolicyGroup title="Permissions">
+        <Row title="Who can create public channels">{aud('whoCanCreatePublicChannels')}</Row>
+        <Row title="Who can create private channels">{aud('whoCanCreatePrivateChannels')}</Row>
+        <Row title="Who can invite people" hint="Only admins can ever invite other admins.">
+          {aud('whoCanInvite')}
+        </Row>
+        <Row title="Allow direct messages" hint="Turn off to keep all conversation in channels.">
+          <Toggle label="Allow direct messages" on={d.allowDirectMessages} onChange={(v) => set('allowDirectMessages', v)} />
+        </Row>
+        <Row title="Allow guests" hint="Guests only see the channels you add them to, can't browse, and can't invite.">
+          <Toggle label="Allow guests" on={d.allowGuests} onChange={(v) => set('allowGuests', v)} />
+        </Row>
+      </PolicyGroup>
+
+      <PolicyGroup title="Messaging">
+        <Row title="Editing messages" hint="How long after posting people can edit their own messages.">
+          <select
+            value={d.messageEditWindowMinutes === null ? 'always' : String(d.messageEditWindowMinutes)}
+            onChange={(e) => set('messageEditWindowMinutes', e.target.value === 'always' ? null : Number(e.target.value))}
+          >
+            <option value="always">Any time</option>
+            <option value="5">Up to 5 minutes</option>
+            <option value="60">Up to 1 hour</option>
+            <option value="1440">Up to 24 hours</option>
+            <option value="0">Never</option>
+          </select>
+        </Row>
+        <Row title="Deleting messages">
+          <select value={d.whoCanDeleteMessages} onChange={(e) => set('whoCanDeleteMessages', e.target.value as WorkspaceSettings['whoCanDeleteMessages'])}>
+            <option value="author_and_admins">People can delete their own; admins can delete any</option>
+            <option value="admins_only">Only admins can delete messages</option>
+          </select>
+        </Row>
+      </PolicyGroup>
+
+      <PolicyGroup title="Features" hint="Fewer features means a simpler workspace. Turning one off hides it for everyone; existing content is kept.">
+        <Row title="Threads" hint="Reply to a message in a side conversation.">
+          <Toggle label="Threads" on={d.features.threads} onChange={(v) => setFeature('threads', v)} />
+        </Row>
+        <Row title="Emoji reactions">
+          <Toggle label="Reactions" on={d.features.reactions} onChange={(v) => setFeature('reactions', v)} />
+        </Row>
+        <Row title="Pinned messages">
+          <Toggle label="Pins" on={d.features.pins} onChange={(v) => setFeature('pins', v)} />
+        </Row>
+      </PolicyGroup>
+
+      <PolicyGroup title="Files">
+        <Row title="Allow file uploads">
+          <Toggle label="File uploads" on={d.features.fileUploads} onChange={(v) => setFeature('fileUploads', v)} />
+        </Row>
+        <Row title="Maximum file size" hint="Per file, in megabytes.">
+          <input type="number" min={1} max={1024} value={d.maxFileSizeMb} disabled={!d.features.fileUploads} onChange={(e) => set('maxFileSizeMb', Math.max(1, Number(e.target.value) || 1))} className="num" /> MB
+        </Row>
+      </PolicyGroup>
+
+      <PolicyGroup title="Security & sign-up">
+        <Row title="Allowed email domains" hint="Comma-separated, e.g. acme.com, acme.co.uk. Leave blank to allow any email. Applies to all new invites and joins.">
+          <input value={domains} onChange={(e) => (setOk(false), setDomains(e.target.value))} placeholder="Any domain" />
+        </Row>
+        <Row title="Let people with these domains join without an invite" hint="They'll see this workspace on their workspace list after signing up.">
+          <Toggle label="Auto-join" on={d.autoJoinAllowedDomains} disabled={parsedDomains.length === 0} onChange={(v) => set('autoJoinAllowedDomains', v)} />
+        </Row>
+      </PolicyGroup>
+
+      <PolicyGroup title="Retention">
+        <Row title="Keep messages" hint="Older messages and their files are permanently deleted every hour. This applies to all channels and DMs.">
+          <select
+            value={d.messageRetentionDays === null ? 'forever' : String(d.messageRetentionDays)}
+            onChange={(e) => set('messageRetentionDays', e.target.value === 'forever' ? null : Number(e.target.value))}
+          >
+            <option value="forever">Forever</option>
+            <option value="30">30 days</option>
+            <option value="90">90 days</option>
+            <option value="365">1 year</option>
+            <option value="730">2 years</option>
+            {d.messageRetentionDays !== null && ![30, 90, 365, 730].includes(d.messageRetentionDays) && (
+              <option value={String(d.messageRetentionDays)}>{d.messageRetentionDays} days</option>
+            )}
+          </select>
+        </Row>
+      </PolicyGroup>
+
+      {(dirty || ok || err) && (
+      <div className={`save-bar ${dirty ? 'show' : ''}`}>
+        {err && <span className="error-text">{err}</span>}
+        {ok && !dirty && <span className="ok-text">Saved ✓</span>}
+        {dirty && <span>You have unsaved changes</span>}
+        <div className="grow" />
+        <button className="btn ghost" disabled={!dirty} onClick={() => (setD(initial), setDomains(initial.allowedEmailDomains.join(', ')))}>
+          Discard
+        </button>
+        <button
+          className="btn primary"
+          disabled={!dirty || busy}
+          onClick={() => {
+            if (changes.messageRetentionDays != null && !confirm(`Messages older than ${changes.messageRetentionDays} days will be permanently deleted. Continue?`)) return;
+            save();
+          }}
+        >
+          Save changes
+        </button>
+      </div>
+      )}
+    </div>
+  );
+}
+
+function PolicyGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="card policy-group">
+      <h3>{title}</h3>
+      {hint && <p className="muted small">{hint}</p>}
+      {children}
+    </section>
+  );
+}
+
+function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <div>
+        <b>{title}</b>
+        {hint && <div className="hint">{hint}</div>}
+      </div>
+      <div className="setting-control">{children}</div>
+    </div>
+  );
+}
+
+// ---------- Audit
+
+const ACTION_LABELS: Record<string, string> = {
+  'workspace.created': 'created the workspace',
+  'workspace.updated': 'changed workspace settings',
+  'workspace.exported': 'exported workspace data',
+  'member.joined': 'joined',
+  'member.left': 'left the workspace',
+  'member.role_changed': 'changed a role',
+  'member.deactivated': 'deactivated a member',
+  'member.reactivated': 'reactivated a member',
+  'invite.created': 'created an invite',
+  'invite.revoked': 'revoked an invite',
+  'channel.created': 'created a channel',
+  'channel.updated': 'updated a channel',
+  'channel.archived': 'archived a channel',
+  'channel.unarchived': 'unarchived a channel',
+  'channel.members_added': 'added people to a channel',
+  'channel.member_removed': 'removed someone from a channel',
+  'message.deleted_by_admin': "deleted someone else's message",
+};
+
+function Audit() {
+  const { wid, memberMap } = useWorkspace();
+  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+  const [more, setMore] = useState(true);
+  const load = async (before?: string) => {
+    const r = await api.auditLog(wid, before);
+    setEntries((l) => [...(before ? l ?? [] : []), ...r.entries]);
+    setMore(r.entries.length === 100);
+  };
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wid]);
+
+  function describe(e: AuditEntry) {
+    const md = e.metadata as Record<string, any>;
+    const target = e.targetType === 'user' && e.targetId ? memberMap.get(e.targetId)?.displayName : null;
+    const bits: string[] = [];
+    if (md.name) bits.push(`#${md.name}`);
+    if (target && e.targetId !== e.actorId) bits.push(target);
+    if (md.from && md.to) bits.push(`${md.from} → ${md.to}`);
+    if (md.email) bits.push(md.email);
+    if (md.role && e.action !== 'member.role_changed') bits.push(`as ${md.role}`);
+    if (md.via) bits.push(`via ${md.via}`);
+    if (md.settings)
+      for (const [k, v] of Object.entries(md.settings as Record<string, unknown>)) {
+        const label = k.replace(/([A-Z])/g, ' $1').toLowerCase();
+        if (v && typeof v === 'object' && !Array.isArray(v))
+          bits.push(Object.entries(v as Record<string, boolean>).map(([f, on]) => `${f}: ${on ? 'on' : 'off'}`).join(', '));
+        else bits.push(`${label}: ${v === null ? 'none' : Array.isArray(v) ? v.join(', ') || 'any' : String(v)}`);
+      }
+    return bits.join(' · ');
+  }
+
+  if (!entries) return <p className="muted">Loading…</p>;
+  if (entries.length === 0) return <Empty icon="📜" title="No activity yet" />;
+  return (
+    <>
+      <p className="muted">Who changed what, and when. Kept for the life of the workspace.</p>
+      <ul className="audit-list">
+        {entries.map((e) => (
+          <li key={e.id}>
+            <span className="audit-time" title={fullLabel(e.createdAt)}>
+              {relLabel(e.createdAt)}
+            </span>
+            <span className="grow">
+              <b>{e.actorName ?? 'System'}</b> {ACTION_LABELS[e.action] ?? e.action}
+              <span className="muted small"> {describe(e)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {more && (
+        <button className="btn" onClick={() => load(entries[entries.length - 1]?.createdAt)}>
+          Load more
+        </button>
+      )}
+    </>
+  );
+}
+
+function DataExport() {
+  const { wid, me, workspace } = useWorkspace();
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch(api.exportUrl(wid), { headers: { Authorization: `Bearer ${tokenStore.get()}` } });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message ?? res.statusText);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${workspace.slug}-export.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setErr(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <section className="card">
+        <h3>Export your data</h3>
+        <p>
+          Download a JSON file with members, channels and message history.{' '}
+          {me.role === 'owner' ? 'As an owner, your export includes direct messages.' : 'Admin exports include public and private channels; only owners can include direct messages.'}
+        </p>
+        <button className="btn primary" onClick={download} disabled={busy}>
+          {busy ? 'Preparing…' : 'Download export'}
+        </button>
+        {err && <div className="error-box">{err}</div>}
+      </section>
+      {me.role === 'owner' && (
+        <section className="card danger-card">
+          <h3>Delete workspace</h3>
+          <p>Permanently deletes every channel, message and file. This cannot be undone. Consider exporting first.</p>
+          <button
+            className="btn danger"
+            onClick={async () => {
+              const typed = prompt(`Type the workspace name (${workspace.name}) to confirm deletion`);
+              if (typed !== workspace.name) return;
+              try {
+                await api.deleteWorkspace(wid);
+                nav('/workspaces');
+              } catch (e) {
+                setErr(errMsg(e));
+              }
+            }}
+          >
+            Delete {workspace.name}
+          </button>
+        </section>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,237 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { canCreateChannel, canInvite, isAdmin, normalizeChannelName, type Channel, type Role } from '@huddle/shared';
+import { api, errMsg } from '../lib/api';
+import { useWorkspace } from '../state/workspace';
+import { Modal } from './Modal';
+import { Avatar } from './Avatar';
+
+export function NewChannelModal({ onClose }: { onClose: () => void }) {
+  const { wid, me, workspace, upsertChannel } = useWorkspace();
+  const nav = useNavigate();
+  const canPublic = canCreateChannel(me.role, 'public', workspace.settings);
+  const canPrivate = canCreateChannel(me.role, 'private', workspace.settings);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [kind, setKind] = useState<'public' | 'private'>(canPublic ? 'public' : 'private');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const normalized = normalizeChannelName(name);
+
+  async function create() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api.createChannel(wid, { name, kind, description });
+      upsertChannel(r.channel);
+      onClose();
+      nav(`/w/${wid}/c/${r.channel.id}`);
+    } catch (e) {
+      setErr(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Create a channel" onClose={onClose}>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create();
+        }}
+      >
+        <p className="hint">Channels are where conversations about a topic happen — like a project, a team, or #lunch-plans.</p>
+        <label>
+          Name
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. project-apollo" maxLength={80} />
+          {name && normalized !== name && <span className="hint">Will be created as #{normalized}</span>}
+        </label>
+        <label>
+          Description <span className="hint">(optional)</span>
+          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's it for?" />
+        </label>
+        <fieldset className="radio-group">
+          <legend>Who can find it?</legend>
+          <label className="radio">
+            <input type="radio" checked={kind === 'public'} disabled={!canPublic} onChange={() => setKind('public')} />
+            <span>
+              <b># Public</b> <span className="hint">Anyone in {workspace.name} can find and join</span>
+            </span>
+          </label>
+          <label className="radio">
+            <input type="radio" checked={kind === 'private'} disabled={!canPrivate} onChange={() => setKind('private')} />
+            <span>
+              <b>🔒 Private</b> <span className="hint">Only people you add can see it</span>
+            </span>
+          </label>
+          {(!canPublic || !canPrivate) && <p className="hint">Your admins limited who can create some kinds of channels.</p>}
+        </fieldset>
+        {err && <div className="error-box">{err}</div>}
+        <div className="form-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" disabled={!normalized || busy}>
+            Create
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function NewDmModal({ onClose }: { onClose: () => void }) {
+  const { wid, me, members, online, refreshChannels } = useWorkspace();
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState<string[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const list = members.filter(
+    (m) => !m.deactivated && m.userId !== me.userId && (m.displayName.toLowerCase().includes(q.toLowerCase()) || m.email.includes(q.toLowerCase())),
+  );
+  async function go(ids: string[]) {
+    try {
+      const r = await api.openDm(wid, ids);
+      await refreshChannels();
+      onClose();
+      nav(`/w/${wid}/c/${r.channel.id}`);
+    } catch (e) {
+      setErr(errMsg(e));
+    }
+  }
+  return (
+    <Modal title="New message" onClose={onClose}>
+      <div className="form">
+        <input autoFocus placeholder="Find people by name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+        <p className="hint">Pick one person, or several for a group conversation (up to 8).</p>
+        <ul className="member-list selectable">
+          {list.map((m) => (
+            <li key={m.userId} className={sel.includes(m.userId) ? 'sel' : ''}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={sel.includes(m.userId)}
+                  onChange={(e) => setSel((s) => (e.target.checked ? [...s, m.userId].slice(0, 8) : s.filter((x) => x !== m.userId)))}
+                />
+                <Avatar name={m.displayName} url={m.avatarUrl} id={m.userId} size={28} online={online.has(m.userId)} />
+                <span className="grow">
+                  {m.displayName} <span className="muted small">{m.title || m.email}</span>
+                </span>
+                {m.role === 'guest' && <span className="tag">guest</span>}
+              </label>
+            </li>
+          ))}
+          {list.length === 0 && <li className="muted">No matches</li>}
+        </ul>
+        {err && <div className="error-box">{err}</div>}
+        <div className="form-actions">
+          <button className="btn ghost" onClick={() => go([me.userId])}>
+            Notes to self
+          </button>
+          <button className="btn primary" disabled={sel.length === 0} onClick={() => go(sel)}>
+            Start conversation
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInvited?: () => void }) {
+  const { wid, me, workspace } = useWorkspace();
+  const s = workspace.settings;
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('member');
+  const [channelIds, setChannelIds] = useState<string[]>([]);
+  const [all, setAll] = useState<Channel[]>([]);
+  const [link, setLink] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (role === 'guest' && all.length === 0) {
+      (isAdmin(me.role) ? api.request<{ channels: Channel[] }>('GET', `/w/${wid}/admin/channels`) : api.listChannels(wid))
+        .then((r) => setAll(r.channels.filter((c) => (c.kind === 'public' || c.kind === 'private') && !c.isArchived)))
+        .catch(() => {});
+    }
+  }, [role, wid, me.role, all.length]);
+
+  const roles: [Role, string][] = (
+    [
+      ['member', 'Member — full access to public channels'],
+      ['guest', 'Guest — only the channels you choose'],
+      ['admin', 'Admin — can manage people and settings'],
+    ] as [Role, string][]
+  ).filter(([r]) => canInvite(me.role, s, r));
+
+  async function create(withEmail: boolean) {
+    setErr(null);
+    setLink(null);
+    try {
+      const r = await api.createInvite(wid, { email: withEmail ? email : undefined, role, channelIds: role === 'guest' ? channelIds : [] });
+      setLink(r.url);
+      onInvited?.();
+    } catch (e) {
+      setErr(errMsg(e));
+    }
+  }
+
+  return (
+    <Modal title={`Invite people to ${workspace.name}`} onClose={onClose}>
+      <div className="form">
+        <label>
+          Email <span className="hint">(optional — leave blank for a shareable link)</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
+        </label>
+        {s.allowedEmailDomains.length > 0 && <p className="hint">Only emails at {s.allowedEmailDomains.join(', ')} can join.</p>}
+        <label>
+          Invite as
+          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            {roles.map(([r, l]) => (
+              <option key={r} value={r}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        {role === 'guest' && (
+          <fieldset className="check-group">
+            <legend>Guest can access</legend>
+            {all.map((c) => (
+              <label key={c.id} className="check">
+                <input type="checkbox" checked={channelIds.includes(c.id)} onChange={(e) => setChannelIds((l) => (e.target.checked ? [...l, c.id] : l.filter((x) => x !== c.id)))} />
+                {c.kind === 'private' ? '🔒' : '#'} {c.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {err && <div className="error-box">{err}</div>}
+        {link && (
+          <div className="ok-box invite-link">
+            <span>{email ? `Invite for ${email} created. Share this link:` : 'Anyone with this link can join for 14 days:'}</span>
+            <code>{link}</code>
+            <button
+              className="btn sm"
+              onClick={() => {
+                navigator.clipboard?.writeText(link);
+                setCopied(true);
+              }}
+            >
+              {copied ? 'Copied ✓' : 'Copy link'}
+            </button>
+          </div>
+        )}
+        <div className="form-actions">
+          <button className="btn ghost" onClick={() => create(false)} disabled={role === 'guest' && channelIds.length === 0}>
+            Create link
+          </button>
+          <button className="btn primary" disabled={!email || (role === 'guest' && channelIds.length === 0)} onClick={() => create(true)}>
+            Invite by email
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

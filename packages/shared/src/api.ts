@@ -245,6 +245,9 @@ export class ApiClient {
   auditLog(wid: string, before?: string) {
     return this.request<{ entries: AuditEntry[] }>('GET', `/w/${wid}/audit-log${before ? `?before=${before}` : ''}`);
   }
+  adminChannels(wid: string) {
+    return this.request<{ channels: Channel[] }>('GET', `/w/${wid}/admin/channels`);
+  }
   stats(wid: string) {
     return this.request<{ stats: WorkspaceStats }>('GET', `/w/${wid}/stats`);
   }
