@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { Switch } from '../../src/ui/primitives';
+import { useInbox } from '../../src/inbox';
 import { Text } from '../../src/ui/Text';
 import { mergeSettings, type Audience, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
@@ -27,6 +28,7 @@ function Policies() {
   const toast = useToast();
 
   const set = (patch: Partial<WorkspaceSettings>) => setS((x) => mergeSettings(x, patch));
+  const aiConfigured = useInbox().ai.configured;
 
   async function save() {
     setBusy(true);
@@ -160,6 +162,9 @@ function Policies() {
       <Toggle title="Reactions" help="Emoji responses on messages." value={s.features.reactions} onChange={(reactions) => set({ features: { ...s.features, reactions } })} />
       <Toggle title="File uploads" help="Share photos and files in messages." value={s.features.fileUploads} onChange={(fileUploads) => set({ features: { ...s.features, fileUploads } })} />
       <Toggle title="Pins" help="Pin important messages to a channel." value={s.features.pins} onChange={(pins) => set({ features: { ...s.features, pins } })} />
+      {aiConfigured ? (
+        <Toggle title="AI summaries" help="“Summarize” and “Catch me up” with Claude. Only messages a person can already see are sent." value={s.aiSummaries} onChange={(aiSummaries) => set({ aiSummaries })} />
+      ) : null}
       <View style={{ paddingHorizontal: 16 }}>
         <Field label="Max file size (MB)" value={maxMb} onChangeText={setMaxMb} keyboardType="number-pad" />
       </View>

@@ -16,6 +16,8 @@ button is only shown when the server will actually allow the action.
 ## Features
 
 **Messaging**
+- **Today:** the landing view — unread DMs, @mentions (people, groups, @here/@channel), new thread replies and due reminders in one prioritised list. Triage like email: Done, Snooze (in your time zone) and Undo, with `j`/`k`/`e`/`s`/`Enter` on the web and swipe actions on mobile, synced live across devices. Other features can add their own item kinds.
+- **AI catch-up (optional):** "Summarize" a channel or thread and "Catch me up" on Today with Claude — only messages you can see, with an "Action items for you" section. Shown when the server has an Anthropic API key; admins can turn it off.
 - **Channels and conversations:** public and private channels, 1:1 and group DMs.
 - **Threads:** "Also send to channel", plus a Threads view of followed threads with their own unread counts.
 - **Formatting:** bold, italic, strike, code, code blocks, quotes and lists, with a toolbar and shortcuts. `#channel` links.
