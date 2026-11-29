@@ -23,7 +23,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
   // External stores only (no app-store subscription), so memoised message rows stay cheap.
   const custom = useCustomEmoji(workspaceId);
   const { groupMap } = usePeople();
-  const base = { color: t.text, fontSize: 16, lineHeight: 22 };
+  const base = { color: t.text, fontSize: 16, lineHeight: 23 };
 
   const inline = (list: Inline[]): React.ReactNode =>
     list.map((s, i) => {
@@ -34,7 +34,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
           return <Text key={i}>{'\n'}</Text>;
         case 'bold':
           return (
-            <Text key={i} style={{ fontWeight: '700' }}>
+            <Text key={i} style={{ fontWeight: '900' }}>
               {inline(s.children)}
             </Text>
           );
@@ -52,13 +52,13 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
           );
         case 'code':
           return (
-            <Text key={i} style={{ fontFamily: mono, backgroundColor: t.code, fontSize: 14 }}>
-              {` ${s.text} `}
+            <Text key={i} style={{ fontFamily: mono, backgroundColor: t.code, color: t.codeText, fontSize: 14 }}>
+              {`\u00A0${s.text}\u00A0`}
             </Text>
           );
         case 'link':
           return (
-            <Text key={i} style={{ color: t.accent, textDecorationLine: 'underline' }} onPress={() => openLink(s.url)} accessibilityRole="link">
+            <Text key={i} style={{ color: t.link }} onPress={() => openLink(s.url)} accessibilityRole="link">
               {s.label ?? s.url}
             </Text>
           );
@@ -69,7 +69,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
               key={i}
               onPress={() => router.push(`/profile/${s.userId}`)}
               accessibilityRole="link"
-              style={{ color: mine ? t.mentionText : t.accent, backgroundColor: mine ? t.mention : t.accentSoft, fontWeight: '600' }}
+              style={{ color: mine ? t.mentionText : t.link, backgroundColor: mine ? t.mention : t.ownReactionBg, fontWeight: '700' }}
             >
               @{members[s.userId]?.displayName ?? 'unknown'}
             </Text>
@@ -82,7 +82,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
             <Text
               key={i}
               onPress={g ? () => router.push(`/group/${g.id}`) : undefined}
-              style={{ color: mine ? t.mentionText : t.online, backgroundColor: mine ? t.mention : t.surface, fontWeight: '600' }}
+              style={{ color: mine ? t.mentionText : t.link, backgroundColor: mine ? t.mention : t.ownReactionBg, fontWeight: '700' }}
             >
               @{g?.handle ?? 'unknown-group'}
             </Text>
@@ -90,7 +90,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
         }
         case 'broadcast':
           return (
-            <Text key={i} style={{ color: t.mentionText, backgroundColor: t.mention, fontWeight: '600' }}>
+            <Text key={i} style={{ color: t.mentionText, backgroundColor: t.mention, fontWeight: '700' }}>
               {s.text}
             </Text>
           );
@@ -122,7 +122,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
         );
       case 'quote':
         return (
-          <View key={i} style={[s.quote, { borderLeftColor: t.border }]}>
+          <View key={i} style={[s.quote, { borderLeftColor: t.borderStrong }]}>
             {b.children.map(block)}
           </View>
         );
@@ -150,7 +150,7 @@ function ChannelLink({ id }: { id: string }) {
   const t = useTheme();
   const name = useChannelDirectory(true).nameOf(id);
   return name ? (
-    <Text style={{ color: t.accent, backgroundColor: t.accentSoft, fontWeight: '600' }} onPress={() => router.push(`/channel/${id}`)} accessibilityRole="link">
+    <Text style={{ color: t.link, backgroundColor: t.ownReactionBg, fontWeight: '700' }} onPress={() => router.push(`/channel/${id}`)} accessibilityRole="link">
       #{name}
     </Text>
   ) : (
@@ -160,8 +160,8 @@ function ChannelLink({ id }: { id: string }) {
 
 const s = StyleSheet.create({
   wrap: { gap: 4 },
-  code: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 6, padding: 8 },
-  quote: { borderLeftWidth: 3, paddingLeft: 10, gap: 4 },
+  code: { borderWidth: 1, borderRadius: 6, padding: 10 },
+  quote: { borderLeftWidth: 4, paddingLeft: 12, gap: 4 },
   list: { gap: 2 },
   li: { flexDirection: 'row' },
   marker: { minWidth: 22, paddingRight: 4, textAlign: 'right' },

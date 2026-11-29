@@ -2,15 +2,32 @@ import React, { useEffect, useRef, useState, type RefObject } from 'react';
 import { Pressable, StyleSheet, View, type FlatList } from 'react-native';
 import { Text } from '../ui/Text';
 import { useTheme } from '../theme';
+import { Icon } from '../ui/Icon';
 import { timeOf } from '../time';
 
-/** The "New" line above the first unread message. */
+/** The red "New" line above the first unread message. */
 export function NewLine() {
   const t = useTheme();
   return (
     <View style={s.line} accessibilityRole="text" accessibilityLabel="New messages">
-      <View style={[s.rule, { backgroundColor: t.danger }]} />
-      <Text style={{ color: t.danger, fontSize: 12, fontWeight: '700', marginLeft: 8 }}>New</Text>
+      <View style={[s.rule, { backgroundColor: t.badge }]} />
+      <View style={[s.newTag, { backgroundColor: t.badge }]}>
+        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>New</Text>
+      </View>
+    </View>
+  );
+}
+
+/** "Today" / "Monday, Mar 3" pill between two hairlines. */
+export function DayDivider({ label }: { label: string }) {
+  const t = useTheme();
+  return (
+    <View style={s.day} accessibilityRole="header">
+      <View style={[s.dayRule, { backgroundColor: t.border }]} />
+      <View style={[s.dayPill, { borderColor: t.borderStrong, backgroundColor: t.bg }]}>
+        <Text style={{ fontSize: 12, fontWeight: '900' }}>{label}</Text>
+      </View>
+      <View style={[s.dayRule, { backgroundColor: t.border }]} />
     </View>
   );
 }
@@ -20,17 +37,15 @@ export function UnreadBar({ count, since, onJump, onDismiss }: { count: number; 
   const t = useTheme();
   if (count <= 0) return null;
   return (
-    <View style={[s.bar, { backgroundColor: t.accentSoft }]}>
-      <Text style={{ color: t.text, flex: 1, fontSize: 13 }}>
-        {count} new {count === 1 ? 'message' : 'messages'} since {timeOf(since)}
-      </Text>
-      {onJump ? (
-        <Pressable onPress={onJump} accessibilityRole="button" style={s.barBtn}>
-          <Text style={{ color: t.accent, fontWeight: '600' }}>Jump</Text>
-        </Pressable>
-      ) : null}
-      <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Dismiss" style={s.barBtn}>
-        <Text style={{ color: t.muted }}>✕</Text>
+    <View style={[s.bar, { backgroundColor: t.accent }]}>
+      <Pressable onPress={onJump} disabled={!onJump} accessibilityRole="button" style={s.barMain}>
+        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
+          {count} new {count === 1 ? 'message' : 'messages'} since {timeOf(since)}
+        </Text>
+        {onJump ? <Icon name="arrow-up" size={16} color="#FFFFFF" /> : null}
+      </Pressable>
+      <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Mark as read and dismiss" style={s.barBtn} hitSlop={6}>
+        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>Dismiss</Text>
       </Pressable>
     </View>
   );
@@ -40,8 +55,9 @@ export function UnreadBar({ count, since, onJump, onDismiss }: { count: number; 
 export function JumpPill({ label, onPress }: { label: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[s.pill, { backgroundColor: t.card, borderColor: t.border }]}>
-      <Text style={{ color: t.accent, fontWeight: '600' }}>{label} ↓</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[s.pill, { backgroundColor: t.card, borderColor: t.borderStrong }]}>
+      <Text style={{ fontWeight: '900', fontSize: 14 }}>{label}</Text>
+      <Icon name="arrow-down" size={16} color={t.text} />
     </Pressable>
   );
 }
@@ -66,18 +82,31 @@ export function useFocusScroll<T extends { id: string }>(listRef: RefObject<Flat
 }
 
 const s = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6 },
-  rule: { flex: 1, height: StyleSheet.hairlineWidth * 2 },
-  bar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 10, marginTop: 6, paddingLeft: 12, borderRadius: 10 },
-  barBtn: { paddingHorizontal: 10, paddingVertical: 8 },
+  line: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, marginTop: 8, marginBottom: 2 },
+  rule: { flex: 1, height: 1 },
+  newTag: { borderTopLeftRadius: 4, borderBottomLeftRadius: 4, paddingHorizontal: 8, paddingVertical: 1 },
+  day: { flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
+  dayRule: { flex: 1, height: 1 },
+  dayPill: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3 },
+  bar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 12, marginTop: 8, borderRadius: 18, minHeight: 36, overflow: 'hidden' },
+  barMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 14, minHeight: 36 },
+  barBtn: { paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
   pill: {
     position: 'absolute',
-    right: 12,
-    bottom: 90,
-    borderWidth: StyleSheet.hairlineWidth,
+    alignSelf: 'center',
+    bottom: 110,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    minHeight: 40,
     zIndex: 5,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
   },
 });

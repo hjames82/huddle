@@ -6,7 +6,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { draftKey, useOptionalCommands } from '../commands';
 import { fromEditable, toEditable } from '../mentions';
-import { useTheme } from '../theme';
+import { fonts, useTheme } from '../theme';
 import { ActionSheet } from './ActionSheet';
 import { afterSheet, WhenModal } from './CommandBits';
 
@@ -96,11 +96,11 @@ export function CommandMenu({ items, onPick }: { items: { name: string; usage: s
   const t = useTheme();
   if (!items.length) return null;
   return (
-    <View style={[s.menu, { backgroundColor: t.card, borderColor: t.border }]} accessibilityRole="menu">
+    <View style={[s.menu, { backgroundColor: t.card, borderColor: t.borderStrong }]} accessibilityRole="menu">
       {items.slice(0, 6).map((c) => (
         <Pressable key={c.name} onPress={() => onPick(c.name)} style={({ pressed }) => [s.row, pressed && { backgroundColor: t.surface }]} accessibilityRole="menuitem">
-          <Text style={{ color: t.text, fontWeight: '700', fontFamily: 'monospace' }}>{c.usage}</Text>
-          <Text numberOfLines={1} style={{ color: t.muted, fontSize: 12 }}>
+          <Text style={{ fontWeight: '700', fontFamily: fonts.mono, fontSize: 14 }}>{c.usage}</Text>
+          <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13 }}>
             {c.description}
           </Text>
         </Pressable>
@@ -109,30 +109,19 @@ export function CommandMenu({ items, onPick }: { items: { name: string; usage: s
   );
 }
 
-/** 🕒 next to send: schedule for later. */
-export function ScheduleControl({ tz, disabled, onSchedule }: { tz: string; disabled: boolean; onSchedule: (at: Date) => Promise<void> }) {
-  const t = useTheme();
-  const [sheet, setSheet] = useState(false);
+/** "Schedule message" presets + custom time (opened by long-pressing Send). */
+export function ScheduleSheet({ visible, onClose, tz, onSchedule }: { visible: boolean; onClose: () => void; tz: string; onSchedule: (at: Date) => Promise<void> }) {
   const [custom, setCustom] = useState(false);
   const now = new Date();
   return (
     <>
-      <Pressable
-        onPress={() => setSheet(true)}
-        disabled={disabled}
-        style={[s.btn, { backgroundColor: t.surface, opacity: disabled ? 0.4 : 1 }]}
-        accessibilityLabel="Schedule message"
-        accessibilityRole="button"
-      >
-        <Text style={{ fontSize: 17 }}>🕒</Text>
-      </Pressable>
       <ActionSheet
-        visible={sheet}
-        onClose={() => setSheet(false)}
+        visible={visible}
+        onClose={onClose}
         title="Schedule message"
         actions={[
-          ...SCHEDULE_PRESETS.map((p) => ({ label: `${p.label} (${shortDate(p.at(now, tz))})`, onPress: () => void onSchedule(p.at(new Date(), tz)) })),
-          { label: 'Custom time…', onPress: () => afterSheet(() => setCustom(true)) },
+          ...SCHEDULE_PRESETS.map((p) => ({ label: `${p.label} (${shortDate(p.at(now, tz))})`, icon: 'clock' as const, onPress: () => void onSchedule(p.at(new Date(), tz)) })),
+          { label: 'Custom time…', icon: 'calendar', onPress: () => afterSheet(() => setCustom(true)) },
         ]}
       />
       <WhenModal visible={custom} title="Schedule message" confirmLabel="Schedule" onPick={onSchedule} onClose={() => setCustom(false)} />
@@ -143,7 +132,6 @@ export function ScheduleControl({ tz, disabled, onSchedule }: { tz: string; disa
 export const scheduledNotice = (at: Date) => `Scheduled for ${formatWhen(at)}`;
 
 const s = StyleSheet.create({
-  menu: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, marginBottom: 8, overflow: 'hidden' },
-  row: { paddingHorizontal: 12, paddingVertical: 8 },
-  btn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  menu: { borderWidth: 1, borderRadius: 10, marginBottom: 8, overflow: 'hidden' },
+  row: { paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
 });

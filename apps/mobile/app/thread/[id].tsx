@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Switch, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canAlsoSendToChannel, canPostInChannel, firstUnreadId, type Message } from '@huddle/shared';
 import { api } from '../../src/api';
-import { useStore } from '../../src/store';
+import { channelLabel, useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { useThreadState } from '../../src/threads';
 import { MessageItem } from '../../src/components/MessageItem';
@@ -14,14 +13,13 @@ import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { NewLine, useFocusScroll } from '../../src/components/UnreadBits';
-import { Empty, Loading } from '../../src/components/ui';
+import { AppHeader, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
 import { EphemeralNotes } from '../../src/components/CommandBits';
 
 export default function ThreadScreen() {
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const { state, actions } = useStore();
   const thread = state.threads[id];
   const meId = state.user?.id ?? '';
@@ -92,22 +90,29 @@ export default function ThreadScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <Stack.Screen
-        options={{
-          title: isRoom ? `Thread · #${channel!.name}` : 'Thread',
-          headerRight: () =>
-            ts && channel?.isMember ? (
-              <Pressable onPress={toggleFollow} accessibilityRole="button" accessibilityState={{ selected: ts.following }} style={{ paddingHorizontal: 8 }}>
-                <Text style={{ color: t.accent, fontWeight: '600' }}>{ts.following ? 'Following' : 'Follow'}</Text>
-              </Pressable>
-            ) : null,
-        }}
+      <AppHeader
+        title="Thread"
+        subtitle={isRoom ? `#${channel!.name}` : channel ? channelLabel(channel, state.members, meId) : null}
+        onTitlePress={channel ? () => router.push(`/channel/${channel.id}`) : undefined}
+        titleA11y={`Thread in ${isRoom ? `#${channel!.name}` : 'a conversation'}. Open conversation`}
+        right={
+          ts && channel?.isMember ? (
+            <IconButton
+              icon={ts.following ? 'bell' : 'bell-off'}
+              tone="frame"
+              selected={false}
+              accessibilityLabel={ts.following ? 'Following thread. Tap to unfollow' : 'Not following. Tap to follow'}
+              onPress={toggleFollow}
+            />
+          ) : null
+        }
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
           ref={listRef}
           data={items}
           keyExtractor={(m) => m.id}
+          contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
           onScrollToIndexFailed={(info) => {
             listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
             setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), 120);
@@ -124,12 +129,16 @@ export default function ThreadScreen() {
                   reactionsEnabled={ma.reactionsEnabled}
                   onLongPress={ma.open}
                   onToggleReaction={ma.toggleReaction}
+                  onAddReaction={ma.react}
                 />
               </View>
               {index === 0 ? (
-                <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 0.5, borderBottomColor: t.border }}>
-                  {thread.replies.length} {thread.replies.length === 1 ? 'reply' : 'replies'}
-                </Text>
+                <View style={s.count}>
+                  <Text style={{ color: t.muted, fontSize: 13 }}>
+                    {thread.replies.length} {thread.replies.length === 1 ? 'reply' : 'replies'}
+                  </Text>
+                  <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
+                </View>
               ) : null}
             </View>
           )}
@@ -140,10 +149,17 @@ export default function ThreadScreen() {
           {canReply ? (
             <>
               {canAlso ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 6 }}>
-                  <Switch value={alsoSend} onValueChange={setAlsoSend} accessibilityLabel={alsoLabel} />
-                  <Text style={{ color: t.muted, marginLeft: 8, fontSize: 13 }}>{alsoLabel}</Text>
-                </View>
+                <Pressable
+                  onPress={() => setAlsoSend((v) => !v)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: alsoSend }}
+                  style={[s.also, { borderTopColor: t.border }]}
+                >
+                  <View style={[s.box, { borderColor: alsoSend ? t.accent : t.inputBorder, backgroundColor: alsoSend ? t.accent : 'transparent' }]}>
+                    {alsoSend ? <Icon name="check" size={13} color="#FFFFFF" /> : null}
+                  </View>
+                  <Text style={{ color: t.text, fontSize: 14 }}>{alsoLabel}</Text>
+                </Pressable>
               ) : null}
               <Composer
                 channel={channel!}
@@ -160,7 +176,7 @@ export default function ThreadScreen() {
               />
             </>
           ) : (
-            <Text style={{ color: t.muted, textAlign: 'center', padding: 14 }}>Join the channel to reply.</Text>
+            <Text style={{ color: t.muted, textAlign: 'center', padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }}>Join the channel to reply.</Text>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -168,3 +184,9 @@ export default function ThreadScreen() {
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  count: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8 },
+  also: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 40, borderTopWidth: StyleSheet.hairlineWidth },
+  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+});

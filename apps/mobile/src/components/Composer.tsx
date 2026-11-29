@@ -25,7 +25,9 @@ import { activeMentionQuery, fromEditable, toEditable } from '../mentions';
 import { ActionSheet } from './ActionSheet';
 import { usePeople } from '../people';
 import { Avatar } from './ui';
-import { CommandMenu, ScheduleControl, scheduledNotice, useComposerExtras } from './composerExtras';
+import { CommandMenu, ScheduleSheet, scheduledNotice, useComposerExtras } from './composerExtras';
+import { FileTile } from './MessageItem';
+import { Icon } from '../ui/Icon';
 import { FormatBar } from '../composer/FormatBar';
 import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
 import { EmojiGlyph } from '../composer/EmojiGlyph';
@@ -76,7 +78,8 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   const [selStart, setSelStart] = useState(0);
   /** A selection to apply once after a programmatic edit (formatting, autocomplete). */
   const [forcedSel, setForcedSel] = useState<{ start: number; end: number } | undefined>(undefined);
-  const [focused, setFocused] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const dir = useChannelDirectory();
@@ -154,8 +157,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
     setEdit(replaceTrigger(text, cursor, trig, insert));
   }
 
-  function format(kind: FormatKind | 'emoji') {
-    if (kind === 'emoji') return setEmojiOpen(true);
+  function format(kind: FormatKind) {
     if (kind === 'link') return setLinkUrl('');
     setEdit(applyFormat({ value: text, start: selStart, end: cursor }, kind));
     input.current?.focus();
@@ -275,16 +277,33 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
     }
   }
 
+  function insertAt() {
+    const before = text.slice(0, selStart);
+    const pre = before && !/\s$/.test(before) ? ' ' : '';
+    const ins = `${pre}@`;
+    const pos = selStart + ins.length;
+    setEdit({ value: before + ins + text.slice(cursor), start: pos, end: pos });
+    input.current?.focus();
+  }
+
+  const canSchedule = extras.enabled && canSend && !text.trim().startsWith('/');
+
   return (
     <View style={[s.wrap, { borderTopColor: t.border, backgroundColor: t.bg }]}>
       {/* One popover at a time: / commands, then @mentions, then #channel / :emoji:. */}
       {!slashOpen && suggestions.length > 0 ? (
-        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.border }]}>
+        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.borderStrong }]} accessibilityRole="menu">
           {suggestions.map((sg) => (
-            <Pressable key={sg.key} onPress={() => pickSuggestion(sg.insert)} style={({ pressed }) => [s.suggestRow, pressed && { backgroundColor: t.surface }]}>
-              <Avatar name={sg.label.replace('@', '')} size={24} />
-              <Text style={{ color: t.text, marginLeft: 8, fontWeight: '600' }}>{sg.label}</Text>
-              <Text numberOfLines={1} style={{ color: t.muted, marginLeft: 8, flex: 1, fontSize: 12 }}>
+            <Pressable
+              key={sg.key}
+              onPress={() => pickSuggestion(sg.insert)}
+              accessibilityRole="menuitem"
+              accessibilityLabel={sg.label}
+              style={({ pressed }) => [s.suggestRow, pressed && { backgroundColor: t.surface }]}
+            >
+              <Avatar name={sg.label.replace('@', '')} url={state.members[sg.key]?.avatarUrl} size={24} />
+              <Text style={{ marginLeft: 10, fontWeight: '900', fontSize: 15 }}>{sg.label}</Text>
+              <Text numberOfLines={1} style={{ color: t.muted, marginLeft: 8, flex: 1, fontSize: 13 }}>
                 {sg.sub}
               </Text>
             </Pressable>
@@ -299,142 +318,185 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         }}
       />
       {notice ? (
-        <Text style={{ color: t.online, fontSize: 13, paddingHorizontal: 4, paddingBottom: 6 }} accessibilityLiveRegion="polite">
-          {notice}
-        </Text>
+        <View style={s.notice} accessibilityLiveRegion="polite">
+          <Icon name="clock" size={14} color={t.success} />
+          <Text style={{ color: t.success, fontSize: 13, fontWeight: '700' }}>{notice}</Text>
+        </View>
       ) : null}
       {!slashOpen && autoItems.length > 0 ? (
-        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.border }]}>
+        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.borderStrong }]} accessibilityRole="menu">
           {autoItems.map((sg) => (
             <Pressable
               key={sg.key}
               onPress={() => pickAuto(sg.insert)}
+              accessibilityRole="menuitem"
               accessibilityLabel={sg.label}
               style={({ pressed }) => [s.suggestRow, pressed && { backgroundColor: t.surface }]}
             >
               <View style={{ width: 26, alignItems: 'center' }}>{sg.icon}</View>
-              <Text style={{ color: t.text, marginLeft: 8, fontWeight: '600' }}>{sg.label}</Text>
-              <Text numberOfLines={1} style={{ color: t.muted, marginLeft: 8, flex: 1, fontSize: 12 }}>
+              <Text style={{ marginLeft: 8, fontWeight: '700', fontSize: 15 }}>{sg.label}</Text>
+              <Text numberOfLines={1} style={{ color: t.muted, marginLeft: 8, flex: 1, fontSize: 13 }}>
                 {sg.sub}
               </Text>
             </Pressable>
           ))}
         </View>
       ) : null}
-      {focused || text ? <FormatBar onPress={format} /> : null}
+      {editing ? (
+        <View style={[s.editBar, { backgroundColor: t.warningBg }]}>
+          <Icon name="edit-2" size={14} color={t.text} />
+          <Text style={{ fontWeight: '700', flex: 1, fontSize: 14 }}>Editing message</Text>
+          <Pressable
+            onPress={() => {
+              setText('');
+              onDoneEditing();
+            }}
+            accessibilityRole="button"
+            hitSlop={10}
+          >
+            <Text style={{ color: t.link, fontWeight: '700', fontSize: 14 }}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {formatOpen ? <FormatBar onPress={format} /> : null}
       {linkUrl !== null ? (
-        <View style={[s.linkRow, { borderColor: t.border, backgroundColor: t.surface }]}>
+        <View style={[s.linkRow, { borderColor: t.borderStrong, backgroundColor: t.card }]}>
+          <Icon name="link" size={16} color={t.muted} />
           <TextInput
             autoFocus
             value={linkUrl}
             onChangeText={setLinkUrl}
             onSubmitEditing={addLink}
             placeholder="Paste a link"
-            placeholderTextColor={t.muted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
             returnKeyType="done"
-            style={{ flex: 1, color: t.text, fontSize: 15, paddingVertical: 6 }}
+            style={{ flex: 1, fontSize: 15, paddingVertical: 8 }}
             accessibilityLabel="Link address"
           />
-          <Pressable onPress={addLink} accessibilityLabel="Add link" hitSlop={8}>
-            <Text style={{ color: t.accent, fontWeight: '700', marginLeft: 10 }}>{linkUrl.trim() ? 'Add' : 'Cancel'}</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {editing ? (
-        <View style={s.editBar}>
-          <Text style={{ color: t.accent, fontWeight: '600', flex: 1 }}>Editing message</Text>
-          <Pressable
-            onPress={() => {
-              setText('');
-              onDoneEditing();
-            }}
-          >
-            <Text style={{ color: t.muted }}>Cancel</Text>
+          <Pressable onPress={addLink} accessibilityRole="button" accessibilityLabel={linkUrl.trim() ? 'Add link' : 'Cancel'} hitSlop={8}>
+            <Text style={{ color: t.link, fontWeight: '700' }}>{linkUrl.trim() ? 'Add' : 'Cancel'}</Text>
           </Pressable>
         </View>
       ) : null}
       {files.length > 0 || uploading ? (
-        <ScrollView horizontal style={{ marginBottom: 6 }} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView horizontal style={{ marginBottom: 6, flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
           {files.map((f) => (
-            <View key={f.id} style={[s.chip, { backgroundColor: t.surface, borderColor: t.border }]}>
-              <Text numberOfLines={1} style={{ color: t.text, maxWidth: 140 }}>
-                📎 {f.filename}
+            <View key={f.id} style={[s.file, { backgroundColor: t.card, borderColor: t.borderStrong }]}>
+              <FileTile filename={f.filename} mimeType={f.mimeType} size={28} />
+              <Text numberOfLines={1} style={{ maxWidth: 140, fontSize: 14, fontWeight: '700' }}>
+                {f.filename}
               </Text>
-              <Pressable onPress={() => setFiles((x) => x.filter((y) => y.id !== f.id))} accessibilityLabel={`Remove ${f.filename}`}>
-                <Text style={{ color: t.muted, marginLeft: 6 }}>✕</Text>
+              <Pressable onPress={() => setFiles((x) => x.filter((y) => y.id !== f.id))} accessibilityRole="button" accessibilityLabel={`Remove ${f.filename}`} hitSlop={10}>
+                <Icon name="x" size={16} color={t.muted} />
               </Pressable>
             </View>
           ))}
-          {uploading ? <ActivityIndicator color={t.accent} /> : null}
+          {uploading ? <ActivityIndicator color={t.accentInk} /> : null}
         </ScrollView>
       ) : null}
-      <View style={s.row}>
+      <TextInput
+        ref={input}
+        value={text}
+        onChangeText={(v) => {
+          // Keep the cursor in step with typing; onSelectionChange can lag behind on some platforms.
+          const nc = cursor >= text.length ? v.length : Math.max(0, cursor + v.length - text.length);
+          setCursor(nc);
+          setSelStart(nc);
+          setText(v);
+          if (notice) setNotice(null);
+          if (v) actions.sendTyping(channel.id, parentId);
+        }}
+        onSelectionChange={(e) => {
+          setCursor(e.nativeEvent.selection.end);
+          setSelStart(e.nativeEvent.selection.start);
+          if (forcedSel) setForcedSel(undefined);
+        }}
+        selection={forcedSel}
+        placeholder={placeholder}
+        accessibilityLabel={placeholder}
+        multiline
+        style={s.input}
+      />
+      <View style={s.toolbar}>
         {uploadsOn && !editing ? (
-          <Pressable onPress={() => setAttachOpen(true)} style={[s.iconBtn, { backgroundColor: t.surface }]} accessibilityLabel="Attach">
-            <Text style={{ color: t.text, fontSize: 20 }}>＋</Text>
+          <Pressable
+            onPress={() => setAttachOpen(true)}
+            style={({ pressed }) => [s.attach, { backgroundColor: pressed ? t.borderStrong : t.chip }]}
+            accessibilityRole="button"
+            accessibilityLabel="Attach"
+          >
+            <Icon name="plus" size={18} color={t.muted} />
           </Pressable>
         ) : null}
-        <TextInput
-          ref={input}
-          value={text}
-          onChangeText={(v) => {
-            // Keep the cursor in step with typing; onSelectionChange can lag behind on some platforms.
-            const nc = cursor >= text.length ? v.length : Math.max(0, cursor + v.length - text.length);
-            setCursor(nc);
-            setSelStart(nc);
-            setText(v);
-            if (notice) setNotice(null);
-            if (v) actions.sendTyping(channel.id, parentId);
-          }}
-          onSelectionChange={(e) => {
-            setCursor(e.nativeEvent.selection.end);
-            setSelStart(e.nativeEvent.selection.start);
-            if (forcedSel) setForcedSel(undefined);
-          }}
-          selection={forcedSel}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          placeholder={placeholder}
-          placeholderTextColor={t.muted}
-          multiline
-          style={[s.input, { color: t.text, backgroundColor: t.surface, borderColor: t.border }]}
-        />
-        {extras.enabled && canSend && !text.trim().startsWith('/') ? <ScheduleControl tz={extras.tz} disabled={!canSend} onSchedule={scheduleSend} /> : null}
+        <Pressable
+          onPress={() => setFormatOpen((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel="Formatting"
+          accessibilityState={{ expanded: formatOpen }}
+          style={({ pressed }) => [s.tool, (pressed || formatOpen) && { backgroundColor: t.chip }]}
+        >
+          <Text style={{ color: formatOpen ? t.text : t.muted, fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' }}>Aa</Text>
+        </Pressable>
+        <Pressable onPress={() => setEmojiOpen(true)} accessibilityRole="button" accessibilityLabel="Emoji" style={({ pressed }) => [s.tool, pressed && { backgroundColor: t.chip }]}>
+          <Icon name="smile" size={20} color={t.muted} />
+        </Pressable>
+        <Pressable onPress={insertAt} accessibilityRole="button" accessibilityLabel="Mention someone" style={({ pressed }) => [s.tool, pressed && { backgroundColor: t.chip }]}>
+          <Icon name="at-sign" size={20} color={t.muted} />
+        </Pressable>
+        <View style={{ flex: 1 }} />
         <Pressable
           onPress={submit}
+          onLongPress={canSchedule ? () => setScheduleOpen(true) : undefined}
+          delayLongPress={350}
           disabled={!canSend}
-          style={[s.send, { backgroundColor: canSend ? t.accent : t.surface }]}
-          accessibilityLabel={editing ? 'Save' : 'Send'}
+          style={({ pressed }) => [s.send, { backgroundColor: canSend ? t.accent : t.chip, opacity: pressed ? 0.85 : 1 }]}
+          accessibilityRole="button"
+          accessibilityLabel={editing ? 'Save edit' : 'Send'}
+          accessibilityHint={canSchedule ? 'Long-press to schedule' : undefined}
+          accessibilityState={{ disabled: !canSend, busy: sending }}
         >
-          {sending ? <ActivityIndicator color={t.accentText} /> : <Text style={{ color: canSend ? t.accentText : t.muted, fontWeight: '700' }}>{editing ? 'Save' : '↑'}</Text>}
+          {sending ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : editing ? (
+            <Icon name="check" size={18} color={canSend ? '#FFFFFF' : t.faint} />
+          ) : (
+            <SendGlyph color={canSend ? '#FFFFFF' : t.faint} />
+          )}
         </Pressable>
       </View>
       <EmojiPickerSheet visible={emojiOpen} onClose={() => setEmojiOpen(false)} onPick={insertEmoji} />
+      <ScheduleSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} tz={extras.tz} onSchedule={scheduleSend} />
       <ActionSheet
         visible={attachOpen}
         onClose={() => setAttachOpen(false)}
-        title={`Max ${ws.settings.maxFileSizeMb} MB per file`}
+        title={`Attach (max ${ws.settings.maxFileSizeMb} MB per file)`}
         actions={[
-          { label: 'Photo library', onPress: () => void pickPhoto() },
-          { label: 'File', onPress: () => void pickFile() },
+          { label: 'Photo library', icon: 'image', onPress: () => void pickPhoto() },
+          { label: 'File', icon: 'file', onPress: () => void pickFile() },
         ]}
       />
     </View>
   );
 }
 
+/** Filled paper plane, as in the mockup (Feather's is outline-only). */
+function SendGlyph({ color }: { color: string }) {
+  return <Icon name="send" size={18} color={color} style={{ marginLeft: -2, marginTop: 1 }} />;
+}
+
 const s = StyleSheet.create({
-  wrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 8 },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  input: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 18, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 9, fontSize: 16, maxHeight: 140 },
-  iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  send: { minWidth: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  suggest: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, marginBottom: 8, overflow: 'hidden' },
-  suggestRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
-  editBar: { flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 6 },
-  linkRow: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 10, marginBottom: 6 },
+  wrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
+  input: { fontSize: 16, lineHeight: 22, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 6, minHeight: 34, maxHeight: 140 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 2 },
+  attach: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  tool: { minWidth: 36, height: 36, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 44, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  suggest: { borderWidth: 1, borderRadius: 10, marginBottom: 8, overflow: 'hidden' },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 44 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingLeft: 6, paddingRight: 10, height: 40 },
+  editBar: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 6 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, marginBottom: 6 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 6 },
 });

@@ -26,28 +26,32 @@ export function threadSheetActions(
   ws: WorkspaceSummary,
   channel: Channel,
   onMarkedUnread?: (m: Message, lastReadAt: string) => void,
+  toast?: (text: string) => void,
 ): SheetAction[] {
   const url = messageLink(target);
   const out: SheetAction[] = [
-    { label: 'Copy link', onPress: () => void Clipboard.setStringAsync(url) },
+    { label: 'Copy link', icon: 'link', onPress: () => void Clipboard.setStringAsync(url).then(() => toast?.('Link copied')) },
     {
       label: 'Share…',
+      icon: 'share',
       onPress: async () => {
         try {
           if (Platform.OS === 'web' && !(navigator as { share?: unknown }).share) {
             await Clipboard.setStringAsync(url);
-            Alert.alert('Link copied');
+            if (toast) toast('Link copied');
+            else Alert.alert('Link copied');
           } else await Share.share(Platform.OS === 'ios' ? { url } : { message: url });
         } catch {
           /* dismissed */
         }
       },
     },
-    { label: 'Forward to a conversation…', onPress: () => router.push(`/share/${target.id}`) },
+    { label: 'Forward to a conversation…', icon: 'corner-up-right', onPress: () => router.push(`/share/${target.id}`) },
   ];
   if (channel.isMember) {
     out.push({
       label: 'Mark unread',
+      icon: 'eye-off',
       onPress: () => {
         const scope = target.parentId && !target.alsoInChannel ? 'thread' : 'channel';
         api

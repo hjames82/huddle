@@ -8,6 +8,7 @@ import { relative } from '../time';
 import { plainText } from '../notifications';
 import { channelLabel, useStore } from '../store';
 import { Avatar } from './ui';
+import { Icon } from '../ui/Icon';
 
 function usePlace() {
   const { state } = useStore();
@@ -28,11 +29,11 @@ export function QuoteCard({ r, members, compact }: { r: MessageRef; members: Rec
       onPress={() => router.push(r.parentId ? `/thread/${r.parentId}?focus=${r.id}` : `/channel/${r.channelId}?focus=${r.id}`)}
       accessibilityRole="link"
       accessibilityLabel={`Message from ${name} in ${place}. Open message`}
-      style={[s.quote, { borderLeftColor: compact ? t.accent : t.border }]}
+      style={[s.quote, { borderLeftColor: compact ? t.accent : t.borderStrong }]}
     >
       <View style={s.head}>
         <Avatar name={name} size={18} />
-        <Text style={{ color: t.text, fontWeight: '700', fontSize: 13, marginLeft: 6 }}>{name}</Text>
+        <Text style={{ fontWeight: '900', fontSize: 13, marginLeft: 6 }}>{name}</Text>
         <Text style={{ color: t.muted, fontSize: 12, marginLeft: 6, flexShrink: 1 }} numberOfLines={1}>
           {place}
           {r.parentId ? ' · thread' : ''} · {relative(r.createdAt)}
@@ -46,9 +47,12 @@ export function QuoteCard({ r, members, compact }: { r: MessageRef; members: Rec
         <Text style={{ color: t.muted, fontSize: 13 }}>Shared a message</Text>
       ) : null}
       {r.attachmentCount > 0 ? (
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>
-          📎 {r.attachmentCount} {r.attachmentCount === 1 ? 'file' : 'files'}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+          <Icon name="paperclip" size={12} color={t.muted} />
+          <Text style={{ color: t.muted, fontSize: 12 }}>
+            {r.attachmentCount} {r.attachmentCount === 1 ? 'file' : 'files'}
+          </Text>
+        </View>
       ) : null}
     </Pressable>
   );
@@ -65,7 +69,7 @@ export function MessageRefs({ message: m, members }: { message: Message; members
         m.shared?.available ? (
           <QuoteCard r={m.shared.message} members={members} />
         ) : (
-          <View style={[s.quote, { borderLeftColor: t.border }]}>
+          <View style={[s.quote, { borderLeftColor: t.borderStrong }]}>
             <Text style={{ color: t.muted, fontStyle: 'italic' }}>
               {m.shared ? 'This message is unavailable. It was deleted, or it’s in a conversation you can’t see.' : 'Shared a message'}
             </Text>
@@ -86,13 +90,13 @@ export function ReplyContext({ message: m }: { message: Message }) {
   return (
     <Pressable onPress={() => router.push(`/thread/${m.parentId}?focus=${m.id}`)} accessibilityRole="link" style={{ marginBottom: 2 }}>
       <Text style={{ color: t.muted, fontSize: 12 }}>
-        replied to a thread · <Text style={{ color: t.accent }}>View thread</Text>
+        replied to a thread · <Text style={{ color: t.link, fontWeight: '700' }}>View thread</Text>
       </Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  quote: { borderLeftWidth: 3, paddingLeft: 10, paddingVertical: 2 },
+  quote: { borderLeftWidth: 4, paddingLeft: 12, paddingVertical: 2 },
   head: { flexDirection: 'row', alignItems: 'center' },
 });

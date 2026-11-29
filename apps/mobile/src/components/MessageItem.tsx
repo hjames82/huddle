@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../ui/Text';
 import { router } from 'expo-router';
-import type { Attachment, Member, Message } from '@huddle/shared';
+import { fileKind, type Attachment, type Member, type Message } from '@huddle/shared';
 import { api, getToken } from '../api';
+import { useStore } from '../store';
 import { useTheme } from '../theme';
-import { timeOf } from '../time';
-import { Avatar } from './ui';
+import { relative, timeOf } from '../time';
+import { Text } from '../ui/Text';
+import { Icon } from '../ui/Icon';
+import { Avatar, Tag } from '../ui/primitives';
 import { MessageBody } from './MessageBody';
 import { MessageRefs, ReplyContext } from './MessageRefs';
 import { ReminderActions } from './CommandBits';
@@ -27,7 +29,26 @@ interface Props {
   reactionsEnabled: boolean;
   onLongPress: (m: Message) => void;
   onToggleReaction: (m: Message, emoji: string) => void;
+  onAddReaction?: (m: Message) => void;
   onOpenThread?: (m: Message) => void;
+}
+
+export function formatSize(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Coloured tile with the file type (PDF, DOC, ZIP…), as on the file cards. */
+export function FileTile({ filename, mimeType, size = 40 }: { filename: string; mimeType: string; size?: number }) {
+  const kind = fileKind(mimeType, filename);
+  const ext = (/\.([a-z0-9]{1,4})$/i.exec(filename)?.[1] ?? (kind === 'other' ? 'FILE' : kind)).toUpperCase();
+  const bg = kind === 'pdf' ? '#E5484D' : kind === 'doc' ? '#1D4ED8' : kind === 'image' ? '#0E7C86' : '#616061';
+  return (
+    <View style={{ width: size, height: size, borderRadius: Math.round(size / 5), backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.27), fontWeight: '900' }}>{ext}</Text>
+    </View>
+  );
 }
 
 function AttachmentView({ a, onOpenImage }: { a: Attachment; onOpenImage: () => void }) {
@@ -36,27 +57,88 @@ function AttachmentView({ a, onOpenImage }: { a: Attachment; onOpenImage: () => 
   if (IMAGE_RE.test(a.mimeType)) {
     return (
       <Pressable onPress={onOpenImage} accessibilityRole="imagebutton" accessibilityLabel={`View ${a.filename}`}>
-        <Image source={{ uri: url }} style={[s.image, { backgroundColor: t.surface }]} resizeMode="cover" accessibilityLabel={a.filename} />
+        <Image source={{ uri: url }} style={[s.image, { backgroundColor: t.surface, borderColor: t.border }]} resizeMode="cover" accessibilityLabel={a.filename} />
       </Pressable>
     );
   }
+  const kind = fileKind(a.mimeType, a.filename);
+  const typeLabel = kind === 'pdf' ? 'PDF' : kind === 'doc' ? 'Document' : (/\.([a-z0-9]+)$/i.exec(a.filename)?.[1]?.toUpperCase() ?? 'File');
   return (
-    <Pressable onPress={() => Linking.openURL(url)} style={[s.file, { borderColor: t.border, backgroundColor: t.surface }]}>
-      <Text style={{ fontSize: 20, marginRight: 8 }}>📄</Text>
+    <Pressable
+      onPress={() => Linking.openURL(url)}
+      accessibilityRole="link"
+      accessibilityLabel={`${a.filename}, ${typeLabel}, ${formatSize(a.size)}. Open`}
+      style={({ pressed }) => [s.file, { borderColor: t.borderStrong, backgroundColor: pressed ? t.surface : t.bg }]}
+    >
+      <FileTile filename={a.filename} mimeType={a.mimeType} />
       <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={{ color: t.text, fontWeight: '600' }}>
+        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700' }}>
           {a.filename}
         </Text>
-        <Text style={{ color: t.muted, fontSize: 12 }}>{formatSize(a.size)}</Text>
+        <Text style={{ color: t.muted, fontSize: 13 }}>
+          {typeLabel} · {formatSize(a.size)}
+        </Text>
       </View>
     </Pressable>
   );
 }
 
-function formatSize(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+/** Who replied to a thread (cached per root + reply count, so rows don't refetch). */
+const participants = new Map<string, { count: number; ids: string[] }>();
+function useParticipants(m: Message) {
+  const { state } = useStore();
+  const loaded = state.threads[m.id];
+  const cached = participants.get(m.id);
+  const [ids, setIds] = useState<string[]>(cached?.count === m.replyCount ? cached.ids : []);
+  const fromStore = loaded?.loaded ? [...new Set(loaded.replies.map((r) => r.userId))].reverse() : null;
+  useEffect(() => {
+    if (fromStore || !m.replyCount) return;
+    const c = participants.get(m.id);
+    if (c && c.count === m.replyCount) return setIds(c.ids);
+    let live = true;
+    api
+      .getThread(m.workspaceId, m.id)
+      .then((r) => {
+        const list = [...new Set(r.replies.map((x) => x.userId))].reverse();
+        participants.set(m.id, { count: m.replyCount, ids: list });
+        if (live) setIds(list);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [m.id, m.replyCount, !!fromStore]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (fromStore ?? ids).slice(0, 4);
+}
+
+function ThreadSummary({ m, members, onPress }: { m: Message; members: Record<string, Member>; onPress: () => void }) {
+  const t = useTheme();
+  const ids = useParticipants(m);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={`${m.replyCount} ${m.replyCount === 1 ? 'reply' : 'replies'}${m.lastReplyAt ? `, last ${relative(m.lastReplyAt)}` : ''}. Open thread`}
+      style={({ pressed }) => [s.thread, pressed && { backgroundColor: t.surface, borderColor: t.borderStrong }]}
+      hitSlop={6}
+    >
+      {ids.length ? (
+        <View style={{ flexDirection: 'row', gap: 2 }}>
+          {ids.map((id) => (
+            <Avatar key={id} name={members[id]?.displayName ?? '?'} url={members[id]?.avatarUrl} size={20} />
+          ))}
+        </View>
+      ) : null}
+      <Text style={{ color: t.link, fontSize: 14, fontWeight: '900' }}>
+        {m.replyCount} {m.replyCount === 1 ? 'reply' : 'replies'}
+      </Text>
+      {m.lastReplyAt ? (
+        <Text style={{ color: t.muted, fontSize: 13 }} numberOfLines={1}>
+          {relative(m.lastReplyAt)}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
 }
 
 export const MessageItem = React.memo(function MessageItem(p: Props) {
@@ -67,35 +149,47 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
   const custom = useCustomEmoji(m.workspaceId);
   const images = m.attachments.filter((a) => IMAGE_RE.test(a.mimeType));
   const [viewing, setViewing] = useState<number | null>(null);
+  const avatar = t.avatarSize;
   return (
     <Pressable
       onLongPress={() => p.onLongPress(m)}
       delayLongPress={300}
-      style={({ pressed }) => [s.row, { paddingTop: p.compact ? 2 : 10, backgroundColor: pressed ? t.surface : m.pinned ? t.mention + '55' : 'transparent' }]}
+      accessibilityHint="Long-press for actions"
+      style={({ pressed }) => [
+        s.row,
+        { paddingTop: p.compact ? 2 : t.msgPad, paddingBottom: p.compact ? 2 : t.msgPad, gap: 10 },
+        m.pinned && { backgroundColor: t.warningBg },
+        pressed && { backgroundColor: t.surface },
+      ]}
     >
-      <View style={s.gutter}>
+      <View style={{ width: avatar }}>
         {p.compact ? null : (
-          <Pressable onPress={() => router.push(`/profile/${m.userId}`)} accessibilityLabel={`View ${name}'s profile`}>
-            <Avatar name={name} url={author?.avatarUrl} />
+          <Pressable onPress={() => router.push(`/profile/${m.userId}`)} accessibilityRole="button" accessibilityLabel={`View ${name}'s profile`}>
+            <Avatar name={name} url={author?.avatarUrl} size={avatar} />
           </Pressable>
         )}
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         {p.showThreadSummary ? <ReplyContext message={m} /> : null}
+        {m.pinned ? (
+          <View style={s.pinned}>
+            <Icon name="map-pin" size={12} color={t.muted} />
+            <Text style={{ color: t.muted, fontSize: 12 }}>Pinned</Text>
+          </View>
+        ) : null}
         {!p.compact ? (
           <View style={s.header}>
-            <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }} onPress={() => router.push(`/profile/${m.userId}`)} accessibilityRole="link">
+            <Text style={{ fontWeight: '900', fontSize: 16, flexShrink: 1 }} numberOfLines={1} onPress={() => router.push(`/profile/${m.userId}`)} accessibilityRole="link">
               {name}
             </Text>
-            {author?.statusEmoji ? <Text style={{ marginLeft: 4 }}>{author.statusEmoji}</Text> : null}
-            {author?.role === 'guest' ? <Text style={[s.tag, { color: t.muted, borderColor: t.border }]}>guest</Text> : null}
-            {author?.isBot ? <Text style={[s.tag, { color: t.muted, borderColor: t.border }]}>bot</Text> : null}
-            <Text style={{ color: t.muted, fontSize: 12, marginLeft: 8 }}>{timeOf(m.createdAt)}</Text>
-            {m.pinned ? <Text style={{ marginLeft: 6, fontSize: 12 }}>📌</Text> : null}
+            {author?.statusEmoji ? <Text style={{ fontSize: 14 }}>{author.statusEmoji}</Text> : null}
+            {author?.role === 'guest' ? <Tag label="Guest" /> : null}
+            {author?.isBot ? <Tag label="App" /> : null}
+            <Text style={{ color: t.muted, fontSize: 12 }}>{timeOf(m.createdAt)}</Text>
           </View>
         ) : null}
         {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
-        {m.editedAt ? <Text style={{ color: t.muted, fontSize: 11 }}>(edited)</Text> : null}
+        {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
         <MessageRefs message={m} members={p.members} />
         {author?.isBot ? <ReminderActions messageId={m.id} /> : null}
         {m.previews?.length ? <LinkPreviewCards message={m} /> : null}
@@ -107,43 +201,48 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
           <View style={s.reactions}>
             {m.reactions.map((r) => {
               const mine = r.userIds.includes(p.meId);
+              const who = r.userIds.map((id) => (id === p.meId ? 'you' : p.members[id]?.displayName ?? 'someone'));
               return (
                 <Pressable
                   key={r.emoji}
                   disabled={!p.reactionsEnabled}
                   onPress={() => p.onToggleReaction(m, r.emoji)}
-                  accessibilityLabel={`${r.emoji} ${r.userIds.length}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${r.emoji}, ${r.userIds.length} ${r.userIds.length === 1 ? 'reaction' : 'reactions'}${mine ? ' including you' : ''}: ${who.join(', ')}`}
                   accessibilityState={{ selected: mine }}
-                  style={[s.reaction, { borderColor: mine ? t.accent : t.border, backgroundColor: mine ? t.accentSoft : t.surface }]}
+                  style={[s.reaction, mine ? { borderColor: t.ownReactionBorder, backgroundColor: t.ownReactionBg } : { borderColor: 'transparent', backgroundColor: t.chip }]}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <EmojiGlyph value={r.emoji} size={13} custom={custom.byName} />
-                    <Text style={{ color: t.text, fontSize: 13 }}>{r.userIds.length}</Text>
-                  </View>
+                  <EmojiGlyph value={r.emoji} size={15} custom={custom.byName} />
+                  <Text style={{ color: mine ? t.ownReactionText : t.text, fontSize: 13, fontWeight: '700' }}>{r.userIds.length}</Text>
                 </Pressable>
               );
             })}
+            {p.reactionsEnabled && p.onAddReaction ? (
+              <Pressable
+                onPress={() => p.onAddReaction!(m)}
+                accessibilityRole="button"
+                accessibilityLabel="Add reaction"
+                style={[s.reaction, { borderColor: 'transparent', backgroundColor: t.chip, paddingHorizontal: 9 }]}
+              >
+                <Icon name="smile" size={16} color={t.muted} />
+                <Icon name="plus" size={10} color={t.muted} style={{ marginLeft: -4, marginTop: -8 }} />
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
-        {p.showThreadSummary && m.replyCount > 0 ? (
-          <Pressable onPress={() => p.onOpenThread?.(m)} style={{ marginTop: 4 }}>
-            <Text style={{ color: t.accent, fontWeight: '600', fontSize: 13 }}>
-              {m.replyCount} {m.replyCount === 1 ? 'reply' : 'replies'} →
-            </Text>
-          </Pressable>
-        ) : null}
+        {p.showThreadSummary && m.replyCount > 0 ? <ThreadSummary m={m} members={p.members} onPress={() => p.onOpenThread?.(m)} /> : null}
       </View>
     </Pressable>
   );
 });
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', paddingHorizontal: 12, paddingBottom: 2 },
-  gutter: { width: 44 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 2, flexWrap: 'wrap' },
-  tag: { fontSize: 10, borderWidth: 1, borderRadius: 4, paddingHorizontal: 4, marginLeft: 6 },
-  reactions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4, gap: 6 },
-  reaction: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
-  image: { width: 220, height: 160, borderRadius: 10, marginTop: 6 },
-  file: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 6, maxWidth: 280 },
+  row: { flexDirection: 'row', paddingHorizontal: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 1 },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, gap: 6 },
+  reaction: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, borderWidth: 1, borderRadius: 14, paddingHorizontal: 10 },
+  image: { width: 240, height: 170, borderRadius: 10, marginTop: 6, borderWidth: StyleSheet.hairlineWidth },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginTop: 6, maxWidth: 340 },
+  thread: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, alignSelf: 'flex-start', minHeight: 28, paddingVertical: 2, paddingRight: 8, borderRadius: 6, borderWidth: 1, borderColor: 'transparent' },
 });
