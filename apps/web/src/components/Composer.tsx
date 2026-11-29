@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { Attachment, Member } from '@huddle/shared';
+import { formatWhen, type Attachment, type Member } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { encodeMentions } from '../lib/mentions';
 import { formatSize } from '../lib/time';
 import { useWorkspace } from '../state/workspace';
 import { useSocket } from '../state/socket';
 import { Avatar } from './Avatar';
+import { ScheduleButton, useComposerExtras } from './ComposerExtras';
 
 interface Props {
   channelId: string;
@@ -13,6 +14,8 @@ interface Props {
   placeholder: string;
   disabled?: string | null;
   onSend: (body: string, attachmentIds: string[]) => Promise<void>;
+  /** After `/leave` succeeds. */
+  onLeft?: () => void;
   /** ArrowUp in an empty composer edits your last message. */
   onEditLast?: () => void;
   autoFocus?: boolean;
@@ -34,6 +37,7 @@ export function Composer({
   onCancel,
   submitLabel = 'Send',
   allowFiles = true,
+  onLeft,
 }: Props) {
   const { wid, members, workspace } = useWorkspace();
   const { socket } = useSocket();
@@ -45,11 +49,14 @@ export function Composer({
   const [sending, setSending] = useState(false);
   const [mention, setMention] = useState<{ query: string; start: number } | null>(null);
   const [sel, setSel] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
   const pendingCaret = useRef<number | null>(null);
   const canUpload = allowFiles && workspace.settings.features.fileUploads;
+  // Drafts, slash commands and scheduling (not for the inline edit composer).
+  const extras = useComposerExtras({ channelId, parentId, enabled: !onCancel && !initial, text, setText, picked });
 
   useEffect(() => {
     if (autoFocus) ta.current?.focus();
@@ -102,6 +109,7 @@ export function Composer({
   function onChange(v: string) {
     setText(v);
     setError(null);
+    setNotice(null);
     updateMention(v, ta.current?.selectionStart ?? v.length);
     const now = Date.now();
     if (v && socket && now - lastTyping.current > 2500) {
@@ -135,6 +143,15 @@ export function Composer({
     if ((!body && files.length === 0) || sending || uploading) return;
     setSending(true);
     try {
+      if (files.length === 0 && extras.isCommand(body)) {
+        const r = await extras.runCommand(body);
+        if (r.clear) {
+          setText('');
+          picked.current = new Map();
+        }
+        if (r.left) onLeft?.();
+        return;
+      }
       await onSend(body, files.map((f) => f.id));
       setText('');
       setFiles([]);
@@ -147,7 +164,23 @@ export function Composer({
     }
   }
 
+  async function scheduleSend(at: Date) {
+    const body = encodeMentions(text.trim(), picked.current);
+    if (!body && files.length === 0) return;
+    setError(null);
+    try {
+      await extras.schedule(at, body, files.map((f) => f.id));
+      setText('');
+      setFiles([]);
+      picked.current = new Map();
+      setNotice(`Scheduled for ${formatWhen(at)}. Find it in Drafts & sent.`);
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (extras.onKeyDown(e)) return;
     if (mention && suggestions.length) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -212,6 +245,7 @@ export function Composer({
           ))}
         </ul>
       )}
+      {extras.menu}
       {files.length > 0 && (
         <div className="composer-files">
           {files.map((f) => (
@@ -266,11 +300,19 @@ export function Composer({
         <button className="btn primary" onClick={submit} disabled={sending || uploading > 0 || (!text.trim() && files.length === 0)}>
           {uploading ? 'Uploading…' : submitLabel}
         </button>
+        {extras.enabled && (
+          <ScheduleButton tz={extras.tz} disabled={sending || uploading > 0 || (!text.trim() && files.length === 0) || text.trim().startsWith('/')} onSchedule={scheduleSend} />
+        )}
       </div>
       {error && <div className="composer-error">{error}</div>}
+      {notice && (
+        <div className="composer-notice" role="status">
+          {notice}
+        </div>
+      )}
       {!onCancel && (
         <div className="composer-hint">
-          <b>Enter</b> to send · <b>Shift+Enter</b> new line · <b>@</b> to mention · **bold** _italic_ `code`
+          <b>Enter</b> to send · <b>Shift+Enter</b> new line · <b>@</b> to mention · <b>/</b> for commands · **bold** _italic_ `code`
         </div>
       )}
     </div>

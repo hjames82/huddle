@@ -14,6 +14,7 @@ import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { NewLine, useFocusScroll } from '../../src/components/UnreadBits';
 import { Empty, Loading } from '../../src/components/ui';
+import { EphemeralNotes } from '../../src/components/CommandBits';
 
 export default function ThreadScreen() {
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
@@ -132,6 +133,7 @@ export default function ThreadScreen() {
             </View>
           )}
         />
+        <EphemeralNotes channelId={thread.parent.channelId} parentId={id} />
         <TypingIndicator channelId={thread.parent.channelId} parentId={id} />
         <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
           {canReply ? (

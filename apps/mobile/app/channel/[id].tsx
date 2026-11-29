@@ -14,6 +14,7 @@ import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { Button, Empty, Loading } from '../../src/components/ui';
 import { NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../src/components/UnreadBits';
+import { EphemeralNotes } from '../../src/components/CommandBits';
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -211,6 +212,7 @@ export default function ChannelScreen() {
             onPress={() => router.setParams({ focus: '' })}
           />
         ) : null}
+        <EphemeralNotes channelId={id} />
         <TypingIndicator channelId={id} />
         <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
           {channel.isArchived ? (
@@ -228,6 +230,10 @@ export default function ChannelScreen() {
               placeholder={isDm ? `Message ${channelLabel(channel, state.members, meId)}` : `Message #${channel.name}`}
               editing={ma.editing && !ma.editing.parentId ? ma.editing : null}
               onDoneEditing={() => ma.setEditing(null)}
+              onLeft={() => {
+                actions.dispatch({ type: 'channel/remove', id });
+                router.back();
+              }}
             />
           )}
         </View>

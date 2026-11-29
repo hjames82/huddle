@@ -9,6 +9,7 @@ import { MessageList } from './MessageList';
 import { Composer } from './Composer';
 import { TypingLine } from './TypingLine';
 import { MessageMenuProvider } from './MessageMenu';
+import { EphemeralNotes } from './CommandBits';
 
 export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Channel; rootId: string; focusId?: string | null; onClose: () => void }) {
   const { wid, me, channelLabel } = useWorkspace();
@@ -165,6 +166,7 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
               }
             />
           </MessageMenuProvider>
+          <EphemeralNotes channelId={channel.id} parentId={rootId} />
           <TypingLine typingKey={`${channel.id}:${rootId}`} />
           <Composer
             channelId={channel.id}

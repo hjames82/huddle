@@ -1,5 +1,6 @@
 import type { Channel, Member, Message, Reaction } from './types';
 import type { ChannelUnreadPayload, MessageRefsPayload, ThreadUpdatedPayload } from './threads';
+import type { Draft, Ephemeral, Reminder, ScheduledMessage } from './commands';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -21,6 +22,13 @@ export interface ServerToClientEvents {
   'thread.updated': (p: ThreadUpdatedPayload) => void;
   /** A channel was marked unread from a message (syncs your devices). */
   'channel.unread': (p: ChannelUnreadPayload) => void;
+  // ---- commands (sent only to the user's own devices)
+  'draft.updated': (p: { workspaceId: string; channelId: string; parentId: string | null; draft: Draft | null }) => void;
+  'scheduled.updated': (p: { workspaceId: string; scheduled: ScheduledMessage }) => void;
+  'scheduled.removed': (p: { workspaceId: string; id: string }) => void;
+  'reminder.updated': (p: { workspaceId: string; reminder: Reminder }) => void;
+  'reminder.removed': (p: { workspaceId: string; id: string }) => void;
+  'command.ephemeral': (p: { ephemeral: Ephemeral }) => void;
 }
 
 export interface ClientToServerEvents {

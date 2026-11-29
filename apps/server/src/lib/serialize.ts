@@ -29,7 +29,7 @@ export const toWorkspace = (r: any): Workspace => ({
 });
 
 export const MEMBER_SELECT = `
-  SELECT wm.*, u.email, u.display_name, u.avatar_url
+  SELECT wm.*, u.email, u.display_name, u.avatar_url, u.is_bot
   FROM workspace_members wm JOIN users u ON u.id = wm.user_id`;
 
 export const toMember = (r: any): Member => ({
@@ -44,6 +44,12 @@ export const toMember = (r: any): Member => ({
   statusEmoji: r.status_emoji,
   deactivated: !!r.deactivated_at,
   joinedAt: r.joined_at,
+  // commands: availability
+  isBot: !!r.is_bot,
+  manualAway: !!r.manual_away,
+  dndUntil: r.dnd_until ?? null,
+  dndSchedule: r.dnd_schedule ?? null,
+  statusExpiresAt: r.status_expires_at ?? null,
 });
 
 export const toChannel = (r: any): Channel => {

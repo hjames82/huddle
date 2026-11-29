@@ -9,6 +9,7 @@ import { Body } from './Body';
 import { Composer } from './Composer';
 import { MessageRefs, ReplyContext } from './MessageRefs';
 import { MessageMenu } from './MessageMenu';
+import { ReminderActions, RemindMenu } from './CommandBits';
 
 interface Props {
   message: Message;
@@ -94,6 +95,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
           <div className="msg-head">
             <span className="msg-author">{author?.displayName ?? 'Former member'}</span>
             {author?.role === 'guest' && <span className="tag">guest</span>}
+            {author?.isBot && <span className="tag">bot</span>}
             {author?.statusEmoji && <span title={author.statusText}>{author.statusEmoji}</span>}
             <span className="msg-time" title={fullLabel(m.createdAt)}>
               {timeLabel(m.createdAt)}
@@ -162,6 +164,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             })}
           </div>
         )}
+        {author?.isBot && <ReminderActions messageId={m.id} />}
         {canThread && m.replyCount > 0 && (
           <button className="thread-link" onClick={() => onOpenThread!(m)}>
             💬 {m.replyCount} {m.replyCount === 1 ? 'reply' : 'replies'}
@@ -198,6 +201,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               💬
             </button>
           )}
+          <RemindMenu message={m} />
           <button className="icon-btn sm" title={m.saved ? 'Remove from saved' : 'Save for later'} aria-label="Save for later" onClick={save}>
             {m.saved ? '★' : '☆'}
           </button>

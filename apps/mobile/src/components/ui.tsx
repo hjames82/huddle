@@ -77,7 +77,8 @@ export function Badge({ count, strong }: { count: number; strong?: boolean }) {
 }
 
 const AVATAR_COLORS = ['#6366F1', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#8B5CF6', '#14B8A6'];
-export function Avatar({ name, size = 36, online }: { name: string; size?: number; online?: boolean }) {
+/** `online` draws the presence dot; `dnd` adds a small "z" (notifications paused). */
+export function Avatar({ name, size = 36, online, dnd }: { name: string; size?: number; online?: boolean; dnd?: boolean }) {
   const t = useTheme();
   const initials = name
     .split(/\s+/)
@@ -115,6 +116,14 @@ export function Avatar({ name, size = 36, online }: { name: string; size?: numbe
             backgroundColor: online ? t.online : t.muted,
           }}
         />
+      ) : null}
+      {dnd ? (
+        <View
+          accessibilityLabel="Notifications paused"
+          style={{ position: 'absolute', left: -3, bottom: -3, minWidth: 13, height: 13, borderRadius: 7, backgroundColor: t.muted, borderWidth: 1, borderColor: t.bg, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ color: t.bg, fontSize: 8, fontWeight: '800' }}>z</Text>
+        </View>
       ) : null}
     </View>
   );

@@ -1,4 +1,8 @@
+import type { FastifyInstance } from 'fastify';
 import { q } from './db';
+import { runReminders } from './lib/reminders';
+import { runScheduledMessages } from './lib/scheduled';
+import { expireAvailability } from './lib/availability';
 
 /** Enforce each workspace's message retention policy. Runs hourly. */
 export async function runRetention(): Promise<number> {
@@ -12,8 +16,29 @@ export async function runRetention(): Promise<number> {
   return rows.length;
 }
 
-export function startJobs() {
+export { runReminders, runScheduledMessages, expireAvailability };
+
+/** Scheduled messages, reminders and status/DND expiry. Every step is safe to run on several instances at once. */
+export async function runFrequent(app: FastifyInstance) {
+  await runScheduledMessages(app).catch((e) => console.error('scheduled messages job failed', e));
+  await runReminders().catch((e) => console.error('reminders job failed', e));
+  await expireAvailability().catch((e) => console.error('status expiry job failed', e));
+}
+
+/** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */
+export function startJobs(app?: FastifyInstance) {
   const tick = () => runRetention().catch((e) => console.error('retention job failed', e));
   tick();
-  return setInterval(tick, 60 * 60 * 1000);
+  const timers = [setInterval(tick, 60 * 60 * 1000)];
+  if (app) {
+    let running = false;
+    timers.push(
+      setInterval(() => {
+        if (running) return; // never overlap on one instance; other instances are kept apart by row locks
+        running = true;
+        runFrequent(app).finally(() => (running = false));
+      }, 15 * 1000),
+    );
+  }
+  return () => timers.forEach(clearInterval);
 }

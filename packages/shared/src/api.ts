@@ -18,6 +18,7 @@ import type {
   Audience,
 } from './types';
 import type { ThreadState, ThreadSummary } from './threads';
+import type { CommandInfo, CommandResponse, DndSchedule, Draft, Reminder, ScheduledMessage } from './commands';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -313,5 +314,65 @@ export class ApiClient {
   }
   markAllThreadsRead(wid: string) {
     return this.request<void>('POST', `/w/${wid}/threads/read-all`);
+  }
+  // ---- commands (drafts, scheduled messages, reminders, slash commands, availability)
+  listDrafts(wid: string) {
+    return this.request<{ drafts: Draft[] }>('GET', `/w/${wid}/drafts`);
+  }
+  /** Save (or, with an empty body, delete) the draft for a channel or thread. */
+  saveDraft(wid: string, b: { channelId: string; parentId?: string | null; body: string }) {
+    return this.request<{ draft: Draft | null }>('PUT', `/w/${wid}/drafts`, b);
+  }
+  deleteDraft(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/drafts/${id}`);
+  }
+  listSent(wid: string) {
+    return this.request<{ items: SearchResult[] }>('GET', `/w/${wid}/sent`);
+  }
+  listScheduled(wid: string) {
+    return this.request<{ scheduled: ScheduledMessage[] }>('GET', `/w/${wid}/scheduled`);
+  }
+  scheduleMessage(wid: string, b: { channelId: string; parentId?: string | null; body: string; attachmentIds?: string[]; sendAt: string }) {
+    return this.request<{ scheduled: ScheduledMessage }>('POST', `/w/${wid}/scheduled`, b);
+  }
+  updateScheduled(wid: string, id: string, b: { body?: string; sendAt?: string }) {
+    return this.request<{ scheduled: ScheduledMessage }>('PATCH', `/w/${wid}/scheduled/${id}`, b);
+  }
+  sendScheduledNow(wid: string, id: string) {
+    return this.request<{ scheduled: ScheduledMessage }>('POST', `/w/${wid}/scheduled/${id}/send`);
+  }
+  cancelScheduled(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/scheduled/${id}`);
+  }
+  listReminders(wid: string) {
+    return this.request<{ reminders: Reminder[] }>('GET', `/w/${wid}/reminders`);
+  }
+  /** Give either `remindAt` (ISO) or `when` (a phrase like "tomorrow at 9am"). */
+  createReminder(wid: string, b: { text?: string; messageId?: string; remindAt?: string; when?: string }) {
+    return this.request<{ reminder: Reminder }>('POST', `/w/${wid}/reminders`, b);
+  }
+  updateReminder(wid: string, id: string, b: { text?: string; remindAt?: string }) {
+    return this.request<{ reminder: Reminder }>('PATCH', `/w/${wid}/reminders/${id}`, b);
+  }
+  completeReminder(wid: string, id: string) {
+    return this.request<{ reminder: Reminder }>('POST', `/w/${wid}/reminders/${id}/complete`);
+  }
+  deleteReminder(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/reminders/${id}`);
+  }
+  listCommands(wid: string) {
+    return this.request<{ commands: CommandInfo[] }>('GET', `/w/${wid}/commands`);
+  }
+  runCommand(wid: string, b: { channelId: string; parentId?: string | null; text: string }) {
+    return this.request<CommandResponse>('POST', `/w/${wid}/commands`, b);
+  }
+  updateAvailability(
+    wid: string,
+    b: { manualAway?: boolean; dndUntil?: string | null; dndSchedule?: DndSchedule | null; timezone?: string },
+  ) {
+    return this.request<{ member: Member }>('PATCH', `/w/${wid}/me/availability`, b);
+  }
+  setStatus(wid: string, b: { statusEmoji: string; statusText: string; expiresAt: string | null }) {
+    return this.request<{ member: Member }>('PUT', `/w/${wid}/me/status`, b);
   }
 }

@@ -28,6 +28,7 @@ import { MessageMenuProvider } from '../components/MessageMenu';
 import { UnreadBanner } from '../components/UnreadBanner';
 import { useChannelMessages } from '../state/useChannelMessages';
 import { useMarkAllRead } from '../lib/useMarkAllRead';
+import { EphemeralNotes } from '../components/CommandBits';
 
 export function ChannelView() {
   const { cid = '', mid } = useParams();
@@ -296,6 +297,7 @@ export function ChannelView() {
             Jump to latest ↓
           </button>
         )}
+        <EphemeralNotes channelId={cid} />
         <TypingLine typingKey={cid} />
         {!channel.isMember && !channel.isArchived && (
           <div className="preview-bar">
@@ -319,6 +321,10 @@ export function ChannelView() {
           placeholder={isChannel ? `Message #${channel.name}` : `Message ${label}`}
           autoFocus
           disabled={disabled}
+          onLeft={() => {
+            ws.removeChannel(cid);
+            nav(`/w/${wid}`);
+          }}
           onEditLast={() => {
             const mine = [...messages].reverse().find((m) => m.userId === me.userId);
             if (mine) setEditingId(mine.id);

@@ -7,5 +7,5 @@ import { startJobs } from './jobs';
 const app = await buildApp({ logger: true });
 await migrate();
 await attachRealtime(app.server);
-startJobs();
+startJobs(app);
 await app.listen({ port: config.port, host: '0.0.0.0' });

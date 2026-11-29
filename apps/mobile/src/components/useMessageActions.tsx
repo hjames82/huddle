@@ -1,12 +1,14 @@
 import React, { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { canDeleteMessage, canEditMessage, QUICK_REACTIONS, type Channel, type Message } from '@huddle/shared';
+import { canDeleteMessage, canEditMessage, formatWhen, QUICK_REACTIONS, REMINDER_PRESETS, type Channel, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { plainText } from '../notifications';
 import { ActionSheet, type SheetAction } from './ActionSheet';
 import { threadSheetActions } from '../threads';
+import { afterSheet, WhenModal } from './CommandBits';
+import { useOptionalCommands } from '../commands';
 
 /**
  * Long-press menu for a message. Every option is gated by the shared permission
@@ -19,6 +21,9 @@ export function useMessageActions(
   const { state, actions } = useStore();
   const [target, setTarget] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
+  const [remindFor, setRemindFor] = useState<Message | null>(null);
+  const [remindCustom, setRemindCustom] = useState<Message | null>(null);
+  const cx = useOptionalCommands();
   const ws = state.workspace;
   const meId = state.user?.id ?? '';
 
@@ -45,6 +50,7 @@ export function useMessageActions(
     if (target.body) {
       sheetActions.push({ label: 'Copy text', onPress: () => void Clipboard.setStringAsync(plainText(target.body, state.members)) });
     }
+    if (cx) sheetActions.push({ label: 'Remind me about this', onPress: () => afterSheet(() => setRemindFor(target)) });
     sheetActions.push({
       label: target.saved ? 'Remove from saved' : 'Save for later',
       onPress: async () => {
@@ -92,14 +98,43 @@ export function useMessageActions(
   }
 
   const reactionsEnabled = !!ws?.settings.features.reactions && !!channel?.isMember;
+  const remind = async (m: Message, at: Date) => {
+    if (!ws || !cx) return;
+    try {
+      const { reminder } = await api.createReminder(ws.id, { messageId: m.id, remindAt: at.toISOString() });
+      cx.upsertReminder(reminder);
+      Alert.alert('Reminder set', `I'll remind you ${formatWhen(reminder.remindAt)}.`);
+    } catch (e) {
+      Alert.alert('Could not set reminder', errorMessage(e));
+    }
+  };
+
   const sheet = (
-    <ActionSheet
-      visible={!!target}
-      onClose={() => setTarget(null)}
-      emojis={reactionsEnabled ? QUICK_REACTIONS : undefined}
-      onEmoji={(e) => target && void toggleReaction(target, e)}
-      actions={sheetActions}
-    />
+    <>
+      <ActionSheet
+        visible={!!target}
+        onClose={() => setTarget(null)}
+        emojis={reactionsEnabled ? QUICK_REACTIONS : undefined}
+        onEmoji={(e) => target && void toggleReaction(target, e)}
+        actions={sheetActions}
+      />
+      <ActionSheet
+        visible={!!remindFor}
+        onClose={() => setRemindFor(null)}
+        title="Remind me about this"
+        actions={[
+          ...REMINDER_PRESETS.map((p) => ({ label: p.label, onPress: () => remindFor && void remind(remindFor, p.at(new Date(), cx?.tz ?? 'UTC')) })),
+          { label: 'Custom…', onPress: () => afterSheet(() => setRemindCustom(remindFor)) },
+        ]}
+      />
+      <WhenModal
+        visible={!!remindCustom}
+        title="Remind me about this"
+        confirmLabel="Set reminder"
+        onPick={(d) => (remindCustom ? remind(remindCustom, d) : undefined)}
+        onClose={() => setRemindCustom(null)}
+      />
+    </>
   );
 
   return { open: setTarget, sheet, editing, setEditing, toggleReaction, reactionsEnabled };

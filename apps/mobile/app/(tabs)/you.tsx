@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { isAdmin } from '@huddle/shared';
+import { CLEAR_AFTER_OPTIONS, clearAfterToDate, formatWhen, isAdmin, isDndActive, localTimeZone, type ClearAfter } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
-import { Avatar, Button, Field, Row, SectionTitle } from '../../src/components/ui';
+import { Avatar, Button, Field, Row, SectionTitle, Segmented } from '../../src/components/ui';
+import { useCommands } from '../../src/commands';
 
 const STATUS_PRESETS = [
   { emoji: '📅', text: 'In a meeting' },
@@ -25,6 +26,8 @@ export default function You() {
   const [statusEmoji, setStatusEmoji] = useState(me?.statusEmoji ?? '');
   const [statusText, setStatusText] = useState(me?.statusText ?? '');
   const [busy, setBusy] = useState(false);
+  const [clearAfter, setClearAfter] = useState<ClearAfter>('never');
+  const cx = useCommands();
 
   useEffect(() => {
     setTitle(me?.title ?? '');
@@ -41,8 +44,15 @@ export default function You() {
         const { user } = await api.updateMe({ displayName: name.trim() });
         actions.dispatch({ type: 'user', user });
       }
-      const { member } = await api.updateMyMembership(ws!.id, { title, statusEmoji: over?.statusEmoji ?? statusEmoji, statusText: over?.statusText ?? statusText });
-      actions.dispatch({ type: 'member', member });
+      await api.updateMyMembership(ws!.id, { title });
+      // Status goes through the status endpoint so it can clear itself later.
+      const emoji = over?.statusEmoji ?? statusEmoji;
+      const text = over?.statusText ?? statusText;
+      if (emoji !== me?.statusEmoji || text !== me?.statusText || clearAfter !== 'never') {
+        const expiresAt = clearAfterToDate(clearAfter, new Date(), localTimeZone())?.toISOString() ?? null;
+        const { member } = await api.setStatus(ws!.id, { statusEmoji: emoji, statusText: text, expiresAt });
+        actions.dispatch({ type: 'member', member });
+      }
       await actions.refreshMembers();
     } catch (e) {
       Alert.alert('Could not save', errorMessage(e));
@@ -74,13 +84,18 @@ export default function You() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: 'center', paddingTop: 20 }}>
-        <Avatar name={state.user.displayName} size={72} online />
+        <Avatar name={state.user.displayName} size={72} online={!me?.manualAway} dnd={isDndActive(me, cx.now)} />
         <Text style={{ color: t.text, fontSize: 20, fontWeight: '700', marginTop: 10 }}>{state.user.displayName}</Text>
         <Text style={{ color: t.muted }}>{state.user.email}</Text>
         {statusEmoji || statusText ? <Text style={{ color: t.text, marginTop: 6 }}>{`${statusEmoji} ${statusText}`.trim()}</Text> : null}
+        {me?.statusExpiresAt ? <Text style={{ color: t.muted, fontSize: 12 }}>Clears {formatWhen(me.statusExpiresAt)}</Text> : null}
       </View>
 
       <SectionTitle>Status</SectionTitle>
+      <View style={{ paddingHorizontal: 12, marginBottom: 8 }}>
+        <Text style={{ color: t.muted, fontSize: 13, marginBottom: 4 }}>Clear status after</Text>
+        <Segmented value={clearAfter} onChange={setClearAfter} options={CLEAR_AFTER_OPTIONS.map((o) => ({ label: o.value === 'never' ? 'Never' : o.label, value: o.value }))} />
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, gap: 8 }}>
         {STATUS_PRESETS.map((p) => (
           <Button
@@ -121,6 +136,29 @@ export default function You() {
         </View>
         <Button title="Save" onPress={() => save()} loading={busy} />
       </View>
+
+      <SectionTitle>Later & notifications</SectionTitle>
+      <Row
+        title="Drafts & sent"
+        subtitle={cx.drafts.size || cx.scheduled.length ? `${cx.drafts.size} drafts · ${cx.scheduled.length} scheduled` : 'Unsent drafts, scheduled and sent messages'}
+        onPress={() => router.push('/drafts')}
+        right={<Text style={{ color: t.muted }}>›</Text>}
+      />
+      <Row
+        title="Reminders"
+        subtitle={(() => {
+          const due = cx.reminders.filter((r) => r.status === 'fired').length;
+          return due ? `${due} due` : 'Upcoming and past reminders';
+        })()}
+        onPress={() => router.push('/reminders')}
+        right={<Text style={{ color: t.muted }}>›</Text>}
+      />
+      <Row
+        title="Notifications & availability"
+        subtitle={`${me?.manualAway ? 'Away' : 'Active'}${isDndActive(me, cx.now) ? ' · notifications paused' : ''}`}
+        onPress={() => router.push('/availability')}
+        right={<Text style={{ color: t.muted }}>›</Text>}
+      />
 
       <SectionTitle>Workspace</SectionTitle>
       <Row title={ws.name} subtitle={`You are ${ws.role === 'admin' || ws.role === 'owner' ? 'an' : 'a'} ${ws.role}`} left={<Avatar name={ws.name} size={30} />} />

@@ -9,6 +9,7 @@ import { useTheme } from '../theme';
 import { activeMentionQuery, fromEditable, toEditable } from '../mentions';
 import { ActionSheet } from './ActionSheet';
 import { Avatar } from './ui';
+import { CommandMenu, ScheduleControl, scheduledNotice, useComposerExtras } from './composerExtras';
 
 interface Props {
   channel: Channel;
@@ -19,6 +20,8 @@ interface Props {
   onSent?: (m: Message) => void;
   /** Thread replies: also send to the channel timeline. */
   alsoInChannel?: boolean;
+  /** After `/leave` succeeds. */
+  onLeft?: () => void;
 }
 
 interface Picked {
@@ -41,7 +44,7 @@ async function upload(wid: string, p: Picked): Promise<Attachment> {
   return attachment;
 }
 
-export function Composer({ channel, parentId, placeholder, editing, onDoneEditing, onSent, alsoInChannel }: Props) {
+export function Composer({ channel, parentId, placeholder, editing, onDoneEditing, onSent, alsoInChannel, onLeft }: Props) {
   const t = useTheme();
   const { state, actions } = useStore();
   const ws = state.workspace!;
@@ -53,6 +56,9 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   const [attachOpen, setAttachOpen] = useState(false);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const uploadsOn = ws.settings.features.fileUploads;
+  const [notice, setNotice] = useState<string | null>(null);
+  // Drafts, slash commands and scheduling (off while editing a message).
+  const extras = useComposerExtras({ channelId: channel.id, parentId, enabled: !editing, text, setText });
 
   useEffect(() => {
     if (editing) {
@@ -126,7 +132,14 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
     const body = fromEditable(text.trim(), state.members);
     if (!body && files.length === 0) return;
     setSending(true);
+    setNotice(null);
     try {
+      if (!editing && files.length === 0 && extras.isCommand(body)) {
+        const r = await extras.runCommand(body);
+        if (r.clear) setText('');
+        if (r.left) onLeft?.();
+        return;
+      }
       if (editing) {
         const { message } = await api.editMessage(ws.id, editing.id, body);
         actions.dispatch({ type: 'message', message });
@@ -152,6 +165,19 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
 
   const canSend = (text.trim().length > 0 || files.length > 0) && !sending && !uploading;
 
+  async function scheduleSend(at: Date) {
+    const body = fromEditable(text.trim(), state.members);
+    if (!body && files.length === 0) return;
+    try {
+      await extras.schedule(at, body, files.map((f) => f.id));
+      setText('');
+      setFiles([]);
+      setNotice(`${scheduledNotice(at)} · see Drafts & sent`);
+    } catch (e) {
+      Alert.alert('Could not schedule', errorMessage(e));
+    }
+  }
+
   return (
     <View style={[s.wrap, { borderTopColor: t.border, backgroundColor: t.bg }]}>
       {suggestions.length > 0 ? (
@@ -166,6 +192,19 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
             </Pressable>
           ))}
         </View>
+      ) : null}
+      <CommandMenu
+        items={extras.items}
+        onPick={(name) => {
+          setText(`/${name} `);
+          setCursor(name.length + 2);
+          input.current?.focus();
+        }}
+      />
+      {notice ? (
+        <Text style={{ color: t.online, fontSize: 13, paddingHorizontal: 4, paddingBottom: 6 }} accessibilityLiveRegion="polite">
+          {notice}
+        </Text>
       ) : null}
       {editing ? (
         <View style={s.editBar}>
@@ -208,6 +247,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
             // Keep the cursor in step with typing; onSelectionChange can lag behind on some platforms.
             setCursor((c) => (c >= text.length ? v.length : Math.max(0, c + v.length - text.length)));
             setText(v);
+            if (notice) setNotice(null);
             if (v) actions.sendTyping(channel.id, parentId);
           }}
           onSelectionChange={(e) => setCursor(e.nativeEvent.selection.end)}
@@ -216,6 +256,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           multiline
           style={[s.input, { color: t.text, backgroundColor: t.surface, borderColor: t.border }]}
         />
+        {extras.enabled && canSend && !text.trim().startsWith('/') ? <ScheduleControl tz={extras.tz} disabled={!canSend} onSchedule={scheduleSend} /> : null}
         <Pressable
           onPress={submit}
           disabled={!canSend}
