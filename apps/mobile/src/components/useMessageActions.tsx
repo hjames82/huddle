@@ -6,12 +6,16 @@ import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { plainText } from '../notifications';
 import { ActionSheet, type SheetAction } from './ActionSheet';
+import { threadSheetActions } from '../threads';
 
 /**
  * Long-press menu for a message. Every option is gated by the shared permission
  * helpers and the workspace's feature switches, so people only see what they can do.
  */
-export function useMessageActions(channel: Channel | undefined, opts: { onReply?: (m: Message) => void }) {
+export function useMessageActions(
+  channel: Channel | undefined,
+  opts: { onReply?: (m: Message) => void; onMarkedUnread?: (m: Message, lastReadAt: string) => void },
+) {
   const { state, actions } = useStore();
   const [target, setTarget] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
@@ -52,6 +56,7 @@ export function useMessageActions(channel: Channel | undefined, opts: { onReply?
         }
       },
     });
+    sheetActions.push(...threadSheetActions(target, ws, channel, opts.onMarkedUnread));
     if (s.features.pins && member && ws.role !== 'guest') {
       sheetActions.push({
         label: target.pinned ? 'Unpin from channel' : 'Pin to channel',

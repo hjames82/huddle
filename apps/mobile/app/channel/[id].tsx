@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { canPostInChannel, type Channel, type Message } from '@huddle/shared';
+import { canPostInChannel, firstUnreadId, type Channel, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { channelLabel, useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
@@ -13,11 +13,12 @@ import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { Button, Empty, Loading } from '../../src/components/ui';
+import { NewLine, UnreadBar, JumpPill, useFocusScroll } from '../../src/components/UnreadBits';
 
 const GROUP_MS = 5 * 60 * 1000;
 
 export default function ChannelScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -29,6 +30,14 @@ export default function ChannelScreen() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const channel = sidebar ?? preview ?? undefined;
   const list = state.messages[id];
+  const listRef = useRef<FlatList<Message>>(null);
+  /** Viewing a window around a linked message: newer messages aren't loaded. */
+  const [newer, setNewer] = useState(false);
+  const [missing, setMissing] = useState(false);
+  /** Where you'd read up to when you opened the channel ("New" line). */
+  const [unread, setUnread] = useState<{ since: string; count: number } | null>(() =>
+    sidebar?.lastReadAt && (sidebar.unreadCount ?? 0) > 0 ? { since: sidebar.lastReadAt, count: sidebar.unreadCount ?? 0 } : null,
+  );
 
   // Non-members (previewing a public channel) need the channel fetched directly.
   useEffect(() => {
@@ -36,8 +45,24 @@ export default function ChannelScreen() {
   }, [id, ws?.id, !!sidebar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    actions.loadMessages(id).catch(() => {});
-  }, [id, actions]);
+    setMissing(false);
+    setNewer(false);
+    if (!focus || !ws) {
+      actions.loadMessages(id).catch(() => {});
+      return;
+    }
+    // Opened from a message link: load the history around it.
+    api
+      .listMessagePage(ws.id, id, { around: focus, limit: 25 })
+      .then((r) => {
+        actions.dispatch({ type: 'messages', channelId: id, items: r.messages, hasMore: r.hasMore, older: false });
+        setNewer(r.hasMoreAfter);
+      })
+      .catch(() => {
+        setMissing(true);
+        actions.loadMessages(id).catch(() => {});
+      });
+  }, [id, focus, ws?.id, actions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFocusEffect(
     useCallback(() => {
@@ -46,9 +71,20 @@ export default function ChannelScreen() {
     }, [id, !!sidebar]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const ma = useMessageActions(channel, { onReply: (m) => router.push(`/thread/${m.id}`) });
+  const ma = useMessageActions(channel, {
+    onReply: (m) => router.push(`/thread/${m.id}`),
+    // Like other chat apps: marking unread takes you back to the list, leaving the channel unread.
+    onMarkedUnread: (m) => {
+      if (m.parentId && !m.alsoInChannel) return;
+      if (router.canGoBack()) router.back();
+      else router.replace('/home');
+    },
+  });
 
   const data = useMemo(() => (list ? [...list.items].reverse() : []), [list]);
+  const covered = !!unread && !!list && (!list.hasMore || (!!list.items[0] && list.items[0].createdAt <= unread.since));
+  const dividerId = unread && covered && list ? firstUnreadId(list.items, unread.since, meId) : null;
+  const highlight = useFocusScroll(listRef, data, focus ?? null);
 
   const renderItem = useCallback(
     ({ item, index }: { item: Message; index: number }) => {
@@ -63,6 +99,8 @@ export default function ChannelScreen() {
               <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }}>{dayOf(item.createdAt)}</Text>
             </View>
           ) : null}
+          {item.id === dividerId ? <NewLine /> : null}
+          <View style={highlight === item.id ? { backgroundColor: t.mention } : undefined}>
           <MessageItem
             message={item}
             members={state.members}
@@ -74,10 +112,11 @@ export default function ChannelScreen() {
             onToggleReaction={ma.toggleReaction}
             onOpenThread={(m) => router.push(`/thread/${m.id}`)}
           />
+          </View>
         </View>
       );
     },
-    [data, state.members, meId, t.muted, ma.reactionsEnabled, ma.open, ma.toggleReaction],
+    [data, state.members, meId, t.muted, t.mention, ma.reactionsEnabled, ma.open, ma.toggleReaction, dividerId, highlight],
   );
 
   if (!ws) return null;
@@ -123,10 +162,30 @@ export default function ChannelScreen() {
             {channel.topic}
           </Text>
         ) : null}
+        {missing ? (
+          <Text style={{ color: t.muted, fontSize: 13, padding: 10, textAlign: 'center' }}>That message isn’t available. It may have been deleted.</Text>
+        ) : null}
+        {unread ? (
+          <UnreadBar
+            count={unread.count}
+            since={unread.since}
+            onJump={
+              dividerId
+                ? () => listRef.current?.scrollToIndex({ index: Math.max(0, data.findIndex((m) => m.id === dividerId)), viewPosition: 0.9 })
+                : undefined
+            }
+            onDismiss={() => setUnread(null)}
+          />
+        ) : null}
         {!list ? (
           <Loading />
         ) : (
           <FlatList
+            ref={listRef}
+            onScrollToIndexFailed={(info) => {
+              listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+              setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), 120);
+            }}
             inverted
             data={data}
             keyExtractor={(m) => m.id}
@@ -146,6 +205,12 @@ export default function ChannelScreen() {
             }
           />
         )}
+        {newer ? (
+          <JumpPill
+            label="Jump to recent"
+            onPress={() => router.setParams({ focus: '' })}
+          />
+        ) : null}
         <TypingIndicator channelId={id} />
         <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
           {channel.isArchived ? (

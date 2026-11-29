@@ -1,7 +1,8 @@
 import React from 'react';
-import { Linking, Platform, Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { parseBody, type Member } from '@huddle/shared';
 import { useTheme } from '../theme';
+import { openLink } from '../threads';
 
 /** Renders the shared message markup (mentions, bold, italic, code, links) as native Text. */
 export function MessageBody({ body, members, meId }: { body: string; members: Record<string, Member>; meId?: string }) {
@@ -36,7 +37,7 @@ export function MessageBody({ body, members, meId }: { body: string; members: Re
             );
           case 'link':
             return (
-              <Text key={i} style={{ color: t.accent, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(seg.url)}>
+              <Text key={i} style={{ color: t.accent, textDecorationLine: 'underline' }} onPress={() => openLink(seg.url)}>
                 {seg.url}
               </Text>
             );

@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
 import { router, useNavigation } from 'expo-router';
 import { canCreateChannel, canStartDirectMessage, type Channel } from '@huddle/shared';
+import { api } from '../../src/api';
 import { channelLabel, useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { ActionSheet } from '../../src/components/ActionSheet';
@@ -52,6 +53,9 @@ export default function Home() {
       : []),
     ...(ws.role !== 'guest' ? [{ label: 'Browse channels', onPress: () => router.push('/browse') }] : []),
     ...(canStartDirectMessage(ws.role, ws.settings) ? [{ label: 'New direct message', onPress: () => router.push('/new-dm') }] : []),
+    ...(state.channels.some((c) => (c.unreadCount ?? 0) > 0 || (c.mentionCount ?? 0) > 0)
+      ? [{ label: 'Mark all as read', onPress: () => void api.markAllRead(ws.id).then(() => actions.refreshChannels()).catch(() => {}) }]
+      : []),
   ];
 
   return (

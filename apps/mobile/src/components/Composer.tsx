@@ -17,6 +17,8 @@ interface Props {
   editing: Message | null;
   onDoneEditing: () => void;
   onSent?: (m: Message) => void;
+  /** Thread replies: also send to the channel timeline. */
+  alsoInChannel?: boolean;
 }
 
 interface Picked {
@@ -39,7 +41,7 @@ async function upload(wid: string, p: Picked): Promise<Attachment> {
   return attachment;
 }
 
-export function Composer({ channel, parentId, placeholder, editing, onDoneEditing, onSent }: Props) {
+export function Composer({ channel, parentId, placeholder, editing, onDoneEditing, onSent, alsoInChannel }: Props) {
   const t = useTheme();
   const { state, actions } = useStore();
   const ws = state.workspace!;
@@ -130,7 +132,11 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         actions.dispatch({ type: 'message', message });
         onDoneEditing();
       } else {
-        const { message } = await api.postMessage(ws.id, channel.id, { body, parentId, attachmentIds: files.map((f) => f.id) });
+        const attachmentIds = files.map((f) => f.id);
+        const { message } =
+          parentId && alsoInChannel
+            ? await api.postReply(ws.id, channel.id, { body, parentId, attachmentIds, alsoInChannel })
+            : await api.postMessage(ws.id, channel.id, { body, parentId, attachmentIds });
         actions.dispatch({ type: 'message', message });
         if (!channel.isMember) actions.refreshChannels().catch(() => {});
         onSent?.(message);

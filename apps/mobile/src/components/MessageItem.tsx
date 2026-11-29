@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { timeOf } from '../time';
 import { Avatar } from './ui';
 import { MessageBody } from './MessageBody';
+import { MessageRefs, ReplyContext } from './MessageRefs';
 
 interface Props {
   message: Message;
@@ -62,6 +63,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
     >
       <View style={s.gutter}>{p.compact ? null : <Avatar name={name} />}</View>
       <View style={{ flex: 1 }}>
+        {p.showThreadSummary ? <ReplyContext message={m} /> : null}
         {!p.compact ? (
           <View style={s.header}>
             <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>{name}</Text>
@@ -73,6 +75,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
         ) : null}
         {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} /> : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 11 }}>(edited)</Text> : null}
+        <MessageRefs message={m} members={p.members} />
         {m.attachments.map((a) => (
           <AttachmentView key={a.id} a={a} />
         ))}
