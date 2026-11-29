@@ -21,6 +21,8 @@ import { audit } from '../lib/audit';
 import { storage } from '../lib/storage';
 import { GROUP_SELECT, toGroup } from '../lib/groups';
 import { emit, onlineIn, rooms } from '../realtime';
+import { emitMemberUpdated, visibleMembers } from '../lib/harden';
+import { canSeeContactDetails } from '@huddle/shared';
 
 const UUID = /^[0-9a-f-]{36}$/;
 const MAX_AVATAR = 2 * 1024 * 1024;
@@ -39,7 +41,7 @@ async function broadcastProfile(userId: string) {
   const io = emit();
   if (!io) return;
   const rows = await q(`${MEMBER_SELECT} WHERE wm.user_id=$1 AND wm.deactivated_at IS NULL`, [userId]);
-  for (const r of rows) io.to(rooms.ws(r.workspace_id)).emit('member.updated', { member: toMember(r) });
+  for (const r of rows) await emitMemberUpdated(r.workspace_id, toMember(r)); // harden: per-viewer visibility
 }
 
 /**
@@ -599,14 +601,18 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
     }
 
     if (tab === 'people') {
+      // harden: matching on email only for people allowed to see emails; guests only find people they share a conversation with.
       const rows = await q(
         `${MEMBER_SELECT} WHERE wm.workspace_id=$1 AND wm.deactivated_at IS NULL
-           AND (u.display_name ILIKE $2 OR u.email ILIKE $2 OR wm.title ILIKE $2 OR u.pronouns ILIKE $2)
+           AND (u.display_name ILIKE $2 OR ($3::boolean AND u.email ILIKE $2) OR wm.title ILIKE $2 OR u.pronouns ILIKE $2)
+           AND ($4::text <> 'guest' OR EXISTS (SELECT 1 FROM channel_members a JOIN channel_members b ON b.channel_id = a.channel_id
+                 WHERE a.workspace_id=$1 AND a.user_id=$5 AND b.user_id = wm.user_id) OR wm.user_id=$5)
          ORDER BY u.display_name LIMIT 50`,
-        [t.workspace.id, `%${escapeLike(b.q.replace(/^@/, ''))}%`],
+        [t.workspace.id, `%${escapeLike(b.q.replace(/^@/, ''))}%`, canSeeContactDetails(t.role, t.settings), t.role, t.userId],
       );
       const online = new Set(onlineIn(t.workspace.id));
-      return { members: rows.map((r) => ({ ...toMember(r), online: online.has(r.user_id) })) };
+      const members = await visibleMembers(t, rows.map((r) => toMember(r)));
+      return { members: members.map((m) => ({ ...m, online: online.has(m.userId) })) };
     }
     throw notFound();
   });

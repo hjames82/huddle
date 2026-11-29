@@ -24,7 +24,7 @@ import { platformRoutes, platformTenantRoutes } from './routes/platform';
 import { reloadRuntimeConfig } from './lib/runtimeConfig';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
   await app.register(cors, { origin: config.corsOrigins.length ? config.corsOrigins : true });
   await app.register(multipart, { limits: { files: 1, fileSize: 1024 * 1024 * 1024 } });
 

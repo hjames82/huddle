@@ -127,7 +127,7 @@ This setup runs on one server.
 | Need | DigitalOcean product | Change |
 | --- | --- | --- |
 | Hands-off database, automatic backups, failover | Managed PostgreSQL | Set the server's `DATABASE_URL` to the managed connection string (with `?sslmode=require`) and delete the `db` service from the compose file. |
-| More than one API server | Managed Redis/Valkey + a Load Balancer | Set `REDIS_URL`; realtime events then reach every server instance. Run several Droplets behind the Load Balancer. |
+| More than one API server | Managed Redis/Valkey + a Load Balancer | Set `REDIS_URL`; realtime events then reach every server instance. Run several Droplets behind the Load Balancer. Set `TRUST_PROXY=2` (load balancer + Caddy), or list the trusted proxy addresses (Docker network and load balancer CIDRs, e.g. `172.16.0.0/12,10.10.0.0/16`), so rate limits see real client IPs. Never trust more hops than you have: clients could then spoof their IP. |
 | File storage that isn't tied to one Droplet | Spaces (S3-compatible) | Replace `apps/server/src/lib/storage.ts` with an S3 client. Storage keys are already namespaced per workspace. |
 | No servers to manage | App Platform | Deploy `apps/server/Dockerfile` as a service and the web build as a static site. Needs Managed PostgreSQL and Spaces, because App Platform disks are temporary. |
 

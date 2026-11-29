@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { canSeePerson, visiblePeople } from '../lib/harden';
 import {
   BANNER_COLORS,
   createsManagerCycle,
@@ -112,6 +113,7 @@ async function profilesFor(t: Tenant, only?: string): Promise<MemberProfile[]> {
 }
 
 async function oneProfile(t: Tenant, uid: string): Promise<MemberProfile> {
+  if (!(await canSeePerson(t, uid))) throw notFound('Person not found'); // harden: guest isolation
   const [p] = await profilesFor(t, uid);
   if (!p) throw notFound('Person not found');
   const shared = await one(
@@ -130,7 +132,8 @@ async function oneProfile(t: Tenant, uid: string): Promise<MemberProfile> {
 
 function pushProfiles(wid: string, userIds: (string | null | undefined)[]) {
   const ids = [...new Set(userIds.filter((x): x is string => !!x))];
-  if (ids.length) emit()?.to(rooms.ws(wid)).emit('profile.updated', { workspaceId: wid, userIds: ids });
+  // harden: members only (guests refetch profiles of people they share a conversation with on demand).
+  if (ids.length) emit()?.to(rooms.members(wid)).emit('profile.updated', { workspaceId: wid, userIds: ids });
 }
 
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -170,7 +173,12 @@ function cleanOptions(type: string, options: string[]): string[] {
 
 /** Enhanced profiles + admin-defined profile fields (all under /w/:wid). */
 export async function profileRoutes(app: FastifyInstance) {
-  app.get('/profiles', async (req) => ({ profiles: await profilesFor(req.tenant) }));
+  app.get('/profiles', async (req) => {
+    // harden: guests only see profiles of people they share a conversation with.
+    const vis = await visiblePeople(req.tenant);
+    const all = await profilesFor(req.tenant);
+    return { profiles: vis ? all.filter((p) => vis.has(p.userId)) : all };
+  });
 
   app.get('/profiles/:uid', async (req) => {
     const t = req.tenant;

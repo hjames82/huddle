@@ -15,6 +15,8 @@ import { checkBroadcast, queueNotify } from '../lib/notify';
 import { messageMetaShape, metaOf, onMessagePosted, prepareMessageMeta, saveMessageMeta } from '../lib/actions';
 import { validateGif } from '../lib/giphy';
 import { uploadCapMb } from '../lib/platform';
+import { assertWritable, guestDmChannelBlocked, removeMessage } from '../lib/harden';
+import { isAdmin } from '@huddle/shared';
 
 const MAX_BODY = 40_000;
 
@@ -83,6 +85,9 @@ export async function messageRoutes(app: FastifyInstance) {
       if (parent.parent_id) throw badRequest('Replies cannot have replies');
     }
     if (b.attachmentIds.length) requireFeature(t, 'fileUploads');
+    // harden (P0-3): a guest can't keep a DM going with someone they no longer share a channel with.
+    if ((channel.kind === 'dm' || channel.kind === 'group_dm') && (await guestDmChannelBlocked(t, cid)))
+      throw forbidden('Guests can only message people who share a channel with them');
     if (b.alsoInChannel && !canAlsoSendToChannel(t.role, channel)) throw forbidden('Only admins can post in this channel');
     await checkBroadcast(t, channel, body);
 
@@ -131,12 +136,18 @@ export async function messageRoutes(app: FastifyInstance) {
   app.patch('/messages/:mid', async (req) => {
     const t = req.tenant;
     const { mid } = req.params as { mid: string };
-    const { msg } = await loadMessage(t, mid);
+    const { msg, channel } = await loadMessage(t, mid);
     const b = parse(z.object({ body: z.string().trim().min(1).max(MAX_BODY) }), req.body);
+    if (msg.deleted_at) throw notFound('Message not found');
     if (!canEditMessage(t.userId, { userId: msg.user_id, createdAt: msg.created_at }, t.settings))
       throw forbidden(msg.user_id === t.userId ? 'The edit window for this message has passed' : 'You can only edit your own messages');
+    // harden (P0-12): same rules as posting — archived channels are read-only, and adding
+    // @channel/@here follows the large-channel rule. DMs never broadcast.
+    assertWritable(channel);
+    if (!msg.broadcast) await checkBroadcast(t, channel, b.body);
+    const broadcast = channel.kind !== 'dm' && channel.kind !== 'group_dm' && hasBroadcast(b.body);
     const { mentions, groupMentions } = await resolveMentions(t.workspace.id, b.body);
-    await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body), groupMentions]);
+    await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, broadcast, groupMentions]);
     const message = (await messageById(t, mid))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
     scheduleUnfurl(t.workspace.id, mid, b.body);
@@ -147,31 +158,30 @@ export async function messageRoutes(app: FastifyInstance) {
   app.delete('/messages/:mid', async (req, reply) => {
     const t = req.tenant;
     const { mid } = req.params as { mid: string };
-    const { msg } = await loadMessage(t, mid);
+    const { msg, channel } = await loadMessage(t, mid);
+    if (msg.deleted_at) throw notFound('Message not found');
     if (!canDeleteMessage(t.role, t.userId, { userId: msg.user_id }, t.settings)) throw forbidden();
-    const files = await q(
-      `SELECT storage_key FROM attachments WHERE message_id=$1 OR message_id IN (SELECT id FROM messages WHERE parent_id=$1)`,
-      [mid],
-    );
-    await tx(async (c) => {
-      await q(`DELETE FROM messages WHERE id=$1`, [mid], c);
-      if (msg.parent_id) {
-        await q(
-          `UPDATE messages SET reply_count = GREATEST(reply_count - 1, 0),
-             last_reply_at = (SELECT max(created_at) FROM messages WHERE parent_id=$1) WHERE id=$1`,
-          [msg.parent_id],
-          c,
-        );
-      }
-    });
-    await Promise.all(files.map((f) => storage.remove(f.storage_key)));
+    if (!isAdmin(t.role)) assertWritable(channel); // harden: admins can still remove content from archived channels
+    // harden (P0-9): a thread root with replies becomes a placeholder; files go via storage_gc.
+    const r = await removeMessage(msg);
     if (msg.user_id !== t.userId) {
       await audit(t.workspace.id, t.userId, 'message.deleted_by_admin', { type: 'message', id: mid }, { authorId: msg.user_id, channelId: msg.channel_id });
     }
     const io = emit();
-    io?.to(rooms.ch(msg.channel_id)).emit('message.deleted', { workspaceId: t.workspace.id, channelId: msg.channel_id, messageId: mid, parentId: msg.parent_id });
-    if (msg.parent_id) {
-      const parent = await messageById(t, msg.parent_id);
+    if (r.tombstoned) {
+      const message = (await messageById(t, mid))!;
+      io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
+    }
+    for (const id of r.removedIds) {
+      io?.to(rooms.ch(msg.channel_id)).emit('message.deleted', {
+        workspaceId: t.workspace.id,
+        channelId: msg.channel_id,
+        messageId: id,
+        parentId: id === mid ? msg.parent_id : null,
+      });
+    }
+    if (r.parentId) {
+      const parent = await messageById(t, r.parentId);
       if (parent) io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...parent, saved: undefined } });
     }
     reply.code(204);
@@ -194,6 +204,8 @@ export async function messageRoutes(app: FastifyInstance) {
     const { mid } = req.params as { mid: string };
     const { msg, channel } = await loadMessage(t, mid);
     if (!channel.isMember) throw forbidden('Join the channel first');
+    assertWritable(channel); // harden (P0-12)
+    if (msg.deleted_at) throw notFound('Message not found');
     const { emoji } = parse(z.object({ emoji: z.string().min(1).max(32) }), req.body);
     const del = await q(`DELETE FROM reactions WHERE message_id=$1 AND user_id=$2 AND emoji=$3 RETURNING 1`, [mid, t.userId, emoji]);
     if (!del.length) {
@@ -214,6 +226,8 @@ export async function messageRoutes(app: FastifyInstance) {
     requireFeature(t, 'pins');
     const { msg, channel } = await loadMessage(t, mid);
     if (!channel.isMember || t.role === 'guest') throw forbidden();
+    assertWritable(channel); // harden (P0-12)
+    if (pin && msg.deleted_at) throw notFound('Message not found');
     if (pin) {
       await q(`INSERT INTO pins (message_id, channel_id, workspace_id, pinned_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [
         mid,

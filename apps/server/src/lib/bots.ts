@@ -1,12 +1,10 @@
-import { randomBytes } from 'node:crypto';
 import type { Message } from '@huddle/shared';
 import { one, pool, q, type Queryable } from '../db';
-import { hashPassword } from './auth';
 import { emit, joinChannelRoom, rooms } from '../realtime';
 import { queueNotify } from './notify';
 
 /**
- * Built-in bots. Each is a global user flagged `is_bot` that can't sign in (random password),
+ * Built-in bots. Each is a global user flagged `is_bot` that can't sign in (no password, no sessions),
  * added to a workspace the first time it needs to talk to someone there. Add entries here
  * for new bots; `botSay` takes care of the DM channel and realtime delivery.
  */
@@ -27,13 +25,17 @@ export async function botUserId(key: BotKey, db: Queryable = pool): Promise<stri
   const b = BOTS[key];
   let row = await one(`SELECT id FROM users WHERE email=$1 AND is_bot`, [b.email], db);
   if (!row) {
-    const hash = await hashPassword(randomBytes(32).toString('hex'));
+    // harden: migration 008 creates the bots. If one is missing (e.g. a reset database) create it,
+    // but never take over an existing account: reserved addresses can't be registered, so a
+    // non-bot row here means something is badly wrong.
     row = await one(
-      `INSERT INTO users (email, password_hash, display_name, is_bot) VALUES ($1,$2,$3,true)
-       ON CONFLICT (email) DO UPDATE SET is_bot = true RETURNING id`,
-      [b.email, hash, b.displayName],
+      `INSERT INTO users (email, password_hash, display_name, is_bot, email_verified_at) VALUES ($1,NULL,$2,true,now())
+       ON CONFLICT (email) DO NOTHING RETURNING id`,
+      [b.email, b.displayName],
       db,
     );
+    if (!row) row = await one(`SELECT id FROM users WHERE email=$1 AND is_bot`, [b.email], db); // created concurrently
+    if (!row) throw new Error(`bot account ${b.email} is held by a non-bot user; refusing to use it`);
   }
   ids.set(key, row.id);
   return row.id;

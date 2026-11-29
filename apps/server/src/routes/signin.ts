@@ -1,4 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { isReservedEmail } from '@huddle/shared';
+import { clearAccount, guardAccount } from '../lib/harden';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   appEmailSignInUrl,
@@ -153,6 +155,7 @@ async function mayRegister(email: string, inviteToken: string | null) {
  */
 async function emailSignInAccount(email: string, inviteToken: string | null): Promise<{ user: any; created: boolean }> {
   return tx(async (c) => {
+    if (isReservedEmail(email)) throw INVALID_CODE(); // harden: bot identities
     const u = await one(`SELECT * FROM users WHERE email=$1 FOR UPDATE`, [email], c);
     if (u) {
       if (u.is_bot) throw INVALID_CODE();
@@ -329,6 +332,7 @@ export async function signinRoutes(app: FastifyInstance) {
     assertMethodEnabled('email_link');
     hit(`emaillink:ip:${req.ip}`, LIMITS.emailSendPerIp);
     hit(`emaillink:${req.ip}:${b.email}`, LIMITS.emailSendPerAddress);
+    if (isReservedEmail(b.email)) return { ok: true as const }; // harden: nothing is ever sent to bot addresses
     const u = await one(`SELECT id, display_name, is_bot, disabled_at FROM users WHERE email=$1`, [b.email]);
     if (u && (u.is_bot || u.disabled_at)) return { ok: true as const }; // nothing to send; same answer
     const invite = b.inviteToken ?? null;
@@ -381,6 +385,7 @@ export async function signinRoutes(app: FastifyInstance) {
       if (!row) throw INVALID_LINK();
     } else {
       hit(`emailcode:${req.ip}:${b.email}`, LIMITS.emailVerifyPerAddress);
+      await guardAccount('email_code', { email: b.email }); // harden: per account, whatever the IP
       const code = normalizeEmailCode(b.code);
       const live = await one(
         `SELECT * FROM email_signin_tokens WHERE email=$1 AND used_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`,
@@ -392,6 +397,7 @@ export async function signinRoutes(app: FastifyInstance) {
       }
       row = await one(`UPDATE email_signin_tokens SET used_at=now() WHERE id=$1 AND used_at IS NULL RETURNING *`, [live.id]);
       if (!row) throw INVALID_CODE();
+      clearAccount('email_code', { email: b.email });
     }
     const { user, created } = await emailSignInAccount(row.email, row.invite_token);
     const r = await finishSignIn(req, user, 'email_link', b.device, created);

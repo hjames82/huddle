@@ -1,4 +1,5 @@
 import { SIGN_IN_METHOD_LABELS, type SignInMethod } from '@huddle/shared';
+import { isReservedEmail } from '@huddle/shared';
 import { one, q, tx } from '../db';
 import { HttpError } from './errors';
 import { revokeSessions } from './auth';
@@ -62,6 +63,7 @@ export async function upsertExternalUser(id: ExternalIdentity): Promise<{ user: 
       }
       return { user: bySub, created: false };
     }
+    if (email && isReservedEmail(email)) throw new HttpError(403, 'cannot_sign_in', 'This account cannot sign in'); // harden
     if (!email) throw new HttpError(400, 'email_missing', `${PROVIDER_LABEL[id.provider]} didn’t share an email address, so we can’t find or create your account.`);
     if (!id.emailVerified) throw new HttpError(400, 'email_unverified', `Your ${PROVIDER_LABEL[id.provider]} account’s email address isn’t verified.`);
     const x = providerExtras(id);

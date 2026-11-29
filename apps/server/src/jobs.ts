@@ -7,6 +7,7 @@ import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/not
 import { runGuestExpiry } from './lib/control';
 import { runInboxSnoozes } from './lib/inbox';
 import { tracked } from './lib/jobRuns';
+import { runStorageGc, sweepUnattachedUploads } from './lib/harden/storage';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -38,6 +39,8 @@ export async function runFrequent(app: FastifyInstance) {
   await tracked('push_receipts', checkPushReceipts).catch((e) => console.error('push receipts job failed', e));
   await tracked('guest_expiry', runGuestExpiry).catch((e) => console.error('guest expiry job failed', e));
   await tracked('inbox_snoozes', runInboxSnoozes).catch((e) => console.error('inbox snooze job failed', e));
+  // harden: delete file bytes whose rows are gone (cheap when there's nothing queued).
+  await tracked('storage_gc', () => runStorageGc()).catch((e) => console.error('storage gc job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */
@@ -45,6 +48,10 @@ export function startJobs(app?: FastifyInstance) {
   const tick = () => {
     tracked('retention', runRetention).catch((e) => console.error('retention job failed', e));
     tracked('notify_prune', pruneNotifyEvents).catch((e) => console.error('notify prune failed', e));
+    // harden: uploads never attached to a message, then their bytes (also drained every 15s with the app).
+    tracked('unattached_uploads', async () => (await sweepUnattachedUploads()) + (await runStorageGc()).removed).catch((e) =>
+      console.error('unattached upload sweep failed', e),
+    );
   };
   tick();
   const timers = [setInterval(tick, 60 * 60 * 1000)];

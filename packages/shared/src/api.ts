@@ -901,6 +901,12 @@ export class ApiClient {
   unlinkProvider(provider: import('./signin').LinkableProvider, b: { password?: string } = {}) {
     return this.request<{ security: AccountSecurity }>('POST', `/auth/${provider}/unlink`, b as Json);
   }
+
+  // ---- harden
+  /** Admin: change someone's role. Demoting to guest needs the channels they keep. */
+  changeMemberRole(wid: string, uid: string, b: { role: Role; channelIds?: string[] }) {
+    return this.request<{ member: Member }>('PATCH', `/w/${wid}/members/${uid}`, b);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

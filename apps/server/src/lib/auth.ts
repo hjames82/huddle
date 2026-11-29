@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { describeUserAgent, SIGN_IN_METHODS, type SessionMethod, type SignInMethod } from '@huddle/shared';
 import { config } from '../config';
 import { one, q, type Queryable } from '../db';
-import { unauthorized } from './errors';
+import { HttpError, unauthorized } from './errors';
 import { emit } from '../realtime';
 import { grantPlatformAdminsFromEnv } from './platform';
 
@@ -20,6 +20,8 @@ export interface AuthContext {
   sessionId: string | null;
   method: SessionMethod;
   twoFactorEnabled: boolean;
+  /** harden: when the session was created (per-workspace "signed out after" checks). */
+  sessionCreatedAt?: string | null;
 }
 
 declare module 'fastify' {
@@ -74,16 +76,16 @@ export async function authenticateToken(token: string): Promise<AuthContext | nu
   }
   if (c.typ !== 'session' || !c.sid) return null;
   const s = await one(
-    `SELECT s.id, s.method, s.last_used_at, u.totp_enabled_at FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT s.id, s.method, s.last_used_at, s.created_at, u.totp_enabled_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.last_used_at > now() - make_interval(days => $3)
-       AND u.disabled_at IS NULL`,
+       AND u.disabled_at IS NULL AND NOT u.is_bot`,
     [c.sid, c.sub, IDLE_DAYS],
   ).catch(() => null);
   if (!s) return null;
   if (Date.now() - new Date(s.last_used_at).getTime() > TOUCH_MS) {
     q(`UPDATE sessions SET last_used_at=now() WHERE id=$1`, [s.id]).catch(() => {});
   }
-  return { userId: c.sub, sessionId: s.id, method: s.method, twoFactorEnabled: !!s.totp_enabled_at };
+  return { userId: c.sub, sessionId: s.id, method: s.method, twoFactorEnabled: !!s.totp_enabled_at, sessionCreatedAt: s.created_at };
 }
 
 function tokenFrom(req: FastifyRequest): string | null {
@@ -123,6 +125,8 @@ export async function createSession(
 ): Promise<string> {
   // platform: accounts listed in PLATFORM_ADMIN_EMAILS (with a confirmed email) become platform admins.
   await grantPlatformAdminsFromEnv(userId, db).catch((e) => console.error('platform admin bootstrap failed', e?.message ?? e));
+  // harden: bot accounts never hold sessions.
+  if ((await one(`SELECT is_bot FROM users WHERE id=$1`, [userId], db))?.is_bot) throw new HttpError(403, 'cannot_sign_in', 'This account cannot sign in');
   const ua = String(req.headers['user-agent'] ?? '').slice(0, 400);
   const label = (device?.trim() || describeUserAgent(ua)).slice(0, 100);
   const row = await one(

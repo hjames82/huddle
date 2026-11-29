@@ -15,6 +15,8 @@ import { controlSettingsShape, inviteGuestExpiry } from '../lib/control';
 import { actionsSettingsShape } from './actions';
 import { MAX_AI_PER_HOUR } from '@huddle/shared';
 import { checkUploadCap } from '../lib/platform';
+import { canActOnMember, ownerOnlyChanges, OWNER_ONLY_NOTE } from '@huddle/shared';
+import { demoteToGuest, emitMemberUpdated, memberFor, offerableChannels, refreshRoleRooms, removeWorkspaceFiles, visibleMembers } from '../lib/harden';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -45,6 +47,9 @@ const SettingsPatch = z
     aiSummaries: z.boolean(),
     // ---- platform
     aiSummariesPerHour: z.number().int().min(1).max(MAX_AI_PER_HOUR),
+    // ---- harden
+    showEmailTo: z.enum(['everyone', 'members', 'admins']),
+    guestsCanMessageAnyone: z.boolean(),
   })
   .partial()
   .strict();
@@ -63,6 +68,8 @@ export async function workspaceRoutes(app: FastifyInstance) {
       z.object({ name: z.string().trim().min(1).max(80).optional(), iconUrl: z.string().url().nullable().optional(), settings: SettingsPatch.optional() }).strict(),
       req.body,
     );
+    // harden: security, retention and contact-detail policies are owner-only (unchanged values may be sent along).
+    if (t.role !== 'owner' && ownerOnlyChanges(t.settings, b.settings as any).length) throw forbidden(OWNER_ONLY_NOTE);
     checkSecurityPolicyChange(req, b.settings as any);
     // platform: the install-wide upload cap (only checked when the limit changes, so other edits always save).
     if (b.settings?.maxFileSizeMb !== t.settings.maxFileSizeMb) checkUploadCap(b.settings?.maxFileSizeMb);
@@ -86,6 +93,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
     const t = req.tenant;
     if (t.role !== 'owner') throw forbidden('Only the workspace owner can delete it');
     await q(`DELETE FROM workspaces WHERE id=$1`, [t.workspace.id]);
+    await removeWorkspaceFiles(t.workspace.id); // harden: rows' files are queued by triggers; drop the folder too
     reply.code(204);
   });
 
@@ -95,13 +103,15 @@ export async function workspaceRoutes(app: FastifyInstance) {
     const rows = await q(`${MEMBER_SELECT} WHERE wm.workspace_id=$1 ORDER BY u.display_name`, [t.workspace.id]);
     const online = new Set(onlineIn(t.workspace.id));
     const isAdmin = t.role === 'owner' || t.role === 'admin';
-    return {
-      members: rows
-        .map(toMember)
+    // harden: guests only see people they share a conversation with; email/phone per showEmailTo.
+    const members = await visibleMembers(
+      t,
+      rows
+        .map((r) => toMember(r))
         // Deactivated people are only listed for admins.
-        .filter((m) => isAdmin || !m.deactivated)
-        .map((m) => ({ ...m, online: online.has(m.userId) })),
-    };
+        .filter((m) => isAdmin || !m.deactivated),
+    );
+    return { members: members.map((m) => ({ ...m, online: online.has(m.userId) })) };
   });
 
   app.patch('/members/me', async (req) => {
@@ -116,7 +126,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
       [t.workspace.id, t.userId, b.title ?? null, b.statusText ?? null, b.statusEmoji ?? null],
     );
     const m = toMember({ ...(await one(`${MEMBER_SELECT} WHERE wm.workspace_id=$1 AND wm.user_id=$2`, [t.workspace.id, t.userId])), ...row });
-    emit()?.to(rooms.ws(t.workspace.id)).emit('member.updated', { member: m });
+    await emitMemberUpdated(t.workspace.id, m);
     return { member: m };
   });
 
@@ -137,14 +147,27 @@ export async function workspaceRoutes(app: FastifyInstance) {
   app.patch('/members/:uid', async (req) => {
     const t = req.tenant;
     const { uid } = req.params as { uid: string };
-    const b = parse(z.object({ role: z.enum(ROLES as [string, ...string[]]).optional(), deactivated: z.boolean().optional() }).strict(), req.body);
+    const b = parse(
+      z
+        .object({
+          role: z.enum(ROLES as [string, ...string[]]).optional(),
+          deactivated: z.boolean().optional(),
+          // harden: demoting to guest — the public/private channels they keep (they leave the rest).
+          channelIds: z.array(z.string().uuid()).max(500).optional(),
+        })
+        .strict(),
+      req.body,
+    );
     const target = await one(`SELECT * FROM workspace_members WHERE workspace_id=$1 AND user_id=$2`, [t.workspace.id, uid]).catch(() => null);
     if (!target) throw notFound('Member not found');
     if (uid === t.userId) throw badRequest('You cannot change your own role or deactivate yourself');
-    if (!canChangeRole(t.role, target.role, b.role as any)) throw forbidden();
+    if (!canChangeRole(t.role, target.role, b.role as any) || !canActOnMember(t.role, target.role)) throw forbidden();
     if (b.role === 'guest' && !t.settings.allowGuests) throw badRequest('Guests are turned off in this workspace');
+    const demoting = b.role === 'guest' && target.role !== 'guest';
+    if (demoting && !b.channelIds?.length) throw badRequest('Pick the channels this person keeps as a guest', 'channels_required');
+    if (demoting) await demoteToGuest(t.workspace.id, t.userId, uid, target.role, b.channelIds!);
     await tx(async (c) => {
-      if (b.role && b.role !== target.role) {
+      if (b.role && b.role !== target.role && !demoting) {
         await q(`UPDATE workspace_members SET role=$3 WHERE workspace_id=$1 AND user_id=$2`, [t.workspace.id, uid, b.role], c);
         await audit(t.workspace.id, t.userId, 'member.role_changed', { type: 'user', id: uid }, { from: target.role, to: b.role }, c);
       }
@@ -160,10 +183,13 @@ export async function workspaceRoutes(app: FastifyInstance) {
     if (b.deactivated) {
       const chans = await q(`SELECT channel_id FROM channel_members WHERE workspace_id=$1 AND user_id=$2`, [t.workspace.id, uid]);
       kickFromWorkspace(uid, t.workspace.id, chans.map((c) => c.channel_id));
+    } else if (b.role && b.role !== target.role && !demoting) {
+      refreshRoleRooms(t.workspace.id, uid, b.role as any); // harden: members-only / admins-only rooms follow the role
+      emit()?.to(rooms.member(t.workspace.id, uid)).emit('workspace.updated', { workspaceId: t.workspace.id });
     }
     const m = toMember(await one(`${MEMBER_SELECT} WHERE wm.workspace_id=$1 AND wm.user_id=$2`, [t.workspace.id, uid]));
-    emit()?.to(rooms.ws(t.workspace.id)).emit('member.updated', { member: m });
-    return { member: m };
+    await emitMemberUpdated(t.workspace.id, m);
+    return { member: memberFor(t)(m) };
   });
 
   // ---- invites
@@ -181,7 +207,10 @@ export async function workspaceRoutes(app: FastifyInstance) {
     if (!canInvite(t.role, t.settings, b.role as any)) throw forbidden('You cannot send this kind of invite');
     if (b.email && !emailDomainAllowed(b.email, t.settings)) throw badRequest('That email domain is not allowed in this workspace');
     if (b.role === 'guest' && b.channelIds.length === 0) throw badRequest('Pick at least one channel for a guest');
-    const valid = await q(`SELECT id FROM channels WHERE workspace_id=$1 AND id = ANY($2) AND kind IN ('public','private')`, [t.workspace.id, b.channelIds]);
+    // harden (P0-1): only channels the inviter can see — public ones, private ones they're in (admins: any).
+    const offerable = await offerableChannels(t.workspace.id, t.userId, t.role, b.channelIds);
+    if (offerable.length !== new Set(b.channelIds).size) throw badRequest('You can only add people to channels you can see', 'channel_not_offerable');
+    const valid = offerable.map((id) => ({ id }));
     const token = randomBytes(18).toString('base64url');
     const row = await one(
       `INSERT INTO invites (workspace_id, email, token, role, channel_ids, invited_by, expires_at, guest_expires_at)
@@ -264,6 +293,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
   app.get('/export', async (req, reply) => {
     const t = req.tenant;
     requireAdmin(t);
+    if (t.role !== 'owner') throw forbidden('Only workspace owners can export workspace data'); // harden (P0-15)
     const kinds = t.role === 'owner' ? ['public', 'private', 'dm', 'group_dm'] : ['public', 'private'];
     const [members, channels, messages] = await Promise.all([
       q(`${MEMBER_SELECT} WHERE wm.workspace_id=$1`, [t.workspace.id]),

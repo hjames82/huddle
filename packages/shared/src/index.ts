@@ -16,3 +16,4 @@ export * from './giphy';
 export * from './inbox';
 export * from './platform';
 export * from './signin';
+export * from './harden';

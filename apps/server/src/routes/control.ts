@@ -46,6 +46,8 @@ import {
   REQUEST_SELECT,
   toRequest,
 } from '../lib/control';
+import { offerableChannels } from '../lib/harden';
+import { OWNER_ONLY_NOTE, ownerOnlyChanges } from '@huddle/shared';
 
 const UUID = /^[0-9a-f-]{36}$/;
 const Reason = z.string().trim().max(1000).default('');
@@ -80,14 +82,9 @@ async function displayName(uid: string) {
 
 /** Public channels, plus private ones the person is in: the only channels they may offer a guest. */
 async function channelsOfferable(t: Tenant, userId: string, ids: string[]) {
-  if (!ids.length) return [];
-  const rows = await q<{ id: string }>(
-    `SELECT c.id FROM channels c
-     WHERE c.workspace_id=$1 AND c.id = ANY($2) AND NOT c.is_archived
-       AND (c.kind='public' OR (c.kind='private' AND EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=$3)))`,
-    [t.workspace.id, ids, userId],
-  );
-  return rows.map((r) => r.id);
+  // harden: one rule for direct invites, requests and invite acceptance (lib/harden/channels.ts).
+  // Requests are made by members, so the person is judged as a member even if they were promoted since.
+  return offerableChannels(t.workspace.id, userId, 'member', ids);
 }
 
 async function loadRequest(t: Tenant, id: string, db?: any, lock = false) {
@@ -123,6 +120,8 @@ export async function controlRoutes(app: FastifyInstance) {
       const before = mergeSettings(DEFAULT_WORKSPACE_SETTINGS, cur.settings);
       const changes = presetChanges(preset, before);
       const patch = presetPatch(preset, before);
+      // harden: presets that touch owner-only policies (security, retention…) need an owner.
+      if (t.role !== 'owner' && ownerOnlyChanges(before, patch).length) throw forbidden(`${OWNER_ONLY_NOTE} This preset changes security or retention policies.`);
       checkSecurityPolicyChange(req, patch);
       const after = mergeSettings(before, patch);
       const row = await one(`UPDATE workspaces SET settings=$2 WHERE id=$1 RETURNING *`, [t.workspace.id, after], c);
@@ -366,6 +365,7 @@ export async function controlRoutes(app: FastifyInstance) {
   app.put('/channels/:cid/retention', async (req) => {
     const t = req.tenant;
     requireAdmin(t);
+    if (t.role !== 'owner') throw forbidden(`${OWNER_ONLY_NOTE} (message retention)`); // harden (P0-15)
     const { cid } = req.params as { cid: string };
     if (!UUID.test(cid)) throw notFound('Channel not found');
     const b = parse(z.object({ retentionDays: z.union([z.literal('forever'), z.number().int().min(1).max(36500), z.null()]) }).strict(), req.body);

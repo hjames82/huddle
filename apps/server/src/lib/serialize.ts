@@ -1,5 +1,6 @@
 import {
   mergeUiPrefs,
+  DELETED_USER_ID,
   DEFAULT_WORKSPACE_SETTINGS,
   mergeSettings,
   retentionFromDb,
@@ -122,7 +123,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     previewsFor(ids, db),
     threaded.length
       ? q(
-          `SELECT parent_id, user_id, max(created_at) AS last FROM messages WHERE parent_id = ANY($1)
+          `SELECT parent_id, user_id, max(created_at) AS last FROM messages WHERE parent_id = ANY($1) AND user_id IS NOT NULL
            GROUP BY parent_id, user_id ORDER BY last DESC`,
           [threaded],
           db,
@@ -151,7 +152,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     id: r.id,
     workspaceId: r.workspace_id,
     channelId: r.channel_id,
-    userId: r.user_id,
+    userId: r.user_id ?? DELETED_USER_ID, // harden: the author's account was deleted
     parentId: r.parent_id,
     body: r.body,
     mentions: r.mentions ?? [],
@@ -168,6 +169,9 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     alsoInChannel: !!r.also_in_channel,
     gif: r.gif ?? null,
     previews: previews.get(r.id) ?? [],
+    // harden (P0-9): placeholders and deleted authors
+    ...(r.deleted_at ? { deleted: true, body: '', mentions: [], gif: null, sharedMessageId: null } : {}),
+    ...(r.user_id ? {} : { authorDeleted: true }),
   }));
   return attachActionMeta(out, db); // actions: intent tags + read-receipt flag
 }

@@ -5,6 +5,8 @@ import { config } from './config';
 import { authenticateToken, sessionRoom } from './lib/auth';
 import { q, one } from './db';
 import { registerNotifySocket } from './lib/notify/presence';
+import { emitPresence, roleRooms, sharedPeople } from './lib/harden/people';
+import { sessionEnded } from './lib/harden/sessions';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 let io: IO | null = null;
@@ -21,6 +23,11 @@ export const rooms = {
   ch: (id: string) => `ch:${id}`,
   /** One person's sockets that passed this workspace's access policy (sign-in method, 2FA). */
   member: (wid: string, uid: string) => `member:${wid}:${uid}`,
+  // ---- harden: guests don't get workspace-wide member/presence/public-channel events.
+  /** Non-guest members of a workspace (public channel metadata, presence, member updates). */
+  members: (wid: string) => `members:${wid}`,
+  /** Admins and owners (full member records). */
+  admins: (wid: string) => `admins:${wid}`,
 };
 
 // Presence: count of live sockets per (workspace,user). Per-instance; with Redis
@@ -76,24 +83,32 @@ export async function attachRealtime(server: HttpServer) {
     socket.on('workspace.subscribe', async ({ workspaceId }, ack) => {
       try {
         const m = await one(
-          `SELECT w.settings FROM workspace_members wm JOIN workspaces w ON w.id = wm.workspace_id
+          `SELECT w.settings, wm.role, wm.sessions_valid_after FROM workspace_members wm JOIN workspaces w ON w.id = wm.workspace_id
            WHERE wm.workspace_id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL AND w.suspended_at IS NULL`,
           [workspaceId, uid],
         );
         if (!m) return ack?.({ ok: false });
         // auth: the workspace's sign-in method / 2FA policy applies to realtime too.
         if (workspaceAccessProblem(mergeSettings(DEFAULT_WORKSPACE_SETTINGS, m.settings), socket.data.auth)) return ack?.({ ok: false });
+        // harden: an admin signed this person out of the workspace after this session started.
+        if (sessionEnded(m.sessions_valid_after, socket.data.auth)) return ack?.({ ok: false });
         const chans = await q<{ channel_id: string }>(
           `SELECT channel_id FROM channel_members WHERE workspace_id=$1 AND user_id=$2`,
           [workspaceId, uid],
         );
-        socket.join([rooms.ws(workspaceId), rooms.member(workspaceId, uid), ...chans.map((c) => rooms.ch(c.channel_id))]);
+        socket.join([rooms.ws(workspaceId), rooms.member(workspaceId, uid), ...roleRooms(workspaceId, m.role), ...chans.map((c) => rooms.ch(c.channel_id))]);
         if (!socket.data.workspaces.has(workspaceId)) {
           socket.data.workspaces.add(workspaceId);
-          if (bump(workspaceId, uid, 1)) io!.to(rooms.ws(workspaceId)).emit('presence', { workspaceId, userId: uid, online: true });
+          if (bump(workspaceId, uid, 1)) void emitPresence(workspaceId, uid, true);
         }
         await q(`UPDATE workspace_members SET last_seen_at=now() WHERE workspace_id=$1 AND user_id=$2`, [workspaceId, uid]);
-        ack?.({ ok: true, online: onlineIn(workspaceId) });
+        // harden: guests only learn who's online among people they share a conversation with.
+        let online = onlineIn(workspaceId);
+        if (m.role === 'guest') {
+          const vis = await sharedPeople(workspaceId, uid);
+          online = online.filter((u) => vis.has(u));
+        }
+        ack?.({ ok: true, online });
       } catch {
         ack?.({ ok: false });
       }
@@ -106,7 +121,7 @@ export async function attachRealtime(server: HttpServer) {
 
     socket.on('disconnect', () => {
       for (const wid of socket.data.workspaces as Set<string>) {
-        if (bump(wid, uid, -1)) io!.to(rooms.ws(wid)).emit('presence', { workspaceId: wid, userId: uid, online: false });
+        if (bump(wid, uid, -1)) void emitPresence(wid, uid, false);
       }
     });
   });
@@ -128,7 +143,13 @@ export function leaveChannelRoom(userIds: string[], channelId: string) {
 }
 export function kickFromWorkspace(userId: string, workspaceId: string, channelIds: string[]) {
   if (!io) return;
-  io.in(rooms.user(userId)).socketsLeave([rooms.ws(workspaceId), ...channelIds.map(rooms.ch)]);
+  io.in(rooms.user(userId)).socketsLeave([
+    rooms.ws(workspaceId),
+    rooms.member(workspaceId, userId),
+    rooms.members(workspaceId),
+    rooms.admins(workspaceId),
+    ...channelIds.map(rooms.ch),
+  ]);
 }
 /** platform: drop every socket out of a workspace's rooms (suspension, deletion). */
 export async function evictWorkspace(workspaceId: string) {
@@ -136,7 +157,11 @@ export async function evictWorkspace(workspaceId: string) {
   const sockets = await io.in(rooms.ws(workspaceId)).fetchSockets();
   const chans = await q<{ id: string }>(`SELECT id FROM channels WHERE workspace_id=$1`, [workspaceId]).catch(() => []);
   const leave = [rooms.ws(workspaceId), ...chans.map((c) => rooms.ch(c.id))];
-  for (const s of sockets) s.leave(rooms.member(workspaceId, s.data.userId));
+  for (const s of sockets) {
+    s.leave(rooms.member(workspaceId, s.data.userId));
+    s.leave(rooms.members(workspaceId));
+    s.leave(rooms.admins(workspaceId));
+  }
   io.in(rooms.ws(workspaceId)).socketsLeave(leave.filter((r) => r !== rooms.ws(workspaceId)));
   io.in(rooms.ws(workspaceId)).socketsLeave(rooms.ws(workspaceId));
   presence.delete(workspaceId);

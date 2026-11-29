@@ -65,6 +65,9 @@ export interface ServerToClientEvents {
   'workspace.suspended': (p: { workspaceId: string }) => void;
   /** The platform-wide announcement banner changed (clients refetch it). */
   'platform.announcement': (p: Record<string, never>) => void;
+  // ---- harden
+  /** Your access to this workspace changed (e.g. an admin signed you out of it): re-check access. */
+  'workspace.access_changed': (p: { workspaceId: string }) => void;
 }
 
 export interface ClientToServerEvents {

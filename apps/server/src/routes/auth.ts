@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import bcrypt from 'bcryptjs';
 import {
-  canChangeRole,
   DEFAULT_WORKSPACE_SETTINGS,
   mergeSettings,
   normalizeOtpInput,
@@ -54,6 +53,8 @@ import { createHash } from 'node:crypto';
 import { appleRuntime, googleRuntime, platformPolicies, signInMethodEnabled } from '../lib/runtimeConfig';
 import { accountDisabled, assertCanRegister, grantPlatformAdminsFromEnv } from '../lib/platform';
 import { assertMethodEnabled, linkExternalIdentity, upsertExternalUser } from '../lib/signin';
+import { canActOnMember, isReservedEmail } from '@huddle/shared';
+import { clearAccount, guardAccount, revokeWorkspaceSessions, sessionEnded, sessionEndedProblem } from '../lib/harden';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 const NewPassword = z.string().min(PASSWORD_MIN_LENGTH, `must be at least ${PASSWORD_MIN_LENGTH} characters`).max(200);
@@ -260,6 +261,7 @@ export async function authRoutes(app: FastifyInstance) {
       req.body,
     );
     assertMethodEnabled('password'); // signin
+    if (isReservedEmail(b.email)) throw badRequest('That email address can’t be used', 'reserved_email'); // harden: bot identities
     if (await one(`SELECT 1 FROM users WHERE email=$1`, [b.email])) throw conflict('An account with that email already exists');
     await assertCanRegister(b.email, b.inviteToken); // platform: open sign-up policy
     const row = await one(
@@ -276,10 +278,12 @@ export async function authRoutes(app: FastifyInstance) {
     hit(`login:ip:${req.ip}`, LIMITS.loginPerIp);
     const key = `login:${req.ip}:${b.email}`;
     hit(key, LIMITS.loginPerAccount);
+    await guardAccount('login', { email: b.email }); // harden: per account, whatever the IP
     const row = await one(`SELECT * FROM users WHERE email=$1 AND NOT is_bot`, [b.email]);
     const ok = await bcrypt.compare(b.password, row?.password_hash ?? DUMMY_HASH);
     if (!row || !row.password_hash || !ok) throw unauthorized('Wrong email or password');
     clear(key);
+    clearAccount('login', { email: b.email });
     return finishSignIn(req, row, 'password', b.device);
   });
 
@@ -289,8 +293,10 @@ export async function authRoutes(app: FastifyInstance) {
     const p = verifyPendingTwoFactor(b.pendingToken);
     if (!p) throw unauthorized('Your sign-in expired. Please start again.');
     hit(`2fa:${req.ip}:${p.userId}`, LIMITS.twoFactorPerAccount);
+    await guardAccount('two_factor', { userId: p.userId }); // harden: per account, whatever the IP
     if (!(await checkSecondFactor(p.userId, b.code))) throw new HttpError(401, 'invalid_code', 'That code didn’t work. Check your authenticator app and try again.');
     clear(`2fa:${req.ip}:${p.userId}`);
+    clearAccount('two_factor', { userId: p.userId });
     const row = await loadUser(p.userId);
     if (row.disabled_at) throw accountDisabled(); // platform
     assertMethodEnabled(p.method); // signin
@@ -323,12 +329,17 @@ export async function authRoutes(app: FastifyInstance) {
     const { wid } = req.params as { wid: string };
     if (!UUID.test(wid)) throw notFound('Workspace not found');
     const w = await one(
-      `SELECT w.settings, w.suspended_at FROM workspaces w JOIN workspace_members wm ON wm.workspace_id = w.id
+      `SELECT w.settings, w.suspended_at, wm.sessions_valid_after FROM workspaces w JOIN workspace_members wm ON wm.workspace_id = w.id
        WHERE w.id=$1 AND wm.user_id=$2 AND wm.deactivated_at IS NULL`,
       [wid, uid],
     );
     if (!w) throw notFound('Workspace not found');
     if (w.suspended_at) return { problem: { code: 'workspace_suspended', message: SUSPENDED_MESSAGE } }; // platform
+    // harden: signed out of this workspace by an admin — sign in again (any allowed method).
+    if (sessionEnded(w.sessions_valid_after, req.auth)) {
+      const methods = mergeSettings(DEFAULT_WORKSPACE_SETTINGS, w.settings).allowedSignInMethods.filter((m) => availableSignInMethods().includes(m));
+      return { problem: { ...sessionEndedProblem(), methods } };
+    }
     const problem = workspaceAccessProblem(mergeSettings(DEFAULT_WORKSPACE_SETTINGS, w.settings), req.auth!);
     // signin: only suggest methods this server offers (when any of the workspace's are offered).
     if (problem?.methods) {
@@ -382,6 +393,7 @@ export async function authRoutes(app: FastifyInstance) {
     const b = parse(z.object({ email: Email }), req.body);
     hit(`reset:ip:${req.ip}`, LIMITS.resetPerIp);
     hit(`reset:${req.ip}:${b.email}`, LIMITS.resetPerAccount);
+    await guardAccount('password_reset', { email: b.email }); // harden: per account, whatever the IP
     const u = await one(`SELECT * FROM users WHERE email=$1 AND NOT is_bot`, [b.email]);
     if (u) {
       const token = randomToken();
@@ -446,6 +458,7 @@ export async function authRoutes(app: FastifyInstance) {
         return { userId: u.id as string, email: u.email as string, changedFrom: null as null | { email: string; name: string } };
       }
       if (await one(`SELECT 1 FROM users WHERE email=$1`, [t.email], c)) throw conflict('An account with that email already exists');
+      if (isReservedEmail(t.email)) throw badRequest('That email address can’t be used', 'reserved_email'); // harden
       await q(`UPDATE users SET email=$2, email_verified_at=now() WHERE id=$1`, [u.id, t.email], c);
       // Any other pending links (older change requests) stop working.
       await q(`UPDATE email_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL`, [u.id], c);
@@ -465,6 +478,7 @@ export async function authRoutes(app: FastifyInstance) {
     const u = await loadUser(s.userId);
     await confirmPassword(u, b.password);
     if (b.email === u.email) throw badRequest('That’s already your email address');
+    if (isReservedEmail(b.email)) throw badRequest('That email address can’t be used', 'reserved_email'); // harden
     hit(`verify:${u.id}`, LIMITS.emailPerAccount);
     if (await one(`SELECT 1 FROM users WHERE email=$1`, [b.email])) throw conflict('An account with that email already exists');
     await sendVerification(u, b.email, true);
@@ -508,6 +522,7 @@ export async function authRoutes(app: FastifyInstance) {
     const s = requireSession(req);
     const b = parse(z.object({ password: z.string().max(200).optional(), code: z.string().max(40) }), req.body);
     hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
+    await guardAccount('two_factor', { userId: s.userId }); // harden
     const u = await loadUser(s.userId);
     if (!u.totp_enabled_at) throw badRequest('Two-factor authentication is already off');
     await confirmPassword(u, b.password);
@@ -524,6 +539,7 @@ export async function authRoutes(app: FastifyInstance) {
     const s = requireSession(req);
     const b = parse(z.object({ code: z.string().max(40) }), req.body);
     hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
+    await guardAccount('two_factor', { userId: s.userId }); // harden
     const u = await loadUser(s.userId);
     if (!u.totp_enabled_at) throw badRequest('Turn on two-factor authentication first');
     if (!(await checkSecondFactor(u.id, b.code))) throw new HttpError(403, 'invalid_code', 'That code didn’t work');
@@ -618,7 +634,11 @@ export async function authTenantRoutes(app: FastifyInstance) {
     };
   });
 
-  /** Admin: sign someone out on every device (e.g. a lost laptop). */
+  /**
+   * Admin: sign someone out of this workspace on every device (e.g. a lost laptop).
+   * harden: only this workspace — their account and other workspaces are untouched (platform
+   * admins have the account-wide version). Only owners can do this to admins and owners.
+   */
   app.post('/members/:uid/sessions/revoke', async (req) => {
     const t = req.tenant;
     requireAdmin(t);
@@ -627,9 +647,9 @@ export async function authTenantRoutes(app: FastifyInstance) {
     if (uid === t.userId) throw badRequest('Use “Your sessions” to sign out your own devices');
     const target = await one(`SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2`, [t.workspace.id, uid]);
     if (!target) throw notFound('Member not found');
-    if (!canChangeRole(t.role, target.role)) throw forbidden();
-    const revoked = await revokeSessions(uid);
-    await audit(t.workspace.id, t.userId, 'member.sessions_revoked', { type: 'user', id: uid }, { count: revoked });
+    if (!canActOnMember(t.role, target.role)) throw forbidden(target.role === 'member' || target.role === 'guest' ? undefined : 'Only owners can sign out admins and owners');
+    const revoked = await revokeWorkspaceSessions(t.workspace.id, uid);
+    await audit(t.workspace.id, t.userId, 'member.sessions_revoked', { type: 'user', id: uid }, { count: revoked, scope: 'workspace' });
     return { revoked };
   });
 }

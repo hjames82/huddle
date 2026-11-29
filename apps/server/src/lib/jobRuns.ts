@@ -15,6 +15,8 @@ export const JOB_LABELS: Record<string, string> = {
   inbox_snoozes: 'Today snoozes',
   retention: 'Message retention (hourly)',
   notify_prune: 'Notification log cleanup (hourly)',
+  storage_gc: 'Deleted file cleanup', // harden
+  unattached_uploads: 'Unattached upload sweep (hourly)', // harden
 };
 
 export async function tracked<T>(name: string, fn: () => Promise<T>): Promise<T> {

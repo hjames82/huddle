@@ -36,7 +36,7 @@ import {
 import { config } from '../config';
 import { one, q, tx } from '../db';
 import { requireUser, revokeSessions } from '../lib/auth';
-import { badRequest, HttpError, notFound } from '../lib/errors';
+import { badRequest, forbidden, HttpError, notFound } from '../lib/errors';
 import { parse, z } from '../lib/validate';
 import { toWorkspace } from '../lib/serialize';
 import { requireAdmin } from '../lib/tenant';
@@ -919,6 +919,7 @@ export async function platformTenantRoutes(app: FastifyInstance) {
   app.put('/ai/key', async (req) => {
     const t = req.tenant;
     requireAdmin(t);
+    if (t.role !== 'owner') throw forbidden('Only workspace owners can change the AI key'); // harden (P0-15)
     const b = parse(z.object({ apiKey: AnthropicKey.nullable() }).strict(), req.body);
     if (b.apiKey) await setWorkspaceSecret(t.workspace.id, ANTHROPIC_SECRET, b.apiKey, t.userId);
     else await clearWorkspaceSecret(t.workspace.id, ANTHROPIC_SECRET);
