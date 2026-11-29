@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
 import type { WorkspaceSummary } from '@huddle/shared';
 import { api } from '../lib/api';
 import { WorkspaceProvider, useWorkspace } from '../state/workspace';
@@ -10,13 +10,13 @@ import { Rail } from '../components/shell/Rail';
 import { TopBar } from '../components/shell/TopBar';
 import { ShellProvider, useShell } from '../state/shell';
 import { Icon } from '../components/ui/Icon';
-import { Empty } from '../components/Empty';
 import { QuickSwitcher } from '../components/QuickSwitcher';
 import { ThreadsProvider } from '../state/threads';
 import { CommandsProvider } from '../state/commands';
 import { EmojiProvider } from '../state/emoji';
 import { VerifyEmailBanner, WorkspaceGate } from '../components/Security';
 import { NotifyProvider } from '../state/notify';
+import { InboxProvider } from '../state/inbox';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -42,7 +42,9 @@ function Shell() {
   const { wid, workspace } = useWorkspace();
   return (
     <ThreadsProvider wid={wid} enabled={workspace.settings.features.threads}>
-      <ShellInner />
+      <InboxProvider>
+        <ShellInner />
+      </InboxProvider>
     </ThreadsProvider>
   );
 }
@@ -123,24 +125,8 @@ function ShellFrame({ workspaces, connected }: { workspaces: WorkspaceSummary[];
   );
 }
 
-/** /w/:wid — open #general (or the first channel). */
+/** /w/:wid — open Today (everything waiting for you). */
 export function WorkspaceHome() {
-  const { wid, channels } = useWorkspace();
-  const first = channels.find((c) => c.name === 'general' && c.kind === 'public') ?? channels.find((c) => c.kind === 'public' || c.kind === 'private') ?? channels[0];
-  if (first) return <Navigate to={`/w/${wid}/c/${first.id}`} replace />;
-  return (
-    <div className="pane">
-      <Empty
-        icon="message"
-        title="You're not in any channels yet"
-        action={
-          <NavLink className="btn primary" to={`/w/${wid}/browse`}>
-            Browse channels
-          </NavLink>
-        }
-      >
-        Browse channels to find conversations, or start a direct message.
-      </Empty>
-    </div>
-  );
+  const { wid } = useWorkspace();
+  return <Navigate to={`/w/${wid}/today`} replace />;
 }

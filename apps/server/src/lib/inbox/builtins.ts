@@ -237,7 +237,7 @@ async function listThreads(t: Tenant, userId: string): Promise<InboxEntry[]> {
       priority: r.mentions_me ? INBOX_PRIORITY.threadMention : INBOX_PRIORITY.thread,
       activityAt: iso(r.created_at),
       title: place,
-      subtitle: r.mentions_me ? `Mentioned you in a thread` : n > 1 ? `${n} new replies in a thread` : 'New reply in a thread',
+      subtitle: r.mentions_me ? `Mentioned you in a thread in ${place}` : n > 1 ? `${n} new replies in a thread in ${place}` : `Replied in a thread in ${place}`,
       preview: r.body,
       actorId: r.author,
       channelId: r.channel_id,
@@ -324,6 +324,18 @@ async function remindersDone(t: Tenant, ids: string[]): Promise<Record<string, u
     [t.workspace.id, t.userId, ids],
   );
   for (const r of rows) pushReminder(t.userId, toReminder(r));
+  // Huddlebot's "⏰ Reminder" message counts as read once the reminder is dealt with.
+  const botMsgs = rows.map((r) => r.bot_message_id).filter(Boolean);
+  if (botMsgs.length) {
+    const moved = await q<{ channel_id: string }>(
+      `UPDATE channel_members cm SET last_read_at = GREATEST(cm.last_read_at, m.created_at)
+       FROM messages m WHERE m.id = ANY($3) AND m.workspace_id = $1 AND cm.channel_id = m.channel_id AND cm.user_id = $2
+         AND cm.last_read_at < m.created_at
+       RETURNING cm.channel_id`,
+      [t.workspace.id, t.userId, botMsgs],
+    );
+    for (const c of new Set(moved.map((m) => m.channel_id))) await emitChannelCounts(t, c);
+  }
   return Object.fromEntries(rows.map((r) => [r.id, { status: r.prev_status, completedAt: r.prev_completed, at: r.at }]));
 }
 

@@ -108,7 +108,7 @@ export function Rail({ workspaces }: { workspaces: WorkspaceSummary[] }) {
           <Icon name="plus" size={18} />
         </Link>
       </div>
-      <RailLink to={base} icon="home" label="Home" active={page === '' || page === 'c' || page === 'threads'} />
+      <RailLink to={base} icon="home" label="Home" active={page === '' || page === 'today' || page === 'c' || page === 'threads'} />
       <RailLink to={`${base}/dms`} icon="message" label="DMs" active={page === 'dms'} badge={dmUnread} />
       <RailLink to={`${base}/activity`} icon="bell" label="Activity" active={page === 'activity'} badge={mentions + unreadThreads} />
       <RailLink to={`${base}/saved`} icon="bookmark" label="Later" active={page === 'saved' || page === 'reminders'} badge={due} />

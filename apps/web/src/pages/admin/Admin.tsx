@@ -18,6 +18,7 @@ import { fullLabel, relLabel } from '../../lib/time';
 import { useWorkspace } from '../../state/workspace';
 import { Avatar } from '../../components/Avatar';
 import { Toggle } from '../../components/Toggle';
+import { useInbox } from '../../state/inbox';
 import { InviteModal } from '../../components/Dialogs';
 import { Empty } from '../../components/Empty';
 import { AdminGroups } from './Groups';
@@ -411,6 +412,7 @@ type Draft = WorkspaceSettings & { name: string };
 
 function Policies({ groups }: { groups: string[] }) {
   const ask = useConfirm();
+  const aiConfigured = useInbox().ai.configured;
   const { wid, workspace, refreshWorkspace } = useWorkspace();
   const initial: Draft = useMemo(() => ({ ...workspace.settings, features: { ...workspace.settings.features }, name: workspace.name }), [workspace]);
   const [d, setD] = useState<Draft>(initial);
@@ -552,6 +554,16 @@ function Policies({ groups }: { groups: string[] }) {
         </Row>
         <Row title="Pinned messages">
           <Toggle label="Pins" on={d.features.pins} onChange={(v) => setFeature('pins', v)} />
+        </Row>
+        <Row
+          title="AI summaries"
+          hint={
+            aiConfigured
+              ? '“Summarize” in channels and threads, and “Catch me up” on Today, using Claude. Only messages the person can already see are sent.'
+              : 'Needs an Anthropic API key on the server (ANTHROPIC_API_KEY). Until then the buttons stay hidden.'
+          }
+        >
+          <Toggle label="AI summaries" on={d.aiSummaries} disabled={!aiConfigured} onChange={(v) => set('aiSummaries', v)} />
         </Row>
       </PolicyGroup>
 
