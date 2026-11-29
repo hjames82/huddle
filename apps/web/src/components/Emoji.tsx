@@ -1,4 +1,4 @@
-import { emojiByName, emojiTokenName } from '@huddle/shared';
+import { emojiByName, emojiTokenName, type CustomEmoji } from '@huddle/shared';
 import { useEmoji } from '../state/emoji';
 
 /**
@@ -20,8 +20,8 @@ export function EmojiName({
 }: {
   name: string;
   className?: string;
-  custom?: Parameters<ReturnType<typeof useEmoji>['imageUrl']>[0];
-  imageUrl?: ReturnType<typeof useEmoji>['imageUrl'];
+  custom?: CustomEmoji;
+  imageUrl?: (e: CustomEmoji) => string;
 }) {
   if (custom && imageUrl) {
     return <img className={`emoji-img ${className ?? ''}`} src={imageUrl(custom)} alt={`:${name}:`} title={`:${name}:`} draggable={false} />;
