@@ -6,6 +6,7 @@ import type { FocusPayload, NotificationPayload, NotificationPrefs } from './not
 import type { ApprovalRequest } from './control';
 import type { ReceiptSummary } from './actions';
 import type { InboxUpdatedPayload } from './inbox';
+import type { AskRun } from './mcp';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -65,6 +66,9 @@ export interface ServerToClientEvents {
   'workspace.suspended': (p: { workspaceId: string }) => void;
   /** The platform-wide announcement banner changed (clients refetch it). */
   'platform.announcement': (p: Record<string, never>) => void;
+  // ---- mcp (sent only to the asker's own devices)
+  /** An "Ask Huddle AI" answer started, grew or finished. */
+  'ask.updated': (p: { workspaceId: string; run: AskRun }) => void;
 }
 
 export interface ClientToServerEvents {

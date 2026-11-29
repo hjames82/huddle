@@ -23,6 +23,7 @@ import { inboxRoutes } from './routes/inbox';
 import { platformRoutes, platformTenantRoutes } from './routes/platform';
 import { reloadRuntimeConfig } from './lib/runtimeConfig';
 import { appsPublicRoutes, appsTenantRoutes, installAppEventTaps } from './routes/apps';
+import { mcpRoutes, mcpTenantRoutes } from './routes/mcp';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -48,6 +49,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   installAuth(app); // every request: resolve the bearer token to a live session
   installAppEventTaps(app); // apps: turn successful API calls into Events API events
   app.get('/health', async () => ({ ok: true }));
+  await app.register(mcpRoutes); // mcp: /mcp, /.well-known OAuth metadata, /api/mcp/oauth/*
 
   await app.register(
     async (api) => {
@@ -76,6 +78,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(inboxRoutes); // Today inbox + AI catch-up
           await w.register(platformTenantRoutes); // workspace AI key (Admin → AI)
           await w.register(appsTenantRoutes); // apps: build/install apps, tokens, webhooks, interactions
+          await w.register(mcpTenantRoutes); // mcp: connected apps, connected tools, Ask Huddle AI
         },
         { prefix: '/w/:wid' },
       );

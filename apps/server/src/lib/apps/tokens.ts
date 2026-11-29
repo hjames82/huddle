@@ -28,6 +28,9 @@ export interface ApiCaller {
   installationId: string | null;
   scopes: Scope[];
   actor: AppActor;
+  /** mcp: 'mcp' = issued to an MCP client over OAuth, only valid at /mcp (see lib/mcp/oauth.ts). */
+  audience?: 'api' | 'mcp';
+  mcpGrantId?: string | null;
 }
 
 const TOKEN_RE = /^hd[bp]_[A-Za-z0-9_-]{30,64}$/;
@@ -63,6 +66,8 @@ export async function authenticateApiToken(raw: string, ip?: string | null): Pro
     installationId: row.installation_id,
     scopes,
     actor: { tokenId: row.id, appId: row.app_id, installationId: row.installation_id, bot },
+    audience: row.audience === 'mcp' ? 'mcp' : 'api', // mcp
+    mcpGrantId: row.mcp_grant_id ?? null,
   };
 }
 

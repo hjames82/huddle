@@ -378,7 +378,7 @@ export async function appsTenantRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- personal access tokens
   app.get('/tokens', async (req) => {
     const t = req.tenant;
-    const rows = await q(`SELECT * FROM api_tokens WHERE workspace_id=$1 AND user_id=$2 AND kind='user' AND revoked_at IS NULL ORDER BY created_at DESC`, [t.workspace.id, t.userId]);
+    const rows = await q(`SELECT * FROM api_tokens WHERE workspace_id=$1 AND user_id=$2 AND kind='user' AND revoked_at IS NULL AND mcp_grant_id IS NULL ORDER BY created_at DESC`, [t.workspace.id, t.userId]);
     return { tokens: rows.map(toTokenInfo) };
   });
   app.post('/tokens', async (req) => {
@@ -422,7 +422,7 @@ export async function appsTenantRoutes(app: FastifyInstance) {
       });
     const tokens = await q(
       `SELECT t.*, u.display_name AS user_name FROM api_tokens t JOIN users u ON u.id=t.user_id
-       WHERE t.workspace_id=$1 AND t.kind='user' AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now()) ORDER BY t.created_at DESC LIMIT 200`,
+       WHERE t.workspace_id=$1 AND t.kind='user' AND t.revoked_at IS NULL AND t.mcp_grant_id IS NULL AND (t.expires_at IS NULL OR t.expires_at > now()) ORDER BY t.created_at DESC LIMIT 200`,
       [t.workspace.id],
     );
     return { apps: out, personalTokens: tokens.map((r) => ({ ...toTokenInfo(r), userId: r.user_id, userName: r.user_name })), thirdPartyAllowed: allowThirdPartyApps() };
@@ -465,12 +465,14 @@ function sendApiError(reply: FastifyReply, e: unknown) {
   return reply.code(500).send({ ok: false, error: 'internal_error', message: 'Something went wrong' });
 }
 
-async function callerFrom(req: FastifyRequest): Promise<ApiCaller> {
+export async function callerFrom(req: FastifyRequest, audience: 'api' | 'mcp' = 'api'): Promise<ApiCaller> {
   const h = req.headers.authorization ?? '';
   const raw = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   if (!raw) throw new ApiError(401, 'not_authed', 'Send a token: Authorization: Bearer <token>');
   const caller = await authenticateApiToken(raw, req.ip);
   if (!caller) throw new ApiError(401, 'invalid_auth', 'The token is invalid, expired or revoked');
+  // mcp: tokens issued to MCP clients over OAuth only work at /mcp (audience-bound).
+  if (caller.audience === 'mcp' && audience !== 'mcp') throw new ApiError(401, 'invalid_auth', 'This token can only be used with the MCP endpoint (/mcp)');
   // The token's user must still be an active member of a workspace that isn't suspended.
   const m = await one(
     `SELECT w.suspended_at FROM workspace_members wm JOIN workspaces w ON w.id=wm.workspace_id
