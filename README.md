@@ -1,0 +1,109 @@
+# Huddle
+
+A multi-tenant team chat app — channels, DMs, threads, reactions, files, search — built to be
+**simpler to use than Slack** and to give **workspace admins far more control**.
+
+| App | Stack | Path |
+| --- | --- | --- |
+| API + realtime | Node 22, Fastify 5, Socket.IO, PostgreSQL (optional Redis) | `apps/server` |
+| Web | React 18, Vite, TypeScript | `apps/web` |
+| Mobile (iOS / Android) | React Native, Expo, expo-router | `apps/mobile` |
+| Shared | Types, permission rules, message formatting, typed API client | `packages/shared` |
+
+The web and mobile apps share one API client and one permissions module with the server, so a
+button is only shown when the server will actually allow the action.
+
+## Features
+
+**Messaging** — public & private channels, 1:1 and group DMs, threads, emoji reactions,
+@mentions plus `@here`/`@channel`, edit/delete, pins, "save for later", file & image uploads,
+full-text search, typing indicators, presence, unread and mention badges synced across devices,
+and an Activity feed (mentions + replies to your threads).
+
+**Easier to use**
+- New members are put in the workspace's default channels automatically, and see the admin's welcome message.
+- Posting in a public channel you're previewing joins it for you (no separate "Join" step).
+- DMs between the same people are always reused; you never end up with duplicates.
+- Admins can switch off threads, reactions, pins or uploads to keep a workspace minimal.
+- Every policy is a plain-language toggle with a sensible default.
+
+**Workspace control** (Admin console)
+
+| Area | Controls |
+| --- | --- |
+| Roles | Owner, Admin, Member, Guest. Only owners can create or demote owners, and the last owner can't leave. |
+| Permissions | Who can create public or private channels, who can invite, whether DMs are allowed. |
+| Messaging | Edit window (forever / never / N minutes), delete policy (authors + admins, or admins only), announcement-only channels. |
+| Guests | On/off. Guests see only the channels they were invited to, and can't browse or create channels. |
+| Security | Allowed email domains for invites and sign-ups. Optional auto-join for your company domain. Deactivate people instantly; their live connections are dropped too. |
+| Retention | Automatically delete messages older than N days (an hourly job). |
+| Files | On/off, plus a per-file size limit. |
+| Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners can include DMs). |
+
+## Multi-tenancy
+
+A shared database with workspace-scoped rows:
+
+- Every tenant-owned table has a `workspace_id` column.
+- All tenant routes live under `/api/w/:workspaceId/…`. A single `preHandler` hook
+  (`apps/server/src/lib/tenant.ts`) checks that the caller is an active member before any route runs.
+- Non-members get `404`, never `403`, so workspace ids can't be probed.
+- Every query also filters on `workspace_id`, so an id from another workspace never resolves.
+- Realtime rooms are joined only after the server checks membership.
+- Tests in `apps/server/test` try to cross tenant boundaries through REST, search and sockets.
+- One user account can belong to many workspaces, each with its own role.
+
+## Quick start (local)
+
+Requires Node 22, pnpm 10 and PostgreSQL 16.
+
+```bash
+cd huddle
+```
+
+```bash
+pnpm install
+```
+
+```bash
+cp apps/server/.env.example apps/server/.env   # edit DATABASE_URL / JWT_SECRET
+```
+
+```bash
+pnpm seed          # runs migrations + demo data (ada@acme.test / password123)
+```
+
+```bash
+pnpm dev:server    # http://localhost:4000
+```
+
+```bash
+pnpm dev:web       # http://localhost:5173
+```
+
+```bash
+pnpm dev:mobile    # Expo — scan the QR code with Expo Go (see apps/mobile/README.md)
+```
+
+Tests (need a `huddle_test` database, or set `TEST_DATABASE_URL`):
+
+```bash
+pnpm typecheck && pnpm test
+```
+
+## Docker
+
+```bash
+JWT_SECRET=$(openssl rand -hex 32) docker compose up --build
+```
+
+This starts Postgres, Redis, the API on `:4000` and the web app on `:8080`. Setting `REDIS_URL`
+turns on the Socket.IO Redis adapter, so you can run several API instances behind a load balancer.
+
+## Production notes / next steps
+
+- **Files** are stored on local disk (`apps/server/src/lib/storage.ts`). Swap in S3/GCS; keys are already namespaced per workspace.
+- **Email**: invites return a shareable link. Plug an email provider into `POST /w/:wid/invites` to send them.
+- **Push notifications**: the mobile app uses local notifications. Wire the Expo push service to `message.created` for mentions and DMs.
+- **Stronger isolation**: add Postgres row-level security keyed on `workspace_id` as defence in depth, or move large tenants to their own database.
+- **Not built yet**: SSO/SAML, user groups (`@design`), huddles (audio/video), scheduled messages, integrations and bots, message drafts.
