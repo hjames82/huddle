@@ -1038,3 +1038,9 @@
     width: 100%;
   }
 }
+.modal .share-list,
+.modal .pick-list,
+.modal .versions-list,
+.modal .columns-edit {
+  padding-left: 0;
+}
