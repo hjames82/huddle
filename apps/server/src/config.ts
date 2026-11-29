@@ -22,6 +22,20 @@ export const config = {
     authUrl: process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth',
     tokenUrl: process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',
   },
+  // ---- signin: Sign in with Apple (.env fallbacks; the platform console wins). URLs overridable for tests only.
+  apple: {
+    servicesId: process.env.APPLE_SERVICES_ID || '',
+    teamId: process.env.APPLE_TEAM_ID || '',
+    keyId: process.env.APPLE_KEY_ID || '',
+    /** .p8 contents; literal "\n" sequences are turned into newlines (one-line .env values). */
+    privateKey: (process.env.APPLE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
+    bundleIds: process.env.APPLE_BUNDLE_IDS || '',
+    authUrl: process.env.APPLE_AUTH_URL || 'https://appleid.apple.com/auth/authorize',
+    tokenUrl: process.env.APPLE_TOKEN_URL || 'https://appleid.apple.com/auth/token',
+    keysUrl: process.env.APPLE_KEYS_URL || 'https://appleid.apple.com/auth/keys',
+    /** Apple doesn't document PKCE for the web flow; set to 1 to send code_challenge/code_verifier anyway. */
+    usePkce: process.env.APPLE_USE_PKCE === '1',
+  },
   /** Deep-link prefixes the mobile app may ask to be sent back to after Google sign-in. */
   // ---- inbox
   // Claude API keys are per workspace (Admin → AI); ANTHROPIC_API_KEY is only a legacy fallback that a

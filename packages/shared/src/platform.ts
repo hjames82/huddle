@@ -8,6 +8,8 @@
  */
 import type { Role, WorkspaceSettings } from './types';
 import type { GifRating } from './giphy';
+import type { SignInMethod } from './auth';
+import type { AppleIntegration, AppleIntegrationPatch } from './signin';
 
 // ---------------------------------------------------------------- workspace settings (AI)
 
@@ -124,6 +126,7 @@ export interface Integrations {
   email: EmailIntegration;
   giphy: GiphyIntegration;
   google: GoogleIntegration;
+  apple: AppleIntegration;
   ai: AiIntegration;
 }
 
@@ -132,6 +135,7 @@ export interface IntegrationsPatch {
   email?: { provider?: EmailProvider | null; from?: string | null; brevoApiKey?: string | null; smtpUrl?: string | null };
   giphy?: { apiKey?: string | null; enabled?: boolean; defaultRating?: GifRating };
   google?: { clientId?: string | null; clientSecret?: string | null };
+  apple?: AppleIntegrationPatch;
   ai?: { allowServerKey?: boolean };
 }
 
@@ -163,6 +167,8 @@ export interface PlatformPolicies {
   maxUploadMb: number | null;
   /** Platform admins must have 2FA on to use the console. */
   require2faForAdmins: boolean;
+  /** Sign-in methods available on this server. A method left out is hidden everywhere. */
+  signInMethods: SignInMethod[];
 }
 
 export const DEFAULT_PLATFORM_POLICIES: PlatformPolicies = {
@@ -171,6 +177,7 @@ export const DEFAULT_PLATFORM_POLICIES: PlatformPolicies = {
   announcement: null,
   maxUploadMb: null,
   require2faForAdmins: false,
+  signInMethods: ['password', 'email_link', 'google', 'apple'],
 };
 
 export const HARD_MAX_UPLOAD_MB = 1024;
@@ -183,6 +190,7 @@ export interface PlatformPoliciesPatch {
   announcement?: { text: string; level: AnnouncementLevel } | null;
   maxUploadMb?: number | null;
   require2faForAdmins?: boolean;
+  signInMethods?: SignInMethod[];
 }
 
 /** What a signed-in client needs to know about platform policy (no admin rights needed). */
@@ -267,6 +275,7 @@ export interface PlatformUserDetail extends PlatformUserRow {
   activeSessions: number;
   hasPassword: boolean;
   googleLinked: boolean;
+  appleLinked?: boolean;
   memberships: { workspaceId: string; workspaceName: string; role: Role; deactivated: boolean; soleOwner: boolean }[];
   /** Workspaces where this person is the only owner (deleting the account is blocked). */
   soleOwnerOf: { id: string; name: string }[];

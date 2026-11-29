@@ -856,6 +856,51 @@ export class ApiClient {
   verifyWorkspaceAiKey(wid: string, apiKey?: string) {
     return this.request<import('./platform').AiKeyCheck>('POST', `/w/${wid}/ai/verify`, apiKey ? { apiKey } : {});
   }
+
+  // ---- signin
+  /** Passwordless sign-in: email a one-time link + 6-digit code. Same answer whether or not the account exists. */
+  requestEmailSignIn(b: import('./signin').EmailSignInRequest) {
+    return this.request<{ ok: true }>('POST', '/auth/email-link/send', b as unknown as Json);
+  }
+  /** Sign in with the emailed link's token, or the address and the 6-digit code. */
+  verifyEmailSignIn(b: import('./signin').EmailSignInVerify) {
+    return this.request<LoginResult>('POST', '/auth/email-link/verify', b as Json);
+  }
+  /** URL to open (browser redirect / auth session) to sign in with Apple (web flow). */
+  appleSignInUrl(o: { platform: 'web' | 'mobile'; next?: string; redirect?: string; inviteToken?: string }) {
+    const p = new URLSearchParams({ platform: o.platform });
+    if (o.next) p.set('next', o.next);
+    if (o.redirect) p.set('redirect', o.redirect);
+    if (o.inviteToken) p.set('invite', o.inviteToken);
+    return `${this.opts.baseUrl}/api/auth/apple/start?${p}`;
+  }
+  /** Single-use nonce for native Sign in with Apple (pass it to the system sheet). */
+  appleNonce() {
+    return this.request<{ nonce: string }>('POST', '/auth/apple/nonce');
+  }
+  /** Native Sign in with Apple (iOS): the identity token from the system sheet. */
+  appleNativeSignIn(b: {
+    identityToken: string;
+    nonce: string;
+    authorizationCode?: string | null;
+    fullName?: { givenName?: string | null; familyName?: string | null } | null;
+    device?: string;
+    inviteToken?: string;
+  }) {
+    return this.request<LoginResult>('POST', '/auth/apple/native', b as Json);
+  }
+  /** Link Apple to the signed-in account with a native identity token (iOS). */
+  appleNativeLink(b: { identityToken: string; nonce: string; password?: string }) {
+    return this.request<{ security: AccountSecurity }>('POST', '/auth/apple/native/link', b as Json);
+  }
+  /** Start linking Google/Apple to the signed-in account: open the returned URL in a browser. */
+  startLinkProvider(provider: import('./signin').LinkableProvider, b: { platform: 'web' | 'mobile'; redirect?: string; next?: string; password?: string }) {
+    return this.request<{ url: string }>('POST', `/auth/${provider}/link`, b as Json);
+  }
+  /** Remove Google/Apple from the account (refused when it is the last way to sign in). */
+  unlinkProvider(provider: import('./signin').LinkableProvider, b: { password?: string } = {}) {
+    return this.request<{ security: AccountSecurity }>('POST', `/auth/${provider}/unlink`, b as Json);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

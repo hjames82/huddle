@@ -14,7 +14,11 @@ import {
   mailFromProblem,
   NO_SECRET,
   SIGN_IN_METHOD_LABELS,
+  SIGN_IN_METHODS,
+  APPLE_ID_PATTERN,
+  APPLE_TEN_CHAR_PATTERN,
   type Integrations,
+  type SignInMethod,
   type PageOf,
   type PlatformAuditEntry,
   type PlatformOverview,
@@ -43,8 +47,10 @@ import { hit } from '../lib/ratelimit';
 import { connectionCount, emit, evictWorkspace, rooms } from '../realtime';
 import { jobStatuses } from '../lib/jobRuns';
 import { grantPlatformAdminsFromEnv, platformAudit } from '../lib/platform';
+import { normalizeApplePrivateKey } from '../lib/apple';
 import {
   allowServerAnthropicKey,
+  appleRuntime,
   giphyRuntime,
   googleRuntime,
   mailRuntime,
@@ -249,7 +255,35 @@ async function integrations(): Promise<Integrations> {
       redirectUri: `${config.apiPublicUrl}/api/auth/google/callback`,
       configured: goo.configured,
     },
+    apple: appleIntegration(st.get('apple.privateKey')),
     ai: { allowServerKey: allowServerAnthropicKey(), serverKeyPresent: serverAnthropicKeyPresent() },
+  };
+}
+
+/** signin: Sign in with Apple card. The .p8 key is write-only; its last characters are never shown (they're the PEM footer). */
+function appleIntegration(keyStatus: SecretStatus | undefined): Integrations['apple'] {
+  const a = appleRuntime();
+  const key = withSource(keyStatus, !!config.apple.privateKey);
+  return {
+    servicesId: a.servicesId.value,
+    servicesIdSource: a.servicesId.source,
+    teamId: a.teamId.value,
+    teamIdSource: a.teamId.source,
+    keyId: a.keyId.value,
+    keyIdSource: a.keyId.source,
+    privateKey: { ...key, last4: null },
+    bundleIds: a.bundleIds.value,
+    bundleIdsSource: a.bundleIds.source,
+    returnUrl: `${config.apiPublicUrl}/api/auth/apple/callback`,
+    domain: (() => {
+      try {
+        return new URL(config.apiPublicUrl).hostname;
+      } catch {
+        return '';
+      }
+    })(),
+    configured: a.configured,
+    nativeConfigured: a.nativeConfigured,
   };
 }
 
@@ -296,6 +330,16 @@ const IntegrationsPatch = z
       })
       .strict()
       .optional(),
+    apple: z
+      .object({
+        servicesId: z.string().trim().max(155).regex(APPLE_ID_PATTERN, 'That doesn’t look like a Services ID (e.g. com.example.huddle.web)').or(z.literal('')).nullable().optional(),
+        teamId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Team ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
+        keyId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Key ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
+        privateKey: z.string().max(5000).nullable().optional(),
+        bundleIds: z.array(z.string().trim().regex(APPLE_ID_PATTERN, 'That doesn’t look like a bundle ID (e.g. com.example.huddle)')).max(20).nullable().optional(),
+      })
+      .strict()
+      .optional(),
     ai: z.object({ allowServerKey: z.boolean().optional() }).strict().optional(),
   })
   .strict();
@@ -313,6 +357,7 @@ const PoliciesPatch = z
       .optional(),
     maxUploadMb: z.number().int().min(1).max(HARD_MAX_UPLOAD_MB).nullable().optional(),
     require2faForAdmins: z.boolean().optional(),
+    signInMethods: z.array(z.enum(SIGN_IN_METHODS as [SignInMethod, ...SignInMethod[]])).min(1, 'Keep at least one sign-in method').optional(),
   })
   .strict();
 
@@ -558,6 +603,7 @@ export async function platformRoutes(app: FastifyInstance) {
             activeSessions: sessions.n,
             hasPassword: !!u.password_hash,
             googleLinked: !!u.google_sub,
+            appleLinked: !!u.apple_sub,
             memberships: ms.map((m) => ({ workspaceId: m.id, workspaceName: m.name, role: m.role, deactivated: !!m.deactivated_at, soleOwner: soleIds.has(m.id) })),
             soleOwnerOf: sole,
           },
@@ -707,6 +753,26 @@ export async function platformRoutes(app: FastifyInstance) {
         setting('giphy.defaultRating', b.giphy?.defaultRating, 'giphy.defaultRating');
         setting('google.clientId', b.google?.clientId, 'google.clientId');
         secret('google.clientSecret', b.google?.clientSecret);
+        // signin: Sign in with Apple
+        setting('apple.servicesId', b.apple?.servicesId, 'apple.servicesId');
+        setting('apple.teamId', b.apple?.teamId, 'apple.teamId');
+        setting('apple.keyId', b.apple?.keyId, 'apple.keyId');
+        if (b.apple?.bundleIds !== undefined) {
+          const ids = b.apple.bundleIds ? [...new Set(b.apple.bundleIds.filter(Boolean))] : [];
+          settings['apple.bundleIds'] = ids.length ? ids : null;
+          changed['apple.bundleIds'] = ids.length ? ids.join(', ') : 'reset';
+        }
+        if (b.apple?.privateKey !== undefined) {
+          let key: string | null = null;
+          if (b.apple.privateKey?.trim()) {
+            try {
+              key = normalizeApplePrivateKey(b.apple.privateKey);
+            } catch (e: any) {
+              throw badRequest(e.message, 'validation');
+            }
+          }
+          secret('apple.privateKey', key);
+        }
         setting('ai.allowServerKey', b.ai?.allowServerKey, 'ai.allowServerKey');
         if (Object.keys(secretPatch).length) await saveSecrets(secretPatch, req.auth!.userId);
         if (Object.keys(settings).length) await saveSettings(settings, req.auth!.userId);
@@ -759,6 +825,14 @@ export async function platformRoutes(app: FastifyInstance) {
         if (b.maxUploadMb !== undefined && b.maxUploadMb !== cur.maxUploadMb) changed.maxUploadMb = next.maxUploadMb = b.maxUploadMb;
         if (b.require2faForAdmins !== undefined && b.require2faForAdmins !== cur.require2faForAdmins)
           changed.require2faForAdmins = next.require2faForAdmins = b.require2faForAdmins;
+        // signin: "Sign-in methods available on this server". Keep the one this admin is using.
+        if (b.signInMethods) {
+          const list = SIGN_IN_METHODS.filter((m) => b.signInMethods!.includes(m));
+          const mine = req.auth!.method;
+          if (mine !== 'internal' && !list.includes(mine))
+            throw badRequest(`You signed in with ${SIGN_IN_METHOD_LABELS[mine]}. Keep it available, or you’d lock yourself out.`);
+          if (list.join() !== cur.signInMethods.join()) changed.signInMethods = next.signInMethods = list;
+        }
         let announcementChanged = false;
         if (b.announcement !== undefined) {
           const same = b.announcement && cur.announcement && b.announcement.text === cur.announcement.text && b.announcement.level === cur.announcement.level;

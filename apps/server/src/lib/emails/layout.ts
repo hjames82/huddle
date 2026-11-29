@@ -13,6 +13,10 @@ export interface EmailContent {
   /** Plain-text paragraphs (escaped for HTML). */
   paragraphs: string[];
   button?: { label: string; url: string };
+  /** signin: a one-time code shown large above the button. */
+  code?: { label: string; value: string };
+  /** signin: a second, smaller link after the button (e.g. open in the app). */
+  secondary?: { label: string; url: string };
   /** Small print under the button. */
   footer?: string;
 }
@@ -26,7 +30,9 @@ export function render(c: EmailContent): Mail {
     c.heading,
     '',
     ...c.paragraphs.flatMap((p) => [p, '']),
+    ...(c.code ? [`${c.code.label}: ${c.code.value}`, ''] : []),
     ...(c.button ? [`${c.button.label}: ${c.button.url}`, ''] : []),
+    ...(c.secondary ? [`${c.secondary.label}: ${c.secondary.url}`, ''] : []),
     ...(c.footer ? [c.footer, ''] : []),
     '— Huddle',
   ].join('\n');
@@ -43,7 +49,9 @@ export function render(c: EmailContent): Mail {
 <div style="font-weight:800;font-size:18px;color:#3b5bdb;margin-bottom:24px">Huddle</div>
 <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#111827">${esc(c.heading)}</h1>
 ${c.paragraphs.map(p).join('\n')}
+${c.code ? `<p style="margin:8px 0 4px;font-size:13px;color:#6b7280">${esc(c.code.label)}</p><p style="margin:0 0 8px;font-size:30px;letter-spacing:6px;font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;color:#111827">${esc(c.code.value)}</p>` : ''}
 ${button}
+${c.secondary ? `<p style="margin:0 0 16px;font-size:14px"><a href="${esc(c.secondary.url)}" style="color:#3b5bdb">${esc(c.secondary.label)}</a></p>` : ''}
 ${c.footer ? `<p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#9ca3af">${esc(c.footer)}</p>` : ''}
 </td></tr></table>
 </td></tr></table>

@@ -9,9 +9,18 @@ import type { User, WorkspaceSettings } from './types';
 
 // ---------------------------------------------------------------- settings
 
-export type SignInMethod = 'password' | 'google';
-export const SIGN_IN_METHODS: SignInMethod[] = ['password', 'google'];
-export const SIGN_IN_METHOD_LABELS: Record<SignInMethod, string> = { password: 'Email & password', google: 'Google' };
+/**
+ * How someone signed in. 'email_link' = passwordless (emailed magic link or 6-digit code).
+ * See signin.ts for the platform-level switch and linking helpers.
+ */
+export type SignInMethod = 'password' | 'email_link' | 'google' | 'apple';
+export const SIGN_IN_METHODS: SignInMethod[] = ['password', 'email_link', 'google', 'apple'];
+export const SIGN_IN_METHOD_LABELS: Record<SignInMethod, string> = {
+  password: 'Email & password',
+  email_link: 'Email link or code',
+  google: 'Google',
+  apple: 'Apple',
+};
 
 export interface AuthSettings {
   /** How people must have signed in to use this workspace. At least one. */
@@ -22,8 +31,13 @@ export interface AuthSettings {
   requireVerifiedEmail: boolean;
 }
 
+/**
+ * Every method is allowed unless an admin narrows the list. (Migration 007 widened workspaces
+ * that still had the old full default ['password','google'] to all four; workspaces that were
+ * explicitly narrowed keep exactly their choice.)
+ */
 export const DEFAULT_AUTH_SETTINGS: AuthSettings = {
-  allowedSignInMethods: ['password', 'google'],
+  allowedSignInMethods: ['password', 'email_link', 'google', 'apple'],
   require2fa: false,
   requireVerifiedEmail: false,
 };
@@ -79,14 +93,21 @@ export function joinProblem(s: Pick<WorkspaceSettings, 'requireVerifiedEmail'>, 
 
 // ---------------------------------------------------------------- API shapes
 
+/** Which sign-in options to show (enabled on this server by platform policy, and configured). */
 export interface AuthProviders {
   password: boolean;
   google: boolean;
+  /** Sign in with Apple through the web flow (Services ID + key configured). */
+  apple?: boolean;
+  /** Native Sign in with Apple on iOS (at least one bundle ID allowed). */
+  appleNative?: boolean;
+  /** "Email me a sign-in link". */
+  emailLink?: boolean;
 }
 
 /** A signed-in result, or "now enter your 2FA code". */
 export type LoginResult =
-  | { token: string; user: User; twoFactorRequired?: false }
+  | { token: string; user: User; twoFactorRequired?: false; /** Just created: ask for a display name. */ newAccount?: boolean }
   | { twoFactorRequired: true; pendingToken: string; token?: undefined; user?: undefined };
 
 export interface AccountSecurity {
@@ -96,6 +117,12 @@ export interface AccountSecurity {
   pendingEmail: string | null;
   hasPassword: boolean;
   googleLinked: boolean;
+  appleLinked?: boolean;
+  /** The address Apple shared, and whether it is a private relay address. */
+  appleEmail?: string | null;
+  applePrivateEmail?: boolean;
+  /** Methods this server offers right now (platform policy + configuration). */
+  availableMethods?: SignInMethod[];
   twoFactorEnabled: boolean;
   recoveryCodesLeft: number;
 }

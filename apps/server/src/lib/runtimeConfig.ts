@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import {
   DEFAULT_PLATFORM_POLICIES,
   GIF_RATINGS,
+  SIGN_IN_METHODS,
+  type SignInMethod,
   type EmailProvider,
   type GifRating,
   type PlatformPolicies,
@@ -21,7 +23,7 @@ import { clearPlatformSecret, loadPlatformSecrets, setPlatformSecret } from './s
  * poll as a safety net, e.g. if the listening connection drops).
  */
 
-export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret'] as const;
+export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret', 'apple.privateKey'] as const;
 export type SecretKey = (typeof SECRET_KEYS)[number];
 
 export interface SettingValues {
@@ -30,6 +32,10 @@ export interface SettingValues {
   'giphy.enabled': boolean;
   'giphy.defaultRating': GifRating;
   'google.clientId': string;
+  'apple.servicesId': string;
+  'apple.teamId': string;
+  'apple.keyId': string;
+  'apple.bundleIds': string[];
   'ai.allowServerKey': boolean;
   policies: Partial<PlatformPolicies>;
 }
@@ -201,7 +207,43 @@ export function googleRuntime() {
 
 export function platformPolicies(): PlatformPolicies {
   const p = (settings.policies ?? {}) as Partial<PlatformPolicies>;
-  return { ...DEFAULT_PLATFORM_POLICIES, ...p };
+  const merged = { ...DEFAULT_PLATFORM_POLICIES, ...p };
+  // signin: unknown/empty lists fall back to every method (never lock the whole server out).
+  const methods = (merged.signInMethods ?? []).filter((m) => SIGN_IN_METHODS.includes(m));
+  return { ...merged, signInMethods: methods.length ? SIGN_IN_METHODS.filter((m) => methods.includes(m)) : [...SIGN_IN_METHODS] };
+}
+
+/** signin: the platform policy allows this sign-in method (it may still need configuring). */
+export const signInMethodEnabled = (m: SignInMethod) => platformPolicies().signInMethods.includes(m);
+
+/** signin: Sign in with Apple. Console values win over APPLE_* in the .env. */
+export function appleRuntime() {
+  // config.apple is read here (not process.env) so tests can swap it.
+  const servicesId = pick(settings['apple.servicesId'], config.apple.servicesId);
+  const teamId = pick(settings['apple.teamId'], config.apple.teamId);
+  const keyId = pick(settings['apple.keyId'], config.apple.keyId);
+  const privateKey = pick(secret('apple.privateKey'), config.apple.privateKey);
+  const dbBundles = settings['apple.bundleIds'];
+  const envBundles = config.apple.bundleIds.split(',').map((s) => s.trim()).filter(Boolean);
+  const bundleIds =
+    Array.isArray(dbBundles) && dbBundles.length
+      ? { value: dbBundles, source: 'db' as ValueSource }
+      : envBundles.length
+        ? { value: envBundles, source: 'env' as ValueSource }
+        : { value: [] as string[], source: 'none' as ValueSource };
+  return {
+    servicesId,
+    teamId,
+    keyId,
+    privateKey,
+    bundleIds,
+    authUrl: config.apple.authUrl,
+    tokenUrl: config.apple.tokenUrl,
+    keysUrl: config.apple.keysUrl,
+    usePkce: config.apple.usePkce,
+    configured: !!(servicesId.value && teamId.value && keyId.value && privateKey.value),
+    nativeConfigured: bundleIds.value.length > 0,
+  };
 }
 
 /** Legacy: the server-wide ANTHROPIC_API_KEY, when a platform admin allows workspaces to use it. */

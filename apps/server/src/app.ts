@@ -13,6 +13,7 @@ import { commandRoutes } from './routes/commands';
 import { peopleRoutes } from './routes/people';
 import { composerRoutes } from './routes/composer';
 import { authRoutes, authTenantRoutes } from './routes/auth';
+import { signinRoutes } from './routes/signin';
 import { installAuth } from './lib/auth';
 import { notifyRoutes } from './routes/notify';
 import { controlRoutes } from './routes/control';
@@ -50,6 +51,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     async (api) => {
       await api.register(accountRoutes);
       await api.register(authRoutes); // sign-in, sessions, password, email, 2FA, Google
+      await api.register(signinRoutes); // Sign in with Apple, email link/code sign-in, link/unlink providers
       await api.register(peopleRoutes); // profiles + /w/:wid groups, sidebar, search, files
       await api.register(notifyRoutes); // push devices, unsubscribe + /w/:wid notification prefs
       await api.register(giphyRoutes); // GIF prefs + /w/:wid GIF proxy, extended profiles, profile fields

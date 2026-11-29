@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { describeUserAgent, type SessionMethod, type SignInMethod } from '@huddle/shared';
+import { describeUserAgent, SIGN_IN_METHODS, type SessionMethod, type SignInMethod } from '@huddle/shared';
 import { config } from '../config';
 import { one, q, type Queryable } from '../db';
 import { unauthorized } from './errors';
@@ -58,7 +58,7 @@ export function signPendingTwoFactor(userId: string, method: SignInMethod): stri
 }
 export function verifyPendingTwoFactor(token: string): { userId: string; method: SignInMethod } | null {
   const c = decode(token) as (Claims & { method?: SignInMethod }) | null;
-  if (!c || c.typ !== '2fa' || !c.sub || (c.method !== 'password' && c.method !== 'google')) return null;
+  if (!c || c.typ !== '2fa' || !c.sub || !c.method || !SIGN_IN_METHODS.includes(c.method)) return null;
   return { userId: c.sub, method: c.method };
 }
 
