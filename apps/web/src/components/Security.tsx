@@ -9,6 +9,7 @@ import { Modal } from './Modal';
 import { SignInMethodsSection, GateSignInOptions } from './SignInMethods';
 import { Brand } from './Brand';
 import { Icon } from './ui/Icon';
+import { ApiTokensSection } from './apps/ApiTokens';
 
 // ---------------------------------------------------------------- QR code
 
@@ -449,6 +450,7 @@ export function SecurityPanel() {
       <SignInMethodsSection s={security} reload={reload} />
       <TwoFactorSection s={security} reload={reload} />
       <SessionsList />
+      <ApiTokensSection />
     </div>
   );
 }

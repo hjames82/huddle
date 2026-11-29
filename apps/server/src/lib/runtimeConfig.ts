@@ -37,6 +37,8 @@ export interface SettingValues {
   'apple.keyId': string;
   'apple.bundleIds': string[];
   'ai.allowServerKey': boolean;
+  /** apps: apps built in one workspace may be installed in others (OAuth). */
+  'apps.allowThirdParty': boolean;
   policies: Partial<PlatformPolicies>;
 }
 export type SettingKey = keyof SettingValues;
@@ -253,6 +255,8 @@ export function serverAnthropicKey(): string | null {
 }
 export const serverAnthropicKeyPresent = () => !!process.env.ANTHROPIC_API_KEY;
 export const allowServerAnthropicKey = () => settings['ai.allowServerKey'] === true;
+/** apps: platform-wide switch for third-party (cross-workspace) apps. Default on. */
+export const allowThirdPartyApps = () => settings['apps.allowThirdParty'] !== false;
 
 /** Tests only: forget everything loaded from the database. */
 export function resetRuntimeConfigForTests() {

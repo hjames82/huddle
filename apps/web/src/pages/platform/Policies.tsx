@@ -18,6 +18,7 @@ import { Segmented } from '../../components/ui/Tabs';
 import { useConfirm } from '../../components/ui/Confirm';
 import { AnnouncementBar } from '../../components/AnnouncementBanner';
 import { useLoad } from './bits';
+import { PlatformAppsCard } from './AppsPolicy';
 
 interface Draft {
   workspaceCreation: PlatformPolicies['workspaceCreation'];
@@ -97,6 +98,7 @@ export function PlatformPoliciesPage({ twoFactorEnabled }: { twoFactorEnabled: b
   return (
     <div className="policies">
       <p className="muted">Rules for the whole server, above every workspace’s own policies. Every change is recorded in the audit log.</p>
+      <PlatformAppsCard /> {/* apps */}
 
       <section className="card policy-group">
         <h3>Accounts & workspaces</h3>

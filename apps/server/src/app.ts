@@ -22,6 +22,7 @@ import { giphyRoutes } from './routes/giphy';
 import { inboxRoutes } from './routes/inbox';
 import { platformRoutes, platformTenantRoutes } from './routes/platform';
 import { reloadRuntimeConfig } from './lib/runtimeConfig';
+import { appsPublicRoutes, appsTenantRoutes, installAppEventTaps } from './routes/apps';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -45,6 +46,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ code: 'not_found', message: 'Not found' }));
 
   installAuth(app); // every request: resolve the bearer token to a live session
+  installAppEventTaps(app); // apps: turn successful API calls into Events API events
   app.get('/health', async () => ({ ok: true }));
 
   await app.register(
@@ -56,6 +58,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(notifyRoutes); // push devices, unsubscribe + /w/:wid notification prefs
       await api.register(giphyRoutes); // GIF prefs + /w/:wid GIF proxy, extended profiles, profile fields
       await api.register(platformRoutes); // platform console (/api/platform/*), announcement banner
+      await api.register(appsPublicRoutes); // apps: /api/v1 public API, OAuth, webhooks, response URLs, platform apps
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {
@@ -72,6 +75,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(actionsRoutes); // intent tags, action items, read receipts, quiet hours
           await w.register(inboxRoutes); // Today inbox + AI catch-up
           await w.register(platformTenantRoutes); // workspace AI key (Admin → AI)
+          await w.register(appsTenantRoutes); // apps: build/install apps, tokens, webhooks, interactions
         },
         { prefix: '/w/:wid' },
       );

@@ -65,6 +65,7 @@ function AdminHome() {
       <Row icon="at-sign" chevron title="User groups" subtitle="Groups like @design that people can mention" onPress={() => router.push('/directory?tab=groups')} />
       <Row icon="layers" chevron title="Policy presets" subtitle="Simple team, Company or Client-facing" onPress={() => router.push('/admin/presets')} />
       <Row icon="sliders" chevron title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} />
+      <Row icon="grid" chevron title="Apps" subtitle="Installed apps and their permissions (manage on the web)" onPress={() => router.push('/apps')} />
       <Row icon="list" chevron title="Audit log" subtitle="Every admin-relevant change" onPress={() => router.push('/admin/audit')} />
       <Row icon="database" chevron title="Your data" subtitle="Where it lives, retention, export" onPress={() => router.push('/admin/data')} />
     </ScrollView>

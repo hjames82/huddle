@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { signToken } from './auth';
+import { signToken, type AppActor } from './auth';
 
 export interface InternalResult<T = any> {
   status: number;
@@ -21,12 +21,14 @@ export async function callAs<T = any>(
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   url: string,
   body?: unknown,
+  /** apps: call as an API token (bot or personal) — see lib/apps/tokens.ts. */
+  actor?: AppActor | null,
 ): Promise<InternalResult<T>> {
   const res = await app.inject({
     method,
     url: `/api${url}`,
     payload: body === undefined ? undefined : (body as any),
-    headers: { authorization: `Bearer ${signToken(userId)}` },
+    headers: { authorization: `Bearer ${signToken(userId, actor)}` },
   });
   let parsed: any = undefined;
   if (res.body) {

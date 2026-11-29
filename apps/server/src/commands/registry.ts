@@ -60,4 +60,4 @@ export async function findCommand(t: Tenant, name: string): Promise<CommandDef |
   return builtins.get(n) ?? (await commandsFor(t)).find((c) => c.name.toLowerCase() === n);
 }
 
-export const toInfo = (c: CommandDef): CommandInfo => ({ name: c.name, usage: c.usage, description: c.description, source: c.source ?? 'builtin' });
+export const toInfo = (c: CommandDef): CommandInfo => ({ name: c.name, usage: c.usage, description: c.description, source: c.source ?? 'builtin', ...(c.app ? { app: c.app } : {}) });

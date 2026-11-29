@@ -15,6 +15,7 @@ import { checkBroadcast, queueNotify } from '../lib/notify';
 import { messageMetaShape, metaOf, onMessagePosted, prepareMessageMeta, saveMessageMeta } from '../lib/actions';
 import { validateGif } from '../lib/giphy';
 import { uploadCapMb } from '../lib/platform';
+import { appMessageShape, prepareAppMessage, saveAppMessage } from '../lib/apps/messages';
 
 const MAX_BODY = 40_000;
 
@@ -57,10 +58,12 @@ export async function messageRoutes(app: FastifyInstance) {
         sharedMessageId: z.string().uuid().optional(),
         ...messageMetaShape, // actions: intent tag, assignees, due date, read receipts
         gif: z.unknown().optional(),
+        ...appMessageShape, // apps: blocks + name/icon override (API tokens only)
       }),
       req.body,
     );
     const body = b.body.trim();
+    const appPlan = prepareAppMessage(t, b);
     // giphy: only GIPHY-hosted GIFs, and only where the workspace allows them.
     const gif = b.gif === undefined || b.gif === null ? null : validateGif(t.settings, b.gif);
     if (!body && b.attachmentIds.length === 0 && !b.sharedMessageId && !gif) throw badRequest('Message is empty');
@@ -109,6 +112,7 @@ export async function messageRoutes(app: FastifyInstance) {
         await q(`UPDATE messages SET reply_count = reply_count + 1, last_reply_at = $2 WHERE id=$1`, [b.parentId, row.created_at], c);
       }
       await saveMessageMeta(c, t, metaPlan, row.id, cid);
+      await saveAppMessage(c, appPlan, row.id);
       // Your own message marks the channel read for you.
       await q(`UPDATE channel_members SET last_read_at = $3 WHERE channel_id=$1 AND user_id=$2 AND NOT $4`, [cid, t.userId, row.created_at, !!b.parentId], c);
       return row.id as string;
@@ -132,11 +136,13 @@ export async function messageRoutes(app: FastifyInstance) {
     const t = req.tenant;
     const { mid } = req.params as { mid: string };
     const { msg } = await loadMessage(t, mid);
-    const b = parse(z.object({ body: z.string().trim().min(1).max(MAX_BODY) }), req.body);
+    const b = parse(z.object({ body: z.string().trim().min(1).max(MAX_BODY), ...appMessageShape }), req.body);
+    const appPlan = prepareAppMessage(t, b, msg);
     if (!canEditMessage(t.userId, { userId: msg.user_id, createdAt: msg.created_at }, t.settings))
       throw forbidden(msg.user_id === t.userId ? 'The edit window for this message has passed' : 'You can only edit your own messages');
     const { mentions, groupMentions } = await resolveMentions(t.workspace.id, b.body);
     await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body), groupMentions]);
+    await saveAppMessage(pool, appPlan, mid);
     const message = (await messageById(t, mid))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
     scheduleUnfurl(t.workspace.id, mid, b.body);
