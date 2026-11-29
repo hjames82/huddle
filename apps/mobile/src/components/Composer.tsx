@@ -28,6 +28,7 @@ import { Avatar } from './ui';
 import { CommandMenu, ScheduleSheet, scheduledNotice, useComposerExtras } from './composerExtras';
 import { FileTile } from './MessageItem';
 import { Icon } from '../ui/Icon';
+import { ChannelIcon } from '../ui/ChannelIcon';
 import { FormatBar } from '../composer/FormatBar';
 import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
 import { EmojiGlyph } from '../composer/EmojiGlyph';
@@ -130,7 +131,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         .filter((c) => c.name.includes(cq.query))
         .sort((a, b) => Number(!a.name.startsWith(cq.query)) - Number(!b.name.startsWith(cq.query)))
         .slice(0, 6)
-        .map((c) => ({ key: c.id, icon: <Text style={{ color: t.muted, fontSize: 16 }}>{c.kind === 'private' ? '🔒' : '#'}</Text>, label: c.name, sub: c.topic, insert: `#${c.name}` }));
+        .map((c) => ({ key: c.id, icon: <ChannelIcon channel={c} size={20} />, label: c.name, sub: c.topic, insert: `#${c.name}` }));
     }
     if (eq) {
       const cust = custom.list

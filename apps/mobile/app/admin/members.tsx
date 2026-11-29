@@ -7,7 +7,7 @@ import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { ActionSheet, type SheetAction } from '../../src/components/ActionSheet';
-import { Avatar, Button, Field, Row, SectionTitle, Segmented } from '../../src/components/ui';
+import { Avatar, Button, Chip, Field, Row, SectionTitle, Segmented } from '../../src/components/ui';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', guest: 'Guest' };
 
@@ -61,13 +61,14 @@ function Members() {
   if (target) {
     for (const r of ['admin', 'member', 'guest', 'owner'] as Role[]) {
       if (r !== target.role && canChangeRole(ws.role, target.role, r) && (r !== 'guest' || ws.settings.allowGuests)) {
-        sheet.push({ label: `Make ${ROLE_LABEL[r].toLowerCase()}`, onPress: () => update(target, { role: r }) });
+        sheet.push({ label: `Make ${ROLE_LABEL[r].toLowerCase()}`, icon: 'shield', onPress: () => update(target, { role: r }) });
       }
     }
     if (canChangeRole(ws.role, target.role) && !target.deactivated && target.userId !== meId) {
       // auth: sign them out on every device (lost phone, departing employee…)
       sheet.push({
         label: 'Sign out everywhere',
+        icon: 'log-out',
         onPress: () =>
           Alert.alert(`Sign ${target.displayName} out on all devices?`, 'They can sign in again right away.', [
             { text: 'Cancel', style: 'cancel' },
@@ -78,9 +79,10 @@ function Members() {
     if (canChangeRole(ws.role, target.role)) {
       sheet.push(
         target.deactivated
-          ? { label: 'Reactivate', onPress: () => update(target, { deactivated: false }) }
+          ? { label: 'Reactivate', icon: 'user-check', onPress: () => update(target, { deactivated: false }) }
           : {
               label: 'Deactivate',
+              icon: 'user-x' as const,
               destructive: true,
               onPress: () =>
                 Alert.alert(`Deactivate ${target.displayName}?`, 'They’ll be signed out of this workspace immediately. Their messages stay.', [
@@ -105,16 +107,16 @@ function Members() {
         ) : null}
         {role === 'guest' ? (
           <View style={{ marginTop: 10 }}>
-            <Text style={{ color: t.muted, fontSize: 12, marginBottom: 6 }}>Guests can only see these channels:</Text>
+            <Text style={{ color: t.muted, fontSize: 13, marginBottom: 8 }}>Guests can only see these channels:</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {channelChoices.map((c) => {
                 const on = guestChannels.includes(c.id);
                 return (
-                  <Button
+                  <Chip
                     key={c.id}
-                    kind={on ? 'primary' : 'secondary'}
-                    title={`#${c.name}`}
-                    style={{ height: 32 }}
+                    selected={on}
+                    icon={on ? 'check' : 'hash'}
+                    label={c.name}
                     onPress={() => setGuestChannels((g) => (on ? g.filter((x) => x !== c.id) : [...g, c.id]))}
                   />
                 );
@@ -132,11 +134,8 @@ function Members() {
           key={i.id}
           title={i.email ?? 'Open invite link'}
           subtitle={`${ROLE_LABEL[i.role]} · expires ${new Date(i.expiresAt).toLocaleDateString()}`}
-          right={
-            <Text style={{ color: t.danger }} onPress={() => api.revokeInvite(ws.id, i.id).then(load).catch((e) => Alert.alert('Error', errorMessage(e)))}>
-              Revoke
-            </Text>
-          }
+          icon="mail"
+          right={<Button kind="ghost" size="sm" title="Revoke" onPress={() => void api.revokeInvite(ws.id, i.id).then(load).catch((e) => Alert.alert('Error', errorMessage(e)))} />}
         />
       ))}
 
@@ -146,7 +145,8 @@ function Members() {
           key={m.userId}
           title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}
           subtitle={`${ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''} · ${m.email}`}
-          left={<Avatar name={m.displayName} size={30} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
+          left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
+          chevron={m.userId !== meId}
           onPress={m.userId === meId ? undefined : () => setTarget(m)}
         />
       ))}

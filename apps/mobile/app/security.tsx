@@ -73,7 +73,6 @@ export default function Security() {
       </ScrollView>
     );
 
-  const chevron = <Text style={{ color: t.muted }}>›</Text>;
   const others = sessions.filter((x) => !x.current);
   const form = (children: React.ReactNode) => (
     <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
@@ -87,6 +86,7 @@ export default function Security() {
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <SectionTitle>Email</SectionTitle>
       <Row
+        icon="mail"
         title={s.email}
         subtitle={s.emailVerified ? 'Confirmed' : 'Not confirmed — tap to resend the link'}
         onPress={s.emailVerified ? undefined : () => run(() => api.sendVerificationEmail(), `We sent a confirmation link to ${s.email}.`)}
@@ -105,7 +105,7 @@ export default function Security() {
               />
             </>,
           )
-        : <Row title="Change email" subtitle="We’ll ask you to confirm the new address" onPress={() => open('email')} right={chevron} />}
+        : <Row icon="edit-2" title="Change email" subtitle="We’ll ask you to confirm the new address" onPress={() => open('email')} chevron />}
 
       <SectionTitle>Password</SectionTitle>
       {panel === 'password'
@@ -123,19 +123,20 @@ export default function Security() {
           )
         : (
           <Row
+            icon="lock"
             title={s.hasPassword ? 'Change password' : 'Set a password'}
             subtitle={s.hasPassword ? 'Signs you out on your other devices' : 'You sign in with Google. Add a password to sign in with email too.'}
             onPress={() => open('password')}
-            right={chevron}
+            chevron
           />
         )}
       {providers?.google ? (
-        <Row title="Google" subtitle={s.googleLinked ? 'Linked — you can sign in with Google' : `Sign in with a Google account using ${s.email} to link it`} />
+        <Row icon="globe" title="Google" subtitle={s.googleLinked ? 'Linked — you can sign in with Google' : `Sign in with a Google account using ${s.email} to link it`} />
       ) : null}
 
       <SectionTitle>Two-factor authentication</SectionTitle>
       {!s.twoFactorEnabled ? (
-        <Row title="Set up two-factor authentication" subtitle="Ask for a code from an authenticator app when you sign in" onPress={() => router.push('/two-factor-setup')} right={chevron} />
+        <Row icon="shield" title="Set up two-factor authentication" subtitle="Ask for a code from an authenticator app when you sign in" onPress={() => router.push('/two-factor-setup')} chevron />
       ) : panel === 'disable2fa' || panel === 'codes' ? (
         form(
           <>
@@ -156,9 +157,9 @@ export default function Security() {
         )
       ) : (
         <>
-          <Row title="On" subtitle={`${s.recoveryCodesLeft} recovery code${s.recoveryCodesLeft === 1 ? '' : 's'} left`} />
-          <Row title="New recovery codes" onPress={() => open('codes')} right={chevron} />
-          <Row title="Turn off two-factor authentication" onPress={() => open('disable2fa')} right={chevron} />
+          <Row icon="shield" iconColor={t.success} title="On" subtitle={`${s.recoveryCodesLeft} recovery code${s.recoveryCodesLeft === 1 ? '' : 's'} left`} />
+          <Row icon="key" title="New recovery codes" onPress={() => open('codes')} chevron />
+          <Row icon="shield-off" title="Turn off two-factor authentication" onPress={() => open('disable2fa')} chevron />
         </>
       )}
 
@@ -166,9 +167,10 @@ export default function Security() {
       {sessions.map((x) => (
         <Row
           key={x.id}
+          icon={/iphone|ipad|android|phone/i.test(x.label) ? 'smartphone' : 'monitor'}
           title={`${x.label}${x.current ? ' (this device)' : ''}`}
           subtitle={`${SIGN_IN_METHOD_LABELS[x.method]} · ${x.ip || 'unknown IP'} · ${x.current ? 'active now' : `active ${relative(x.lastUsedAt)}`}`}
-          right={x.current ? null : <Text style={{ color: t.danger, fontWeight: '600' }}>Sign out</Text>}
+          right={x.current ? null : <Text style={{ color: t.danger, fontWeight: '700', fontSize: 14 }}>Sign out</Text>}
           onPress={
             x.current
               ? undefined

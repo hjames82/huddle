@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { BrandMark } from '../src/components/Brand';
 import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { api, errorMessage } from '../src/api';
@@ -13,6 +14,7 @@ import { signInWithGoogle } from '../src/auth';
 
 export default function SignIn() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { actions } = useStore();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
@@ -58,9 +60,16 @@ export default function SignIn() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ backgroundColor: t.frame, paddingTop: insets.top + 28, paddingBottom: 28, paddingHorizontal: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <BrandMark />
+          <Text style={{ color: t.onFrame, fontSize: 28, fontWeight: '900' }}>Huddle</Text>
+        </View>
+        <Text style={{ color: t.onFrameMuted, fontSize: 16, marginTop: 12, lineHeight: 22 }}>Where your team talks, decides and gets things done.</Text>
+      </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           {pending ? (
             <TwoFactorPrompt
               pendingToken={pending}
@@ -72,14 +81,20 @@ export default function SignIn() {
             />
           ) : (
           <>
-          <Text style={{ fontSize: 34, fontWeight: '800', color: t.text }}>Huddle</Text>
-          <Text style={{ fontSize: 16, color: t.muted, marginTop: 6, marginBottom: 28 }}>
-            {mode === 'in' ? 'Welcome back. Sign in to your team.' : 'Create your account — it takes a minute.'}
+          <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
+            {mode === 'in' ? 'Sign in' : 'Create your account'}
+          </Text>
+          <Text style={{ fontSize: 15, color: t.muted, marginTop: 4, marginBottom: 24 }}>
+            {mode === 'in' ? 'Welcome back. Sign in to your team.' : 'It takes a minute.'}
           </Text>
           {providers?.google ? (
             <>
-              <Button kind="secondary" title={mode === 'in' ? 'Sign in with Google' : 'Sign up with Google'} onPress={google} />
-              <Text style={{ textAlign: 'center', color: t.muted, marginVertical: 14, fontSize: 12 }}>OR</Text>
+              <Button kind="secondary" icon="globe" title={mode === 'in' ? 'Sign in with Google' : 'Sign up with Google'} onPress={google} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 18 }}>
+                <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
+                <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>OR</Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
+              </View>
             </>
           ) : null}
           {mode === 'up' ? <Field label="Your name" value={name} onChangeText={setName} placeholder="Ada Lovelace" autoComplete="name" /> : null}
@@ -117,6 +132,6 @@ export default function SignIn() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }

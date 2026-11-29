@@ -6,7 +6,8 @@ import { canShareInto, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { channelLabel, useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
-import { Button, Field, Loading } from '../../src/components/ui';
+import { Button, ChannelIcon, Field, Icon, Loading, SearchField } from '../../src/components/ui';
+import { DmAvatar } from '../../src/components/ConversationRow';
 import { MessageRefs } from '../../src/components/MessageRefs';
 
 /** Forward a message to a channel or DM, with an optional comment. */
@@ -30,7 +31,7 @@ export default function ShareScreen() {
     const ql = q.trim().toLowerCase();
     return state.channels
       .filter((c) => canShareInto(ws.role, c))
-      .map((c) => ({ c, label: c.kind === 'public' || c.kind === 'private' ? `${c.kind === 'private' ? '🔒 ' : '# '}${c.name}` : channelLabel(c, state.members, state.user?.id) }))
+      .map((c) => ({ c, label: c.kind === 'public' || c.kind === 'private' ? c.name : channelLabel(c, state.members, state.user?.id) }))
       .filter((o) => o.label.toLowerCase().includes(ql))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [state.channels, state.members, state.user?.id, ws, q]);
@@ -69,10 +70,10 @@ export default function ShareScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, padding: 16 }}>
-      <View style={{ marginBottom: 12 }}>
+      <View style={{ marginBottom: 14, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border }}>
         <MessageRefs message={preview} members={state.members} />
       </View>
-      <Field placeholder="Find a channel or conversation" value={q} onChangeText={setQ} autoCorrect={false} />
+      <SearchField placeholder="Find a channel or conversation" value={q} onChangeText={setQ} accessibilityLabel="Find a channel or conversation" style={{ marginBottom: 6 }} />
       <FlatList
         style={{ flex: 1, marginBottom: 12 }}
         data={options}
@@ -93,8 +94,8 @@ export default function ShareScreen() {
         }}
       />
       <Field placeholder="Add a message (optional)" value={comment} onChangeText={setComment} multiline />
-      <Text style={{ color: t.muted, fontSize: 12, marginBottom: 10 }}>People who can’t see the original will see “message unavailable”.</Text>
-      <Button title="Share" onPress={share} disabled={!target} loading={busy} />
+      <Text style={{ color: t.muted, fontSize: 13, marginBottom: 10 }}>People who can’t see the original will see “message unavailable”.</Text>
+      <Button icon="corner-up-right" title="Forward" onPress={share} disabled={!target} loading={busy} />
     </View>
   );
 }

@@ -6,7 +6,7 @@ import type { Channel } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { Empty, Field, Row } from '../src/components/ui';
+import { Button, ChannelIcon, Empty, Icon, Row, SearchField } from '../src/components/ui';
 
 export default function Browse() {
   const t = useTheme();
@@ -33,24 +33,26 @@ export default function Browse() {
   const list = (channels ?? []).filter((c) => c.name.includes(q.trim().toLowerCase()));
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ padding: 12, paddingBottom: 0 }}>
-        <Field value={q} onChangeText={setQ} placeholder="Find a channel" autoCapitalize="none" />
+      <View style={{ padding: 16, paddingBottom: 8 }}>
+        <SearchField value={q} onChangeText={setQ} placeholder="Find a channel" accessibilityLabel="Find a channel" />
       </View>
       <FlatList
         data={list}
         keyExtractor={(c) => c.id}
-        ListEmptyComponent={channels ? <Empty title="No channels match" /> : undefined}
+        ListEmptyComponent={channels ? <Empty icon="hash" title="No channels match" /> : undefined}
         renderItem={({ item: c }) => (
           <Row
-            title={`# ${c.name}${c.isArchived ? ' (archived)' : ''}`}
+            title={`${c.name}${c.isArchived ? ' (archived)' : ''}`}
+            left={<ChannelIcon channel={c} size={24} />}
             subtitle={[c.topic || c.description, `${c.memberCount ?? 0} members`].filter(Boolean).join(' · ')}
             right={
               c.isMember ? (
-                <Text style={{ color: t.muted }}>Joined</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Icon name="check" size={14} color={t.success} />
+                  <Text style={{ color: t.muted, fontSize: 14 }}>Joined</Text>
+                </View>
               ) : c.isArchived ? null : (
-                <Text style={{ color: t.accent, fontWeight: '600' }} onPress={() => join(c)}>
-                  Join
-                </Text>
+                <Button size="sm" title="Join" onPress={() => join(c)} />
               )
             }
             onPress={() => {

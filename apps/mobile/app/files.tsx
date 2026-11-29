@@ -4,7 +4,7 @@ import type { FileItem, FileTypeFilter } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { Empty, ErrorText, Field, Segmented } from '../src/components/ui';
+import { Chip, Empty, ErrorText, SearchField, Segmented } from '../src/components/ui';
 import { FileRow } from '../src/components/PeopleUI';
 
 /** Files shared in conversations you can see. Tap to open, long-press (or ⋯) for more. */
@@ -43,7 +43,7 @@ export default function FilesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ padding: 12, paddingBottom: 0, gap: 8 }}>
+      <View style={{ padding: 16, paddingBottom: 4, gap: 10 }}>
         <Segmented
           value={scope}
           onChange={setScope}
@@ -52,17 +52,19 @@ export default function FilesScreen() {
             { label: 'Shared by me', value: 'mine' },
           ]}
         />
-        <Segmented
-          value={type}
-          onChange={setType}
-          options={[
-            { label: 'All', value: 'all' },
-            { label: 'Images', value: 'images' },
-            { label: 'PDFs', value: 'pdfs' },
-            { label: 'Docs', value: 'docs' },
-          ]}
-        />
-        <Field value={q} onChangeText={setQ} placeholder="Filter by file name" autoCorrect={false} autoCapitalize="none" />
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {(
+            [
+              ['all', 'All', 'layers'],
+              ['images', 'Images', 'image'],
+              ['pdfs', 'PDFs', 'file-text'],
+              ['docs', 'Docs', 'file'],
+            ] as const
+          ).map(([v, label, icon]) => (
+            <Chip key={v} label={label} icon={icon} selected={type === v} onPress={() => setType(v)} />
+          ))}
+        </View>
+        <SearchField value={q} onChangeText={setQ} placeholder="Filter by file name" accessibilityLabel="Filter by file name" />
         <ErrorText>{error}</ErrorText>
       </View>
       <FlatList
@@ -71,7 +73,7 @@ export default function FilesScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor={t.accent}
+            tintColor={t.accentInk}
             onRefresh={async () => {
               setRefreshing(true);
               await load();
@@ -85,8 +87,8 @@ export default function FilesScreen() {
           await load(files[files.length - 1].createdAt);
           setMore(false);
         }}
-        ListEmptyComponent={files ? <Empty title={scope === 'mine' ? "You haven't shared any files" : 'No files yet'} body="Files shared in conversations you can see show up here." /> : <ActivityIndicator style={{ margin: 24 }} color={t.accent} />}
-        ListFooterComponent={more ? <ActivityIndicator style={{ margin: 12 }} color={t.accent} /> : undefined}
+        ListEmptyComponent={files ? <Empty icon="file" title={scope === 'mine' ? "You haven't shared any files" : 'No files yet'} body="Files shared in conversations you can see show up here." /> : <ActivityIndicator style={{ margin: 24 }} color={t.accentInk} />}
+        ListFooterComponent={more ? <ActivityIndicator style={{ margin: 12 }} color={t.accentInk} /> : undefined}
         renderItem={({ item }) => <FileRow file={item} terms={q.trim() ? [q.trim()] : []} onDeleted={(id) => setFiles((l) => l && l.filter((f) => f.attachment.id !== id))} />}
       />
     </View>

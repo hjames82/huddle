@@ -4,6 +4,7 @@ import { Text } from '../ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Attachment } from '@huddle/shared';
 import { api, getToken } from '../api';
+import { Icon } from '../ui/Icon';
 
 /**
  * Full-screen image viewer. Swipe between images, pinch to zoom (iOS), tap ✕ to close.
@@ -49,11 +50,11 @@ export function ImageViewer({ images, index, onClose }: { images: Attachment[]; 
           )}
         />
         <View style={[s.bar, { paddingTop: insets.top + 6 }]}>
-          <Pressable onPress={onClose} accessibilityLabel="Close image" hitSlop={12} style={s.btn}>
-            <Text style={s.btnText}>✕</Text>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close image" hitSlop={12} style={s.btn}>
+            <Icon name="x" size={20} color="#FFFFFF" />
           </Pressable>
           <View style={{ flex: 1, marginHorizontal: 8 }}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '600' }}>
+            <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>
               {cur?.filename}
             </Text>
             {images.length > 1 ? (
@@ -63,8 +64,8 @@ export function ImageViewer({ images, index, onClose }: { images: Attachment[]; 
             ) : null}
           </View>
           {cur ? (
-            <Pressable onPress={() => Linking.openURL(api.fileUrl(cur, getToken()))} accessibilityLabel="Open or save image" hitSlop={12} style={s.btn}>
-              <Text style={s.btnText}>⬇</Text>
+            <Pressable onPress={() => Linking.openURL(api.fileUrl(cur, getToken()))} accessibilityRole="button" accessibilityLabel="Open or save image" hitSlop={12} style={s.btn}>
+              <Icon name="download" size={20} color="#FFFFFF" />
             </Pressable>
           ) : null}
         </View>
@@ -77,6 +78,6 @@ const s = StyleSheet.create({
   bg: { flex: 1, backgroundColor: '#000' },
   page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   bar: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8, backgroundColor: 'rgba(0,0,0,0.45)' },
-  btn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.15)' },
+  btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.15)' },
   btnText: { color: '#fff', fontSize: 16 },
 });

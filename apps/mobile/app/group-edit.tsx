@@ -7,7 +7,7 @@ import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { usePeople } from '../src/people';
 import { useTheme } from '../src/theme';
-import { Avatar, Button, ErrorText, Field, SectionTitle } from '../src/components/ui';
+import { Avatar, Button, ChannelIcon, ErrorText, Field, Icon, SearchField, SectionTitle } from '../src/components/ui';
 
 /** Create (no id) or edit (?id=) a user group. */
 export default function GroupEdit() {
@@ -49,8 +49,8 @@ export default function GroupEdit() {
   }
 
   const check = (on: boolean) => (
-    <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-      {on ? <Text style={{ color: t.accentText, fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
+    <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? t.accent : t.inputBorder, backgroundColor: on ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+      {on ? <Icon name="check" size={14} color="#FFFFFF" /> : null}
     </View>
   );
 
@@ -79,37 +79,35 @@ export default function GroupEdit() {
       />
       <Field label="Description (optional)" value={description} onChangeText={setDescription} placeholder="What does this group do?" />
 
-      <SectionTitle>{`Members (${memberIds.length})`}</SectionTitle>
-      <Field value={q} onChangeText={setQ} placeholder="Filter people" autoCorrect={false} />
+      <SectionTitle style={{ paddingHorizontal: 0 }}>{`Members (${memberIds.length})`}</SectionTitle>
+      <SearchField value={q} onChangeText={setQ} placeholder="Filter people" accessibilityLabel="Filter people" style={{ marginBottom: 6 }} />
       {people.map((m) => (
         <Pressable
           key={m.userId}
           onPress={() => setMemberIds((l) => toggle(l, m.userId))}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: memberIds.includes(m.userId) }}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
         >
           {check(memberIds.includes(m.userId))}
           <Avatar name={m.displayName} url={m.avatarUrl} size={28} />
-          <Text style={{ color: t.text, flex: 1 }}>{m.displayName}</Text>
+          <Text style={{ fontSize: 16, flex: 1 }}>{m.displayName}</Text>
         </Pressable>
       ))}
 
-      <SectionTitle>Default channels</SectionTitle>
-      <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 0, marginBottom: 6 }}>Members are added to these channels when they join the group.</Text>
+      <SectionTitle style={{ paddingHorizontal: 0 }}>Default channels</SectionTitle>
+      <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>Members are added to these channels when they join the group.</Text>
       {rooms.map((c) => (
         <Pressable
           key={c.id}
           onPress={() => setChannelIds((l) => toggle(l, c.id))}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: channelIds.includes(c.id) }}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
         >
           {check(channelIds.includes(c.id))}
-          <Text style={{ color: t.text }}>
-            {c.kind === 'private' ? '🔒 ' : '# '}
-            {c.name}
-          </Text>
+          <ChannelIcon channel={c} size={20} />
+          <Text style={{ fontSize: 16 }}>{c.name}</Text>
         </Pressable>
       ))}
       <View style={{ height: 16 }} />

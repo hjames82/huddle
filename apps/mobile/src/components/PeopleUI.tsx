@@ -17,6 +17,8 @@ import { api, errorMessage, getToken } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { relative } from '../time';
+import { Icon } from '../ui/Icon';
+import { FileTile } from './MessageItem';
 
 export function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => new Date());
@@ -40,7 +42,7 @@ export function Highlighted({ text, terms, style }: { text: string; terms: strin
     <Text style={style}>
       {highlightRuns(text, terms).map((r, i) =>
         r.hit ? (
-          <Text key={i} style={{ backgroundColor: t.mention, color: t.mentionText, fontWeight: '600' }}>
+          <Text key={i} style={{ backgroundColor: t.mention, color: t.mentionText, fontWeight: '700' }}>
             {r.text}
           </Text>
         ) : (
@@ -51,7 +53,6 @@ export function Highlighted({ text, terms, style }: { text: string; terms: strin
   );
 }
 
-const ICON = { image: '🖼', pdf: '📕', doc: '📄', other: '📦' } as const;
 function size(n: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
@@ -68,7 +69,6 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
   const url = api.fileUrl(a, getToken());
   const uploader = f.uploaderId ? state.members[f.uploaderId] : undefined;
   const where = f.channelKind === 'public' || f.channelKind === 'private' ? `#${f.channelName}` : 'Direct message';
-  const kind = fileKind(a.mimeType, a.filename);
 
   function open() {
     Linking.openURL(url).catch(() => {});
@@ -106,16 +106,16 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
   return (
     <Pressable onPress={open} onLongPress={more} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? t.surface : 'transparent' }]}>
       <View style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 12 }}>
-        {isPreviewableImage(a.mimeType) ? <Image source={{ uri: url }} style={{ width: 48, height: 48 }} accessibilityLabel={a.filename} /> : <Text style={{ fontSize: 22 }}>{ICON[kind]}</Text>}
+        {isPreviewableImage(a.mimeType) ? <Image source={{ uri: url }} style={{ width: 48, height: 48 }} accessibilityLabel={a.filename} /> : <FileTile filename={a.filename} mimeType={a.mimeType} size={44} />}
       </View>
       <View style={{ flex: 1 }}>
-        <Highlighted text={a.filename} terms={terms} style={{ color: t.text, fontWeight: '600', fontSize: 15 }} />
-        <Text numberOfLines={1} style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>
+        <Highlighted text={a.filename} terms={terms} style={{ color: t.text, fontWeight: '700', fontSize: 15 }} />
+        <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
           {uploader?.userId === meId ? 'You' : uploader?.displayName ?? 'Someone'} · {where} · {relative(f.createdAt)} · {size(a.size)}
         </Text>
       </View>
-      <Pressable onPress={more} hitSlop={10} accessibilityLabel={`More actions for ${a.filename}`} style={{ paddingHorizontal: 6 }}>
-        <Text style={{ color: t.muted, fontSize: 20 }}>⋯</Text>
+      <Pressable onPress={more} hitSlop={10} accessibilityLabel={`More actions for ${a.filename}`} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="more-horizontal" size={20} color={t.muted} />
       </Pressable>
     </Pressable>
   );

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Switch } from '../src/ui/primitives';
 import { Text, TextInput } from '../src/ui/Text';
 import { DND_PRESETS, formatWhen, isDndActive, type DndSchedule } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
@@ -58,14 +59,14 @@ export default function AvailabilityScreen() {
       />
 
       <SectionTitle>Pause notifications</SectionTitle>
-      <Text style={{ color: paused ? t.accent : t.muted, paddingHorizontal: 16, marginBottom: 6 }}>
+      <Text style={{ color: paused ? t.accentInk : t.muted, paddingHorizontal: 16, marginBottom: 6, fontSize: 14 }}>
         {snoozed ? `Paused until ${formatWhen(me.dndUntil!, cx.now)}` : paused ? 'Paused by your notification schedule' : 'Notifications are on'}
       </Text>
-      {snoozed ? <Row title="Resume notifications" onPress={() => update({ dndUntil: null })} /> : null}
+      {snoozed ? <Row icon="bell" title="Resume notifications" onPress={() => update({ dndUntil: null })} /> : null}
       {DND_PRESETS.map((p) => (
-        <Row key={p.label} title={p.label === 'Until tomorrow' ? 'Until tomorrow (9:00 AM)' : `For ${p.label}`} onPress={() => update({ dndUntil: p.until(new Date(), cx.tz).toISOString() })} />
+        <Row key={p.label} icon="bell-off" title={p.label === 'Until tomorrow' ? 'Until tomorrow (9:00 AM)' : `For ${p.label}`} onPress={() => update({ dndUntil: p.until(new Date(), cx.tz).toISOString() })} />
       ))}
-      <Row title="Custom…" onPress={() => setCustom(true)} right={<Text style={{ color: t.muted }}>›</Text>} />
+      <Row title="Custom…" icon="calendar" onPress={() => setCustom(true)} chevron />
 
       <SectionTitle>Notification schedule</SectionTitle>
       <Row
@@ -84,9 +85,9 @@ export default function AvailabilityScreen() {
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: sel }}
                 accessibilityLabel={DAY_NAMES[i]}
-                style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sel ? t.accent : t.border, backgroundColor: sel ? t.accentSoft : 'transparent' }}
+                style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sel ? t.accent : t.border, backgroundColor: sel ? t.accentSoft : 'transparent' }}
               >
-                <Text style={{ color: t.text, fontWeight: '600' }}>{d}</Text>
+                <Text style={{ color: sel ? t.accentInk : t.text, fontWeight: '900' }}>{d}</Text>
               </Pressable>
             );
           })}
@@ -97,16 +98,15 @@ export default function AvailabilityScreen() {
             ['To', end, setEnd],
           ].map(([label, value, set]) => (
             <View key={label as string} style={{ flex: 1 }}>
-              <Text style={{ color: t.muted, fontSize: 13, fontWeight: '600', marginBottom: 4 }}>{label as string}</Text>
+              <Text style={{ fontSize: 15, fontWeight: '700', marginBottom: 6 }}>{label as string}</Text>
               <TextInput
                 value={value as string}
                 onChangeText={set as (v: string) => void}
                 placeholder="09:00"
-                placeholderTextColor={t.muted}
                 keyboardType="numbers-and-punctuation"
                 maxLength={5}
                 accessibilityLabel={`${label} time`}
-                style={{ color: t.text, backgroundColor: t.surface, borderColor: t.border, borderWidth: 0.5, borderRadius: 10, padding: 10, fontSize: 16 }}
+                style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
               />
             </View>
           ))}

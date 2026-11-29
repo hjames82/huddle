@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
+import { Switch } from '../ui/primitives';
 import { Text } from '../ui/Text';
 import { SIGN_IN_METHOD_LABELS, SIGN_IN_METHODS, type SignInMethod, type WorkspaceSecurityOverview, type WorkspaceSettings } from '@huddle/shared';
 import { api } from '../api';
@@ -31,10 +32,10 @@ export function SecurityPolicySection({ value, onChange }: { value: AuthPolicy; 
 
   function Item({ title, help, on, disabled, onValue }: { title: string; help: string; on: boolean; disabled?: boolean; onValue: (v: boolean) => void }) {
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
         <View style={{ flex: 1, paddingRight: 12 }}>
-          <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{title}</Text>
-          <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>{help}</Text>
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
+          <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }}>{help}</Text>
         </View>
         <Switch value={on} disabled={disabled} onValueChange={onValue} />
       </View>
