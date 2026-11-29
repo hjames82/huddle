@@ -8,6 +8,7 @@ import { Text } from '../ui/Text';
 import { Icon } from '../ui/Icon';
 import { ChannelIcon } from '../ui/ChannelIcon';
 import { Avatar, Badge } from '../ui/primitives';
+import { HuddleRowBadge } from '../huddles/ui';
 
 export const isDmChannel = (c: Pick<Channel, 'kind'>) => c.kind === 'dm' || c.kind === 'group_dm';
 
@@ -95,6 +96,7 @@ export function ConversationRow({ channel: c, onPress, onLongPress }: { channel:
       </Text>
       {hasDraft ? <Icon name="edit-2" size={15} color={t.muted} /> : null}
       {c.muted ? <Icon name="bell-off" size={15} color={t.faint} /> : null}
+      <HuddleRowBadge channelId={c.id} />
       <Badge count={mentions} />
     </Pressable>
   );

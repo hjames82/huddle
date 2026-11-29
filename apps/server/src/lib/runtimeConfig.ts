@@ -23,7 +23,7 @@ import { clearPlatformSecret, loadPlatformSecrets, setPlatformSecret } from './s
  * poll as a safety net, e.g. if the listening connection drops).
  */
 
-export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret', 'apple.privateKey'] as const;
+export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret', 'apple.privateKey', 'livekit.apiSecret'] as const;
 export type SecretKey = (typeof SECRET_KEYS)[number];
 
 export interface SettingValues {
@@ -37,6 +37,10 @@ export interface SettingValues {
   'apple.keyId': string;
   'apple.bundleIds': string[];
   'ai.allowServerKey': boolean;
+  // huddles: LiveKit (the API secret is in SECRET_KEYS)
+  'livekit.url': string;
+  'livekit.apiUrl': string;
+  'livekit.apiKey': string;
   policies: Partial<PlatformPolicies>;
 }
 export type SettingKey = keyof SettingValues;
@@ -253,6 +257,21 @@ export function serverAnthropicKey(): string | null {
 }
 export const serverAnthropicKeyPresent = () => !!process.env.ANTHROPIC_API_KEY;
 export const allowServerAnthropicKey = () => settings['ai.allowServerKey'] === true;
+
+/**
+ * huddles: the LiveKit media server. Console values win over LIVEKIT_* in the .env.
+ * `url` is what clients connect to (wss://…); `apiUrl` is where this server calls LiveKit's API
+ * (LIVEKIT_API_URL, e.g. http://livekit:7880 inside Docker), defaulting to `url` with ws→http.
+ */
+export function livekitRuntime() {
+  // Read from process.env on every call (not at import) so tests can point it at a fake.
+  const url = pick(settings['livekit.url'], process.env.LIVEKIT_URL);
+  const apiKey = pick(settings['livekit.apiKey'], process.env.LIVEKIT_API_KEY);
+  const apiSecret = pick(secret('livekit.apiSecret'), process.env.LIVEKIT_API_SECRET);
+  const apiUrlPick = pick(settings['livekit.apiUrl'], process.env.LIVEKIT_API_URL);
+  const apiUrl = apiUrlPick.value ? apiUrlPick : { value: url.value.replace(/^ws(s?):/, 'http$1:'), source: 'none' as ValueSource };
+  return { url, apiUrl, apiKey, apiSecret, configured: !!(url.value && apiKey.value && apiSecret.value) };
+}
 
 /** Tests only: forget everything loaded from the database. */
 export function resetRuntimeConfigForTests() {

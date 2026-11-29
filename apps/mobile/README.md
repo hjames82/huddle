@@ -99,6 +99,46 @@ pnpm --filter @huddle/mobile typecheck
 cd apps/mobile && npx expo export --platform android   # proves the bundle builds
 ```
 
+## Huddles and Clips
+
+**Clips** (record a short video/audio message from the composer's ＋ menu → *Record a clip*) use
+`expo-camera`, `expo-audio` and `expo-video`, which are in Expo Go, so they work everywhere.
+
+**Huddles** (live calls) use LiveKit's React Native SDK (`@livekit/react-native` +
+`@livekit/react-native-webrtc`). WebRTC is native code that **Expo Go doesn't include**, so huddles
+need a **development build** (or a store build). The app detects this (`src/huddles/native.ts`):
+in Expo Go it runs normally and huddle buttons stay hidden; the live indicator on conversations
+still shows. The config plugins are already in `app.json` (`@livekit/react-native-expo-plugin`,
+`@config-plugins/react-native-webrtc`, camera/microphone permissions, `expo-build-properties`
+with Android minSdk 24, `expo-dev-client`).
+
+Because `expo-dev-client` is installed, `expo start` now opens development builds by default.
+For Expo Go use `pnpm --filter @huddle/mobile start:go` (or press `s` in the Expo CLI to switch).
+
+Make a development build with EAS:
+
+```bash
+npm i -g eas-cli && eas login
+cd apps/mobile
+eas build:configure                       # once: creates eas.json
+# eas.json → "build": { "development": { "developmentClient": true, "distribution": "internal" } }
+eas build --profile development --platform ios       # or android; iOS simulator: add "ios": { "simulator": true }
+# install the build on your phone (QR code / link from EAS), then:
+pnpm --filter @huddle/mobile start        # the dev build connects to this Metro server
+```
+
+Or build locally with Xcode / Android Studio: `npx expo prebuild && npx expo run:ios` (or
+`run:android`). After adding or changing native modules, make a new build.
+
+In a huddle: mute, camera on/off, switch front/back camera, speaker/earpiece, emoji reactions,
+leave, and the huddle thread. Incoming calls (DM huddles, invites) show a card at the top of any
+screen; when the app is closed a push notification opens the conversation. Screen sharing from
+phones isn't supported yet (it needs an iOS broadcast extension / Android foreground service);
+you can watch other people's shared screens on the web.
+
+The server's LiveKit URL must be reachable from the phone (e.g. `wss://chat.example.com/livekit`,
+not `localhost`).
+
 ## Shipping builds (EAS)
 
 ```bash

@@ -15,6 +15,8 @@ import { Icon, type IconName } from './ui/Icon';
 import { Menu, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
 import { useInbox } from '../state/inbox';
+import { HuddleSideBadge } from './huddles/HuddleBits';
+import { HuddleBar } from './huddles/HuddleCall';
 
 function NavItem({ to, icon, label, count, bold }: { to: string; icon: IconName; label: string; count?: number; bold?: boolean }) {
   return (
@@ -92,6 +94,7 @@ export function Sidebar() {
             <Icon name="edit" size={13} />
           </span>
         )}
+        <HuddleSideBadge channelId={c.id} />
         {mentions > 0 && !muted && <span className="side-badge">{mentions}</span>}
       </NavLink>
     );
@@ -248,6 +251,7 @@ export function Sidebar() {
           </ul>
         </div>
       </div>
+      <HuddleBar />
       {actions.dialogs}
     </aside>
   );

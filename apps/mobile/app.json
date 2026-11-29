@@ -9,11 +9,27 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.huddle.app",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Huddle uses the camera for video in huddles and to record video clips.",
+        "NSMicrophoneUsageDescription": "Huddle uses the microphone for huddles and to record clips.",
+        "UIBackgroundModes": [
+          "audio",
+          "voip"
+        ]
+      }
     },
     "android": {
       "package": "com.huddle.app",
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -25,10 +41,45 @@
       "expo-status-bar",
       [
         "expo-image-picker",
-        { "photosPermission": "Huddle needs access to your photos so you can share them in conversations." }
+        {
+          "photosPermission": "Huddle needs access to your photos so you can share them in conversations."
+        }
       ],
       "expo-notifications",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication"
+          }
+        }
+      ],
+      "@config-plugins/react-native-webrtc",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Huddle uses the camera for video in huddles and to record video clips.",
+          "microphonePermission": "Huddle uses the microphone for huddles and to record clips.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Huddle uses the microphone for huddles and to record clips."
+        }
+      ],
+      "expo-video",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24
+          }
+        }
+      ],
+      "expo-dev-client"
     ],
     "experiments": {
       "typedRoutes": false

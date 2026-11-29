@@ -901,6 +901,50 @@ export class ApiClient {
   unlinkProvider(provider: import('./signin').LinkableProvider, b: { password?: string } = {}) {
     return this.request<{ security: AccountSecurity }>('POST', `/auth/${provider}/unlink`, b as Json);
   }
+
+  // ---- huddles
+  /** Whether huddle buttons should show (LiveKit set up on the server and allowed in the workspace). */
+  huddleConfig(wid: string) {
+    return this.request<{ capability: import('./huddles').HuddleCapability }>('GET', `/w/${wid}/huddles/config`);
+  }
+  /** Live huddles in conversations you can see (sidebar indicators). */
+  listHuddles(wid: string) {
+    return this.request<{ huddles: import('./huddles').Huddle[] }>('GET', `/w/${wid}/huddles`);
+  }
+  getHuddle(wid: string, hid: string) {
+    return this.request<{ huddle: import('./huddles').Huddle }>('GET', `/w/${wid}/huddles/${hid}`);
+  }
+  /** Start a huddle in a conversation, or join the one that's live there. */
+  startHuddle(wid: string, cid: string) {
+    return this.request<import('./huddles').HuddleJoin>('POST', `/w/${wid}/channels/${cid}/huddle`, {});
+  }
+  joinHuddle(wid: string, hid: string) {
+    return this.request<import('./huddles').HuddleJoin>('POST', `/w/${wid}/huddles/${hid}/join`, {});
+  }
+  leaveHuddle(wid: string, hid: string) {
+    return this.request<{ huddle: import('./huddles').Huddle }>('POST', `/w/${wid}/huddles/${hid}/leave`, {});
+  }
+  /** Ring people who can see the conversation. Returns who was rung (DND and people already in are skipped). */
+  inviteToHuddle(wid: string, hid: string, userIds: string[]) {
+    return this.request<{ rung: string[]; skipped: string[] }>('POST', `/w/${wid}/huddles/${hid}/invite`, { userIds });
+  }
+  declineHuddle(wid: string, hid: string) {
+    return this.request<void>('POST', `/w/${wid}/huddles/${hid}/decline`, {});
+  }
+  /** Admin → Huddles. */
+  updateHuddleSettings(wid: string, s: import('./huddles').HuddleSettings) {
+    return this.request<{ settings: import('./huddles').HuddleSettings; capability: import('./huddles').HuddleCapability; ended: number }>('PUT', `/w/${wid}/huddles/settings`, s as unknown as Json);
+  }
+  /** Platform console → Integrations → Huddles (LiveKit). */
+  platformLiveKit() {
+    return this.request<import('./huddles').LiveKitIntegration>('GET', '/platform/livekit');
+  }
+  platformUpdateLiveKit(patch: import('./huddles').LiveKitIntegrationPatch) {
+    return this.request<import('./huddles').LiveKitIntegration>('PATCH', '/platform/livekit', patch as Json);
+  }
+  platformTestLiveKit() {
+    return this.request<import('./huddles').LiveKitTestResult>('POST', '/platform/livekit/test', {});
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

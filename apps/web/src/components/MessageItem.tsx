@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { canDeleteMessage, canEditMessage, type Message } from '@huddle/shared';
+import { canDeleteMessage, canEditMessage, mediaKind, type Message } from '@huddle/shared';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { decodeMentions } from '../lib/mentions';
 import { agoLabel, formatSize, fullLabel, timeLabel } from '../lib/time';
@@ -20,6 +20,8 @@ import { IMAGE_RE, imagesOf, Lightbox, useLightbox } from './Lightbox';
 import { ShareModal } from './ShareModal';
 import { ConfirmDialog } from './Modal';
 import { GifView } from './Gif';
+import { HuddleCard } from './huddles/HuddleBits';
+import { MediaAttachment } from './Clips';
 import { ProfileHover } from './ProfileHover';
 import { Icon } from './ui/Icon';
 import { MenuPopup, type MenuEntry } from './ui/Menu';
@@ -76,7 +78,8 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   const mentionsMe = m.userId !== me.userId && m.mentions.includes(me.userId);
   const quick = [...recent.filter((e) => !e.startsWith(':')), ...DEFAULT_QUICK].filter((e, i, l) => l.indexOf(e) === i).slice(0, 3);
   const images = m.attachments.filter((a) => IMAGE_RE.test(a.mimeType));
-  const files = m.attachments.filter((a) => !IMAGE_RE.test(a.mimeType));
+  const media = m.attachments.filter((a) => !IMAGE_RE.test(a.mimeType) && mediaKind(a)); // huddles: clips play inline
+  const files = m.attachments.filter((a) => !IMAGE_RE.test(a.mimeType) && !mediaKind(a));
 
   async function react(emoji: string) {
     setPickerFrom(null);
@@ -191,6 +194,8 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
                 setEditing(false);
               }}
             />
+          ) : m.huddleId ? (
+            <HuddleCard message={m} />
           ) : (
             m.body && (
               <div className="msg-body">
@@ -233,6 +238,9 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               ))}
             </div>
           )}
+          {media.map((a) => (
+            <MediaAttachment key={a.id} a={a} />
+          ))}
           {files.length > 0 && (
             <div className="att-files">
               {files.map((a) => {

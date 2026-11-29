@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { fileKind, type Attachment, type Member, type Message } from '@huddle/shared';
+import { fileKind, mediaKind, type Attachment, type Member, type Message } from '@huddle/shared';
 import { api, getToken } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
@@ -18,6 +18,8 @@ import { EmojiGlyph } from '../composer/EmojiGlyph';
 import { useCustomEmoji } from '../composer/customEmoji';
 import { IntentLabel, IntentPanel, ReceiptsLine } from '../actions';
 import { GifView } from './GiphyBits';
+import { HuddleCard } from '../huddles/ui';
+import { MediaAttachment } from '../huddles/clips';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -193,7 +195,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
         ) : m.intent ? (
           <IntentLabel kind={m.intent.kind} closed={!!m.intent.closedAt} />
         ) : null}
-        {m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
+        {m.huddleId ? <HuddleCard message={m} /> : m.body ? <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} /> : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
         {m.gif ? <GifView gif={m.gif} /> : null}
         <MessageRefs message={m} members={p.members} />
@@ -201,9 +203,13 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
         <ReceiptsLine m={m} />
         {author?.isBot ? <ReminderActions messageId={m.id} /> : null}
         {m.previews?.length ? <LinkPreviewCards message={m} /> : null}
-        {m.attachments.map((a) => (
-          <AttachmentView key={a.id} a={a} onOpenImage={() => setViewing(images.findIndex((x) => x.id === a.id))} />
-        ))}
+        {m.attachments.map((a) =>
+          !IMAGE_RE.test(a.mimeType) && mediaKind(a) ? (
+            <MediaAttachment key={a.id} a={a} />
+          ) : (
+            <AttachmentView key={a.id} a={a} onOpenImage={() => setViewing(images.findIndex((x) => x.id === a.id))} />
+          ),
+        )}
         {images.length > 0 ? <ImageViewer images={images} index={viewing} onClose={() => setViewing(null)} /> : null}
         {m.reactions.length > 0 ? (
           <View style={s.reactions}>

@@ -24,6 +24,7 @@ import { useChannelMessages } from '../state/useChannelMessages';
 import { useMarkAllRead } from '../lib/useMarkAllRead';
 import { EphemeralNotes } from '../components/CommandBits';
 import { LocalTime } from '../components/LocalTime';
+import { HuddleHeaderControl } from '../components/huddles/HuddleBits';
 
 export function ChannelView() {
   const { cid = '', mid } = useParams();
@@ -298,6 +299,7 @@ export function ChannelView() {
             {dmPerson?.timezone && <LocalTime className="channel-topic" tz={dmPerson.timezone} />}
             <div className="grow" />
             <div className="channel-actions">
+              <HuddleHeaderControl channel={channel} />
               <SummarizeButton scope={{ scope: 'channel', channelId: cid }} title={`Summary of ${isChannel ? `#${channel.name}` : label}`} subtitle="Unread messages, or the last 24 hours" />
               {(isChannel || dmOthers.length > 1) && (
                 <button type="button" className="member-stack-btn" aria-label={`${channel.memberCount ?? members.length} members`} data-tooltip="View members" onClick={() => (setDetailsTab('members'), setModal('details'))}>

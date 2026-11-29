@@ -168,6 +168,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     alsoInChannel: !!r.also_in_channel,
     gif: r.gif ?? null,
     previews: previews.get(r.id) ?? [],
+    ...(r.huddle_id ? { huddleId: r.huddle_id } : {}), // huddles
   }));
   return attachActionMeta(out, db); // actions: intent tags + read-receipt flag
 }
