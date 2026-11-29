@@ -16,6 +16,11 @@ if [[ -f .env ]]; then
 else
   cp .env.example .env
   sed -i.bak "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(rand)/; s/^JWT_SECRET=.*/JWT_SECRET=$(rand)/" .env
+  if [[ -z "$DOMAIN" ]]; then
+    # Local install: catch all emails in the Mailpit test inbox (http://localhost:8025).
+    sed -i.bak "s#^SMTP_URL=.*#SMTP_URL=smtp://mailpit:1025#" .env
+    printf '\n# Local email test inbox (Mailpit): http://localhost:8025\nCOMPOSE_PROFILES=mail\n' >> .env
+  fi
   if [[ -n "$DOMAIN" ]]; then
     sed -i.bak "s|^SITE_ADDRESS=.*|SITE_ADDRESS=$DOMAIN|; s|^HTTP_PORT=.*|HTTP_PORT=80|; s|^HTTPS_PORT=.*|HTTPS_PORT=443|; s|^APP_URL=.*|APP_URL=https://$DOMAIN|" .env
   fi
@@ -57,4 +62,5 @@ URL=$(grep '^APP_URL=' .env | cut -d= -f2-)
 echo
 echo "Huddle is running at: $URL"
 echo "Create your account there, then create your workspace."
+grep -q '^COMPOSE_PROFILES=mail' .env && echo "Emails (invites, password resets) arrive at: http://localhost:8025"
 echo "Optional demo data: ./scripts/seed-demo.sh"
