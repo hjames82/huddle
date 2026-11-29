@@ -135,7 +135,7 @@ export function DevelopersPage() {
               <li>
                 In your workspace open <b>Apps → Build an app</b>. Pick the bot’s permissions, then <b>Install to workspace</b> and copy the bot token (<code>hdb_…</code>).
               </li>
-              <li>Add the app to a channel: channel details → Integrations → Add an app.</li>
+              <li>Add the app to a channel: channel details → Apps → Add an app.</li>
               <li>Post a message:</li>
             </ol>
             <Code>{`curl -X POST ${BASE}/chat.postMessage \\\n  -H "Authorization: Bearer $HUDDLE_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"channel":"<channel id>","text":"Hello from my app"}'`}</Code>
