@@ -1,0 +1,121 @@
+import type { FastifyRequest } from 'fastify';
+import { isAdmin, type Role, type Workspace, type WorkspaceSettings } from '@huddle/shared';
+import { one, q, type Queryable } from '../db';
+import { requireUser } from './auth';
+import { forbidden, notFound } from './errors';
+import { toChannel, toWorkspace } from './serialize';
+import { joinChannelRoom } from '../realtime';
+
+export interface Tenant {
+  userId: string;
+  workspace: Workspace;
+  settings: WorkspaceSettings;
+  role: Role;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    tenant: Tenant;
+  }
+}
+
+/**
+ * Resolves the workspace from the URL and verifies the caller is an active member.
+ * Non-members get 404 (not 403) so workspace ids can't be probed.
+ */
+export async function resolveTenant(req: FastifyRequest): Promise<void> {
+  const userId = requireUser(req);
+  const { wid } = req.params as { wid: string };
+  if (!/^[0-9a-f-]{36}$/.test(wid)) throw notFound('Workspace not found');
+  const row = await one(
+    `SELECT w.*, wm.role FROM workspaces w
+     JOIN workspace_members wm ON wm.workspace_id = w.id
+     WHERE w.id = $1 AND wm.user_id = $2 AND wm.deactivated_at IS NULL`,
+    [wid, userId],
+  );
+  if (!row) throw notFound('Workspace not found');
+  const workspace = toWorkspace(row);
+  req.tenant = { userId, workspace, settings: workspace.settings, role: row.role };
+}
+
+export function requireAdmin(t: Tenant) {
+  if (!isAdmin(t.role)) throw forbidden('Only workspace admins can do that');
+}
+
+export function requireFeature(t: Tenant, f: keyof WorkspaceSettings['features']) {
+  if (!t.settings.features[f]) throw forbidden(`${f} are turned off in this workspace`);
+}
+
+/** Channel row + membership for the caller, scoped to the tenant. */
+export async function loadChannel(t: Tenant, channelId: string, opts: { requireMember?: boolean } = {}) {
+  if (!/^[0-9a-f-]{36}$/.test(channelId)) throw notFound('Channel not found');
+  const row = await one(
+    `SELECT c.*, cm.user_id IS NOT NULL AS is_member, cm.last_read_at, cm.notify, cm.muted
+     FROM channels c
+     LEFT JOIN channel_members cm ON cm.channel_id = c.id AND cm.user_id = $3
+     WHERE c.id = $1 AND c.workspace_id = $2`,
+    [channelId, t.workspace.id, t.userId],
+  );
+  if (!row) throw notFound('Channel not found');
+  // Only public channels are visible to non-members, and never to guests.
+  if (!row.is_member && (row.kind !== 'public' || t.role === 'guest')) throw notFound('Channel not found');
+  if (opts.requireMember && !row.is_member) throw forbidden('Join the channel first');
+  return { row, channel: toChannel(row) };
+}
+
+/** Load a message the caller can see (via channel visibility). */
+export async function loadMessage(t: Tenant, messageId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(messageId)) throw notFound('Message not found');
+  const msg = await one(`SELECT * FROM messages WHERE id=$1 AND workspace_id=$2`, [messageId, t.workspace.id]);
+  if (!msg) throw notFound('Message not found');
+  const { row: ch, channel } = await loadChannel(t, msg.channel_id);
+  return { msg, ch, channel };
+}
+
+/** Add a user to a workspace (and its default channels, or a guest's assigned channels). */
+export async function addWorkspaceMember(
+  db: Queryable,
+  workspaceId: string,
+  userId: string,
+  role: Role,
+  guestChannelIds: string[] = [],
+) {
+  await q(
+    `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1,$2,$3)
+     ON CONFLICT (workspace_id, user_id) DO UPDATE SET deactivated_at = NULL`,
+    [workspaceId, userId, role],
+    db,
+  );
+  const channels =
+    role === 'guest'
+      ? await q(`SELECT id FROM channels WHERE workspace_id=$1 AND id = ANY($2)`, [workspaceId, guestChannelIds], db)
+      : await q(`SELECT id FROM channels WHERE workspace_id=$1 AND is_default AND NOT is_archived`, [workspaceId], db);
+  for (const c of channels) {
+    await q(
+      `INSERT INTO channel_members (channel_id, user_id, workspace_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+      [c.id, userId, workspaceId],
+      db,
+    );
+  }
+  return channels.map((c) => c.id as string);
+}
+
+export async function addChannelMembers(db: Queryable, workspaceId: string, channelId: string, userIds: string[]) {
+  if (userIds.length === 0) return [];
+  // Only active members of this workspace can be added.
+  const valid = await q<{ user_id: string }>(
+    `SELECT user_id FROM workspace_members WHERE workspace_id=$1 AND user_id = ANY($2) AND deactivated_at IS NULL`,
+    [workspaceId, userIds],
+    db,
+  );
+  const ids = valid.map((v) => v.user_id);
+  for (const u of ids) {
+    await q(
+      `INSERT INTO channel_members (channel_id, user_id, workspace_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+      [channelId, u, workspaceId],
+      db,
+    );
+  }
+  joinChannelRoom(ids, channelId);
+  return ids;
+}

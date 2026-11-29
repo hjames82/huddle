@@ -1,0 +1,210 @@
+// Core domain types shared by server, web and mobile.
+
+export type Role = 'owner' | 'admin' | 'member' | 'guest';
+export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
+
+export type ChannelKind = 'public' | 'private' | 'dm' | 'group_dm';
+export type NotifyLevel = 'all' | 'mentions' | 'none';
+export type Audience = 'everyone' | 'admins';
+
+/**
+ * Workspace-level policies. Every value is plain-language and has a safe default,
+ * so admins only ever change what they care about.
+ */
+export interface WorkspaceSettings {
+  /** Who may create public channels. */
+  whoCanCreatePublicChannels: Audience;
+  /** Who may create private channels. */
+  whoCanCreatePrivateChannels: Audience;
+  /** Who may invite new people. */
+  whoCanInvite: Audience;
+  /** If non-empty, invites and sign-ups are limited to these email domains. */
+  allowedEmailDomains: string[];
+  /** People with an allowed domain email can join without an invite. */
+  autoJoinAllowedDomains: boolean;
+  /** Allow single/multi-channel guests. */
+  allowGuests: boolean;
+  /** Allow members to start direct messages. Guests may only DM if this is on. */
+  allowDirectMessages: boolean;
+  /** Minutes after posting that authors may edit. null = forever, 0 = never. */
+  messageEditWindowMinutes: number | null;
+  /** Who may delete messages. */
+  whoCanDeleteMessages: 'author_and_admins' | 'admins_only';
+  /** Delete messages older than N days. null = keep forever. */
+  messageRetentionDays: number | null;
+  /** Feature switches — turn things off to keep the workspace simple. */
+  features: {
+    threads: boolean;
+    reactions: boolean;
+    fileUploads: boolean;
+    pins: boolean;
+  };
+  /** Max upload size in megabytes. */
+  maxFileSizeMb: number;
+  /** Short text shown to new members on their first visit. */
+  welcomeMessage: string;
+}
+
+export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
+  whoCanCreatePublicChannels: 'everyone',
+  whoCanCreatePrivateChannels: 'everyone',
+  whoCanInvite: 'everyone',
+  allowedEmailDomains: [],
+  autoJoinAllowedDomains: false,
+  allowGuests: true,
+  allowDirectMessages: true,
+  messageEditWindowMinutes: null,
+  whoCanDeleteMessages: 'author_and_admins',
+  messageRetentionDays: null,
+  features: { threads: true, reactions: true, fileUploads: true, pins: true },
+  maxFileSizeMb: 25,
+  welcomeMessage: '',
+};
+
+/** Deep-merge partial settings onto defaults (used for storage and for PATCH). */
+export function mergeSettings(
+  base: WorkspaceSettings,
+  patch: Partial<WorkspaceSettings> | undefined | null,
+): WorkspaceSettings {
+  if (!patch) return { ...base, features: { ...base.features } };
+  return {
+    ...base,
+    ...patch,
+    features: { ...base.features, ...(patch.features ?? {}) },
+  };
+}
+
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+export interface Workspace {
+  id: string;
+  slug: string;
+  name: string;
+  iconUrl: string | null;
+  settings: WorkspaceSettings;
+  createdAt: string;
+}
+
+export interface WorkspaceSummary extends Workspace {
+  role: Role;
+}
+
+export interface Member {
+  userId: string;
+  workspaceId: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: Role;
+  title: string;
+  statusText: string;
+  statusEmoji: string;
+  deactivated: boolean;
+  joinedAt: string;
+  online?: boolean;
+}
+
+export interface Channel {
+  id: string;
+  workspaceId: string;
+  name: string;
+  topic: string;
+  description: string;
+  kind: ChannelKind;
+  isArchived: boolean;
+  isDefault: boolean;
+  postingPolicy: Audience;
+  createdBy: string | null;
+  createdAt: string;
+  /** For dm / group_dm: the other participants' user ids. */
+  memberIds?: string[];
+  memberCount?: number;
+  // Per-user state (present when the caller is a member)
+  isMember?: boolean;
+  lastReadAt?: string | null;
+  unreadCount?: number;
+  mentionCount?: number;
+  notify?: NotifyLevel;
+  muted?: boolean;
+}
+
+export interface Reaction {
+  emoji: string;
+  userIds: string[];
+}
+
+export interface Attachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
+
+export interface Message {
+  id: string;
+  workspaceId: string;
+  channelId: string;
+  userId: string;
+  parentId: string | null;
+  body: string;
+  mentions: string[];
+  editedAt: string | null;
+  createdAt: string;
+  replyCount: number;
+  lastReplyAt: string | null;
+  reactions: Reaction[];
+  attachments: Attachment[];
+  pinned: boolean;
+  saved?: boolean;
+}
+
+export interface Invite {
+  id: string;
+  workspaceId: string;
+  email: string | null;
+  token: string;
+  role: Role;
+  channelIds: string[];
+  invitedBy: string;
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  workspaceId: string;
+  actorId: string | null;
+  actorName: string | null;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface ActivityItem {
+  kind: 'mention' | 'thread_reply';
+  message: Message;
+  channelName: string;
+}
+
+export interface SearchResult {
+  message: Message;
+  channelName: string;
+}
+
+export interface WorkspaceStats {
+  members: number;
+  activeMembers7d: number;
+  channels: number;
+  messages7d: number;
+  messagesByDay: { day: string; count: number }[];
+}

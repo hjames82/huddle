@@ -1,0 +1,47 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import { config } from './config';
+import { HttpError } from './lib/errors';
+import { resolveTenant } from './lib/tenant';
+import { accountRoutes } from './routes/account';
+import { workspaceRoutes } from './routes/workspace';
+import { channelRoutes } from './routes/channels';
+import { messageRoutes } from './routes/messages';
+
+export async function buildApp(opts: { logger?: boolean } = {}) {
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
+  await app.register(cors, { origin: config.corsOrigins.length ? config.corsOrigins : true });
+  await app.register(multipart, { limits: { files: 1, fileSize: 1024 * 1024 * 1024 } });
+
+  app.setErrorHandler((err: any, _req, reply) => {
+    if (err instanceof HttpError) return reply.code(err.status).send({ code: err.code, message: err.message });
+    const status = (err as any).statusCode;
+    if (status && status < 500) return reply.code(status).send({ code: (err as any).code ?? 'bad_request', message: err.message });
+    // Invalid uuid text in a query → treat as not found rather than 500.
+    if ((err as any).code === '22P02') return reply.code(404).send({ code: 'not_found', message: 'Not found' });
+    app.log.error(err);
+    return reply.code(500).send({ code: 'internal', message: 'Something went wrong' });
+  });
+
+  app.get('/health', async () => ({ ok: true }));
+
+  await app.register(
+    async (api) => {
+      await api.register(accountRoutes);
+      // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
+      await api.register(
+        async (w) => {
+          w.decorateRequest('tenant', null as any);
+          w.addHook('preHandler', resolveTenant);
+          await w.register(workspaceRoutes);
+          await w.register(channelRoutes);
+          await w.register(messageRoutes);
+        },
+        { prefix: '/w/:wid' },
+      );
+    },
+    { prefix: '/api' },
+  );
+  return app;
+}

@@ -1,0 +1,136 @@
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  mergeSettings,
+  type Attachment,
+  type Channel,
+  type Member,
+  type Message,
+  type Reaction,
+  type User,
+  type Workspace,
+} from '@huddle/shared';
+import { q, type Queryable } from '../db';
+
+export const toUser = (r: any): User => ({
+  id: r.id,
+  email: r.email,
+  displayName: r.display_name,
+  avatarUrl: r.avatar_url,
+  createdAt: r.created_at,
+});
+
+export const toWorkspace = (r: any): Workspace => ({
+  id: r.id,
+  slug: r.slug,
+  name: r.name,
+  iconUrl: r.icon_url,
+  settings: mergeSettings(DEFAULT_WORKSPACE_SETTINGS, r.settings),
+  createdAt: r.created_at,
+});
+
+export const MEMBER_SELECT = `
+  SELECT wm.*, u.email, u.display_name, u.avatar_url
+  FROM workspace_members wm JOIN users u ON u.id = wm.user_id`;
+
+export const toMember = (r: any): Member => ({
+  userId: r.user_id,
+  workspaceId: r.workspace_id,
+  email: r.email,
+  displayName: r.display_name,
+  avatarUrl: r.avatar_url,
+  role: r.role,
+  title: r.title,
+  statusText: r.status_text,
+  statusEmoji: r.status_emoji,
+  deactivated: !!r.deactivated_at,
+  joinedAt: r.joined_at,
+});
+
+export const toChannel = (r: any): Channel => {
+  const c: Channel = {
+    id: r.id,
+    workspaceId: r.workspace_id,
+    name: r.name,
+    topic: r.topic,
+    description: r.description,
+    kind: r.kind,
+    isArchived: r.is_archived,
+    isDefault: r.is_default,
+    postingPolicy: r.posting_policy,
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+  };
+  if (r.member_ids) c.memberIds = r.member_ids;
+  if (r.member_count !== undefined) c.memberCount = Number(r.member_count);
+  if (r.is_member !== undefined) c.isMember = r.is_member;
+  if (r.last_read_at !== undefined) c.lastReadAt = r.last_read_at;
+  if (r.unread_count !== undefined) c.unreadCount = Number(r.unread_count ?? 0);
+  if (r.mention_count !== undefined) c.mentionCount = Number(r.mention_count ?? 0);
+  if (r.notify !== undefined && r.notify !== null) c.notify = r.notify;
+  if (r.muted !== undefined && r.muted !== null) c.muted = r.muted;
+  return c;
+};
+
+export const toAttachment = (r: any): Attachment => ({
+  id: r.id,
+  filename: r.filename,
+  mimeType: r.mime_type,
+  size: r.size,
+  url: `/api/w/${r.workspace_id}/files/${r.id}`,
+});
+
+/** Load reactions/attachments/pins/saved for a batch of message rows in 4 queries. */
+export async function hydrateMessages(rows: any[], viewerId: string, db?: Queryable): Promise<Message[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const [reacts, atts, pins, saved] = await Promise.all([
+    q(
+      `SELECT message_id, emoji, array_agg(user_id ORDER BY created_at) AS user_ids, min(created_at) AS first
+       FROM reactions WHERE message_id = ANY($1) GROUP BY message_id, emoji ORDER BY first`,
+      [ids],
+      db,
+    ),
+    q(`SELECT * FROM attachments WHERE message_id = ANY($1) ORDER BY created_at`, [ids], db),
+    q(`SELECT message_id FROM pins WHERE message_id = ANY($1)`, [ids], db),
+    q(`SELECT message_id FROM saved_items WHERE message_id = ANY($1) AND user_id = $2`, [ids, viewerId], db),
+  ]);
+  const rmap = new Map<string, Reaction[]>();
+  for (const r of reacts) {
+    if (!rmap.has(r.message_id)) rmap.set(r.message_id, []);
+    rmap.get(r.message_id)!.push({ emoji: r.emoji, userIds: r.user_ids });
+  }
+  const amap = new Map<string, Attachment[]>();
+  for (const a of atts) {
+    if (!amap.has(a.message_id)) amap.set(a.message_id, []);
+    amap.get(a.message_id)!.push(toAttachment(a));
+  }
+  const pinned = new Set(pins.map((p) => p.message_id));
+  const savedSet = new Set(saved.map((s) => s.message_id));
+  return rows.map((r) => ({
+    id: r.id,
+    workspaceId: r.workspace_id,
+    channelId: r.channel_id,
+    userId: r.user_id,
+    parentId: r.parent_id,
+    body: r.body,
+    mentions: r.mentions ?? [],
+    editedAt: r.edited_at,
+    createdAt: r.created_at,
+    replyCount: r.reply_count,
+    lastReplyAt: r.last_reply_at,
+    reactions: rmap.get(r.id) ?? [],
+    attachments: amap.get(r.id) ?? [],
+    pinned: pinned.has(r.id),
+    saved: savedSet.has(r.id),
+  }));
+}
+
+export async function reactionsFor(messageId: string, db?: Queryable): Promise<Reaction[]> {
+  const rows = await q(
+    `SELECT emoji, array_agg(user_id ORDER BY created_at) AS user_ids, min(created_at) AS first
+     FROM reactions WHERE message_id = $1 GROUP BY emoji ORDER BY first`,
+    [messageId],
+    db,
+  );
+  return rows.map((r) => ({ emoji: r.emoji, userIds: r.user_ids }));
+}

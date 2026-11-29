@@ -1,0 +1,328 @@
+import type { FastifyInstance } from 'fastify';
+import { canDeleteMessage, canEditMessage, canPostInChannel, extractMentions, hasBroadcast } from '@huddle/shared';
+import { one, pool, q, tx } from '../db';
+import { badRequest, forbidden, notFound } from '../lib/errors';
+import { parse, z } from '../lib/validate';
+import { hydrateMessages, reactionsFor, toAttachment } from '../lib/serialize';
+import { addChannelMembers, loadChannel, loadMessage, requireFeature, type Tenant } from '../lib/tenant';
+import { audit } from '../lib/audit';
+import { storage } from '../lib/storage';
+import { emit, rooms } from '../realtime';
+
+const MAX_BODY = 40_000;
+
+async function messageById(t: Tenant, id: string) {
+  const row = await one(`SELECT * FROM messages WHERE id=$1 AND workspace_id=$2`, [id, t.workspace.id]);
+  return row ? (await hydrateMessages([row], t.userId))[0] : null;
+}
+
+/** Visible channels filter: member of, or public (non-guests). Used by search/saved/activity. */
+const VISIBLE = `(EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=$2)
+                  OR (c.kind='public' AND $3::text <> 'guest'))`;
+
+export async function messageRoutes(app: FastifyInstance) {
+  app.get('/channels/:cid/messages', async (req) => {
+    const t = req.tenant;
+    const { cid } = req.params as { cid: string };
+    await loadChannel(t, cid);
+    const { before, limit } = parse(
+      z.object({ before: z.string().uuid().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }),
+      req.query,
+    );
+    const rows = await q(
+      `SELECT * FROM messages WHERE channel_id=$1 AND workspace_id=$2 AND parent_id IS NULL
+         AND ($3::uuid IS NULL OR created_at < (SELECT created_at FROM messages WHERE id=$3))
+       ORDER BY created_at DESC LIMIT $4`,
+      [cid, t.workspace.id, before ?? null, limit + 1],
+    );
+    const hasMore = rows.length > limit;
+    const page = rows.slice(0, limit).reverse();
+    return { messages: await hydrateMessages(page, t.userId), hasMore };
+  });
+
+  app.post('/channels/:cid/messages', async (req) => {
+    const t = req.tenant;
+    const { cid } = req.params as { cid: string };
+    let { channel } = await loadChannel(t, cid);
+    const b = parse(
+      z.object({
+        body: z.string().max(MAX_BODY).default(''),
+        parentId: z.string().uuid().optional(),
+        attachmentIds: z.array(z.string().uuid()).max(10).default([]),
+      }),
+      req.body,
+    );
+    const body = b.body.trim();
+    if (!body && b.attachmentIds.length === 0) throw badRequest('Message is empty');
+    if (!channel.isMember) {
+      // Posting in a public channel you're previewing joins it — one less step.
+      if (channel.kind !== 'public' || t.role === 'guest') throw forbidden('Join the channel first');
+      await addChannelMembers(pool, t.workspace.id, cid, [t.userId]);
+      channel = { ...channel, isMember: true };
+    }
+    if (!canPostInChannel(t.role, channel)) {
+      throw forbidden(channel.isArchived ? 'This channel is archived' : 'Only admins can post in this channel');
+    }
+    if (b.parentId) {
+      requireFeature(t, 'threads');
+      const parent = await one(`SELECT parent_id FROM messages WHERE id=$1 AND channel_id=$2`, [b.parentId, cid]);
+      if (!parent) throw notFound('Thread not found');
+      if (parent.parent_id) throw badRequest('Replies cannot have replies');
+    }
+    if (b.attachmentIds.length) requireFeature(t, 'fileUploads');
+
+    // Only keep mentions of people who are actually in this workspace.
+    const raw = extractMentions(body);
+    const mentions = raw.length
+      ? (await q(`SELECT user_id FROM workspace_members WHERE workspace_id=$1 AND user_id = ANY($2)`, [t.workspace.id, raw])).map((r) => r.user_id)
+      : [];
+
+    const id = await tx(async (c) => {
+      const row = await one(
+        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, created_at`,
+        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body)],
+        c,
+      );
+      if (b.attachmentIds.length) {
+        const r = await q(
+          `UPDATE attachments SET message_id=$1 WHERE id = ANY($2) AND workspace_id=$3 AND uploader_id=$4 AND message_id IS NULL RETURNING id`,
+          [row.id, b.attachmentIds, t.workspace.id, t.userId],
+          c,
+        );
+        if (r.length !== b.attachmentIds.length) throw badRequest('Some attachments are invalid');
+      }
+      if (b.parentId) {
+        await q(`UPDATE messages SET reply_count = reply_count + 1, last_reply_at = $2 WHERE id=$1`, [b.parentId, row.created_at], c);
+      }
+      // Your own message marks the channel read for you.
+      await q(`UPDATE channel_members SET last_read_at = $3 WHERE channel_id=$1 AND user_id=$2 AND NOT $4`, [cid, t.userId, row.created_at, !!b.parentId], c);
+      return row.id as string;
+    });
+
+    const message = (await messageById(t, id))!;
+    const io = emit();
+    io?.to(rooms.ch(cid)).emit('message.created', { message: { ...message, saved: false } });
+    if (b.parentId) {
+      const parent = await messageById(t, b.parentId);
+      if (parent) io?.to(rooms.ch(cid)).emit('message.updated', { message: { ...parent, saved: undefined } });
+    }
+    return { message };
+  });
+
+  app.patch('/messages/:mid', async (req) => {
+    const t = req.tenant;
+    const { mid } = req.params as { mid: string };
+    const { msg } = await loadMessage(t, mid);
+    const b = parse(z.object({ body: z.string().trim().min(1).max(MAX_BODY) }), req.body);
+    if (!canEditMessage(t.userId, { userId: msg.user_id, createdAt: msg.created_at }, t.settings))
+      throw forbidden(msg.user_id === t.userId ? 'The edit window for this message has passed' : 'You can only edit your own messages');
+    const raw = extractMentions(b.body);
+    const mentions = raw.length
+      ? (await q(`SELECT user_id FROM workspace_members WHERE workspace_id=$1 AND user_id = ANY($2)`, [t.workspace.id, raw])).map((r) => r.user_id)
+      : [];
+    await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body)]);
+    const message = (await messageById(t, mid))!;
+    emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
+    return { message };
+  });
+
+  app.delete('/messages/:mid', async (req, reply) => {
+    const t = req.tenant;
+    const { mid } = req.params as { mid: string };
+    const { msg } = await loadMessage(t, mid);
+    if (!canDeleteMessage(t.role, t.userId, { userId: msg.user_id }, t.settings)) throw forbidden();
+    const files = await q(
+      `SELECT storage_key FROM attachments WHERE message_id=$1 OR message_id IN (SELECT id FROM messages WHERE parent_id=$1)`,
+      [mid],
+    );
+    await tx(async (c) => {
+      await q(`DELETE FROM messages WHERE id=$1`, [mid], c);
+      if (msg.parent_id) {
+        await q(
+          `UPDATE messages SET reply_count = GREATEST(reply_count - 1, 0),
+             last_reply_at = (SELECT max(created_at) FROM messages WHERE parent_id=$1) WHERE id=$1`,
+          [msg.parent_id],
+          c,
+        );
+      }
+    });
+    await Promise.all(files.map((f) => storage.remove(f.storage_key)));
+    if (msg.user_id !== t.userId) {
+      await audit(t.workspace.id, t.userId, 'message.deleted_by_admin', { type: 'message', id: mid }, { authorId: msg.user_id, channelId: msg.channel_id });
+    }
+    const io = emit();
+    io?.to(rooms.ch(msg.channel_id)).emit('message.deleted', { workspaceId: t.workspace.id, channelId: msg.channel_id, messageId: mid, parentId: msg.parent_id });
+    if (msg.parent_id) {
+      const parent = await messageById(t, msg.parent_id);
+      if (parent) io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...parent, saved: undefined } });
+    }
+    reply.code(204);
+  });
+
+  app.get('/messages/:mid/thread', async (req) => {
+    const t = req.tenant;
+    const { mid } = req.params as { mid: string };
+    const { msg } = await loadMessage(t, mid);
+    const rootId = msg.parent_id ?? msg.id;
+    const root = await one(`SELECT * FROM messages WHERE id=$1`, [rootId]);
+    const replies = await q(`SELECT * FROM messages WHERE parent_id=$1 ORDER BY created_at`, [rootId]);
+    const [parent, ...rest] = await hydrateMessages([root, ...replies], t.userId);
+    return { parent, replies: rest };
+  });
+
+  app.post('/messages/:mid/reactions', async (req) => {
+    const t = req.tenant;
+    requireFeature(t, 'reactions');
+    const { mid } = req.params as { mid: string };
+    const { msg, channel } = await loadMessage(t, mid);
+    if (!channel.isMember) throw forbidden('Join the channel first');
+    const { emoji } = parse(z.object({ emoji: z.string().min(1).max(32) }), req.body);
+    const del = await q(`DELETE FROM reactions WHERE message_id=$1 AND user_id=$2 AND emoji=$3 RETURNING 1`, [mid, t.userId, emoji]);
+    if (!del.length) {
+      await q(`INSERT INTO reactions (message_id, user_id, workspace_id, emoji) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [
+        mid,
+        t.userId,
+        t.workspace.id,
+        emoji,
+      ]);
+    }
+    const reactions = await reactionsFor(mid);
+    emit()?.to(rooms.ch(msg.channel_id)).emit('reaction.updated', { workspaceId: t.workspace.id, channelId: msg.channel_id, messageId: mid, reactions });
+    return { reactions };
+  });
+
+  // ---- pins
+  async function pinChange(t: Tenant, mid: string, pin: boolean) {
+    requireFeature(t, 'pins');
+    const { msg, channel } = await loadMessage(t, mid);
+    if (!channel.isMember || t.role === 'guest') throw forbidden();
+    if (pin) {
+      await q(`INSERT INTO pins (message_id, channel_id, workspace_id, pinned_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [
+        mid,
+        msg.channel_id,
+        t.workspace.id,
+        t.userId,
+      ]);
+    } else await q(`DELETE FROM pins WHERE message_id=$1`, [mid]);
+    const message = (await messageById(t, mid))!;
+    emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
+  }
+  app.post('/messages/:mid/pin', async (req, reply) => {
+    await pinChange(req.tenant, (req.params as any).mid, true);
+    reply.code(204);
+  });
+  app.delete('/messages/:mid/pin', async (req, reply) => {
+    await pinChange(req.tenant, (req.params as any).mid, false);
+    reply.code(204);
+  });
+  app.get('/channels/:cid/pins', async (req) => {
+    const t = req.tenant;
+    const { cid } = req.params as { cid: string };
+    await loadChannel(t, cid);
+    const rows = await q(`SELECT m.* FROM pins p JOIN messages m ON m.id=p.message_id WHERE p.channel_id=$1 ORDER BY p.created_at DESC`, [cid]);
+    return { messages: await hydrateMessages(rows, t.userId) };
+  });
+
+  // ---- saved for later
+  app.post('/messages/:mid/save', async (req, reply) => {
+    const t = req.tenant;
+    const { mid } = req.params as { mid: string };
+    await loadMessage(t, mid);
+    await q(`INSERT INTO saved_items (user_id, message_id, workspace_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [t.userId, mid, t.workspace.id]);
+    reply.code(204);
+  });
+  app.delete('/messages/:mid/save', async (req, reply) => {
+    const t = req.tenant;
+    await q(`DELETE FROM saved_items WHERE user_id=$1 AND message_id=$2`, [t.userId, (req.params as any).mid]);
+    reply.code(204);
+  });
+  app.get('/saved', async (req) => {
+    const t = req.tenant;
+    const rows = await q(
+      `SELECT m.*, c.name AS channel_name FROM saved_items s
+       JOIN messages m ON m.id=s.message_id JOIN channels c ON c.id=m.channel_id
+       WHERE s.user_id=$2 AND s.workspace_id=$1 AND ${VISIBLE} ORDER BY s.created_at DESC LIMIT 200`,
+      [t.workspace.id, t.userId, t.role],
+    );
+    const msgs = await hydrateMessages(rows, t.userId);
+    return { items: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })) };
+  });
+
+  // ---- search
+  app.get('/search', async (req) => {
+    const t = req.tenant;
+    const b = parse(
+      z.object({ q: z.string().trim().min(1).max(200), channelId: z.string().uuid().optional(), userId: z.string().uuid().optional() }),
+      req.query,
+    );
+    const rows = await q(
+      `SELECT m.*, c.name AS channel_name, ts_rank(m.search, query) AS rank
+       FROM messages m JOIN channels c ON c.id=m.channel_id, websearch_to_tsquery('english', $4) query
+       WHERE m.workspace_id=$1 AND ${VISIBLE}
+         AND (m.search @@ query OR m.body ILIKE '%' || $4 || '%')
+         AND ($5::uuid IS NULL OR m.channel_id=$5) AND ($6::uuid IS NULL OR m.user_id=$6)
+       ORDER BY rank DESC, m.created_at DESC LIMIT 50`,
+      [t.workspace.id, t.userId, t.role, b.q.replace(/[%_\\]/g, ''), b.channelId ?? null, b.userId ?? null],
+    );
+    const msgs = await hydrateMessages(rows, t.userId);
+    return { results: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })) };
+  });
+
+  /** "Activity": mentions of me + replies in threads I'm part of. */
+  app.get('/activity', async (req) => {
+    const t = req.tenant;
+    const rows = await q(
+      `SELECT m.*, c.name AS channel_name,
+         CASE WHEN $2 = ANY(m.mentions) OR m.broadcast THEN 'mention' ELSE 'thread_reply' END AS activity_kind
+       FROM messages m JOIN channels c ON c.id=m.channel_id
+       JOIN channel_members cm ON cm.channel_id=c.id AND cm.user_id=$2
+       WHERE m.workspace_id=$1 AND m.user_id <> $2 AND (
+         $2 = ANY(m.mentions) OR m.broadcast OR
+         (m.parent_id IS NOT NULL AND EXISTS (
+           SELECT 1 FROM messages p WHERE (p.id = m.parent_id AND p.user_id=$2)
+              OR (p.parent_id = m.parent_id AND p.user_id=$2)))
+       )
+       ORDER BY m.created_at DESC LIMIT 50`,
+      [t.workspace.id, t.userId],
+    );
+    const msgs = await hydrateMessages(rows, t.userId);
+    return { items: msgs.map((m, i) => ({ kind: rows[i].activity_kind, message: m, channelName: rows[i].channel_name })) };
+  });
+
+  // ---- files
+  app.post('/files', async (req) => {
+    const t = req.tenant;
+    requireFeature(t, 'fileUploads');
+    const file = await req.file({ limits: { fileSize: t.settings.maxFileSizeMb * 1024 * 1024 } });
+    if (!file) throw badRequest('No file');
+    const buf = await file.toBuffer().catch(() => {
+      throw badRequest(`Files must be smaller than ${t.settings.maxFileSizeMb} MB`, 'file_too_large');
+    });
+    if (file.file.truncated) throw badRequest(`Files must be smaller than ${t.settings.maxFileSizeMb} MB`, 'file_too_large');
+    const key = await storage.put(t.workspace.id, buf);
+    const row = await one(
+      `INSERT INTO attachments (workspace_id, uploader_id, filename, mime_type, size, storage_key) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [t.workspace.id, t.userId, file.filename.slice(0, 255), file.mimetype || 'application/octet-stream', buf.length, key],
+    );
+    return { attachment: toAttachment(row) };
+  });
+
+  app.get('/files/:fid', async (req, reply) => {
+    const t = req.tenant;
+    const { fid } = req.params as { fid: string };
+    const a = await one(`SELECT * FROM attachments WHERE id=$1 AND workspace_id=$2`, [fid, t.workspace.id]).catch(() => null);
+    if (!a) throw notFound('File not found');
+    if (a.message_id) await loadMessage(t, a.message_id);
+    else if (a.uploader_id !== t.userId) throw notFound('File not found');
+    // SVG/HTML could run script on our origin, so only known-safe types render inline.
+    const inline = /^(image\/(png|jpe?g|gif|webp)|video\/|audio\/)/.test(a.mime_type) || a.mime_type === 'application/pdf';
+    reply
+      .header('Content-Type', a.mime_type)
+      .header('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(a.filename)}"`)
+      .header('Cache-Control', 'private, max-age=3600')
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'");
+    return reply.send(storage.stream(a.storage_key));
+  });
+}

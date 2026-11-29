@@ -1,0 +1,16 @@
+{
+  "name": "huddle",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev:server": "pnpm --filter @huddle/server dev",
+    "dev:web": "pnpm --filter @huddle/web dev",
+    "dev:mobile": "pnpm --filter @huddle/mobile start",
+    "migrate": "pnpm --filter @huddle/server migrate",
+    "seed": "pnpm --filter @huddle/server seed",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
