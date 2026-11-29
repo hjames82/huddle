@@ -8,6 +8,7 @@ import { addChannelMembers, loadChannel, loadMessage, requireFeature, type Tenan
 import { audit } from '../lib/audit';
 import { storage } from '../lib/storage';
 import { emit, rooms } from '../realtime';
+import { scheduleUnfurl } from '../lib/unfurl';
 
 const MAX_BODY = 40_000;
 
@@ -107,6 +108,7 @@ export async function messageRoutes(app: FastifyInstance) {
       const parent = await messageById(t, b.parentId);
       if (parent) io?.to(rooms.ch(cid)).emit('message.updated', { message: { ...parent, saved: undefined } });
     }
+    scheduleUnfurl(t.workspace.id, id, body);
     return { message };
   });
 
@@ -124,6 +126,7 @@ export async function messageRoutes(app: FastifyInstance) {
     await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, hasBroadcast(b.body)]);
     const message = (await messageById(t, mid))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
+    scheduleUnfurl(t.workspace.id, mid, b.body);
     return { message };
   });
 

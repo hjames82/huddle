@@ -8,6 +8,7 @@ import { accountRoutes } from './routes/account';
 import { workspaceRoutes } from './routes/workspace';
 import { channelRoutes } from './routes/channels';
 import { messageRoutes } from './routes/messages';
+import { composerRoutes } from './routes/composer';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -37,6 +38,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(workspaceRoutes);
           await w.register(channelRoutes);
           await w.register(messageRoutes);
+          await w.register(composerRoutes);
         },
         { prefix: '/w/:wid' },
       );
