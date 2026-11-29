@@ -30,6 +30,7 @@ import { ChannelRetentionCell, DataPage, GuestExpiryCell, HealthPanel, PresetCar
 import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
 import { AiAdmin } from './AiAdmin';
 import { AppsAdmin } from './AppsAdmin';
+import { WorkflowsAdmin } from './WorkflowsAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -44,6 +45,7 @@ const TABS: [string, string, IconName][] = [
   ['profile-fields', 'Profile fields', 'user'],
   ['ai', 'AI', 'bulb'],
   ['apps', 'Apps', 'apps'],
+  ['workflows', 'Workflows', 'flow'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Your data', 'box'],
 ];
@@ -89,6 +91,7 @@ export function AdminPage() {
         {tab === 'profile-fields' && <ProfileFieldsAdmin />}
         {tab === 'ai' && <AiAdmin />}
         {tab === 'apps' && <AppsAdmin />}
+        {tab === 'workflows' && <WorkflowsAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}

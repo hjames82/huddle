@@ -31,6 +31,7 @@ import { useEmoji } from '../state/emoji';
 import { FormatToolbar } from './FormatToolbar';
 import { EmojiPicker } from './EmojiPicker';
 import { GifButton } from './Gif';
+import { WorkflowShortcutsButton } from './workflows/WorkflowShortcuts';
 import { EmojiGlyph } from './Emoji';
 import { confirmBroadcast } from '../lib/broadcast';
 import { fileBadge } from '../lib/files';
@@ -582,6 +583,7 @@ export function Composer({
             <Icon name="emoji" size={16} />
           </button>
           {!editMode && <GifButton channelId={channelId} parentId={parentId} />}
+          {variant === 'main' && !editMode && <WorkflowShortcutsButton channelId={channelId} variant="composer" />}
           {variant === 'main' && (
             <button type="button" className="cb-btn" aria-label="Mention someone" data-tooltip="Mention someone" onMouseDown={(e) => e.preventDefault()} onClick={startMention}>
               <Icon name="at" size={16} />

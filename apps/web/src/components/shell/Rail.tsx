@@ -50,7 +50,7 @@ export function Rail({ workspaces }: { workspaces: WorkspaceSummary[] }) {
   const dmUnread = channels.filter((c) => (c.kind === 'dm' || c.kind === 'group_dm') && !c.muted && (c.unreadCount ?? 0) > 0).length;
   const mentions = channels.reduce((n, c) => n + (c.kind === 'public' || c.kind === 'private' ? (c.muted ? 0 : c.mentionCount ?? 0) : 0), 0);
   const due = reminders.filter((r) => r.status === 'fired').length;
-  const morePages = ['files', 'drafts', 'people', 'browse', 'search', 'admin', 'apps'];
+  const morePages = ['files', 'drafts', 'people', 'browse', 'search', 'admin', 'apps', 'workflows'];
 
   const more: MenuEntry[] = [
     { label: 'Files', icon: 'file', onSelect: () => nav(`${base}/files`) },
@@ -60,6 +60,7 @@ export function Rail({ workspaces }: { workspaces: WorkspaceSummary[] }) {
     ...(me.role !== 'guest' ? [{ label: 'Browse channels', icon: 'hash' as const, onSelect: () => nav(`${base}/browse`) }] : []),
     { label: 'Search', icon: 'search', onSelect: () => nav(`${base}/search`) },
     { label: 'Apps', icon: 'apps', onSelect: () => nav(`${base}/apps`) }, // apps
+    { label: 'Workflows', icon: 'flow', onSelect: () => nav(`${base}/workflows`) }, // workflows
     ...(isAdmin(me.role) ? (['sep', { label: 'Admin', icon: 'settings' as const, onSelect: () => nav(`${base}/admin`) }] as MenuEntry[]) : []),
   ];
 

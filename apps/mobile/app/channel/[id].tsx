@@ -113,7 +113,7 @@ export default function ChannelScreen() {
       const older = data[index + 1];
       const newDay = !older || dayOf(older.createdAt) !== dayOf(item.createdAt);
       const compact =
-        !!older && !newDay && older.userId === item.userId && new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() < GROUP_MS;
+        !!older && !newDay && older.userId === item.userId && (older.app?.username ?? null) === (item.app?.username ?? null) && new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() < GROUP_MS;
       return (
         <View>
           {newDay ? <DayDivider label={dayOf(item.createdAt)} /> : null}

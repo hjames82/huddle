@@ -27,6 +27,8 @@ import { AppsPage } from './pages/apps/AppsHome';
 import { AppSettingsPage } from './pages/apps/AppSettings';
 import { OAuthAuthorizePage } from './pages/apps/OAuthAuthorize';
 import { DevelopersPage } from './pages/apps/Developers';
+import { WorkflowsPage } from './pages/workflows/WorkflowsHome';
+import { WorkflowBuilderPage } from './pages/workflows/WorkflowBuilder';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -92,6 +94,9 @@ export function App() {
               <Route path="apps" element={<AppsPage />} />
               <Route path="apps/:appId" element={<AppSettingsPage />} />
               <Route path="apps/:appId/:section" element={<AppSettingsPage />} />
+              <Route path="workflows" element={<WorkflowsPage />} />
+              <Route path="workflows/:workflowId" element={<WorkflowBuilderPage />} />
+              <Route path="workflows/:workflowId/:tab" element={<WorkflowBuilderPage />} />
             </Route>
             <Route path="*" element={<RequireAuth><LastWorkspace /></RequireAuth>} />
           </Routes>
