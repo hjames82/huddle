@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { SIGN_IN_METHOD_LABELS, SIGN_IN_METHODS, type SignInMethod, type WorkspaceSecurityOverview, type WorkspaceSettings } from '@huddle/shared';
 import { api } from '../api';
 import { useStore } from '../store';

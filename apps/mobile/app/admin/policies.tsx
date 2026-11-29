@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, Switch, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { mergeSettings, type Audience, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';

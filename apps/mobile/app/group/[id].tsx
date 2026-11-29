@@ -1,5 +1,6 @@
 import React, { useLayoutEffect } from 'react';
-import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { canManageUserGroups } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';

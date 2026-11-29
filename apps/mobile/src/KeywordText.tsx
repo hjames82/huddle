@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Text } from './ui/Text';
 import { keywordRuns } from '@huddle/shared';
 import { useTheme } from './theme';
 import { useKeywords } from './notify';

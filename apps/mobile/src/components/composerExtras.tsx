@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { formatWhen, matchCommands, SCHEDULE_PRESETS, shortDate, splitCommand } from '@huddle/shared';
 import { api } from '../api';
 import { useStore } from '../store';

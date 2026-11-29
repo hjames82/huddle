@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { router } from 'expo-router';
 import { emojiByName, parseMessage, type Block, type Inline, type Member } from '@huddle/shared';
 import { useTheme } from '../theme';

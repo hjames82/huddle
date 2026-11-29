@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { router } from 'expo-router';
 import type { Member, Message, MessageRef } from '@huddle/shared';
 import { useTheme } from '../theme';

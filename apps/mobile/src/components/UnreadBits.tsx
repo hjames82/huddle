@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, type RefObject } from 'react';
-import { Pressable, StyleSheet, Text, View, type FlatList } from 'react-native';
+import { Pressable, StyleSheet, View, type FlatList } from 'react-native';
+import { Text } from '../ui/Text';
 import { useTheme } from '../theme';
 import { timeOf } from '../time';
 

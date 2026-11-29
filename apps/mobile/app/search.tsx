@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import {
   detectTimeZone,
@@ -12,14 +13,14 @@ import {
   type SearchResult,
   type SearchTab,
 } from '@huddle/shared';
-import { api, errorMessage } from '../../src/api';
-import { channelLabel, useStore } from '../../src/store';
-import { useTheme } from '../../src/theme';
-import { plainText } from '../../src/notifications';
-import { relative } from '../../src/time';
-import { kv } from '../../src/storage';
-import { Avatar, Empty, ErrorText, Field, Row, Segmented } from '../../src/components/ui';
-import { FileRow, Highlighted, memberSubtitle } from '../../src/components/PeopleUI';
+import { api, errorMessage } from '../src/api';
+import { channelLabel, useStore } from '../src/store';
+import { useTheme } from '../src/theme';
+import { plainText } from '../src/notifications';
+import { relative } from '../src/time';
+import { kv } from '../src/storage';
+import { Avatar, Empty, ErrorText, Field, Row, Segmented } from '../src/components/ui';
+import { FileRow, Highlighted, memberSubtitle } from '../src/components/PeopleUI';
 
 const QUICK = ['from:me', 'to:me', 'has:link', 'has:file', 'has:image', 'is:thread', 'is:saved', 'during:today'];
 const MAX_RECENT = 8;

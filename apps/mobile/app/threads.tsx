@@ -1,13 +1,14 @@
 import React, { useCallback, useLayoutEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import type { ThreadSummary } from '@huddle/shared';
-import { api } from '../../src/api';
-import { channelLabel, useStore } from '../../src/store';
-import { useTheme } from '../../src/theme';
-import { plainText } from '../../src/notifications';
-import { relative } from '../../src/time';
-import { Avatar, Badge, Empty } from '../../src/components/ui';
+import { api } from '../src/api';
+import { channelLabel, useStore } from '../src/store';
+import { useTheme } from '../src/theme';
+import { plainText } from '../src/notifications';
+import { relative } from '../src/time';
+import { Avatar, Badge, Empty } from '../src/components/ui';
 
 /** Threads you follow, unread first. Tap one to read and reply. */
 export default function Threads() {

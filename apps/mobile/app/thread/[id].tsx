@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Switch, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Switch, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

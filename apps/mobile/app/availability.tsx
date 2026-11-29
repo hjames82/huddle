@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Text, TextInput } from '../src/ui/Text';
 import { DND_PRESETS, formatWhen, isDndActive, type DndSchedule } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';

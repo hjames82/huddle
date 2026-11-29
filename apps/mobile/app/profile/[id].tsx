@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Linking, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { canStartDirectMessage } from '@huddle/shared';

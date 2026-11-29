@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { canRemoveLinkPreview, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../api';
 import { useStore } from '../store';

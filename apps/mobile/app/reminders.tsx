@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { describeRecurrence, formatWhen, parseWhen, SNOOZE_PRESETS, type Reminder } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, Share, Text, View } from 'react-native';
+import { Alert, Pressable, Share, View } from 'react-native';
+import { Text } from '../ui/Text';
 import * as Clipboard from 'expo-clipboard';
 import qrcode from 'qrcode-generator';
 import type { AuthProviders, TwoFactorSetup as Setup } from '@huddle/shared';

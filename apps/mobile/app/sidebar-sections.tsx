@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { errorMessage } from '../src/api';
 import { usePeople } from '../src/people';

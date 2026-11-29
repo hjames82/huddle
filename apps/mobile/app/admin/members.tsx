@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, ScrollView, Share, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { canChangeRole, canInvite, type Invite, type Member, type Role } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';

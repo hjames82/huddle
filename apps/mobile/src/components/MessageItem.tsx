@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { router } from 'expo-router';
 import type { Attachment, Member, Message } from '@huddle/shared';
 import { api, getToken } from '../api';

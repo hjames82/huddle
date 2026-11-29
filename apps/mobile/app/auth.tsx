@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '../src/api';
 import { deviceLabel } from '../src/auth';

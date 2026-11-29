@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { PASSWORD_MIN_LENGTH, SIGN_IN_METHOD_LABELS, type AccountSecurity, type SessionInfo } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Text } from '../ui/Text';
 import type { FormatKind } from '@huddle/shared';
 import { useTheme } from '../theme';
 

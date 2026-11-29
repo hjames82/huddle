@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, View } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';

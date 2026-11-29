@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, FlatList, Text, View } from 'react-native';
+import { Alert, FlatList, View } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import type { Channel } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';

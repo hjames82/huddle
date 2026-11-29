@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import type { Workspace } from '@huddle/shared';
 import { useStore } from '../src/store';

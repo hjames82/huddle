@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Linking, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, View } from 'react-native';
+import { Text } from '../ui/Text';
 import { router } from 'expo-router';
 import {
   canDeleteFile,

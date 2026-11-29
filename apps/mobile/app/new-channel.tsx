@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { canCreateChannel, normalizeChannelName } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';

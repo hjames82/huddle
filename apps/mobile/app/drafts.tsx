@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { Text } from '../src/ui/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { formatWhen, SCHEDULE_PRESETS, shortDate, type ScheduledMessage, type SearchResult } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';

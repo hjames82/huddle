@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, Switch, View } from 'react-native';
+import { Text } from '../../src/ui/Text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { canManageChannel, isAdmin, type Message, type NotifyLevel } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
