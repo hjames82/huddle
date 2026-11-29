@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import type { FileItem, FileTypeFilter } from '@huddle/shared';
+import { api, errMsg } from '../lib/api';
+import { useWorkspace } from '../state/workspace';
+import { useSocketEvent } from '../state/socket';
+import { Empty } from '../components/Empty';
+import { FileRow } from '../components/FileRow';
+import { PageHead } from './Discover';
+
+const TYPES: [FileTypeFilter, string][] = [
+  ['all', 'All types'],
+  ['images', 'Images'],
+  ['pdfs', 'PDFs'],
+  ['docs', 'Documents'],
+];
+
+/** Every file shared in conversations you can see, newest first. */
+export function FilesPage() {
+  const { wid, channels, channelLabel } = useWorkspace();
+  const [params, setParams] = useSearchParams();
+  const scope = params.get('scope') === 'mine' ? 'mine' : 'all';
+  const type = (TYPES.some(([k]) => k === params.get('type')) ? params.get('type') : 'all') as FileTypeFilter;
+  const channelId = params.get('channel') ?? '';
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const [files, setFiles] = useState<FileItem[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const set = (k: string, v: string) => {
+    const n = new URLSearchParams(params);
+    if (v && v !== 'all') n.set(k, v);
+    else n.delete(k);
+    setParams(n, { replace: true });
+  };
+
+  const load = useCallback(
+    async (before?: string) => {
+      const r = await api.listFiles(wid, { scope, type, channelId: channelId || undefined, q: query || undefined, before });
+      setFiles((l) => (before && l ? [...l, ...r.files] : r.files));
+      setHasMore(r.hasMore);
+    },
+    [wid, scope, type, channelId, query],
+  );
+
+  useEffect(() => {
+    setFiles(null);
+    setErr(null);
+    load().catch((e) => setErr(errMsg(e)));
+  }, [load]);
+
+  // Debounce the name filter.
+  useEffect(() => {
+    const id = window.setTimeout(() => setQuery(q.trim()), 250);
+    return () => window.clearTimeout(id);
+  }, [q]);
+
+  // Files removed elsewhere (their message deleted) drop out of the list.
+  useSocketEvent('message.deleted', ({ messageId }) => setFiles((l) => l && l.filter((f) => f.messageId !== messageId)));
+
+  const rooms = [...channels].sort((a, b) => channelLabel(a).localeCompare(channelLabel(b)));
+
+  return (
+    <div className="pane page">
+      <PageHead title="Files" />
+      <div className="toolbar files-toolbar">
+        <div className="segmented" role="group" aria-label="Whose files">
+          <button className={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => set('scope', 'all')}>
+            All files
+          </button>
+          <button className={scope === 'mine' ? 'on' : ''} aria-pressed={scope === 'mine'} onClick={() => set('scope', 'mine')}>
+            Shared by me
+          </button>
+        </div>
+        <select aria-label="File type" value={type} onChange={(e) => set('type', e.target.value)}>
+          {TYPES.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Conversation" value={channelId} onChange={(e) => set('channel', e.target.value)}>
+          <option value="">All conversations</option>
+          {rooms.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.kind === 'public' || c.kind === 'private' ? `#${c.name}` : channelLabel(c)}
+            </option>
+          ))}
+        </select>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by file name" aria-label="Filter by file name" />
+      </div>
+      {err && <div className="error-box">{err}</div>}
+      <div className="page-body">
+        {!files ? (
+          <p className="muted">Loading…</p>
+        ) : files.length === 0 ? (
+          <Empty icon="📁" title={scope === 'mine' ? "You haven't shared any files yet" : 'No files here yet'}>
+            Files shared in conversations you can see show up here.
+          </Empty>
+        ) : (
+          <>
+            <ul className="file-list">
+              {files.map((f) => (
+                <FileRow key={f.attachment.id} file={f} terms={query ? [query] : []} onDeleted={(id) => setFiles((l) => l!.filter((x) => x.attachment.id !== id))} />
+              ))}
+            </ul>
+            {hasMore && (
+              <button
+                className="btn load-older"
+                disabled={loadingMore}
+                onClick={async () => {
+                  setLoadingMore(true);
+                  await load(files[files.length - 1].createdAt).catch((e) => setErr(errMsg(e)));
+                  setLoadingMore(false);
+                }}
+              >
+                {loadingMore ? 'Loading…' : 'Load more'}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

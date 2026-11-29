@@ -1,0 +1,361 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  detectTimeZone,
+  parseSearchQuery,
+  removeSearchToken,
+  tokenizeSearch,
+  type Channel,
+  type FileItem,
+  type Member,
+  type SearchResult,
+  type SearchTab,
+} from '@huddle/shared';
+import { api, errMsg } from '../lib/api';
+import { fullLabel, relLabel } from '../lib/time';
+import { useWorkspace } from '../state/workspace';
+import { usePeople } from '../state/people';
+import { Avatar } from '../components/Avatar';
+import { Empty } from '../components/Empty';
+import { FileRow } from '../components/FileRow';
+import { Highlight, HighlightBody } from '../components/Highlight';
+import { PageHead } from './Discover';
+import { PersonTile } from './Directory';
+
+const TABS: [SearchTab, string][] = [
+  ['messages', 'Messages'],
+  ['files', 'Files'],
+  ['channels', 'Channels'],
+  ['people', 'People'],
+];
+const QUICK = ['has:link', 'has:file', 'has:image', 'has:reaction', 'is:thread', 'is:saved', 'to:me'];
+const MAX_RECENT = 8;
+
+const recentKey = (wid: string) => `huddle.recentSearches.${wid}`;
+function loadRecent(wid: string): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(recentKey(wid)) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+function saveRecent(wid: string, list: string[]) {
+  try {
+    localStorage.setItem(recentKey(wid), JSON.stringify(list.slice(0, MAX_RECENT)));
+  } catch {
+    /* private mode */
+  }
+}
+
+/** A name usable in from:/in: modifiers ("from:@ada"). */
+const handleOf = (m: Member) => (m.displayName.split(/\s+/)[0] || m.email.split('@')[0]).toLowerCase();
+
+type Results =
+  | { tab: 'messages'; results: SearchResult[]; terms: string[]; invalid: string[] }
+  | { tab: 'files'; files: FileItem[]; terms: string[]; invalid: string[] }
+  | { tab: 'channels'; channels: Channel[] }
+  | { tab: 'people'; members: Member[] };
+
+export function SearchPage() {
+  const { wid, channels, members, me } = useWorkspace();
+  const [params, setParams] = useSearchParams();
+  const term = params.get('q') ?? '';
+  const tab = (TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'messages') as SearchTab;
+  const [q, setQ] = useState(term);
+  const [data, setData] = useState<Results | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [recent, setRecent] = useState<string[]>(() => loadRecent(wid));
+
+  useEffect(() => setQ(term), [term]);
+
+  useEffect(() => {
+    if (!term) {
+      setData(null);
+      return;
+    }
+    let live = true;
+    setErr(null);
+    setLoading(true);
+    api
+      .searchAll(wid, tab, term, { tz: detectTimeZone() ?? undefined })
+      .then((r) => live && setData({ tab, ...(r as any) }))
+      .catch((e) => live && setErr(errMsg(e)))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [wid, term, tab]);
+
+  function run(next: string, nextTab: SearchTab = tab) {
+    const v = next.trim();
+    if (!v) {
+      setParams({});
+      return;
+    }
+    setParams({ q: v, tab: nextTab });
+    const list = [v, ...recent.filter((r) => r !== v)].slice(0, MAX_RECENT);
+    setRecent(list);
+    saveRecent(wid, list);
+  }
+  const addModifier = (mod: string) => run(`${term || q} ${mod}`.trim());
+
+  const chips = useMemo(() => tokenizeSearch(term).filter((t) => t.key), [term]);
+  const parsed = useMemo(() => parseSearchQuery(term), [term]);
+  const rooms = channels.filter((c) => c.kind === 'public' || c.kind === 'private').sort((a, b) => a.name.localeCompare(b.name));
+  const people = members.filter((m) => !m.deactivated && m.userId !== me.userId);
+
+  return (
+    <div className="pane page">
+      <PageHead title="Search" />
+      <form
+        className="search-bar"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(q);
+        }}
+      >
+        <input
+          autoFocus
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search — try: launch from:@ada in:#design has:file after:2026-01-01"
+          aria-label="Search"
+        />
+        <button className="btn primary">Search</button>
+      </form>
+
+      <div className="search-filters" aria-label="Filters">
+        {chips.map((c) => (
+          <span key={c.raw} className="chip filter-chip on">
+            {c.raw}
+            <button type="button" className="icon-btn sm" aria-label={`Remove filter ${c.raw}`} onClick={() => run(removeSearchToken(term, c.raw))}>
+              ✕
+            </button>
+          </span>
+        ))}
+        <select aria-label="From a person" value="" onChange={(e) => e.target.value && addModifier(`from:@${e.target.value}`)}>
+          <option value="">From…</option>
+          <option value="me">Me</option>
+          {people.map((m) => (
+            <option key={m.userId} value={handleOf(m)}>
+              {m.displayName}
+            </option>
+          ))}
+        </select>
+        <select aria-label="In a channel" value="" onChange={(e) => e.target.value && addModifier(`in:${e.target.value}`)}>
+          <option value="">In…</option>
+          {rooms.map((c) => (
+            <option key={c.id} value={`#${c.name}`}>
+              #{c.name}
+            </option>
+          ))}
+          {people.map((m) => (
+            <option key={m.userId} value={`@${handleOf(m)}`}>
+              DM with {m.displayName}
+            </option>
+          ))}
+        </select>
+        <label className="date-filter">
+          After <input type="date" onChange={(e) => e.target.value && addModifier(`after:${e.target.value}`)} />
+        </label>
+        <label className="date-filter">
+          Before <input type="date" onChange={(e) => e.target.value && addModifier(`before:${e.target.value}`)} />
+        </label>
+        {QUICK.filter((m) => !chips.some((c) => c.raw === m)).map((m) => (
+          <button key={m} type="button" className="chip filter-chip" onClick={() => addModifier(m)}>
+            ＋ {m}
+          </button>
+        ))}
+      </div>
+
+      {term && (
+        <div className="tabs search-tabs" role="tablist">
+          {TABS.map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setParams({ q: term, tab: k })}>
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
+      {err && <div className="error-box">{err}</div>}
+      {parsed.invalid.length > 0 && (
+        <div className="hint search-warn">
+          Didn't understand {parsed.invalid.map((x) => `“${x}”`).join(', ')} — dates look like 2026-03-31, and has: takes link, file, image, reaction or pin.
+        </div>
+      )}
+
+      <div className="page-body">
+        {!term ? (
+          <SearchHome recent={recent} onPick={(r) => run(r)} onClear={() => (setRecent([]), saveRecent(wid, []))} />
+        ) : loading && !data ? (
+          <p className="muted">Searching…</p>
+        ) : data && data.tab === tab ? (
+          <TabResults data={data} onChange={setData} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function SearchHome({ recent, onPick, onClear }: { recent: string[]; onPick: (q: string) => void; onClear: () => void }) {
+  return (
+    <div className="search-home">
+      {recent.length > 0 && (
+        <section>
+          <div className="spread-row">
+            <h3>Recent searches</h3>
+            <button className="btn ghost sm" onClick={onClear}>
+              Clear
+            </button>
+          </div>
+          <ul className="recent-list">
+            {recent.map((r) => (
+              <li key={r}>
+                <button type="button" onClick={() => onPick(r)}>
+                  <span aria-hidden>🕘</span> {r}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section>
+        <h3>Search tips</h3>
+        <dl className="search-tips">
+          <dt>from:@ada · from:me</dt>
+          <dd>Messages sent by someone</dd>
+          <dt>in:#design · in:@ada</dt>
+          <dd>In a channel, or your DM with someone</dd>
+          <dt>to:me · with:@ada</dt>
+          <dd>Sent to you directly, or DMs with someone</dd>
+          <dt>has:link · has:file · has:image · has:reaction</dt>
+          <dd>Messages with links, files, images or reactions</dd>
+          <dt>is:thread · is:saved</dt>
+          <dd>Thread messages, or things you saved</dd>
+          <dt>before: · after: · on:2026-03-31</dt>
+          <dd>By date (also today and yesterday)</dd>
+          <dt>during:2026-03 · during:march</dt>
+          <dd>A whole month or year</dd>
+          <dt>"exact phrase" · -word</dt>
+          <dd>Match a phrase, or leave a word out</dd>
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) => void }) {
+  if (data.tab === 'messages') {
+    if (!data.results.length) return <Empty icon="🤷" title="No messages found">Try fewer words, or remove a filter.</Empty>;
+    return (
+      <>
+        <p className="muted small">
+          {data.results.length}
+          {data.results.length === 50 ? '+' : ''} {data.results.length === 1 ? 'result' : 'results'}
+        </p>
+        <ul className="search-results">
+          {data.results.map((r) => (
+            <MessageHit key={r.message.id} r={r} terms={data.terms} />
+          ))}
+        </ul>
+      </>
+    );
+  }
+  if (data.tab === 'files') {
+    if (!data.files.length) return <Empty icon="📁" title="No files found">Search matches file names and the message they were shared with.</Empty>;
+    return (
+      <ul className="file-list">
+        {data.files.map((f) => (
+          <FileRow key={f.attachment.id} file={f} terms={data.terms} onDeleted={(id) => onChange({ ...data, files: data.files.filter((x) => x.attachment.id !== id) })} />
+        ))}
+      </ul>
+    );
+  }
+  if (data.tab === 'channels') return <ChannelHits channels={data.channels} />;
+  return <PeopleHits members={data.members} />;
+}
+
+function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
+  const { wid, memberMap, channels, channelLabel } = useWorkspace();
+  const { openProfile } = usePeople();
+  const nav = useNavigate();
+  const m = r.message;
+  const author = memberMap.get(m.userId);
+  const ch = channels.find((c) => c.id === m.channelId);
+  const where = ch ? (ch.kind === 'public' || ch.kind === 'private' ? `#${ch.name}` : channelLabel(ch)) : /^[0-9a-f-]{36}/.test(r.channelName) ? 'Direct message' : `#${r.channelName}`;
+  const open = () => nav(`/w/${wid}/c/${m.channelId}${m.parentId ? `?thread=${m.parentId}` : ''}`);
+  return (
+    <li className="search-hit">
+      <div className="search-hit-ctx muted small">
+        {where}
+        {m.parentId ? ' · in a thread' : m.replyCount ? ` · ${m.replyCount} ${m.replyCount === 1 ? 'reply' : 'replies'}` : ''}
+      </div>
+      <div className="search-hit-main">
+        <button type="button" className="avatar-btn" onClick={() => openProfile(m.userId)} aria-label={`View ${author?.displayName ?? 'author'}'s profile`}>
+          <Avatar name={author?.displayName ?? '?'} url={author?.avatarUrl} id={m.userId} size={32} />
+        </button>
+        <div className="grow">
+          <div className="msg-head">
+            <button type="button" className="msg-author" onClick={() => openProfile(m.userId)}>
+              {author?.displayName ?? 'Former member'}
+            </button>
+            <span className="msg-time" title={fullLabel(m.createdAt)}>
+              {relLabel(m.createdAt)}
+            </span>
+          </div>
+          <button type="button" className="search-hit-body" onClick={open} aria-label={`Open message in ${where}`}>
+            <HighlightBody body={m.body} terms={terms} />
+            {m.attachments.length > 0 && (
+              <span className="search-hit-files">
+                {m.attachments.map((a) => (
+                  <span key={a.id} className="chip">
+                    📎 <Highlight text={a.filename} terms={terms} />
+                  </span>
+                ))}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function ChannelHits({ channels }: { channels: Channel[] }) {
+  const { wid } = useWorkspace();
+  const nav = useNavigate();
+  if (!channels.length) return <Empty icon="#" title="No channels match" />;
+  return (
+    <ul className="browse-list">
+      {channels.map((c) => (
+        <li key={c.id} onClick={() => nav(`/w/${wid}/c/${c.id}`)}>
+          <div className="grow">
+            <b>
+              {c.kind === 'private' ? '🔒' : '#'} {c.name}
+            </b>{' '}
+            {c.isArchived && <span className="tag">archived</span>}
+            <div className="muted small">
+              {c.isMember && <span className="joined">✓ Joined · </span>}
+              {c.memberCount} {c.memberCount === 1 ? 'member' : 'members'}
+              {(c.topic || c.description) && ` · ${c.topic || c.description}`}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PeopleHits({ members }: { members: Member[] }) {
+  if (!members.length) return <Empty icon="👤" title="No one matches" />;
+  return (
+    <ul className="people-grid">
+      {members.map((m) => (
+        <PersonTile key={m.userId} m={m} online={m.online} />
+      ))}
+    </ul>
+  );
+}

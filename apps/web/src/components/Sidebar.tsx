@@ -6,19 +6,15 @@ import { useAuth } from '../state/auth';
 import { Avatar } from './Avatar';
 import { NewChannelModal, NewDmModal, InviteModal } from './Dialogs';
 import { ProfileModal } from './ProfileModal';
+import { SidebarSections } from './SidebarSections';
 
 export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
   const { wid, workspace, me, channels, channelLabel, online, memberMap } = useWorkspace();
   const { user } = useAuth();
   const nav = useNavigate();
   const [dialog, setDialog] = useState<'channel' | 'dm' | 'invite' | 'profile' | null>(null);
-  const [collapsed, setCollapsed] = useState<{ ch?: boolean; dm?: boolean }>({});
   const s = workspace.settings;
-
-  const rooms = channels.filter((c) => c.kind === 'public' || c.kind === 'private');
-  const dms = channels
-    .filter((c) => c.kind === 'dm' || c.kind === 'group_dm')
-    .sort((a, b) => (b.unreadCount ?? 0) - (a.unreadCount ?? 0) || channelLabel(a).localeCompare(channelLabel(b)));
+  const hasDms = channels.some((c) => c.kind === 'dm' || c.kind === 'group_dm');
   const canNewChannel = canCreateChannel(me.role, 'public', s) || canCreateChannel(me.role, 'private', s);
 
   const item = (c: Channel) => {
@@ -27,7 +23,6 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
     const isDm = c.kind === 'dm' || c.kind === 'group_dm';
     const other = isDm ? (c.memberIds ?? []).find((id) => id !== user?.id) : undefined;
     return (
-      <li key={c.id}>
         <NavLink to={`/w/${wid}/c/${c.id}`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''} ${unread ? 'unread' : ''} ${c.muted ? 'muted-ch' : ''}`}>
           <span className="side-icon">
             {isDm ? (
@@ -45,7 +40,6 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
           <span className="side-label">{channelLabel(c)}</span>
           {mentions > 0 && !c.muted && <span className="badge">{mentions}</span>}
         </NavLink>
-      </li>
     );
   };
 
@@ -80,6 +74,12 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
           </NavLink>
         </li>
         <li>
+          <NavLink to={`/w/${wid}/files`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''}`}>
+            <span className="side-icon">📁</span>
+            <span className="side-label">Files</span>
+          </NavLink>
+        </li>
+        <li>
           <NavLink to={`/w/${wid}/search`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''}`}>
             <span className="side-icon">🔍</span>
             <span className="side-label">Search</span>
@@ -88,7 +88,7 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
         <li>
           <NavLink to={`/w/${wid}/people`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''}`}>
             <span className="side-icon">👤</span>
-            <span className="side-label">People</span>
+            <span className="side-label">People & groups</span>
           </NavLink>
         </li>
         {isAdmin(me.role) && (
@@ -101,53 +101,32 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
         )}
       </ul>
 
-      <div className="side-section">
-        <button className="section-toggle" onClick={() => setCollapsed((c) => ({ ...c, ch: !c.ch }))} aria-expanded={!collapsed.ch}>
-          {collapsed.ch ? '▸' : '▾'} Channels
-        </button>
-        {canNewChannel && (
-          <button className="icon-btn sm" onClick={() => setDialog('channel')} title="Create a channel" aria-label="Create a channel">
-            ＋
-          </button>
-        )}
-      </div>
-      {!collapsed.ch && (
-        <ul className="side-list">
-          {rooms.map(item)}
-          {me.role !== 'guest' && (
+      <SidebarSections
+        renderItem={item}
+        onNewChannel={canNewChannel ? () => setDialog('channel') : undefined}
+        onNewDm={canStartDirectMessage(me.role, s) ? () => setDialog('dm') : undefined}
+        channelsFooter={
+          me.role !== 'guest' && (
             <li>
               <button className="side-item subtle" onClick={() => nav(`/w/${wid}/browse`)}>
                 <span className="side-icon">⊕</span>
                 <span className="side-label">Browse channels</span>
               </button>
             </li>
-          )}
-        </ul>
-      )}
-
-      <div className="side-section">
-        <button className="section-toggle" onClick={() => setCollapsed((c) => ({ ...c, dm: !c.dm }))} aria-expanded={!collapsed.dm}>
-          {collapsed.dm ? '▸' : '▾'} Direct messages
-        </button>
-        {canStartDirectMessage(me.role, s) && (
-          <button className="icon-btn sm" onClick={() => setDialog('dm')} title="New message" aria-label="New direct message">
-            ＋
-          </button>
-        )}
-      </div>
-      {!collapsed.dm && (
-        <ul className="side-list">
-          {dms.map(item)}
-          {dms.length === 0 && canStartDirectMessage(me.role, s) && (
+          )
+        }
+        dmsFooter={
+          !hasDms &&
+          canStartDirectMessage(me.role, s) && (
             <li>
               <button className="side-item subtle" onClick={() => setDialog('dm')}>
                 <span className="side-icon">✉</span>
                 <span className="side-label">Message someone</span>
               </button>
             </li>
-          )}
-        </ul>
-      )}
+          )
+        }
+      />
 
       {canInvite(me.role, s) && (
         <button className="btn invite-btn" onClick={() => setDialog('invite')}>

@@ -4,6 +4,7 @@ import { api, errMsg, tokenStore } from '../lib/api';
 import { decodeMentions } from '../lib/mentions';
 import { formatSize, fullLabel, relLabel, timeLabel } from '../lib/time';
 import { useWorkspace } from '../state/workspace';
+import { usePeople } from '../state/people';
 import { Avatar } from './Avatar';
 import { Body } from './Body';
 import { Composer } from './Composer';
@@ -25,6 +26,7 @@ interface Props {
 
 export function MessageItem({ message: m, compact, interactive, inThread, editing, onEditingChange, onChange, onRemove, onOpenThread, context }: Props) {
   const { wid, workspace, me, memberMap } = useWorkspace();
+  const { groupMap, openProfile } = usePeople();
   const [picker, setPicker] = useState(false);
   const [localEditing, setLocalEditing] = useState(false);
   const isEditing = editing ?? localEditing;
@@ -83,13 +85,17 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             {timeLabel(m.createdAt)}
           </span>
         ) : (
-          <Avatar name={author?.displayName ?? 'Unknown'} url={author?.avatarUrl} id={m.userId} />
+          <button type="button" className="avatar-btn" onClick={() => openProfile(m.userId)} aria-label={`View ${author?.displayName ?? 'this person'}'s profile`}>
+            <Avatar name={author?.displayName ?? 'Unknown'} url={author?.avatarUrl} id={m.userId} />
+          </button>
         )}
       </div>
       <div className="msg-main">
         {!compact && (
           <div className="msg-head">
-            <span className="msg-author">{author?.displayName ?? 'Former member'}</span>
+            <button type="button" className="msg-author" onClick={() => openProfile(m.userId)}>
+              {author?.displayName ?? 'Former member'}
+            </button>
             {author?.role === 'guest' && <span className="tag">guest</span>}
             {author?.statusEmoji && <span title={author.statusText}>{author.statusEmoji}</span>}
             <span className="msg-time" title={fullLabel(m.createdAt)}>
@@ -105,7 +111,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             autoFocus
             allowFiles={false}
             submitLabel="Save"
-            initial={decodeMentions(m.body, memberMap)}
+            initial={decodeMentions(m.body, memberMap, groupMap)}
             onCancel={() => setEditing(false)}
             onSend={async (body) => {
               const r = await api.editMessage(wid, m.id, body);

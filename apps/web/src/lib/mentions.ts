@@ -1,4 +1,4 @@
-import type { Member } from '@huddle/shared';
+import { decodeGroupMentions, type Member, type UserGroup } from '@huddle/shared';
 
 /**
  * The composer shows "@Ada Lovelace" while typing; on send we convert those
@@ -12,9 +12,13 @@ export function encodeMentions(text: string, picked: Map<string, string>): strin
   return out;
 }
 
-export function decodeMentions(body: string, members: Map<string, Member>): { text: string; picked: Map<string, string> } {
+export function decodeMentions(
+  body: string,
+  members: Map<string, Member>,
+  groups: Map<string, UserGroup> = new Map(),
+): { text: string; picked: Map<string, string> } {
   const picked = new Map<string, string>();
-  const text = body.replace(/<@([0-9a-f-]{36})>/g, (_, id: string) => {
+  const text = decodeGroupMentions(body, groups).replace(/<@([0-9a-f-]{36})>/g, (_, id: string) => {
     const name = members.get(id)?.displayName ?? 'unknown';
     picked.set(name, id);
     return `@${name}`;

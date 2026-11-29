@@ -5,7 +5,10 @@ import { SocketProvider } from './state/socket';
 import { AuthPage, InvitePage, WorkspacesPage } from './pages/Auth';
 import { WorkspaceHome, WorkspaceLayout } from './pages/WorkspaceLayout';
 import { ChannelView } from './pages/ChannelView';
-import { ActivityPage, BrowsePage, PeoplePage, SavedPage, SearchPage } from './pages/Discover';
+import { ActivityPage, BrowsePage, SavedPage } from './pages/Discover';
+import { SearchPage } from './pages/Search';
+import { DirectoryPage } from './pages/Directory';
+import { FilesPage } from './pages/Files';
 import { AdminPage } from './pages/admin/Admin';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -42,7 +45,9 @@ export function App() {
               <Route path="activity" element={<ActivityPage />} />
               <Route path="saved" element={<SavedPage />} />
               <Route path="search" element={<SearchPage />} />
-              <Route path="people" element={<PeoplePage />} />
+              <Route path="people" element={<DirectoryPage />} />
+              <Route path="people/:tab" element={<DirectoryPage />} />
+              <Route path="files" element={<FilesPage />} />
               <Route path="browse" element={<BrowsePage />} />
               <Route path="admin" element={<AdminPage />} />
               <Route path="admin/:tab" element={<AdminPage />} />

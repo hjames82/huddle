@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { Attachment, Member } from '@huddle/shared';
+import { encodeGroupMentions, type Attachment, type Member, type UserGroup } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { encodeMentions } from '../lib/mentions';
 import { formatSize } from '../lib/time';
 import { useWorkspace } from '../state/workspace';
 import { useSocket } from '../state/socket';
+import { usePeople } from '../state/people';
 import { Avatar } from './Avatar';
+
+type Suggestion = { kind: 'member'; m: Member } | { kind: 'group'; g: UserGroup };
 
 interface Props {
   channelId: string;
@@ -37,6 +40,7 @@ export function Composer({
 }: Props) {
   const { wid, members, workspace } = useWorkspace();
   const { socket } = useSocket();
+  const { groups } = usePeople();
   const [text, setText] = useState(initial?.text ?? '');
   const picked = useRef(new Map<string, string>(initial?.picked ?? []));
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -71,13 +75,20 @@ export function Composer({
     el.style.height = Math.min(el.scrollHeight, 240) + 'px';
   }, [text]);
 
-  const suggestions: Member[] = useMemo(() => {
+  // People first, then user groups (e.g. @design), like Slack.
+  const suggestions: Suggestion[] = useMemo(() => {
     if (!mention) return [];
     const ql = mention.query.toLowerCase();
-    return members
+    const people: Suggestion[] = members
       .filter((m) => !m.deactivated && (m.displayName.toLowerCase().includes(ql) || m.email.toLowerCase().startsWith(ql)))
-      .slice(0, 6);
-  }, [mention, members]);
+      .slice(0, 6)
+      .map((m) => ({ kind: 'member', m }));
+    const gs: Suggestion[] = groups
+      .filter((g) => g.handle.startsWith(ql) || g.name.toLowerCase().includes(ql))
+      .slice(0, 4)
+      .map((g) => ({ kind: 'group', g }));
+    return [...people, ...gs].slice(0, 8);
+  }, [mention, members, groups]);
 
   function updateMention(value: string, caret: number) {
     const before = value.slice(0, caret);
@@ -88,12 +99,12 @@ export function Composer({
     } else setMention(null);
   }
 
-  function pick(m: Member) {
+  function pick(sg: Suggestion) {
     if (!mention) return;
     const caret = ta.current?.selectionStart ?? text.length;
-    const insert = `@${m.displayName} `;
+    const insert = sg.kind === 'member' ? `@${sg.m.displayName} ` : `@${sg.g.handle} `;
     const next = text.slice(0, mention.start) + insert + text.slice(caret);
-    picked.current.set(m.displayName, m.userId);
+    if (sg.kind === 'member') picked.current.set(sg.m.displayName, sg.m.userId);
     pendingCaret.current = mention.start + insert.length;
     setText(next);
     setMention(null);
@@ -131,7 +142,7 @@ export function Composer({
   }
 
   async function submit() {
-    const body = encodeMentions(text.trim(), picked.current);
+    const body = encodeGroupMentions(encodeMentions(text.trim(), picked.current), groups);
     if ((!body && files.length === 0) || sending || uploading) return;
     setSending(true);
     try {
@@ -194,20 +205,34 @@ export function Composer({
     >
       {mention && suggestions.length > 0 && (
         <ul className="mention-menu" role="listbox">
-          {suggestions.map((m, i) => (
+          {suggestions.map((sg, i) => (
             <li
-              key={m.userId}
+              key={sg.kind === 'member' ? sg.m.userId : sg.g.id}
               role="option"
               aria-selected={i === sel}
               className={i === sel ? 'sel' : ''}
               onMouseDown={(e) => {
                 e.preventDefault();
-                pick(m);
+                pick(sg);
               }}
             >
-              <Avatar name={m.displayName} url={m.avatarUrl} id={m.userId} size={22} />
-              <span>{m.displayName}</span>
-              <span className="muted">{m.title || m.email}</span>
+              {sg.kind === 'member' ? (
+                <>
+                  <Avatar name={sg.m.displayName} url={sg.m.avatarUrl} id={sg.m.userId} size={22} />
+                  <span>{sg.m.displayName}</span>
+                  <span className="muted">{sg.m.title || sg.m.email}</span>
+                </>
+              ) : (
+                <>
+                  <span className="group-icon" aria-hidden>
+                    @
+                  </span>
+                  <span>@{sg.g.handle}</span>
+                  <span className="muted">
+                    {sg.g.name} · {sg.g.memberIds.length} {sg.g.memberIds.length === 1 ? 'person' : 'people'}
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ul>
