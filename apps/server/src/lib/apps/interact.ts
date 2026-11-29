@@ -191,6 +191,13 @@ export function registerAppCommands() {
 
 // ---------------------------------------------------------------- interactions
 
+/** workflows: an in-process handler for clicks on a built-in app's buttons; null = not mine. */
+export type InternalActionHandler = (t: Tenant, a: { appId: string; actionId: string; value: string | null; messageId: string | null }) => Promise<({ ok: boolean; error?: string } & Record<string, unknown>) | null>;
+const internalActionHandlers: InternalActionHandler[] = [];
+export function registerInternalActionHandler(h: InternalActionHandler) {
+  if (!internalActionHandlers.includes(h)) internalActionHandlers.push(h);
+}
+
 export async function handleBlockAction(
   app: FastifyInstance,
   t: Tenant,
@@ -230,6 +237,11 @@ export async function handleBlockAction(
     selectedOption = el.options.find((o) => o.value === b.value) ?? null;
     if (!selectedOption) throw badRequest('Pick one of the options');
     value = selectedOption.value;
+  }
+  // workflows: built-in handlers (e.g. Workflow Builder's buttons) answer without an HTTP round trip.
+  for (const h of internalActionHandlers) {
+    const r = await h(t, { appId, actionId: el.actionId, value, messageId: b.messageId ?? null });
+    if (r) return r;
   }
   const bot = await botActor(appId, t.workspace.id);
   if (!bot) throw notFound('This app is no longer installed');

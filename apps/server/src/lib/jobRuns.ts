@@ -13,6 +13,7 @@ export const JOB_LABELS: Record<string, string> = {
   push_receipts: 'Push receipts',
   guest_expiry: 'Guest expiry',
   inbox_snoozes: 'Today snoozes',
+  workflows: 'Workflows (schedules, delays, retries)',
   retention: 'Message retention (hourly)',
   notify_prune: 'Notification log cleanup (hourly)',
 };

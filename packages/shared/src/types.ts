@@ -8,6 +8,7 @@ import { DEFAULT_ACTIONS_SETTINGS } from './actions';
 import { DEFAULT_GIF_SETTINGS } from './giphy';
 import { DEFAULT_INBOX_SETTINGS } from './inbox';
 import { DEFAULT_APPS_SETTINGS } from './apps';
+import { DEFAULT_WORKFLOWS_SETTINGS } from './workflows';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -79,6 +80,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   gifs: DEFAULT_GIF_SETTINGS,
   ...DEFAULT_INBOX_SETTINGS,
   ...DEFAULT_APPS_SETTINGS, // apps
+  ...DEFAULT_WORKFLOWS_SETTINGS, // workflows
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */

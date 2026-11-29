@@ -17,3 +17,4 @@ export * from './inbox';
 export * from './platform';
 export * from './signin';
 export * from './apps';
+export * from './workflows';

@@ -8,6 +8,7 @@ import { runGuestExpiry } from './lib/control';
 import { runInboxSnoozes } from './lib/inbox';
 import { tracked } from './lib/jobRuns';
 import { runAppDeliveries } from './lib/apps/deliveries';
+import { runWorkflowJobs } from './lib/workflows';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -40,6 +41,7 @@ export async function runFrequent(app: FastifyInstance) {
   await tracked('guest_expiry', runGuestExpiry).catch((e) => console.error('guest expiry job failed', e));
   await tracked('inbox_snoozes', runInboxSnoozes).catch((e) => console.error('inbox snooze job failed', e));
   await tracked('app_deliveries', () => runAppDeliveries()).catch((e) => console.error('app deliveries job failed', e));
+  await tracked('workflows', runWorkflowJobs).catch((e) => console.error('workflows job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */

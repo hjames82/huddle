@@ -18,8 +18,8 @@ import { seal, open } from '../secrets';
 import { hashSecret, newSecret, secretHint } from './crypto';
 
 /** Can this person change the app's settings? Its creator, or an admin of the workspace it was built in. */
-export const canManageApp = (t: Tenant, a: { workspace_id: string; created_by: string | null }) =>
-  a.workspace_id === t.workspace.id && t.role !== 'guest' && (isAdmin(t.role) || a.created_by === t.userId);
+export const canManageApp = (t: Tenant, a: { workspace_id: string; created_by: string | null; system_kind?: string | null }) =>
+  !a.system_kind && a.workspace_id === t.workspace.id && t.role !== 'guest' && (isAdmin(t.role) || a.created_by === t.userId); // workflows: system apps aren't managed here
 
 export const toAppSummary = (r: any, canManage = false): AppSummary => ({
   id: r.id,

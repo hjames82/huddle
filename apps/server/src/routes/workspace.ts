@@ -16,6 +16,7 @@ import { actionsSettingsShape } from './actions';
 import { MAX_AI_PER_HOUR } from '@huddle/shared';
 import { checkUploadCap } from '../lib/platform';
 import { appsSettingsShape } from '../lib/apps/settings';
+import { workflowsSettingsShape } from '../lib/workflows/settings';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -47,6 +48,7 @@ const SettingsPatch = z
     // ---- platform
     aiSummariesPerHour: z.number().int().min(1).max(MAX_AI_PER_HOUR),
     ...appsSettingsShape, // ---- apps
+    ...workflowsSettingsShape, // ---- workflows
   })
   .partial()
   .strict();
