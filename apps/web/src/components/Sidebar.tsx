@@ -6,6 +6,8 @@ import { useAuth } from '../state/auth';
 import { Avatar } from './Avatar';
 import { NewChannelModal, NewDmModal, InviteModal } from './Dialogs';
 import { ProfileModal } from './ProfileModal';
+import { useThreads } from '../state/threads';
+import { useMarkAllRead } from '../lib/useMarkAllRead';
 
 export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
   const { wid, workspace, me, channels, channelLabel, online, memberMap } = useWorkspace();
@@ -14,6 +16,9 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
   const [dialog, setDialog] = useState<'channel' | 'dm' | 'invite' | 'profile' | null>(null);
   const [collapsed, setCollapsed] = useState<{ ch?: boolean; dm?: boolean }>({});
   const s = workspace.settings;
+  const { unreadThreads } = useThreads();
+  const markAllRead = useMarkAllRead();
+  const anyUnread = channels.some((c) => (c.unreadCount ?? 0) > 0 || (c.mentionCount ?? 0) > 0);
 
   const rooms = channels.filter((c) => c.kind === 'public' || c.kind === 'private');
   const dms = channels
@@ -67,6 +72,19 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
         <kbd>Ctrl K</kbd>
       </button>
       <ul className="side-list">
+        {s.features.threads && (
+          <li>
+            <NavLink to={`/w/${wid}/threads`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''} ${unreadThreads ? 'unread' : ''}`}>
+              <span className="side-icon">🧵</span>
+              <span className="side-label">Threads</span>
+              {unreadThreads > 0 && (
+                <span className="badge soft" aria-label={`${unreadThreads} threads with new replies`}>
+                  {unreadThreads}
+                </span>
+              )}
+            </NavLink>
+          </li>
+        )}
         <li>
           <NavLink to={`/w/${wid}/activity`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''}`}>
             <span className="side-icon">🔔</span>
@@ -105,6 +123,11 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
         <button className="section-toggle" onClick={() => setCollapsed((c) => ({ ...c, ch: !c.ch }))} aria-expanded={!collapsed.ch}>
           {collapsed.ch ? '▸' : '▾'} Channels
         </button>
+        {anyUnread && (
+          <button className="icon-btn sm" onClick={() => markAllRead().catch(() => {})} title="Mark all as read (Shift+Esc)" aria-label="Mark all as read">
+            ✓
+          </button>
+        )}
         {canNewChannel && (
           <button className="icon-btn sm" onClick={() => setDialog('channel')} title="Create a channel" aria-label="Create a channel">
             ＋

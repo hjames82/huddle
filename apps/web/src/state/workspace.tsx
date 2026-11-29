@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Channel, Member, WorkspaceSummary } from '@huddle/shared';
+import { inChannelTimeline, type Channel, type Member, type WorkspaceSummary } from '@huddle/shared';
 import { api } from '../lib/api';
 import { useAuth } from './auth';
 import { useSocket, useSocketEvent } from './socket';
@@ -139,7 +139,7 @@ export function WorkspaceProvider({
     const mentionsMe =
       message.mentions.includes(user?.id ?? '') || /(^|\s)@(here|channel|everyone)\b/.test(message.body) || ch.kind === 'dm' || ch.kind === 'group_dm';
     const viewing = activeRef.current === ch.id && !document.hidden;
-    if (!message.parentId && !viewing) {
+    if (inChannelTimeline(message) && !viewing) {
       setChannels((l) =>
         l.map((c) =>
           c.id === ch.id ? { ...c, unreadCount: (c.unreadCount ?? 0) + 1, mentionCount: (c.mentionCount ?? 0) + (mentionsMe ? 1 : 0) } : c,
@@ -175,9 +175,13 @@ export function WorkspaceProvider({
   useSocketEvent('channel.removed', ({ workspaceId, channelId }) => {
     if (workspaceId === wid) removeChannel(channelId);
   });
-  useSocketEvent('channel.read', ({ workspaceId, channelId }) => {
+  useSocketEvent('channel.read', ({ workspaceId, channelId, lastReadAt }) => {
     if (workspaceId !== wid) return;
-    setChannels((l) => l.map((c) => (c.id === channelId ? { ...c, unreadCount: 0, mentionCount: 0 } : c)));
+    setChannels((l) => l.map((c) => (c.id === channelId ? { ...c, unreadCount: 0, mentionCount: 0, lastReadAt } : c)));
+  });
+  useSocketEvent('channel.unread', (p) => {
+    if (p.workspaceId !== wid) return;
+    setChannels((l) => l.map((c) => (c.id === p.channelId ? { ...c, unreadCount: p.unreadCount, mentionCount: p.mentionCount, lastReadAt: p.lastReadAt } : c)));
   });
   useSocketEvent('member.updated', ({ member }) => {
     if (member.workspaceId !== wid) return;

@@ -21,6 +21,14 @@ interface Props {
   empty?: ReactNode;
   /** Changing this key resets scroll to the bottom (e.g. switching channels). */
   resetKey: string;
+  /** Draw a "New" line above this message (first unread). */
+  newDividerId?: string | null;
+  /** Scroll to and briefly highlight this message (permalinks). */
+  focusId?: string | null;
+  /** Newer messages exist below what's loaded (viewing old history). */
+  hasNewer?: boolean;
+  loadingNewer?: boolean;
+  onLoadNewer?: () => void;
 }
 
 /** Scrollable message history with day dividers, author grouping and load-older-on-scroll. */
@@ -49,11 +57,28 @@ export function MessageList(p: Props) {
     prevHeight.current = el.scrollHeight;
   });
 
+  // Permalinks: centre the target once it's rendered, and flash it.
+  const focused = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !p.focusId || focused.current === p.focusId) return;
+    const target = el.querySelector<HTMLElement>(`[data-id="${CSS.escape(p.focusId)}"]`);
+    if (!target) return;
+    focused.current = p.focusId;
+    stick.current = false;
+    target.scrollIntoView({ block: 'center' });
+    prevHeight.current = el.scrollHeight;
+    target.classList.add('flash');
+    window.setTimeout(() => target.classList.remove('flash'), 2600);
+  });
+
   function onScroll() {
     const el = ref.current!;
     stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     prevHeight.current = el.scrollHeight;
     if (el.scrollTop < 120 && p.hasMore && !p.loadingOlder) p.onLoadOlder();
+    if (p.hasNewer) stick.current = false;
+    if (p.hasNewer && !p.loadingNewer && el.scrollHeight - el.scrollTop - el.clientHeight < 200) p.onLoadNewer?.();
   }
 
   let lastDay = '';
@@ -71,12 +96,17 @@ export function MessageList(p: Props) {
         const newDay = dk !== lastDay;
         lastDay = dk;
         const compact =
-          !newDay && !!prev && prev.userId === m.userId && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_MS && !(prev.replyCount > 0 && !p.inThread);
+          !newDay && !!prev && prev.userId === m.userId && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_MS && !(prev.replyCount > 0 && !p.inThread) && !m.alsoInChannel && p.newDividerId !== m.id;
         return (
           <Fragment key={m.id}>
             {newDay && (
               <div className="day-divider" role="separator">
                 <span>{dayLabel(m.createdAt)}</span>
+              </div>
+            )}
+            {p.newDividerId === m.id && (
+              <div className="new-divider" id="new-divider" role="separator" aria-label="New messages">
+                <span>New</span>
               </div>
             )}
             <MessageItem
@@ -93,6 +123,9 @@ export function MessageList(p: Props) {
           </Fragment>
         );
       })}
+      {p.hasNewer && (
+        <div className="load-older">{p.loadingNewer ? 'Loading newer messages…' : <button className="btn ghost sm" onClick={p.onLoadNewer}>Load newer messages</button>}</div>
+      )}
     </div>
   );
 }

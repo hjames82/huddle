@@ -7,6 +7,8 @@ import { useWorkspace } from '../state/workspace';
 import { Avatar } from './Avatar';
 import { Body } from './Body';
 import { Composer } from './Composer';
+import { MessageRefs, ReplyContext } from './MessageRefs';
+import { MessageMenu } from './MessageMenu';
 
 interface Props {
   message: Message;
@@ -87,6 +89,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
         )}
       </div>
       <div className="msg-main">
+        {!inThread && <ReplyContext m={m} />}
         {!compact && (
           <div className="msg-head">
             <span className="msg-author">{author?.displayName ?? 'Former member'}</span>
@@ -126,6 +129,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             </div>
           )
         )}
+        {!isEditing && <MessageRefs m={m} />}
         {m.attachments.length > 0 && (
           <div className="attachments">
             {m.attachments.map((a) =>
@@ -202,6 +206,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               📌
             </button>
           )}
+          <MessageMenu m={m} interactive={interactive} />
           {canEdit && (
             <button className="icon-btn sm" title="Edit" aria-label="Edit" onClick={() => setEditing(true)}>
               ✎
