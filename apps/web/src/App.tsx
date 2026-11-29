@@ -7,6 +7,7 @@ import { WorkspaceHome, WorkspaceLayout } from './pages/WorkspaceLayout';
 import { ChannelView } from './pages/ChannelView';
 import { ActivityPage, BrowsePage, PeoplePage, SavedPage, SearchPage } from './pages/Discover';
 import { AdminPage } from './pages/admin/Admin';
+import { ThreadsPage } from './pages/Threads';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -39,6 +40,8 @@ export function App() {
             <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
               <Route index element={<WorkspaceHome />} />
               <Route path="c/:cid" element={<ChannelView />} />
+              <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+              <Route path="threads" element={<ThreadsPage />} />
               <Route path="activity" element={<ActivityPage />} />
               <Route path="saved" element={<SavedPage />} />
               <Route path="search" element={<SearchPage />} />

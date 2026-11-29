@@ -1,9 +1,10 @@
-import { parseBody } from '@huddle/shared';
+import { Link } from 'react-router-dom';
+import { parseBody, parsePermalink, permalinkPath } from '@huddle/shared';
 import { useWorkspace } from '../state/workspace';
 
 /** Renders a message body using the shared markdown subset. */
 export function Body({ body }: { body: string }) {
-  const { memberMap, me } = useWorkspace();
+  const { wid, memberMap, me } = useWorkspace();
   const segs = parseBody(body);
   return (
     <>
@@ -17,12 +18,21 @@ export function Body({ body }: { body: string }) {
             return <em key={i}>{s.text}</em>;
           case 'code':
             return <code key={i}>{s.text}</code>;
-          case 'link':
+          case 'link': {
+            // Links to messages in this workspace open in place.
+            const p = parsePermalink(s.url);
+            if (p && p.workspaceId === wid)
+              return (
+                <Link key={i} to={permalinkPath(p.workspaceId, p.channelId, p.messageId)}>
+                  {s.url}
+                </Link>
+              );
             return (
               <a key={i} href={s.url} target="_blank" rel="noreferrer noopener">
                 {s.url}
               </a>
             );
+          }
           case 'broadcast':
             return (
               <span key={i} className="mention me">

@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { canManageChannel, canPostInChannel, isAdmin, type Channel, type Message, type NotifyLevel } from '@huddle/shared';
+import {
+  canManageChannel,
+  canPostInChannel,
+  firstUnreadId,
+  inChannelTimeline,
+  isAdmin,
+  permalinkPath,
+  type Channel,
+  type Message,
+  type NotifyLevel,
+} from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { useSocketEvent } from '../state/socket';
@@ -14,23 +24,41 @@ import { Avatar } from '../components/Avatar';
 import { Empty } from '../components/Empty';
 import { WelcomeCard } from '../components/WelcomeCard';
 import { Toggle } from '../components/Toggle';
+import { MessageMenuProvider } from '../components/MessageMenu';
+import { UnreadBanner } from '../components/UnreadBanner';
+import { useChannelMessages } from '../state/useChannelMessages';
+import { useMarkAllRead } from '../lib/useMarkAllRead';
 
 export function ChannelView() {
-  const { cid = '' } = useParams();
+  const { cid = '', mid } = useParams();
   const [params, setParams] = useSearchParams();
   const threadId = params.get('thread');
+  const threadFocus = params.get('focus');
   const nav = useNavigate();
   const ws = useWorkspace();
   const { wid, me, workspace, setActiveChannelId, markRead, channelLabel, memberMap, online, channels } = ws;
   const [channel, setChannel] = useState<Channel | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [modal, setModal] = useState<'details' | 'pins' | null>(null);
   const readTimer = useRef<number | undefined>(undefined);
+  const history = useChannelMessages(wid, cid, mid ?? null);
+  const { messages, setMessages, hasMore, loadingOlder, loadOlder } = history;
+  /** Message to scroll to: the permalink target, or its thread's root for replies. */
+  const [focusId, setFocusId] = useState<string | null>(null);
+  /** Snapshot of where you'd read up to when you opened the channel ("New" line + banner). */
+  const [unread, setUnread] = useState<{ since: string; count: number } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  /** After "Mark unread", stop auto-marking this channel read until you leave it. */
+  const holdRead = useRef(false);
+  const markAllRead = useMarkAllRead();
+  const readNow = useCallback(() => {
+    if (!holdRead.current) markRead(cid);
+  }, [cid, markRead]);
+  const flash = useCallback((text: string) => {
+    setToast(text);
+    window.setTimeout(() => setToast((t) => (t === text ? null : t)), 2200);
+  }, []);
 
   // Keep channel metadata in sync with the sidebar copy (realtime updates land there).
   const sidebarCopy = channels.find((c) => c.id === cid);
@@ -41,71 +69,95 @@ export function ChannelView() {
   useEffect(() => {
     let live = true;
     setChannel(null);
-    setMessages([]);
-    setLoading(true);
     setError(null);
     setEditingId(null);
+    setUnread(null);
+    holdRead.current = false;
     setActiveChannelId(cid);
-    Promise.all([api.getChannel(wid, cid), api.listMessages(wid, cid)])
-      .then(([c, m]) => {
+    api
+      .getChannel(wid, cid)
+      .then((c) => {
         if (!live) return;
         setChannel(c.channel);
-        setMessages(m.messages);
-        setHasMore(m.hasMore);
-        if (c.channel.isMember) markRead(cid);
+        if (!c.channel.isMember) return;
+        if ((c.channel.unreadCount ?? 0) > 0 && c.channel.lastReadAt) setUnread({ since: c.channel.lastReadAt, count: c.channel.unreadCount ?? 0 });
+        markRead(cid);
       })
-      .catch((e) => live && setError(errMsg(e)))
-      .finally(() => live && setLoading(false));
+      .catch((e) => live && setError(errMsg(e)));
     return () => {
       live = false;
       setActiveChannelId(null);
     };
   }, [wid, cid, setActiveChannelId, markRead]);
 
+  // Permalinks: find the target; replies open their thread focused on the reply.
+  useEffect(() => {
+    setFocusId(mid ?? null);
+    if (!mid) return;
+    let live = true;
+    api
+      .getMessage(wid, mid)
+      .then(({ message }) => {
+        if (!live) return;
+        if (message.channelId !== cid) nav(permalinkPath(wid, message.channelId, message.id), { replace: true });
+        else if (message.parentId && !message.alsoInChannel) {
+          setFocusId(message.parentId);
+          setParams({ thread: message.parentId, focus: message.id }, { replace: true });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [wid, cid, mid]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Mark read again when returning to the tab.
   useEffect(() => {
-    const f = () => !document.hidden && channel?.isMember && markRead(cid);
+    const f = () => !document.hidden && channel?.isMember && readNow();
     document.addEventListener('visibilitychange', f);
     return () => document.removeEventListener('visibilitychange', f);
-  }, [cid, channel?.isMember, markRead]);
-
-  const loadOlder = useCallback(async () => {
-    if (!messages.length || loadingOlder) return;
-    setLoadingOlder(true);
-    try {
-      const r = await api.listMessages(wid, cid, { before: messages[0].id });
-      setMessages((l) => [...r.messages.filter((m) => !l.some((x) => x.id === m.id)), ...l]);
-      setHasMore(r.hasMore);
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setLoadingOlder(false);
-    }
-  }, [wid, cid, messages, loadingOlder]);
+  }, [channel?.isMember, readNow]);
 
   useSocketEvent('message.created', ({ message }) => {
-    if (message.channelId !== cid || message.parentId) return;
-    setMessages((l) => (l.some((x) => x.id === message.id) ? l : [...l, message]));
+    if (message.channelId !== cid || !inChannelTimeline(message)) return;
     if (!document.hidden && channel?.isMember) {
       window.clearTimeout(readTimer.current);
-      readTimer.current = window.setTimeout(() => markRead(cid), 800);
+      readTimer.current = window.setTimeout(readNow, 800);
     }
   });
-  useSocketEvent('message.updated', ({ message }) => {
-    if (message.channelId !== cid || message.parentId) return;
-    setMessages((l) => l.map((x) => (x.id === message.id ? { ...message, saved: x.saved } : x)));
-  });
-  useSocketEvent('message.deleted', ({ channelId, messageId }) => {
-    if (channelId !== cid) return;
-    setMessages((l) => l.filter((x) => x.id !== messageId));
-  });
-  useSocketEvent('reaction.updated', ({ channelId, messageId, reactions }) => {
-    if (channelId !== cid) return;
-    setMessages((l) => l.map((x) => (x.id === messageId ? { ...x, reactions } : x)));
-  });
+
+  /** Esc / "Mark as read": catch up on this channel and drop the "New" line. */
+  const catchUp = useCallback(() => {
+    holdRead.current = false;
+    setUnread(null);
+    markRead(cid);
+  }, [cid, markRead]);
+
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Esc belongs to whatever is open first: dialogs, menus, edits.
+      if (document.querySelector('.modal-backdrop, .mention-menu, .msg.editing, .msg-menu, .emoji-picker')) return;
+      if (e.shiftKey) {
+        setUnread(null);
+        holdRead.current = false;
+        markAllRead()
+          .then(() => flash('All conversations marked as read'))
+          .catch(() => flash('Could not mark everything read'));
+      } else if (channel?.isMember) {
+        catchUp();
+        flash('Marked as read');
+      }
+    };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, [channel?.isMember, catchUp, markAllRead, flash]);
 
   const openThread = (m: Message) => setParams({ thread: m.id });
   const closeThread = () => setParams({});
+  // Only place the "New" line once the history reaches back far enough to know where it goes.
+  const covered = !!unread && (!hasMore || (!!messages[0] && messages[0].createdAt <= unread.since));
+  const dividerId = unread && covered ? firstUnreadId(messages, unread.since, me.userId) : null;
 
   if (error && !channel)
     return (
@@ -115,7 +167,7 @@ export function ChannelView() {
         </Empty>
       </div>
     );
-  if (!channel) return <div className="pane loading">{loading ? 'Loading…' : null}</div>;
+  if (!channel) return <div className="pane loading">Loading…</div>;
 
   const isChannel = channel.kind === 'public' || channel.kind === 'private';
   const label = channelLabel(channel);
@@ -186,12 +238,49 @@ export function ChannelView() {
           </div>
         </header>
         <WelcomeCard />
+        {unread && (
+          <UnreadBanner
+            count={unread.count}
+            since={unread.since}
+            onJump={async () => {
+              if (!covered) await history.loadSince(unread.since);
+              window.setTimeout(() => document.getElementById('new-divider')?.scrollIntoView({ block: 'start' }), 60);
+            }}
+            onMarkRead={catchUp}
+          />
+        )}
+        {history.error && <div className="error-box">{history.error}</div>}
+        {history.targetMissing && (
+          <div className="inline-notice" role="status">
+            That message isn't available. It may have been deleted, or it's somewhere you can't see.
+          </div>
+        )}
+        {toast && (
+          <div className="toast" role="status">
+            {toast}
+          </div>
+        )}
+        <MessageMenuProvider
+          value={{
+            scope: 'channel',
+            onMarkUnread: (m, lastReadAt) => {
+              holdRead.current = true;
+              setUnread({ since: lastReadAt, count: messages.filter((x) => x.createdAt > lastReadAt && x.userId !== me.userId).length });
+              flash('Marked unread — the channel stays unread until you leave it');
+            },
+          }}
+        >
         <MessageList
-          resetKey={cid}
+          resetKey={`${cid}:${mid ?? ''}`}
           messages={messages}
           hasMore={hasMore}
           loadingOlder={loadingOlder}
           onLoadOlder={loadOlder}
+          hasNewer={history.hasNewer}
+          loadingNewer={history.loadingNewer}
+          onLoadNewer={history.loadNewer}
+          focusId={focusId}
+          newDividerId={dividerId}
           interactive={interactive}
           editingId={editingId}
           setEditingId={setEditingId}
@@ -201,6 +290,12 @@ export function ChannelView() {
           header={intro}
           empty={<div className="empty-inline">No messages yet — say hello 👋</div>}
         />
+        </MessageMenuProvider>
+        {history.hasNewer && (
+          <button className="jump-latest" onClick={() => nav(`/w/${wid}/c/${cid}`)}>
+            Jump to latest ↓
+          </button>
+        )}
         <TypingLine typingKey={cid} />
         {!channel.isMember && !channel.isArchived && (
           <div className="preview-bar">
@@ -230,7 +325,8 @@ export function ChannelView() {
           }}
           onSend={async (body, attachmentIds) => {
             const r = await api.postMessage(wid, cid, { body, attachmentIds });
-            setMessages((l) => (l.some((x) => x.id === r.message.id) ? l : [...l, r.message]));
+            if (history.hasNewer) nav(`/w/${wid}/c/${cid}`);
+            else setMessages((l) => (l.some((x) => x.id === r.message.id) ? l : [...l, r.message]));
             if (!channel.isMember) {
               const c = await api.getChannel(wid, cid);
               setChannel(c.channel);
@@ -239,7 +335,7 @@ export function ChannelView() {
           }}
         />
       </section>
-      {threadId && <ThreadPanel channel={channel} rootId={threadId} onClose={closeThread} />}
+      {threadId && <ThreadPanel channel={channel} rootId={threadId} focusId={threadFocus} onClose={closeThread} />}
       {modal === 'details' && (
         <ChannelDetails
           channel={channel}

@@ -11,7 +11,7 @@ import { emit, joinChannelRoom, leaveChannelRoom, rooms } from '../realtime';
 /** Sidebar query: the caller's channels with unread + mention counts. */
 const SIDEBAR_SQL = `
   SELECT c.*, true AS is_member, cm.last_read_at, cm.notify, cm.muted,
-    (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.parent_id IS NULL
+    (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND (m.parent_id IS NULL OR m.also_in_channel)
        AND m.created_at > cm.last_read_at AND m.user_id <> $2) AS unread_count,
     (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.created_at > cm.last_read_at AND m.user_id <> $2
        AND (c.kind IN ('dm','group_dm') OR $2 = ANY(m.mentions) OR m.broadcast)) AS mention_count,

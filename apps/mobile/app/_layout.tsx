@@ -30,6 +30,7 @@ export default function RootLayout() {
             <Stack.Screen name="invite/[token]" options={{ title: 'Invitation' }} />
             <Stack.Screen name="channel-info/[id]" options={{ title: 'Details' }} />
             <Stack.Screen name="thread/[id]" options={{ title: 'Thread' }} />
+            <Stack.Screen name="share/[id]" options={{ title: 'Share message', presentation: 'modal' }} />
             <Stack.Screen name="admin/index" options={{ title: 'Admin' }} />
             <Stack.Screen name="admin/members" options={{ title: 'Members & invites' }} />
             <Stack.Screen name="admin/policies" options={{ title: 'Policies' }} />

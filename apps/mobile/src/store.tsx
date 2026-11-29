@@ -3,6 +3,8 @@ import { AppState } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 import {
   hasBroadcast,
+  inChannelTimeline,
+  mergeMessage,
   type Channel,
   type ClientToServerEvents,
   type Member,
@@ -95,7 +97,7 @@ function upsert(list: Message[], m: Message): Message[] {
   const i = list.findIndex((x) => x.id === m.id);
   if (i === -1) return [...list, m].sort(byTime);
   const copy = list.slice();
-  copy[i] = { ...m, saved: m.saved === undefined ? list[i].saved : m.saved };
+  copy[i] = mergeMessage(list[i], m);
   return copy;
 }
 
@@ -169,16 +171,17 @@ function reducer(s: State, a: Action): State {
     }
     case 'message': {
       const m = a.message;
+      const next = { ...s };
       if (m.parentId) {
         const t = s.threads[m.parentId];
-        if (!t) return s;
-        return { ...s, threads: { ...s.threads, [m.parentId]: { ...t, replies: upsert(t.replies, m) } } };
+        if (t) next.threads = { ...s.threads, [m.parentId]: { ...t, replies: upsert(t.replies, m) } };
+        // A reply "also sent to the channel" shows in the channel timeline too.
+        if (!m.alsoInChannel) return t ? next : s;
       }
-      const next = { ...s };
       const list = s.messages[m.channelId];
       if (list) next.messages = { ...s.messages, [m.channelId]: { ...list, items: upsert(list.items, m) } };
       const t = s.threads[m.id];
-      if (t) next.threads = { ...s.threads, [m.id]: { ...t, parent: { ...m, saved: m.saved ?? t.parent?.saved } } };
+      if (t) next.threads = { ...next.threads, [m.id]: { ...t, parent: t.parent ? mergeMessage(t.parent, m) : m } };
       return next;
     }
     case 'message/patch':
@@ -237,6 +240,7 @@ function useStoreValue() {
   /** Selected workspace id, updated synchronously (ref.current only catches up on the next render). */
   const wsId = useRef<string | null>(null);
   const activeChannel = useRef<string | null>(null);
+  const activeThread = useRef<string | null>(null);
   const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTyping = useRef(0);
 
@@ -389,6 +393,12 @@ function useStoreValue() {
     [markRead],
   );
 
+  /** The open thread (reloaded after reconnects). */
+  const setActiveThread = useCallback((id: string | null) => {
+    activeThread.current = id;
+  }, []);
+  const getSocket = useCallback(() => socketRef.current, []);
+
   const sendTyping = useCallback((channelId: string, parentId?: string | null) => {
     const wid = wsId.current;
     const now = Date.now();
@@ -413,6 +423,7 @@ function useStoreValue() {
         refreshChannels().catch(() => {});
         const open = activeChannel.current;
         if (open) loadMessages(open).catch(() => {});
+        if (activeThread.current) loadThread(activeThread.current).catch(() => {});
       });
       sock.on('disconnect', () => dispatch({ type: 'connected', value: false }));
 
@@ -433,7 +444,7 @@ function useStoreValue() {
         if (activeChannel.current === m.channelId) {
           markRead(m.channelId);
         } else {
-          dispatch({ type: 'channel/bump', id: m.channelId, unread: !m.parentId, mention });
+          dispatch({ type: 'channel/bump', id: m.channelId, unread: inChannelTimeline(m), mention });
         }
         if (mention && !channel.muted && channel.notify !== 'none' && activeChannel.current !== m.channelId) {
           const author = s.members[m.userId]?.displayName ?? 'Someone';
@@ -458,6 +469,12 @@ function useStoreValue() {
       });
       sock.on('channel.removed', (p) => inWs(p.workspaceId) && dispatch({ type: 'channel/remove', id: p.channelId }));
       sock.on('channel.read', (p) => inWs(p.workspaceId) && dispatch({ type: 'channel/read', id: p.channelId, lastReadAt: p.lastReadAt }));
+      // ---- threads: per-viewer quotes, and "mark unread" from another device
+      sock.on('message.refs', (p) => inWs(p.workspaceId) && dispatch({ type: 'message/patch', id: p.messageId, patch: { shared: p.shared, unfurls: p.unfurls } }));
+      sock.on('channel.unread', (p) => {
+        const c = ref.current.channels.find((x) => x.id === p.channelId);
+        if (inWs(p.workspaceId) && c) dispatch({ type: 'channel', channel: { ...c, unreadCount: p.unreadCount, mentionCount: p.mentionCount, lastReadAt: p.lastReadAt } });
+      });
       sock.on('member.updated', ({ member }) => {
         if (!inWs(member.workspaceId)) return;
         dispatch({ type: 'member', member });
@@ -512,8 +529,10 @@ function useStoreValue() {
       markRead,
       setActiveChannel,
       sendTyping,
+      setActiveThread,
+      getSocket,
     }),
-    [signIn, signUp, signOut, refreshWorkspaces, selectWorkspace, reloadWorkspace, refreshChannels, refreshMembers, loadMessages, loadThread, markRead, setActiveChannel, sendTyping],
+    [signIn, signUp, signOut, refreshWorkspaces, selectWorkspace, reloadWorkspace, refreshChannels, refreshMembers, loadMessages, loadThread, markRead, setActiveChannel, sendTyping, setActiveThread, getSocket],
   );
   return { state, actions };
 }

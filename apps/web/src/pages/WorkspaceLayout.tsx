@@ -6,6 +6,7 @@ import { WorkspaceProvider, useWorkspace } from '../state/workspace';
 import { useSocket } from '../state/socket';
 import { Sidebar } from '../components/Sidebar';
 import { QuickSwitcher } from '../components/QuickSwitcher';
+import { ThreadsProvider } from '../state/threads';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -18,6 +19,15 @@ export function WorkspaceLayout() {
 }
 
 function Shell() {
+  const { wid, workspace } = useWorkspace();
+  return (
+    <ThreadsProvider wid={wid} enabled={workspace.settings.features.threads}>
+      <ShellInner />
+    </ThreadsProvider>
+  );
+}
+
+function ShellInner() {
   const { wid, channels } = useWorkspace();
   const { connected } = useSocket();
   const [switcher, setSwitcher] = useState(false);
