@@ -120,7 +120,7 @@ interface Hop {
   res: http.IncomingMessage;
 }
 
-function requestOnce(u: URL, deadline: number, signal: AbortSignal): Promise<Hop> {
+function requestOnce(u: URL, deadline: number, signal: AbortSignal, extraHeaders: Record<string, string> = {}): Promise<Hop> {
   const { allowAny } = vetUrl(u);
   const mod = u.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
@@ -137,6 +137,7 @@ function requestOnce(u: URL, deadline: number, signal: AbortSignal): Promise<Hop
           Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
           'Accept-Encoding': 'gzip, deflate, br',
           'Accept-Language': 'en',
+          ...extraHeaders,
         },
       },
       (res) => resolve({ status: res.statusCode ?? 0, headers: res.headers, res }),
@@ -206,6 +207,63 @@ export async function safeFetchHtml(url: string, limits = UNFURL_LIMITS): Promis
         html = new TextDecoder('utf-8').decode(buf);
       }
       return { url: current.toString(), html };
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---- dataio: the same SSRF protections for feeds and file downloads.
+export interface SafeResponse {
+  url: string;
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  body: Buffer;
+}
+
+/**
+ * GET a URL with every protection above (public addresses only, vetted ports, re-checked redirects,
+ * deadline, size cap). `accept` filters content types; a 304 is returned as-is (empty body) so callers
+ * can use conditional requests. Bodies over `maxBytes` are refused (null), not truncated.
+ */
+export async function safeFetch(
+  url: string,
+  o: { headers?: Record<string, string>; accept?: RegExp; maxBytes?: number; timeoutMs?: number; maxRedirects?: number } = {},
+): Promise<SafeResponse | null> {
+  const timeoutMs = o.timeoutMs ?? 10_000;
+  const maxBytes = o.maxBytes ?? UNFURL_LIMITS.maxBytes;
+  const deadline = Date.now() + timeoutMs;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(new UnfurlError('timeout')), timeoutMs);
+  try {
+    let current = new URL(url);
+    for (let hop = 0; ; hop++) {
+      const { status, headers, res } = await requestOnce(current, deadline, ac.signal, { 'User-Agent': 'HuddleBot/1.0 (+feeds)', ...o.headers });
+      if ([301, 302, 303, 307, 308].includes(status)) {
+        res.destroy();
+        if (hop >= (o.maxRedirects ?? UNFURL_LIMITS.maxRedirects)) throw new UnfurlError('too many redirects');
+        if (!headers.location) return null;
+        current = new URL(headers.location, current);
+        continue;
+      }
+      if (status === 304) {
+        res.destroy();
+        return { url: current.toString(), status, headers, body: Buffer.alloc(0) };
+      }
+      const type = String(headers['content-type'] ?? '').toLowerCase();
+      if (status < 200 || status >= 300 || (o.accept && !o.accept.test(type))) {
+        res.destroy();
+        return { url: current.toString(), status: status >= 200 && status < 300 ? 415 : status, headers, body: Buffer.alloc(0) };
+      }
+      const declared = Number(headers['content-length'] ?? 0);
+      if (declared > maxBytes) {
+        res.destroy();
+        return null;
+      }
+      const body = await readBody(res, maxBytes + 1);
+      if (ac.signal.aborted) throw new UnfurlError('timeout');
+      if (body.length > maxBytes) return null;
+      return { url: current.toString(), status, headers, body };
     }
   } finally {
     clearTimeout(timer);

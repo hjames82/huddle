@@ -54,6 +54,7 @@ import { createHash } from 'node:crypto';
 import { appleRuntime, googleRuntime, platformPolicies, signInMethodEnabled } from '../lib/runtimeConfig';
 import { accountDisabled, assertCanRegister, grantPlatformAdminsFromEnv } from '../lib/platform';
 import { assertMethodEnabled, linkExternalIdentity, upsertExternalUser } from '../lib/signin';
+import { claimImportedForUser } from '../lib/dataio/claim';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 const NewPassword = z.string().min(PASSWORD_MIN_LENGTH, `must be at least ${PASSWORD_MIN_LENGTH} characters`).max(200);
@@ -452,6 +453,7 @@ export async function authRoutes(app: FastifyInstance) {
       return { userId: u.id as string, email: t.email as string, changedFrom: { email: u.email as string, name: u.display_name as string } };
     });
     await grantPlatformAdminsFromEnv(r.userId).catch(() => {}); // platform: PLATFORM_ADMIN_EMAILS
+    await claimImportedForUser(r.userId).catch(() => {}); // dataio: imported history for this email
     if (r.changedFrom) {
       deliver(emailChangedNotice({ to: r.changedFrom.email, name: r.changedFrom.name, newEmail: r.email }));
       await auditUser(r.userId, 'security.email_changed', { from: r.changedFrom.email, to: r.email });

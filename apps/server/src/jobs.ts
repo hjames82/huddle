@@ -7,6 +7,7 @@ import { checkPushReceipts, pruneNotifyEvents, runEmailDigests } from './lib/not
 import { runGuestExpiry } from './lib/control';
 import { runInboxSnoozes } from './lib/inbox';
 import { tracked } from './lib/jobRuns';
+import { startDataio } from './lib/dataio/runner';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -49,6 +50,7 @@ export function startJobs(app?: FastifyInstance) {
   tick();
   const timers = [setInterval(tick, 60 * 60 * 1000)];
   if (app) {
+    timers.push(startDataio()); // dataio: import/export jobs, feed polling, download expiry
     let running = false;
     timers.push(
       setInterval(() => {

@@ -125,6 +125,7 @@ export const BUILTIN_COMMANDS: CommandInfo[] = [
   { name: 'msg', usage: '/msg #channel [message]', description: 'Post a message to another channel', source: 'builtin' },
   { name: 'me', usage: '/me [action]', description: 'Post an action, e.g. /me waves', source: 'builtin' },
   { name: 'shrug', usage: '/shrug [text]', description: 'Append ¯\\_(ツ)_/¯ to your message', source: 'builtin' },
+  { name: 'feed', usage: '/feed subscribe <url> | list | unsubscribe <url>', description: 'Post new items from an RSS or Atom feed here', source: 'builtin' },
   { name: 'help', usage: '/help', description: 'List available commands', source: 'builtin' },
 ];
 

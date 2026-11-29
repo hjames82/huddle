@@ -45,6 +45,9 @@ const SettingsPatch = z
     aiSummaries: z.boolean(),
     // ---- platform
     aiSummariesPerHour: z.number().int().min(1).max(MAX_AI_PER_HOUR),
+    // ---- dataio
+    emailToChannels: z.boolean(),
+    channelFeeds: z.boolean(),
   })
   .partial()
   .strict();

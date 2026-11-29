@@ -12,6 +12,9 @@ import { queueNotify } from './notify';
  */
 export const BOTS = {
   huddlebot: { email: 'huddlebot@bots.huddle.invalid', displayName: 'Huddlebot' },
+  // ---- dataio: posts emails sent to a channel's address, and new RSS/Atom feed items
+  email: { email: 'email@bots.huddle.invalid', displayName: 'Email' },
+  feeds: { email: 'feeds@bots.huddle.invalid', displayName: 'Feeds' },
 } as const;
 export type BotKey = keyof typeof BOTS;
 

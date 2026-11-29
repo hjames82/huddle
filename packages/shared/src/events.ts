@@ -6,6 +6,7 @@ import type { FocusPayload, NotificationPayload, NotificationPrefs } from './not
 import type { ApprovalRequest } from './control';
 import type { ReceiptSummary } from './actions';
 import type { InboxUpdatedPayload } from './inbox';
+import type { DataioJobPayload } from './dataio';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -65,6 +66,9 @@ export interface ServerToClientEvents {
   'workspace.suspended': (p: { workspaceId: string }) => void;
   /** The platform-wide announcement banner changed (clients refetch it). */
   'platform.announcement': (p: Record<string, never>) => void;
+  // ---- dataio
+  /** An import/export job changed (its creator's devices, and the workspace admins for workspace jobs). */
+  'dataio.job': (p: DataioJobPayload) => void;
 }
 
 export interface ClientToServerEvents {
