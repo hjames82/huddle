@@ -145,6 +145,7 @@ const mails: Mail[] = [];
 beforeAll(async () => {
   app = await setup();
   resetVapidCache();
+  await q(`DELETE FROM push_receipts`); // not tied to users, so the reset in setup() doesn't clear it
   await attachRealtime(app.server);
   await app.listen({ port: 0, host: '127.0.0.1' });
   url = `http://127.0.0.1:${(app.server.address() as any).port}`;
