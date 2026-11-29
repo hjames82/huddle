@@ -59,6 +59,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   features: { threads: true, reactions: true, fileUploads: true, pins: true },
   maxFileSizeMb: 25,
   welcomeMessage: '',
+  whoCanAddEmoji: 'everyone',
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */

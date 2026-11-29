@@ -17,6 +17,7 @@ import type {
   WorkspaceSummary,
   Audience,
 } from './types';
+import type { CustomEmoji } from './composer';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -253,5 +254,25 @@ export class ApiClient {
   }
   exportUrl(wid: string) {
     return `${this.opts.baseUrl}/api/w/${wid}/export`;
+  }
+
+  // ---- composer
+  listCustomEmoji(wid: string) {
+    return this.request<{ emoji: CustomEmoji[] }>('GET', `/w/${wid}/custom-emoji`);
+  }
+  /** `form` needs a `name` field followed by the `file` (png, gif, jpeg or webp, at most 256 KB). */
+  addCustomEmoji(wid: string, form: FormData) {
+    return this.request<{ emoji: CustomEmoji }>('POST', `/w/${wid}/custom-emoji`, form);
+  }
+  deleteCustomEmoji(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/custom-emoji/${id}`);
+  }
+  /** Absolute image URL for a custom emoji (token in the query for <img> tags). */
+  customEmojiUrl(e: Pick<CustomEmoji, 'url'>, token?: string | null) {
+    return this.fileUrl(e, token);
+  }
+  /** Remove one link preview from your own message. */
+  removeLinkPreview(wid: string, mid: string, url: string) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/messages/${mid}/previews/remove`, { url });
   }
 }

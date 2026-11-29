@@ -11,6 +11,8 @@ export interface ServerToClientEvents {
   'channel.read': (p: { workspaceId: string; channelId: string; lastReadAt: string }) => void;
   'member.updated': (p: { member: Member }) => void;
   'workspace.updated': (p: { workspaceId: string }) => void;
+  /** Custom emoji were added or removed. */
+  'emoji.updated': (p: { workspaceId: string }) => void;
   typing: (p: { workspaceId: string; channelId: string; userId: string; parentId: string | null }) => void;
   presence: (p: { workspaceId: string; userId: string; online: boolean }) => void;
 }
