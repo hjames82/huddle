@@ -265,7 +265,7 @@ Huddle's own `/api/w/:wid/gifs/*` proxy, so it is never sent to a browser or pho
 3. In `.env`, set `GIPHY_API_KEY=<your key>` and run `docker compose up -d`.
 
 Workspace admins choose whether GIFs are allowed and the content rating (G, PG, PG-13 or R; default PG)
-in **Admin → Messaging → GIFs**. GIFs are attributed "Powered by GIPHY" as GIPHY's terms require, and
+in **Admin → Policies → Messaging**. GIFs are attributed "Powered by GIPHY" as GIPHY's terms require, and
 messages may only contain GIFs hosted on GIPHY's own media servers. A free key's limits are generous
 for a team; results are cached for a few minutes and each person is rate-limited, so a busy workspace
 stays well within them.
