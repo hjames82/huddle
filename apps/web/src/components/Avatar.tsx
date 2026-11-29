@@ -1,3 +1,5 @@
+import { useOptionalCommands } from '../state/commands';
+
 const COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#2563eb'];
 
 function hash(s: string) {
@@ -19,6 +21,9 @@ export function Avatar({
   size?: number;
   online?: boolean;
 }) {
+  // Manual away and Do Not Disturb (shown as a small "z") come from the commands feature.
+  const p = useOptionalCommands()?.presence(id ?? '', !!online);
+  const active = p ? p.active : !!online;
   const initials = name
     .split(/\s+/)
     .map((p) => p[0])
@@ -35,7 +40,12 @@ export function Avatar({
           {initials || '?'}
         </span>
       )}
-      {online !== undefined && <span className={`presence ${online ? 'on' : 'off'}`} aria-label={online ? 'online' : 'away'} />}
+      {online !== undefined && !p?.bot && <span className={`presence ${active ? 'on' : 'off'}`} role="img" aria-label={p?.label ?? (online ? 'online' : 'away')} />}
+      {online !== undefined && p?.dnd && (
+        <span className="presence-dnd" aria-hidden>
+          z
+        </span>
+      )}
     </span>
   );
 }

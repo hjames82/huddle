@@ -290,7 +290,7 @@ export const SNOOZE_PRESETS: { label: string; at: (now: Date, tz: string) => Dat
 
 export const SCHEDULE_PRESETS: { label: string; at: (now: Date, tz: string) => Date }[] = [
   { label: 'Tomorrow at 9:00 AM', at: tomorrowAt9 },
-  { label: 'Next Monday at 9:00 AM', at: nextMondayAt9 },
+  { label: 'Monday at 9:00 AM', at: nextMondayAt9 },
 ];
 
 // ---------------------------------------------------------------- natural language times
@@ -550,6 +550,11 @@ export function presenceOf(m: AvailabilityFields | null | undefined, online: boo
 }
 
 // ---------------------------------------------------------------- formatting
+
+/** "Mon, Nov 30" */
+export function shortDate(d: Date, tz?: string): string {
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz ? safeTz(tz) : undefined });
+}
 
 /** "Today at 3:00 PM", "Tomorrow at 9:00 AM", "Fri, Dec 4 at 9:00 AM" in the viewer's (or given) zone. */
 export function formatWhen(iso: string | Date, now: Date = new Date(), tz?: string): string {

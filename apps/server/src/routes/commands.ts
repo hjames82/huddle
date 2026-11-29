@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import {
   canPostInChannel,
+  extractMentions,
   isValidSchedule,
   isValidTimeZone,
   parseWhen,
@@ -206,7 +207,17 @@ export async function commandRoutes(app: FastifyInstance) {
       const { msg } = await loadMessage(t, b.messageId);
       channelId = msg.channel_id;
       if (!text) {
-        const plain = String(msg.body).replace(/<@[0-9a-f-]{36}>/g, '@someone').replace(/\s+/g, ' ').trim();
+        const ids = extractMentions(msg.body);
+        const names = new Map(
+          (ids.length ? await q(`SELECT u.id, u.display_name FROM users u JOIN workspace_members wm ON wm.user_id=u.id AND wm.workspace_id=$2 WHERE u.id = ANY($1)`, [ids, t.workspace.id]) : []).map(
+            (r) => [r.id, r.display_name],
+          ),
+        );
+        const plain = String(msg.body)
+          .replace(/<@([0-9a-f-]{36})>/g, (_, id) => `@${names.get(id) ?? 'someone'}`)
+          .replace(/\*\*([^*]+)\*\*|`([^`]+)`/g, '$1$2')
+          .replace(/\s+/g, ' ')
+          .trim();
         text = plain ? `“${plain.length > 140 ? plain.slice(0, 140) + '…' : plain}”` : 'a message';
       }
     }

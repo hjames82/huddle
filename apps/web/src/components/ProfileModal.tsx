@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CLEAR_AFTER_OPTIONS, clearAfterToDate, formatWhen, localTimeZone, type ClearAfter } from '@huddle/shared';
 import { useNavigate } from 'react-router-dom';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../state/auth';
@@ -22,6 +23,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState(me.title);
   const [statusEmoji, setStatusEmoji] = useState(me.statusEmoji);
   const [statusText, setStatusText] = useState(me.statusText);
+  const [clearAfter, setClearAfter] = useState<ClearAfter | 'keep'>(me.statusExpiresAt ? 'keep' : 'never');
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
   const notifState = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
@@ -31,7 +33,11 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
     setOk(false);
     try {
       if (displayName !== user?.displayName) setUser((await api.updateMe({ displayName })).user);
-      await api.updateMyMembership(wid, { title, statusEmoji, statusText });
+      await api.updateMyMembership(wid, { title });
+      if (statusEmoji !== me.statusEmoji || statusText !== me.statusText || clearAfter !== 'keep') {
+        const expiresAt = clearAfter === 'keep' ? (me.statusExpiresAt ?? null) : clearAfterToDate(clearAfter, new Date(), localTimeZone())?.toISOString() ?? null;
+        await api.setStatus(wid, { statusEmoji, statusText, expiresAt });
+      }
       await Promise.all([refreshMembers(), refreshWorkspace()]);
       setOk(true);
     } catch (e) {
@@ -62,6 +68,19 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
           <input className="emoji-input" value={statusEmoji} onChange={(e) => setStatusEmoji(e.target.value)} placeholder="🙂" maxLength={4} aria-label="Status emoji" />
           <input value={statusText} onChange={(e) => setStatusText(e.target.value)} placeholder="What's your status?" maxLength={100} aria-label="Status text" />
         </div>
+        {(statusEmoji || statusText) && (
+          <label className="status-clear">
+            Clear after
+            <select value={clearAfter} onChange={(e) => setClearAfter(e.target.value as ClearAfter | 'keep')}>
+              {me.statusExpiresAt && <option value="keep">{formatWhen(me.statusExpiresAt)} (current)</option>}
+              {CLEAR_AFTER_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="chips">
           {STATUS_PRESETS.map(([e, t]) => (
             <button

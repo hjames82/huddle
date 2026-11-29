@@ -6,11 +6,16 @@ import { useAuth } from '../state/auth';
 import { Avatar } from './Avatar';
 import { NewChannelModal, NewDmModal, InviteModal } from './Dialogs';
 import { ProfileModal } from './ProfileModal';
+import { AvailabilityMenu } from './Availability';
+import { draftKey, useCommands } from '../state/commands';
 
 export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
   const { wid, workspace, me, channels, channelLabel, online, memberMap } = useWorkspace();
   const { user } = useAuth();
   const nav = useNavigate();
+  const { drafts, scheduled, reminders } = useCommands();
+  const laterCount = drafts.size + scheduled.length;
+  const dueReminders = reminders.filter((r) => r.status === 'fired').length;
   const [dialog, setDialog] = useState<'channel' | 'dm' | 'invite' | 'profile' | null>(null);
   const [collapsed, setCollapsed] = useState<{ ch?: boolean; dm?: boolean }>({});
   const s = workspace.settings;
@@ -43,6 +48,11 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
             )}
           </span>
           <span className="side-label">{channelLabel(c)}</span>
+          {drafts.has(draftKey(c.id)) && (
+            <span className="draft-pencil" title="You have an unsent draft" aria-label="Draft">
+              ✎
+            </span>
+          )}
           {mentions > 0 && !c.muted && <span className="badge">{mentions}</span>}
         </NavLink>
       </li>
@@ -58,6 +68,7 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
             {me.statusEmoji} {me.statusText || me.displayName}
           </span>
         </button>
+        <AvailabilityMenu />
         <button className="icon-btn" onClick={onOpenSwitcher} title="Jump to… (Ctrl+K)" aria-label="Jump to">
           ⌕
         </button>
@@ -77,6 +88,20 @@ export function Sidebar({ onOpenSwitcher }: { onOpenSwitcher: () => void }) {
           <NavLink to={`/w/${wid}/saved`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''}`}>
             <span className="side-icon">★</span>
             <span className="side-label">Saved</span>
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to={`/w/${wid}/drafts`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''}`}>
+            <span className="side-icon">✎</span>
+            <span className="side-label">Drafts & sent</span>
+            {laterCount > 0 && <span className="count">{laterCount}</span>}
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to={`/w/${wid}/reminders`} className={({ isActive }) => `side-item ${isActive ? 'active' : ''}`}>
+            <span className="side-icon">⏰</span>
+            <span className="side-label">Reminders</span>
+            {dueReminders > 0 && <span className="badge">{dueReminders}</span>}
           </NavLink>
         </li>
         <li>

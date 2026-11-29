@@ -14,6 +14,7 @@ import { Avatar } from '../components/Avatar';
 import { Empty } from '../components/Empty';
 import { WelcomeCard } from '../components/WelcomeCard';
 import { Toggle } from '../components/Toggle';
+import { EphemeralNotes } from '../components/CommandBits';
 
 export function ChannelView() {
   const { cid = '' } = useParams();
@@ -201,6 +202,7 @@ export function ChannelView() {
           header={intro}
           empty={<div className="empty-inline">No messages yet — say hello 👋</div>}
         />
+        <EphemeralNotes channelId={cid} />
         <TypingLine typingKey={cid} />
         {!channel.isMember && !channel.isArchived && (
           <div className="preview-bar">
@@ -224,6 +226,10 @@ export function ChannelView() {
           placeholder={isChannel ? `Message #${channel.name}` : `Message ${label}`}
           autoFocus
           disabled={disabled}
+          onLeft={() => {
+            ws.removeChannel(cid);
+            nav(`/w/${wid}`);
+          }}
           onEditLast={() => {
             const mine = [...messages].reverse().find((m) => m.userId === me.userId);
             if (mine) setEditingId(mine.id);

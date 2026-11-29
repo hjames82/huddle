@@ -57,7 +57,9 @@ export async function botDm(db: Queryable, workspaceId: string, userId: string, 
   );
   for (const u of members) {
     await q(
-      `INSERT INTO channel_members (channel_id, user_id, workspace_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+      // Joined "just before" so the first bot message counts as unread (now() is fixed within a transaction).
+      `INSERT INTO channel_members (channel_id, user_id, workspace_id, last_read_at) VALUES ($1,$2,$3, now() - interval '1 second')
+       ON CONFLICT DO NOTHING`,
       [ch.id, u, workspaceId],
       db,
     );

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Channel, Member, WorkspaceSummary } from '@huddle/shared';
+import { isDndActive, type Channel, type Member, type WorkspaceSummary } from '@huddle/shared';
 import { api } from '../lib/api';
 import { useAuth } from './auth';
 import { useSocket, useSocketEvent } from './socket';
@@ -148,7 +148,8 @@ export function WorkspaceProvider({
     }
     // Desktop notification when the tab is in the background.
     const wantsNotify = !ch.muted && ch.notify !== 'none' && (ch.notify === 'all' ? mentionsMe || ch.kind !== 'public' : mentionsMe);
-    if (document.hidden && wantsNotify && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    // Paused notifications (Do Not Disturb / outside the notification schedule) never pop up.
+    if (document.hidden && wantsNotify && !isDndActive(me) && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       const author = memberMap.get(message.userId)?.displayName ?? 'Someone';
       const text = message.body.replace(/<@([0-9a-f-]{36})>/g, (_, id) => `@${memberMap.get(id)?.displayName ?? 'someone'}`);
       try {
