@@ -4,6 +4,7 @@ import { api, errMsg } from '../../lib/api';
 import { useWorkspace } from '../../state/workspace';
 import { Body } from '../Body';
 import { useToast } from '../ui/Toast';
+import { openWorkflowForm } from '../workflows/WorkflowForm';
 
 /**
  * Block Kit-lite renderer for app messages and app ephemerals. Everything is rendered as React
@@ -20,6 +21,7 @@ export function MessageBlocks({ blocks, messageId, ephemeralId, interactive = tr
     try {
       const r = await api.appAction(wid, { messageId, ephemeralId, actionId, blockId: blockId ?? null, value: value ?? null });
       if (!r.ok) toast(r.error ?? 'The app didn’t respond', 'error');
+      else if (r.workflowForm) openWorkflowForm(r.workflowForm); // workflows: a "Fill out form" button
     } catch (e) {
       toast(errMsg(e), 'error');
     } finally {

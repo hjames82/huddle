@@ -1,3 +1,4 @@
+import { publishWorkspaceJoin } from '../lib/apps/taps';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { emailDomainAllowed, slugify, DEFAULT_WORKSPACE_SETTINGS, mergeSettings } from '@huddle/shared';
@@ -127,10 +128,12 @@ export async function accountRoutes(app: FastifyInstance) {
       throw notFound('Workspace not found');
     if (!user.email_verified_at) throw unverifiedDomain();
     await assertCanJoin(uid, ws.settings);
-    await tx(async (c) => {
-      await addWorkspaceMember(c, wid, uid, 'member');
+    const joined = await tx(async (c) => {
+      const chans = await addWorkspaceMember(c, wid, uid, 'member');
       await audit(wid, uid, 'member.joined', { type: 'user', id: uid }, { via: 'domain' }, c);
+      return chans;
     });
+    publishWorkspaceJoin(wid, uid, joined); // apps/workflows: member_joined_channel for the default channels
     return { workspace: { ...ws, role: 'member' } };
   });
 
@@ -169,13 +172,15 @@ export async function accountRoutes(app: FastifyInstance) {
     // harden (P0-1): re-check the invite's channels against what the inviter can see now.
     const channelIds = await offerableChannels(inv.workspace_id, inv.invited_by, await activeRole(inv.workspace_id, inv.invited_by), inv.channel_ids ?? []);
     if (inv.role === 'guest' && !channelIds.length) throw forbidden('The channels in this guest invite are no longer available. Ask for a new invite.');
-    await tx(async (c) => {
-      await addWorkspaceMember(c, inv.workspace_id, uid, inv.role, channelIds);
+    const joined = await tx(async (c) => {
+      const chans = await addWorkspaceMember(c, inv.workspace_id, uid, inv.role, channelIds);
       await recordInviteAccepted(c, inv, uid); // control: inviter + guest expiry
       // Email-targeted invites are single-use; open links stay valid until expiry/revoke.
       if (inv.email) await q(`UPDATE invites SET used_at=now() WHERE id=$1`, [inv.id], c);
       await audit(inv.workspace_id, uid, 'member.joined', { type: 'user', id: uid }, { via: 'invite', role: inv.role }, c);
+      return chans;
     });
+    publishWorkspaceJoin(inv.workspace_id, uid, joined, inv.invited_by ?? null); // apps/workflows: member_joined_channel
     const w = await one(`SELECT * FROM workspaces WHERE id=$1`, [inv.workspace_id]);
     return { workspace: { ...toWorkspace(w), role: inv.role } };
   });

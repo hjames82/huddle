@@ -409,6 +409,9 @@ const P = {
     </>
   ),
   shuffle: <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />,
+  // ---- workflows
+  zap: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  flow: <path d="M6 3v6M6 15v6M6 9a3 3 0 100 6 3 3 0 000-6zM18 6a3 3 0 100 6 3 3 0 000-6zM18 12v3a3 3 0 01-3 3H9" />,
   briefcase: (
     <>
       <rect x="3" y="7" width="18" height="13" rx="2" />

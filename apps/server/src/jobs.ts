@@ -11,6 +11,7 @@ import { reconcileHuddles } from './lib/huddles';
 import { runStorageGc, sweepUnattachedUploads } from './lib/harden/storage';
 import { runAppDeliveries } from './lib/apps/deliveries';
 import { startDataio } from './lib/dataio/runner';
+import { runWorkflowJobs } from './lib/workflows';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -46,6 +47,7 @@ export async function runFrequent(app: FastifyInstance) {
   // harden: delete file bytes whose rows are gone (cheap when there's nothing queued).
   await tracked('storage_gc', () => runStorageGc()).catch((e) => console.error('storage gc job failed', e));
   await tracked('app_deliveries', () => runAppDeliveries()).catch((e) => console.error('app deliveries job failed', e));
+  await tracked('workflows', runWorkflowJobs).catch((e) => console.error('workflows job failed', e));
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */

@@ -15,6 +15,7 @@ export const JOB_LABELS: Record<string, string> = {
   inbox_snoozes: 'Today snoozes',
   huddles: 'Huddle state check (LiveKit)',
   livekit_webhook: 'LiveKit webhooks (last received)',
+  workflows: 'Workflows (schedules, delays, retries)',
   retention: 'Message retention (hourly)',
   notify_prune: 'Notification log cleanup (hourly)',
   storage_gc: 'Deleted file cleanup', // harden

@@ -12,6 +12,7 @@ import { MessageItem } from '../../src/components/MessageItem';
 import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
+import { WorkflowShortcutsAction } from '../../src/workflows';
 import { AppHeader, Avatar, Button, ChannelIcon, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
 import { SummarizeAction } from '../../src/components/AiSummary';
 import { DmAvatar } from '../../src/components/ConversationRow';
@@ -115,7 +116,7 @@ export default function ChannelScreen() {
       const older = data[index + 1];
       const newDay = !older || dayOf(older.createdAt) !== dayOf(item.createdAt);
       const compact =
-        !!older && !newDay && older.userId === item.userId && new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() < GROUP_MS;
+        !!older && !newDay && older.userId === item.userId && (older.app?.username ?? null) === (item.app?.username ?? null) && new Date(item.createdAt).getTime() - new Date(older.createdAt).getTime() < GROUP_MS;
       return (
         <View>
           {newDay ? <DayDivider label={dayOf(item.createdAt)} /> : null}
@@ -211,6 +212,7 @@ export default function ChannelScreen() {
         right={
           <>
             <HuddleHeaderAction channel={channel} />
+            {!isDm && state.workspace ? <WorkflowShortcutsAction workspaceId={state.workspace.id} channelId={id} /> : null}
             <SummarizeAction scope={{ scope: 'channel', channelId: id }} title={`Summary of ${isDm ? label : `#${channel.name}`}`} />
             <IconButton icon="info" tone="frame" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />
           </>

@@ -80,7 +80,9 @@ export function redactMember<M extends Pick<Member, 'userId' | 'email' | 'phone'
   m: M,
   viewer: { userId: string; role: Role; settings: Pick<WorkspaceSettings, 'showEmailTo'> },
 ): M {
-  if (m.userId === viewer.userId || canSeeContactDetails(viewer.role, viewer.settings)) return m;
+  // Built-in/app bot addresses (reserved domain) aren't anyone's contact details; clients use them to
+  // recognise Huddlebot, so they're never blanked.
+  if (m.userId === viewer.userId || canSeeContactDetails(viewer.role, viewer.settings) || (m.email && isReservedEmail(m.email))) return m;
   return { ...m, email: '', phone: '' };
 }
 

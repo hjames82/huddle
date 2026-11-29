@@ -1020,7 +1020,7 @@ export class ApiClient {
   }
   /** A click on a button / select in an app's message or ephemeral reply. */
   appAction(wid: string, b: { messageId?: string; ephemeralId?: string; actionId: string; blockId?: string | null; value?: string | null }) {
-    return this.request<{ ok: boolean; error?: string }>('POST', `/w/${wid}/apps/actions`, b);
+    return this.request<{ ok: boolean; error?: string; workflowForm?: import('./workflows').WorkflowFormRequest }>('POST', `/w/${wid}/apps/actions`, b); // workflows: workflowForm
   }
   listApiTokens(wid: string) {
     return this.request<{ tokens: import('./apps').ApiTokenInfo[] }>('GET', `/w/${wid}/tokens`);
@@ -1290,6 +1290,76 @@ export class ApiClient {
   }
   shareAsk(wid: string, id: string, b: { channelId?: string; parentId?: string | null } = {}) {
     return this.request<{ messageId: string; channelId: string }>('POST', `/w/${wid}/ask/${id}/share`, b);
+  }
+  // ---- workflows
+  listWorkflows(wid: string, view: 'mine' | 'shared' | 'workspace' | 'all' = 'all') {
+    return this.request<{ workflows: import('./workflows').WorkflowSummary[]; canCreate: boolean }>('GET', `/w/${wid}/workflows${qs({ view })}`);
+  }
+  createWorkflow(wid: string, b: { name: string; description?: string; iconEmoji?: string | null; templateId?: string; definition?: import('./workflows').WorkflowDefinition }) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail }>('POST', `/w/${wid}/workflows`, b);
+  }
+  getWorkflow(wid: string, id: string) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail }>('GET', `/w/${wid}/workflows/${id}`);
+  }
+  updateWorkflow(wid: string, id: string, b: { name?: string; description?: string; iconEmoji?: string | null; draft?: import('./workflows').WorkflowDefinition }) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail }>('PATCH', `/w/${wid}/workflows/${id}`, b as Record<string, unknown>);
+  }
+  deleteWorkflow(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/workflows/${id}`);
+  }
+  publishWorkflow(wid: string, id: string) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail; webhookUrl: string | null }>('POST', `/w/${wid}/workflows/${id}/publish`);
+  }
+  setWorkflowEnabled(wid: string, id: string, enabled: boolean) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail }>('POST', `/w/${wid}/workflows/${id}/enabled`, { enabled });
+  }
+  regenerateWorkflowWebhook(wid: string, id: string) {
+    return this.request<{ webhookUrl: string; hint: string }>('POST', `/w/${wid}/workflows/${id}/webhook`);
+  }
+  setWorkflowCollaborators(wid: string, id: string, userIds: string[]) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail }>('PUT', `/w/${wid}/workflows/${id}/collaborators`, { userIds });
+  }
+  addWorkflowToChannel(wid: string, id: string, channelId: string) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail }>('POST', `/w/${wid}/workflows/${id}/channels`, { channelId });
+  }
+  removeWorkflowFromChannel(wid: string, id: string, channelId: string) {
+    return this.request<{ workflow: import('./workflows').WorkflowDetail }>('DELETE', `/w/${wid}/workflows/${id}/channels/${channelId}`);
+  }
+  workflowShortcuts(wid: string, channelId: string) {
+    return this.request<{ shortcuts: import('./workflows').WorkflowShortcut[] }>('GET', `/w/${wid}/workflows/shortcuts${qs({ channelId })}`);
+  }
+  runWorkflow(wid: string, id: string, channelId: string) {
+    return this.request<import('./workflows').WorkflowStartResult>('POST', `/w/${wid}/workflows/${id}/run`, { channelId });
+  }
+  testWorkflow(wid: string, id: string, b: { channelId?: string; sample?: Record<string, unknown> } = {}) {
+    return this.request<import('./workflows').WorkflowStartResult>('POST', `/w/${wid}/workflows/${id}/test`, b);
+  }
+  workflowRuns(wid: string, id: string, before?: string) {
+    return this.request<{ runs: import('./workflows').WorkflowRunInfo[] }>('GET', `/w/${wid}/workflows/${id}/runs${qs({ before })}`);
+  }
+  workflowRun(wid: string, runId: string) {
+    return this.request<{ run: import('./workflows').WorkflowRunDetail }>('GET', `/w/${wid}/workflows/runs/${runId}`);
+  }
+  retryWorkflowRun(wid: string, runId: string) {
+    return this.request<{ run: import('./workflows').WorkflowRunInfo }>('POST', `/w/${wid}/workflows/runs/${runId}/retry`);
+  }
+  cancelWorkflowRun(wid: string, runId: string) {
+    return this.request<{ run: import('./workflows').WorkflowRunInfo }>('POST', `/w/${wid}/workflows/runs/${runId}/cancel`);
+  }
+  pendingWorkflowForms(wid: string) {
+    return this.request<{ forms: import('./workflows').WorkflowFormRequest[] }>('GET', `/w/${wid}/workflows/forms`);
+  }
+  workflowForm(wid: string, runId: string, stepId: string) {
+    return this.request<{ form: import('./workflows').WorkflowFormRequest }>('GET', `/w/${wid}/workflows/forms/${runId}/${stepId}`);
+  }
+  submitWorkflowForm(wid: string, runId: string, stepId: string, values: Record<string, unknown>) {
+    return this.request<{ ok: boolean; next: import('./workflows').WorkflowFormRequest | null }>('POST', `/w/${wid}/workflows/forms/${runId}/${stepId}`, { values });
+  }
+  adminWorkflows(wid: string) {
+    return this.request<{ workflows: import('./workflows').AdminWorkflowRow[] }>('GET', `/w/${wid}/admin/workflows`);
+  }
+  adminSetWorkflowDisabled(wid: string, id: string, disabled: boolean) {
+    return this.request<{ ok: boolean }>('PATCH', `/w/${wid}/admin/workflows/${id}`, { disabled });
   }
 }
 

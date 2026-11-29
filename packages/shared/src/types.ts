@@ -10,6 +10,7 @@ import { DEFAULT_INBOX_SETTINGS } from './inbox';
 import { DEFAULT_HARDEN_SETTINGS, type HardenSettings } from './harden';
 import { DEFAULT_APPS_SETTINGS } from './apps';
 import { DEFAULT_DATAIO_SETTINGS } from './dataio';
+import { DEFAULT_WORKFLOWS_SETTINGS } from './workflows';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -83,6 +84,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   ...DEFAULT_HARDEN_SETTINGS,
   ...DEFAULT_APPS_SETTINGS, // apps
   ...DEFAULT_DATAIO_SETTINGS,
+  ...DEFAULT_WORKFLOWS_SETTINGS, // workflows
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */

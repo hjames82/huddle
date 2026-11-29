@@ -17,6 +17,7 @@ import { EmojiProvider } from '../state/emoji';
 import { VerifyEmailBanner, WorkspaceGate } from '../components/Security';
 import { NotifyProvider } from '../state/notify';
 import { QuietHoursNotice } from '../components/actions/QuietHoursNotice';
+import { WorkflowFormHost } from '../components/workflows/WorkflowForm';
 import { GiphyProvider } from '../state/giphy';
 import { InboxProvider } from '../state/inbox';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
@@ -130,6 +131,7 @@ function ShellFrame({ workspaces, connected }: { workspaces: WorkspaceSummary[];
             <VerifyEmailBanner />
             <QuietHoursNotice />
             <Outlet />
+            <WorkflowFormHost />
           </main>
         </div>
       </div>

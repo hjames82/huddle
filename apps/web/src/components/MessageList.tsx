@@ -103,7 +103,7 @@ export function MessageList(p: Props) {
         const newDay = dk !== lastDay;
         lastDay = dk;
         const compact =
-          !newDay && !!prev && prev.userId === m.userId && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_MS && !(prev.replyCount > 0 && !p.inThread) && !m.alsoInChannel && p.newDividerId !== m.id;
+          !newDay && !!prev && prev.userId === m.userId && (prev.app?.username ?? null) === (m.app?.username ?? null) && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_MS && !(prev.replyCount > 0 && !p.inThread) && !m.alsoInChannel && p.newDividerId !== m.id;
         return (
           <Fragment key={m.id}>
             {newDay && (

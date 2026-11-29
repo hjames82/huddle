@@ -10,6 +10,7 @@ import type { Huddle, HuddleRing } from './huddles';
 import type { DataioJobPayload } from './dataio';
 import type { Bookmark, BookmarksPolicy, List, ListComment, ListItem, Poll } from './collab';
 import type { AskRun } from './mcp';
+import type { WorkflowRunInfo } from './workflows';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -101,6 +102,8 @@ export interface ServerToClientEvents {
   // ---- mcp (sent only to the asker's own devices)
   /** An "Ask Huddle AI" answer started, grew or finished. */
   'ask.updated': (p: { workspaceId: string; run: AskRun }) => void;
+  // ---- workflows (sent to the workflow's owner, collaborators and whoever started the run)
+  'workflow.run': (p: { workspaceId: string; workflowId: string; run: WorkflowRunInfo }) => void;
 }
 
 export interface ClientToServerEvents {

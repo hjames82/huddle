@@ -22,3 +22,4 @@ export * from './apps';
 export * from './dataio';
 export * from './collab';
 export * from './mcp';
+export * from './workflows';

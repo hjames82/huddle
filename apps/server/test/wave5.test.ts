@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { io as connect, type Socket } from 'socket.io-client';
-import { DELETED_USER_ID } from '@huddle/shared';
+import { DELETED_USER_ID, isReservedEmail } from '@huddle/shared';
 import { pool, q, one } from '../src/db';
 import { attachRealtime, closeRealtime } from '../src/realtime';
 import { flushCanvases } from '../src/lib/collab/ydoc';
@@ -12,6 +12,9 @@ import { sweepUnattachedUploads } from '../src/lib/harden';
 import { jobPath } from '../src/lib/dataio/core';
 import { dataioIdle } from '../src/lib/dataio/runner';
 import { ZipReader } from '../src/lib/dataio/zip';
+import { settleTaps } from '../src/lib/apps/taps';
+import { settleWorkflows } from '../src/lib/workflows/engine';
+import { createSession } from '../src/lib/auth';
 import { setup, signup, workspaceWith, type Client } from './helpers';
 
 process.env.UNFURL_DISABLED = '1';
@@ -301,5 +304,92 @@ describe('mcp × harden: tool results and token lifetime', () => {
 
     await q(`UPDATE workspace_members SET deactivated_at=now() WHERE workspace_id=$1 AND user_id=$2`, [w, b.userId]);
     expect((await mcpCall(tok, 'list_channels', {})).status).toBe(401);
+  });
+});
+
+// =================================================================== workflows × collab / harden
+describe('workflows × collab / harden', () => {
+  const settleAll = async () => {
+    for (let i = 0; i < 6; i++) {
+      await settleTaps();
+      await settleWorkflows();
+    }
+  };
+  const build = async (c: Client, w: string, definition: any, name = 'Flow') => {
+    const { workflow } = await c.ok('POST', `/w/${w}/workflows`, { name, definition });
+    const p = await c.ok('POST', `/w/${w}/workflows/${workflow.id}/publish`);
+    return { id: workflow.id as string, hook: (p.webhookUrl as string | null)?.replace(/^https?:\/\/[^/]+/, '') ?? '' };
+  };
+  const runsOf = async (c: Client, w: string, id: string) => (await c.ok('GET', `/w/${w}/workflows/${id}/runs`)).runs as any[];
+
+  it('“Add a row to a List” adds a row as the publisher, with variables converted per column', async () => {
+    const { a, b, w } = await team();
+    const { list } = await a.ok('POST', `/w/${w}/lists`, { title: 'Launches' });
+    const wf = await build(a, w, {
+      trigger: { type: 'webhook', variables: [{ name: 'title', type: 'text', required: true }, { name: 'who', type: 'user' }] },
+      steps: [{ id: 'row', type: 'add_list_row', listId: list.id, values: { name: '{{trigger.title}}', status: 'In progress', owner: '{{trigger.who}}', due: '2026-12-24' } }],
+    });
+    expect((await app.inject({ method: 'POST', url: wf.hook, payload: { title: 'Ship v2', who: b.userId } })).statusCode).toBe(202);
+    await settleAll();
+    const [run] = await runsOf(a, w, wf.id);
+    expect(run.status, run.error).toBe('succeeded');
+    const { items } = await a.ok('GET', `/w/${w}/lists/${list.id}`);
+    expect(items).toHaveLength(1);
+    expect(items[0].values).toEqual({ name: 'Ship v2', status: 'doing', owner: b.userId, due: '2026-12-24' });
+    expect(items[0].createdBy).toBe(a.userId);
+
+    // A publisher who can only view the list gets a clear failure.
+    await a.ok('PUT', `/w/${w}/lists/${list.id}/shares`, { shares: [{ principalType: 'user', principalId: b.userId, level: 'view' }] });
+    const wf2 = await build(b, w, { trigger: { type: 'webhook', variables: [] }, steps: [{ id: 'row', type: 'add_list_row', listId: list.id, values: { name: 'x' } }] });
+    await app.inject({ method: 'POST', url: wf2.hook, payload: {} });
+    await settleAll();
+    const [r2] = await runsOf(b, w, wf2.id);
+    expect(r2.status).toBe('failed');
+    expect(r2.error).toMatch(/can only view that list/);
+  });
+
+  it('runs fail clearly when the publisher is gone, and respect archived channels; the Workflows bot is a reserved bot', async () => {
+    const { a, b, w, gen } = await team();
+    const arch = (await a.ok('POST', `/w/${w}/channels`, { name: `wfarch${n}`, kind: 'public' })).channel;
+    await b.ok('POST', `/w/${w}/channels/${arch.id}/join`);
+    const posting = await build(b, w, { trigger: { type: 'webhook', variables: [] }, steps: [{ id: 'p', type: 'send_message', channelId: gen.id, text: 'hi' }] });
+    const toArch = await build(b, w, { trigger: { type: 'webhook', variables: [] }, steps: [{ id: 'p', type: 'send_message', channelId: arch.id, text: 'hi' }] });
+    await app.inject({ method: 'POST', url: posting.hook, payload: {} });
+    await settleAll();
+    expect((await runsOf(b, w, posting.id))[0].status).toBe('succeeded');
+    const bot = await one(`SELECT u.id, u.email, u.password_hash FROM apps a JOIN users u ON u.id=a.bot_user_id WHERE a.workspace_id=$1 AND a.system_kind='workflows'`, [w]);
+    expect(isReservedEmail(bot.email)).toBe(true);
+    expect(bot.password_hash).toBeNull();
+    await expect(createSession(bot.id, 'password', { headers: {}, ip: '' } as any)).rejects.toThrow(/cannot sign in/);
+
+    await a.ok('POST', `/w/${w}/channels/${arch.id}/archive`);
+    await app.inject({ method: 'POST', url: toArch.hook, payload: {} });
+    await settleAll();
+    expect((await runsOf(b, w, toArch.id))[0].error).toMatch(/archived/);
+
+    await q(`UPDATE workspace_members SET deactivated_at=now() WHERE workspace_id=$1 AND user_id=$2`, [w, b.userId]);
+    await app.inject({ method: 'POST', url: posting.hook, payload: {} });
+    await settleAll();
+    const latest = (await q(`SELECT status, error FROM workflow_runs WHERE workflow_id=$1 ORDER BY created_at DESC LIMIT 1`, [posting.id]))[0];
+    expect(latest.status).toBe('failed');
+    expect(latest.error).toMatch(/no longer an active member/);
+  });
+
+  it('joining the workspace into a default channel fires “someone joins a channel” (welcome template)', async () => {
+    const owner = await signup(app, `own${++n}@w5join.test`);
+    const w = await workspaceWith(app, owner);
+    const gen = (await owner.ok('GET', `/w/${w}/channels`)).channels.find((x: any) => x.name === 'general');
+    const { workflow } = await owner.ok('POST', `/w/${w}/workflows`, { name: 'Welcome', templateId: 'welcome' });
+    await owner.ok('PATCH', `/w/${w}/workflows/${workflow.id}`, { draft: { ...workflow.draft, trigger: { type: 'member_joined', channelId: gen.id } } });
+    await owner.ok('POST', `/w/${w}/workflows/${workflow.id}/publish`);
+    const newbie = await signup(app, `new${n}@w5join.test`);
+    const { invite } = await owner.ok('POST', `/w/${w}/invites`, { role: 'member' });
+    await newbie.ok('POST', `/invites/${invite.token}/accept`);
+    await settleAll();
+    const bot = await one(`SELECT bot_user_id FROM apps WHERE workspace_id=$1 AND system_kind='workflows'`, [w]);
+    const dm = await one(`SELECT id FROM channels WHERE workspace_id=$1 AND kind='dm' AND dm_key=$2`, [w, [newbie.userId, bot.bot_user_id].sort().join(',')]);
+    expect(dm).toBeTruthy();
+    const msgs = (await newbie.ok('GET', `/w/${w}/channels/${dm.id}/messages`)).messages;
+    expect(msgs[0].body).toContain(`Welcome to <#${gen.id}>`);
   });
 });

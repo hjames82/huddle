@@ -19,6 +19,7 @@ import { canActOnMember, ownerOnlyChanges, OWNER_ONLY_NOTE } from '@huddle/share
 import { demoteToGuest, emitMemberUpdated, memberFor, offerableChannels, refreshRoleRooms, removeWorkspaceFiles, visibleMembers } from '../lib/harden';
 import { appsSettingsShape } from '../lib/apps/settings';
 import { mcpSettingsShape } from '../lib/mcp/settings';
+import { workflowsSettingsShape } from '../lib/workflows/settings';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -57,6 +58,7 @@ const SettingsPatch = z
     emailToChannels: z.boolean(),
     channelFeeds: z.boolean(),
     ...mcpSettingsShape, // ---- mcp
+    ...workflowsSettingsShape, // ---- workflows
   })
   .partial()
   .strict();

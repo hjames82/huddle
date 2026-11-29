@@ -28,6 +28,7 @@ import { appsPublicRoutes, appsTenantRoutes, installAppEventTaps } from './route
 import { dataioPublicRoutes, dataioRoutes } from './routes/dataio';
 import { collabRoutes } from './routes/collab';
 import { mcpRoutes, mcpTenantRoutes } from './routes/mcp';
+import { workflowPublicRoutes, workflowTenantRoutes } from './routes/workflows';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
@@ -67,6 +68,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(huddleRoutes); // huddles: /w/:wid/huddles/*, /platform/livekit*, LiveKit webhook
       await api.register(appsPublicRoutes); // apps: /api/v1 public API, OAuth, webhooks, response URLs, platform apps
       await api.register(dataioPublicRoutes); // dataio: signed export downloads, inbound email webhook
+      await api.register(workflowPublicRoutes); // workflows: incoming webhook triggers
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(
         async (w) => {
@@ -88,6 +90,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(dataioRoutes); // dataio: Slack import, exports, channel feeds + email
           await w.register(collabRoutes); // polls, canvases, lists, channel bookmarks
           await w.register(mcpTenantRoutes); // mcp: connected apps, connected tools, Ask Huddle AI
+          await w.register(workflowTenantRoutes); // workflows: Workflow Builder
         },
         { prefix: '/w/:wid' },
       );

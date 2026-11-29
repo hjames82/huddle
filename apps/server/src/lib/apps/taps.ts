@@ -117,6 +117,24 @@ const PRE: Record<string, (wid: string, p: Record<string, string>) => Promise<un
 
 const pending = new Set<Promise<void>>();
 
+/**
+ * Joining a workspace adds people to its default channels (or a guest's invite channels) without
+ * going through a channel route, so no tap sees it: publish member_joined_channel for each of those
+ * channels here (Events API + Workflow Builder "someone joins a channel"). Call after the commit.
+ */
+export function publishWorkspaceJoin(workspaceId: string, userId: string, channelIds: string[], inviterId: string | null = null) {
+  const p = (async () => {
+    for (const cid of channelIds) {
+      const ch = await channelOf(workspaceId, cid);
+      if (!ch) continue;
+      await publishEvent({ workspaceId, type: 'member_joined_channel', channelId: ch.id, channelKind: ch.kind, actorId: userId, event: { channel: ch.id, channelType: ch.kind, user: userId, inviter: inviterId } });
+    }
+  })()
+    .catch((e) => console.error('[apps] workspace join events failed', e))
+    .finally(() => pending.delete(p));
+  pending.add(p);
+}
+
 /** Tests: wait until taps for finished requests have published their events. */
 export async function settleTaps() {
   while (pending.size) await Promise.all([...pending]);

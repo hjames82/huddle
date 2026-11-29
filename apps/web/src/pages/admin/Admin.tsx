@@ -34,6 +34,7 @@ import { HuddlesAdmin } from './HuddlesAdmin';
 import { ContactPolicyRows, DemoteToGuestDialog, OwnerLock, OwnerOnlyNotice, OwnerOnlyTag } from './HardenAdmin';
 import { AppsAdmin } from './AppsAdmin';
 import { DataioAdmin, DATAIO_AUDIT_LABELS } from './DataioAdmin';
+import { WorkflowsAdmin } from './WorkflowsAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -50,6 +51,7 @@ const TABS: [string, string, IconName][] = [
   ['huddles', 'Huddles', 'headphones'],
   ['apps', 'Apps', 'apps'],
   ['dataio', 'Import & export', 'upload'],
+  ['workflows', 'Workflows', 'flow'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Your data', 'box'],
 ];
@@ -96,6 +98,7 @@ export function AdminPage() {
         {tab === 'ai' && <AiAdmin />}
         {tab === 'huddles' && <HuddlesAdmin />}
         {tab === 'apps' && <AppsAdmin />}
+        {tab === 'workflows' && <WorkflowsAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}
