@@ -4,6 +4,7 @@ import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { useEmoji } from '../state/emoji';
 import { Modal } from './Modal';
+import { Icon } from './ui/Icon';
 
 const nameFromFile = (f: string) =>
   f
@@ -67,7 +68,7 @@ export function AddEmojiModal({ onClose }: { onClose: () => void }) {
         <p className="hint">Square images work best. PNG, GIF, JPEG or WebP, up to 256 KB. Everyone in the workspace can use it.</p>
         <div className="add-emoji-row">
           <div className="add-emoji-preview" aria-hidden>
-            {preview ? <img src={preview} alt="" /> : <span>🙂</span>}
+            {preview ? <img src={preview} alt="" /> : <Icon name="image" size={26} strokeWidth={1.75} />}
           </div>
           <label className="btn emoji-file-btn">
             {file ? 'Choose another image' : 'Choose image'}

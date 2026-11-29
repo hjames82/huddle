@@ -281,3 +281,10 @@
     opacity: 1;
   }
 }
+
+/* Touch screens show the row menu all the time: keep badges clear of it. */
+@media (hover: none), (max-width: 768px) {
+  .side-row .side-item {
+    padding-right: 34px;
+  }
+}

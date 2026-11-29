@@ -13,6 +13,7 @@ import { useWorkspace } from '../state/workspace';
 import { Popover } from './Popover';
 import { EmojiGlyph } from './Emoji';
 import { AddEmojiModal } from './AddEmojiModal';
+import { Icon, type IconName } from './ui/Icon';
 
 interface Item {
   /** Value handed to onPick: a character, or `:name:` for custom emoji. */
@@ -24,9 +25,21 @@ interface Item {
 interface Section {
   id: string;
   label: string;
-  icon: string;
+  icon: IconName;
   items: Item[];
 }
+
+const CATEGORY_ICONS: Record<string, IconName> = {
+  smileys: 'smile',
+  people: 'user',
+  nature: 'leaf',
+  food: 'coffee',
+  travel: 'plane',
+  activities: 'ball',
+  objects: 'bulb',
+  symbols: 'heart',
+  flags: 'flag',
+};
 
 const COLS = 8;
 
@@ -68,14 +81,14 @@ export function EmojiPicker({
     if (q) {
       const customHits = custom.filter((c) => c.name.includes(q)).map((c) => ({ value: `:${c.name}:`, name: c.name, custom: c }));
       const std = searchEmoji(q, 120).map((e) => ({ value: e.emoji, name: e.names[0] }));
-      return [{ id: 'results', label: 'Search results', icon: '🔍', items: [...customHits, ...std] }];
+      return [{ id: 'results', label: 'Search results', icon: 'search', items: [...customHits, ...std] }];
     }
     const out: Section[] = [];
     const rec = recent.map(toItem).filter((x): x is Item => !!x);
-    if (rec.length) out.push({ id: 'recent', label: 'Recently used', icon: '🕘', items: rec });
-    if (custom.length) out.push({ id: 'custom', label: workspace.name, icon: '⭐', items: custom.map((c) => ({ value: `:${c.name}:`, name: c.name, custom: c })) });
+    if (rec.length) out.push({ id: 'recent', label: 'Recently used', icon: 'clock', items: rec });
+    if (custom.length) out.push({ id: 'custom', label: workspace.name, icon: 'star', items: custom.map((c) => ({ value: `:${c.name}:`, name: c.name, custom: c })) });
     for (const c of EMOJI_CATEGORIES) {
-      out.push({ id: c.id, label: c.label, icon: c.icon, items: emojiInCategory(c.id).map((e) => ({ value: e.emoji, name: e.names[0] })) });
+      out.push({ id: c.id, label: c.label, icon: CATEGORY_ICONS[c.id] ?? 'smile', items: emojiInCategory(c.id).map((e) => ({ value: e.emoji, name: e.names[0] })) });
     }
     return out;
   }, [query, custom, customByName, recent, workspace.name]);
@@ -113,6 +126,7 @@ export function EmojiPicker({
           <div className="ep-top">
             <input
               id="ep-search"
+              type="search"
               className="ep-search"
               autoFocus
               placeholder="Search emoji"
@@ -138,11 +152,11 @@ export function EmojiPicker({
                   key={s.id}
                   type="button"
                   className="ep-cat"
-                  title={s.label}
+                  data-tooltip={s.label}
                   aria-label={s.label}
                   onClick={() => document.getElementById(`ep-sec-${s.id}`)?.scrollIntoView({ block: 'start' })}
                 >
-                  {s.icon}
+                  <Icon name={s.icon} size={16} />
                 </button>
               ))}
             </nav>

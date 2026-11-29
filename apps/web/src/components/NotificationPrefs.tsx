@@ -50,7 +50,7 @@ export function NotificationPrefsPanel({ onClose }: { onClose: () => void }) {
     [channels, channelLabel],
   );
   const addable = channels.filter((c) => !overrides.includes(c)).sort((a, b) => channelLabel(a).localeCompare(channelLabel(b)));
-  const label = (c: Channel) => (c.kind === 'public' ? `#${channelLabel(c)}` : c.kind === 'private' ? `🔒 ${channelLabel(c)}` : channelLabel(c));
+  const label = (c: Channel) => (c.kind === 'public' ? `#${channelLabel(c)}` : c.kind === 'private' ? `#${channelLabel(c)} (private)` : channelLabel(c));
 
   const setChannel = (c: Channel, b: { notify?: Override; muted?: boolean }) =>
     run(async () => {
@@ -136,7 +136,7 @@ export function NotificationPrefsPanel({ onClose }: { onClose: () => void }) {
         <Row title="Sounds" hint="Play a short sound with new notifications.">
           <span className="row-gap">
             <button type="button" className="btn ghost sm" onClick={playNotificationSound}>
-              ▶ Preview
+              <Icon name="play" size={12} /> Preview
             </button>
             <Toggle label="Sounds" on={prefs.sounds} onChange={(v) => run(() => update({ sounds: v }))} />
           </span>

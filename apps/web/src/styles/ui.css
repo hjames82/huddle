@@ -588,6 +588,7 @@ button.chip:hover {
   border-bottom: 1px solid var(--border);
   margin: 0 0 16px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar {
@@ -601,8 +602,6 @@ button.chip:hover {
   height: 36px;
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   padding: 0 2px;
   font: inherit;
   font-size: 14px;
@@ -620,7 +619,7 @@ button.chip:hover {
 .tabs > button[aria-selected='true'],
 .tabs .tab.on {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .tabs.sm > button,
 .tabs.sm .tab {
@@ -673,14 +672,37 @@ button.chip:hover {
   flex-direction: column;
   gap: 16px;
 }
+/* Labels flow inline ("Title (optional)"); the control and trailing hints sit on their own lines. */
 .form > label,
 .form .field,
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.field,
+.two-col > label,
+.time-range > label,
+.reminder-form > label {
+  display: block;
   font-weight: 700;
   font-size: 15px;
+}
+.form > label > :is(input, select, textarea, .input-with-icon, .tz-row, .select, .emoji-name-input),
+.field > :is(input, select, textarea, .input-with-icon, .tz-row, .select),
+.two-col > label > :is(input, select, textarea),
+.time-range > label > input {
+  margin-top: 6px;
+}
+.form > label > :is(input, select, textarea),
+.field > :is(input, select, textarea),
+.two-col > label > :is(input, select, textarea) {
+  display: block;
+}
+.form > label > .hint:last-child,
+.field > .hint:last-child,
+.field > .error-text,
+.two-col > label > .hint:last-child {
+  display: block;
+  margin-top: 6px;
+}
+.field-label {
+  display: block;
 }
 .field-label {
   font-weight: 700;
@@ -712,12 +734,7 @@ button.chip:hover {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.two-col > label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-weight: 700;
-}
+
 fieldset {
   border: none;
   margin: 0;
@@ -762,6 +779,7 @@ label.check input {
   display: block;
 }
 .check-group {
+  align-items: flex-start;
   max-height: 200px;
   overflow-y: auto;
   border: 1px solid var(--border);
@@ -982,7 +1000,10 @@ label.check input {
 .later-list,
 .session-list,
 .override-list,
-.group-list {
+.group-list,
+.search-results,
+.dm-list,
+.tab-list {
   list-style: none;
   margin: 0;
   padding: 0;

@@ -95,7 +95,7 @@ export function GroupEditor({ group, onClose }: { group?: UserGroup; onClose: ()
             {rooms.map((c) => (
               <label key={c.id} className={`chip check-chip ${channelIds.includes(c.id) ? 'on' : ''}`}>
                 <input type="checkbox" checked={channelIds.includes(c.id)} onChange={() => setChannelIds((l) => toggle(l, c.id))} />
-                {c.kind === 'private' ? '🔒' : '#'} {c.name}
+                {c.kind === 'private' ? 'Private: ' : '#'}{c.name}
               </label>
             ))}
           </div>
@@ -141,7 +141,7 @@ export function GroupView({ group, onClose, onEdit }: { group: UserGroup; onClos
       {group.description && <p>{group.description}</p>}
       {defaults.length > 0 && (
         <p className="muted small">
-          Default channels: {defaults.map((c) => `${c!.kind === 'private' ? '🔒' : '#'}${c!.name}`).join(', ')}
+          Default channels: {defaults.map((c) => `#${c!.name}`).join(', ')}
         </p>
       )}
       <h4>

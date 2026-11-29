@@ -14,8 +14,9 @@
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  height: 220px;
-  background: var(--frame);
+  height: 38%;
+  min-height: 200px;
+  background: radial-gradient(900px 300px at 50% 0%, color-mix(in srgb, var(--active) 45%, transparent), transparent), var(--frame);
 }
 .auth-card {
   position: relative;

@@ -7,19 +7,44 @@ import { MessageItem } from '../components/MessageItem';
 import { Empty } from '../components/Empty';
 import { NewChannelModal } from '../components/Dialogs';
 import { relLabel } from '../lib/time';
+import { useCommands } from '../state/commands';
+import { ChannelGlyph } from '../components/shell/ChannelGlyph';
+import { Icon, type IconName } from '../components/ui/Icon';
+import { Tabs } from '../components/ui/Tabs';
 
-export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
-  const nav = useNavigate();
-  const { wid } = useWorkspace();
+export function PageHead({ title, icon, children }: { title: string; icon?: IconName; children?: ReactNode }) {
   return (
     <header className="page-head">
-      <button className="icon-btn mobile-only" onClick={() => nav(`/w/${wid}`)} aria-label="Back">
-        ←
-      </button>
+      {icon && (
+        <span className="page-head-icon" aria-hidden>
+          <Icon name={icon} size={18} />
+        </span>
+      )}
       <h1>{title}</h1>
       <div className="grow" />
       {children}
     </header>
+  );
+}
+
+/** Later = Saved items + Reminders, as two tabs under one header. */
+export function LaterTabs({ current }: { current: 'saved' | 'reminders' }) {
+  const { wid } = useWorkspace();
+  const nav = useNavigate();
+  const { reminders } = useCommands();
+  const due = reminders.filter((r) => r.status === 'fired').length;
+  return (
+    <div className="page-sub">
+      <Tabs<'saved' | 'reminders'>
+        label="Later"
+        value={current}
+        onChange={(v) => nav(`/w/${wid}/${v}`)}
+        items={[
+          { id: 'saved', label: 'Saved', icon: 'bookmark' },
+          { id: 'reminders', label: 'Reminders', icon: 'alarm', count: due },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -66,13 +91,14 @@ export function SavedPage() {
   const kindOf = (id: string) => channels.find((c) => c.id === id)?.kind;
   return (
     <div className="pane page">
-      <PageHead title="Saved for later" />
+      <PageHead title="Later" icon="bookmark" />
+      <LaterTabs current="saved" />
       <div className="page-body">
         {!items ? (
           <p className="muted">Loading…</p>
         ) : items.length === 0 ? (
           <Empty icon="bookmark" title="Nothing saved yet">
-            Hover over any message and click ☆ to save it here — a simple to-do list for things to come back to.
+            Hover over a message and choose “Save for later” to keep it here, a simple list of things to come back to.
           </Empty>
         ) : (
           <ResultList
@@ -96,21 +122,19 @@ export function ActivityPage() {
   const shown = (items ?? []).filter((i) => filter === 'all' || i.kind === filter);
   return (
     <div className="pane page">
-      <PageHead title="Activity">
-        <div className="segmented">
-          {(
-            [
-              ['all', 'All'],
-              ['mention', '@ Mentions'],
-              ['thread_reply', 'Threads'],
-            ] as const
-          ).map(([v, l]) => (
-            <button key={v} className={filter === v ? 'on' : ''} onClick={() => setFilter(v)}>
-              {l}
-            </button>
-          ))}
-        </div>
-      </PageHead>
+      <PageHead title="Activity" icon="bell" />
+      <div className="page-sub">
+        <Tabs<'all' | 'mention' | 'thread_reply'>
+          label="Filter activity"
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { id: 'all', label: 'All' },
+            { id: 'mention', label: 'Mentions', icon: 'at', count: (items ?? []).filter((i) => i.kind === 'mention').length },
+            { id: 'thread_reply', label: 'Threads', icon: 'threads', count: (items ?? []).filter((i) => i.kind === 'thread_reply').length },
+          ]}
+        />
+      </div>
       <div className="page-body">
         {!items ? (
           <p className="muted">Loading…</p>
@@ -122,7 +146,7 @@ export function ActivityPage() {
           <ResultList
             items={shown.map((i) => ({
               message: i.message,
-              context: `${i.kind === 'mention' ? '@ Mentioned you' : '💬 Replied to a thread'} · ${ctx(i.channelName, kindOf(i.message.channelId), i.message)}`,
+              context: `${i.kind === 'mention' ? 'Mentioned you' : 'Replied to your thread'} · ${ctx(i.channelName, kindOf(i.message.channelId), i.message)}`,
             }))}
             onChange={(m) => setItems((l) => l!.map((x) => (x.message.id === m.id ? { ...x, message: m } : x)))}
           />
@@ -146,20 +170,24 @@ export function BrowsePage() {
   const canNew = canCreateChannel(me.role, 'public', workspace.settings) || canCreateChannel(me.role, 'private', workspace.settings);
   return (
     <div className="pane page">
-      <PageHead title="Browse channels">
+      <PageHead title="Channels" icon="hash">
         {canNew && (
           <button className="btn primary sm" onClick={() => setCreating(true)}>
-            ＋ New channel
+            <Icon name="plus" size={14} /> Create channel
           </button>
         )}
       </PageHead>
       <div className="search-bar">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name or description" />
+        <label className="input-with-icon grow">
+          <Icon name="search" size={16} />
+          <span className="sr-only">Filter channels</span>
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for channels" />
+        </label>
         <label className="check">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
         </label>
       </div>
-      <div className="page-body">
+      <div className="page-body flush">
         {!list ? (
           <p className="muted">Loading…</p>
         ) : shown.length === 0 ? (
@@ -168,10 +196,15 @@ export function BrowsePage() {
           <ul className="browse-list">
             {shown.map((c) => (
               <li key={c.id} onClick={() => nav(`/w/${wid}/c/${c.id}`)}>
+                <ChannelGlyph channel={c} size={20} />
                 <div className="grow">
-                  <b># {c.name}</b> {c.isArchived && <span className="tag">archived</span>} {c.isDefault && <span className="tag">default</span>}
+                  <b className="browse-name">{c.name}</b> {c.isArchived && <span className="tag">Archived</span>} {c.isDefault && <span className="tag">Default</span>}
                   <div className="muted small">
-                    {c.isMember && <span className="joined">✓ Joined · </span>}
+                    {c.isMember && (
+                      <span className="joined">
+                        <Icon name="check" size={12} strokeWidth={3} /> Joined ·{' '}
+                      </span>
+                    )}
                     {c.memberCount} {c.memberCount === 1 ? 'member' : 'members'}
                     {c.description && ` · ${c.description}`}
                   </div>

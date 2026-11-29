@@ -4,6 +4,7 @@ import type { Attachment, Message } from '@huddle/shared';
 import { api, tokenStore } from '../lib/api';
 import { fullLabel } from '../lib/time';
 import { useWorkspace } from '../state/workspace';
+import { Icon } from './ui/Icon';
 
 export const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -94,26 +95,26 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Lightbox
             {images.length > 1 && ` · ${index + 1} of ${images.length}`}
           </span>
         </div>
-        <button className="lightbox-btn" onClick={() => download(url, cur.attachment.filename)} aria-label="Download" title="Download">
-          ⬇
+        <button className="lightbox-btn" onClick={() => download(url, cur.attachment.filename)} aria-label="Download" data-tooltip="Download" data-tooltip-below>
+          <Icon name="download" size={18} />
         </button>
-        <a className="lightbox-btn" href={url} target="_blank" rel="noreferrer noopener" aria-label="Open in new tab" title="Open in new tab">
-          ↗
+        <a className="lightbox-btn" href={url} target="_blank" rel="noreferrer noopener" aria-label="Open in new tab" data-tooltip="Open in new tab" data-tooltip-below>
+          <Icon name="external" size={18} />
         </a>
-        <button ref={closeBtn} className="lightbox-btn" onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)">
-          ✕
+        <button ref={closeBtn} className="lightbox-btn" onClick={onClose} aria-label="Close (Esc)" data-tooltip="Close" data-tooltip-below>
+          <Icon name="close" size={18} />
         </button>
       </header>
       <div className="lightbox-stage" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
         {hasPrev && (
           <button className="lightbox-nav prev" onClick={prev} aria-label="Previous image">
-            ‹
+            <Icon name="chevronLeft" size={22} />
           </button>
         )}
         <img key={cur.attachment.id} src={url} alt={cur.attachment.filename} />
         {hasNext && (
           <button className="lightbox-nav next" onClick={next} aria-label="Next image">
-            ›
+            <Icon name="chevronRight" size={22} />
           </button>
         )}
       </div>

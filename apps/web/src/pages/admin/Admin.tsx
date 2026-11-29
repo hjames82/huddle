@@ -361,7 +361,9 @@ function Channels() {
               <tr key={c.id} className={c.isArchived ? 'dim' : ''}>
                 <td>
                   <b>
-                    {c.kind === 'private' ? '🔒' : '#'} {c.name}
+                    <span className="browse-name">
+                      <Icon name={c.kind === 'private' ? 'lock' : 'hash'} size={14} /> {c.name}
+                    </span>
                   </b>{' '}
                   {c.isArchived && <span className="tag">archived</span>}
                   {c.description && <div className="muted small">{c.description}</div>}

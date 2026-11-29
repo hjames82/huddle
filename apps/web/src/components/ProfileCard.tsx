@@ -7,6 +7,7 @@ import { usePeople } from '../state/people';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
 import { LocalTime } from './LocalTime';
+import { Icon } from './ui/Icon';
 
 const ROLE_LABEL = { owner: 'Workspace owner', admin: 'Workspace admin', member: 'Member', guest: 'Guest' } as const;
 
@@ -50,43 +51,63 @@ export function ProfileCard({ userId, onClose }: { userId: string; onClose: () =
     }
   }
 
+  const active = online.has(m.userId);
   return (
-    <Modal title={m.displayName} onClose={onClose}>
+    <Modal title="Profile" onClose={onClose} size="md" className="profile-modal">
       <div className="profile-card">
-        <Avatar name={m.displayName} url={m.avatarUrl} id={m.userId} size={96} online={online.has(m.userId)} />
+        <Avatar name={m.displayName} url={m.avatarUrl} id={m.userId} size={120} />
         <div className="profile-card-main">
           <h3>
             {m.displayName}
             {m.pronouns && <span className="pronouns"> ({m.pronouns})</span>}
           </h3>
-          {m.title && <div>{m.title}</div>}
-          <div className="muted small">
-            {online.has(m.userId) ? 'Active' : 'Away'} · {ROLE_LABEL[m.role]}
-            {m.deactivated && ' · deactivated'}
+          {m.title && <div className="profile-title">{m.title}</div>}
+          <div className="profile-presence">
+            <span className={`dot ${active ? 'on' : ''}`} aria-hidden />
+            {active ? 'Active' : 'Away'}
+            <span aria-hidden>·</span>
+            {ROLE_LABEL[m.role]}
+            {m.deactivated && <span className="tag danger">Deactivated</span>}
           </div>
           {(m.statusEmoji || m.statusText) && (
             <div className="profile-status">
               {m.statusEmoji} {m.statusText}
             </div>
           )}
+          <div className="profile-actions">
+            {canStartDirectMessage(me.role, workspace.settings) && !m.deactivated && (
+              <button className="btn primary sm" onClick={message} autoFocus>
+                <Icon name="message" size={14} /> {isMe ? 'Open your notes' : 'Message'}
+              </button>
+            )}
+            <button className="btn sm" onClick={copyEmail}>
+              <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Copied' : 'Copy email'}
+            </button>
+          </div>
         </div>
       </div>
       <dl className="profile-facts">
         {m.timezone && (
           <>
-            <dt>Local time</dt>
+            <dt>
+              <Icon name="clock" size={14} /> Local time
+            </dt>
             <dd>
               <LocalTime tz={m.timezone} detail={!isMe} />
             </dd>
           </>
         )}
-        <dt>Email</dt>
+        <dt>
+          <Icon name="mail" size={14} /> Email
+        </dt>
         <dd>
           <a href={`mailto:${m.email}`}>{m.email}</a>
         </dd>
         {m.phone && (
           <>
-            <dt>Phone</dt>
+            <dt>
+              <Icon name="phone" size={14} /> Phone
+            </dt>
             <dd>
               <a href={`tel:${m.phone.replace(/[^0-9+]/g, '')}`}>{m.phone}</a>
             </dd>
@@ -94,7 +115,9 @@ export function ProfileCard({ userId, onClose }: { userId: string; onClose: () =
         )}
         {theirGroups.length > 0 && (
           <>
-            <dt>Groups</dt>
+            <dt>
+              <Icon name="at" size={14} /> Groups
+            </dt>
             <dd className="chips">
               {theirGroups.map((g) => (
                 <span key={g.id} className="chip" title={g.name}>
@@ -106,16 +129,6 @@ export function ProfileCard({ userId, onClose }: { userId: string; onClose: () =
         )}
       </dl>
       {err && <div className="error-box">{err}</div>}
-      <div className="form-actions">
-        <button className="btn" onClick={copyEmail}>
-          {copied ? 'Copied ✓' : 'Copy email'}
-        </button>
-        {canStartDirectMessage(me.role, workspace.settings) && !m.deactivated && (
-          <button className="btn primary" onClick={message} autoFocus>
-            {isMe ? 'Open your notes' : 'Message'}
-          </button>
-        )}
-      </div>
     </Modal>
   );
 }

@@ -36,7 +36,7 @@ export function Modal({
     const opener = document.activeElement as HTMLElement | null;
     const el = ref.current;
     if (el && !el.contains(document.activeElement)) {
-      const auto = el.querySelector<HTMLElement>('[autofocus], [data-autofocus]');
+      const auto = el.querySelector<HTMLElement>('[autofocus], [data-autofocus], .modal-body [role=tab][aria-selected=true]');
       (auto ?? el.querySelector<HTMLElement>('.modal-body ' + FOCUSABLE) ?? el).focus({ preventScroll: true });
     }
     return () => {
