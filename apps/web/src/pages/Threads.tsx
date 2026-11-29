@@ -109,13 +109,13 @@ export function ThreadsPage() {
       {err && <div className="error-box">{err}</div>}
       <div className="page-body">
         {!workspace.settings.features.threads ? (
-          <Empty icon="🧵" title="Threads are turned off">
+          <Empty icon="threads" title="Threads are turned off">
             An admin turned off threads in this workspace.
           </Empty>
         ) : threads === null ? (
           <p className="muted">Loading…</p>
         ) : threads.length === 0 ? (
-          <Empty icon="🧵" title="No threads yet">
+          <Empty icon="threads" title="No threads yet">
             Threads you start, reply to, or are mentioned in show up here. You can also follow any thread from its panel.
           </Empty>
         ) : (

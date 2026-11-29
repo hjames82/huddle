@@ -96,7 +96,7 @@ export function FilesPage() {
         {!files ? (
           <p className="muted">Loading…</p>
         ) : files.length === 0 ? (
-          <Empty icon="📁" title={scope === 'mine' ? "You haven't shared any files yet" : 'No files here yet'}>
+          <Empty icon="folder" title={scope === 'mine' ? "You haven't shared any files yet" : 'No files here yet'}>
             Files shared in conversations you can see show up here.
           </Empty>
         ) : (

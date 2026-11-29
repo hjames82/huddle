@@ -82,7 +82,7 @@ function PeopleList() {
             <PersonTile key={m.userId} m={m} online={online.has(m.userId)} />
           ))}
         </ul>
-        {shown.length === 0 && <Empty icon="👤" title="No one matches that search" />}
+        {shown.length === 0 && <Empty icon="user" title="No one matches that search" />}
       </div>
     </>
   );
@@ -103,7 +103,7 @@ function GroupsList() {
       </div>
       <div className="page-body">
         {groups.length === 0 ? (
-          <Empty icon="@" title="No user groups yet">
+          <Empty icon="at" title="No user groups yet">
             {canManageUserGroups(me.role, workspace.settings)
               ? 'Create a group like @design so people can notify a whole team with one mention.'
               : 'Groups like @design let you notify a whole team with one mention. Ask an admin to create one.'}

@@ -250,7 +250,7 @@ function SearchHome({ recent, onPick, onClear }: { recent: string[]; onPick: (q:
 
 function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) => void }) {
   if (data.tab === 'messages') {
-    if (!data.results.length) return <Empty icon="🤷" title="No messages found">Try fewer words, or remove a filter.</Empty>;
+    if (!data.results.length) return <Empty icon="search" title="No messages found">Try fewer words, or remove a filter.</Empty>;
     return (
       <>
         <p className="muted small">
@@ -266,7 +266,7 @@ function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) 
     );
   }
   if (data.tab === 'files') {
-    if (!data.files.length) return <Empty icon="📁" title="No files found">Search matches file names and the message they were shared with.</Empty>;
+    if (!data.files.length) return <Empty icon="folder" title="No files found">Search matches file names and the message they were shared with.</Empty>;
     return (
       <ul className="file-list">
         {data.files.map((f) => (
@@ -329,7 +329,7 @@ function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
 function ChannelHits({ channels }: { channels: Channel[] }) {
   const { wid } = useWorkspace();
   const nav = useNavigate();
-  if (!channels.length) return <Empty icon="#" title="No channels match" />;
+  if (!channels.length) return <Empty icon="hash" title="No channels match" />;
   return (
     <ul className="browse-list">
       {channels.map((c) => (
@@ -352,7 +352,7 @@ function ChannelHits({ channels }: { channels: Channel[] }) {
 }
 
 function PeopleHits({ members }: { members: Member[] }) {
-  if (!members.length) return <Empty icon="👤" title="No one matches" />;
+  if (!members.length) return <Empty icon="user" title="No one matches" />;
   return (
     <ul className="people-grid">
       {members.map((m) => (

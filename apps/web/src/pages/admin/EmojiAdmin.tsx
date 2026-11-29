@@ -6,9 +6,11 @@ import { useWorkspace } from '../../state/workspace';
 import { useEmoji } from '../../state/emoji';
 import { AddEmojiModal } from '../../components/AddEmojiModal';
 import { Empty } from '../../components/Empty';
+import { useConfirm } from '../../components/ui/Confirm';
 
 /** Admin → Emoji: who can add custom emoji, and the list of custom emoji with remove. */
 export function EmojiAdmin() {
+  const ask = useConfirm();
   const { wid, me, workspace, memberMap, refreshWorkspace } = useWorkspace();
   const { custom, imageUrl, refresh } = useEmoji();
   const [adding, setAdding] = useState(false);
@@ -30,7 +32,7 @@ export function EmojiAdmin() {
   }
 
   async function remove(id: string, name: string) {
-    if (!confirm(`Remove :${name}:? Messages that use it will show the name as text.`)) return;
+    if (!(await ask({ title: `Remove :${name}:?`, body: 'Messages that use it will show the name as text.', confirmLabel: 'Remove', danger: true }))) return;
     try {
       await api.deleteCustomEmoji(wid, id);
       await refresh();
@@ -70,7 +72,7 @@ export function EmojiAdmin() {
       </div>
 
       {custom.length === 0 ? (
-        <Empty icon="🎨" title="No custom emoji yet">
+        <Empty icon="smile" title="No custom emoji yet">
           Add your team's logos, inside jokes and reactions. They show up in the emoji picker for everyone.
         </Empty>
       ) : (
@@ -98,7 +100,7 @@ export function EmojiAdmin() {
                   <td className="muted small" title={fullLabel(e.createdAt)}>{relLabel(e.createdAt)}</td>
                   <td className="right">
                     {canDeleteCustomEmoji(me.role, me.userId, e) && (
-                      <button className="btn sm danger" onClick={() => remove(e.id, e.name)}>
+                      <button className="btn sm danger-ghost" onClick={() => remove(e.id, e.name)}>
                         Remove
                       </button>
                     )}

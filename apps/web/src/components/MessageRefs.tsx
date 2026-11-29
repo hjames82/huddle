@@ -4,6 +4,7 @@ import { useWorkspace } from '../state/workspace';
 import { fullLabel, relLabel } from '../lib/time';
 import { Avatar } from './Avatar';
 import { Body } from './Body';
+import { Icon } from './ui/Icon';
 
 /** "#general", "Ada, Lin" (a DM you're in), or "a direct message". */
 export function useRefPlace() {
@@ -43,8 +44,8 @@ export function QuoteCard({ r, compact }: { r: MessageRef; compact?: boolean }) 
       ) : null}
       {r.isShare && !r.body ? <div className="muted small">Shared a message</div> : null}
       {r.attachmentCount > 0 && (
-        <div className="muted small">
-          📎 {r.attachmentCount} {r.attachmentCount === 1 ? 'file' : 'files'}
+        <div className="muted small quote-files">
+          <Icon name="paperclip" size={13} /> {r.attachmentCount} {r.attachmentCount === 1 ? 'file' : 'files'}
         </div>
       )}
       <Link className="quote-link" to={permalinkPath(wid, r.channelId, r.id)}>
@@ -81,7 +82,7 @@ export function ReplyContext({ m }: { m: Message }) {
   if (!m.parentId || !m.alsoInChannel) return null;
   return (
     <div className="reply-context">
-      replied to a thread ·{' '}
+      <Icon name="threads" size={13} /> replied to a thread ·{' '}
       <Link to={`/w/${wid}/c/${m.channelId}?thread=${m.parentId}&focus=${m.id}`}>View thread</Link>
     </div>
   );

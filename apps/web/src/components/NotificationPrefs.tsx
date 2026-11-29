@@ -6,6 +6,7 @@ import { useWorkspace } from '../state/workspace';
 import { playNotificationSound, useNotify } from '../state/notify';
 import { Modal } from './Modal';
 import { Toggle } from './Toggle';
+import { Icon } from './ui/Icon';
 
 type Override = NotifyLevel | 'default';
 const OVERRIDE_LABELS: Record<Override, string> = {
@@ -16,7 +17,8 @@ const OVERRIDE_LABELS: Record<Override, string> = {
 };
 
 /** Preferences → Notifications: everything about how and when Huddle gets your attention. */
-export function NotificationPrefsModal({ onClose }: { onClose: () => void }) {
+/** The preferences themselves; used in its own dialog and in Preferences → Notifications. */
+export function NotificationPrefsPanel({ onClose }: { onClose: () => void }) {
   const { wid, me, channels, channelLabel, upsertChannel } = useWorkspace();
   const { prefs, push, update, refresh } = useNotify();
   const [keywords, setKeywords] = useState(prefs.keywords.join(', '));
@@ -90,9 +92,13 @@ export function NotificationPrefsModal({ onClose }: { onClose: () => void }) {
   const paused = isDndActive(me);
 
   return (
-    <Modal title="Notification preferences" onClose={onClose} wide>
+    <>
       <div className="form notify-prefs">
-        {paused && <div className="hint-box">🔕 Notifications are paused right now. Resume them from the availability menu next to your name.</div>}
+        {paused && (
+          <div className="hint-box">
+            <Icon name="bellOff" /> Notifications are paused right now. Resume them from the menu on your picture.
+          </div>
+        )}
 
         <fieldset className="radio-group">
           <legend>Notify me about</legend>
@@ -259,6 +265,14 @@ export function NotificationPrefsModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </div>
+    </>
+  );
+}
+
+export function NotificationPrefsModal({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Notification preferences" onClose={onClose} wide>
+      <NotificationPrefsPanel onClose={onClose} />
     </Modal>
   );
 }

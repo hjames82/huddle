@@ -4,14 +4,9 @@ import type { Workspace, WorkspaceSummary } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../state/auth';
 import { GoogleButton, TwoFactorStep } from './AuthExtras';
+import { Brand } from '../components/Brand';
+import { Icon } from '../components/ui/Icon';
 
-function Brand() {
-  return (
-    <div className="brand">
-      <span className="brand-mark">◆</span> Huddle
-    </div>
-  );
-}
 
 export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const { user, signIn, signUp } = useAuth();
@@ -83,8 +78,8 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
           )}
         </label>
         {err && <div className="error-box">{err}</div>}
-        <button className="btn primary block" disabled={busy}>
-          {busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+        <button type="submit" className="btn primary block" disabled={busy}>
+          {busy ? 'One moment…' : mode === 'signin' ? 'Sign in with email' : 'Create account'}
         </button>
         <p className="muted center">
           {mode === 'signin' ? 'New here? ' : 'Already have an account? '}
@@ -218,7 +213,7 @@ export function WorkspacesPage() {
                     <b>{w.name}</b>
                     <span className="muted small"> · {w.role}</span>
                   </span>
-                  <span aria-hidden>→</span>
+                  <Icon name="chevronRight" />
                 </Link>
               </li>
             ))}
@@ -259,7 +254,7 @@ export function WorkspacesPage() {
           </form>
         ) : (
           <button className="btn block" onClick={() => setCreating(true)}>
-            ＋ Create a new workspace
+            <Icon name="plus" /> Create a new workspace
           </button>
         )}
         {err && <div className="error-box">{err}</div>}

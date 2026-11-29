@@ -7,8 +7,10 @@ import { useWorkspace } from '../state/workspace';
 import { usePeople } from '../state/people';
 import { Highlight } from './Highlight';
 import { Modal } from './Modal';
+import { useConfirm } from './ui/Confirm';
+import { useToast } from './ui/Toast';
+import { fileBadge } from '../lib/files';
 
-const ICON = { image: '🖼', pdf: '📕', doc: '📄', other: '📦' } as const;
 
 /** Download through fetch so the bearer token isn't needed in the URL and the file is saved, not opened. */
 async function download(f: FileItem) {
@@ -29,6 +31,8 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
   const { openProfile } = usePeople();
   const nav = useNavigate();
   const [preview, setPreview] = useState(false);
+  const ask = useConfirm();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const a = f.attachment;
   const kind = fileKind(a.mimeType, a.filename);
@@ -39,13 +43,13 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
   const canPreview = isPreviewableImage(a.mimeType) || kind === 'pdf';
 
   async function remove() {
-    if (!confirm(`Delete ${a.filename}? It will be removed from the conversation for everyone.`)) return;
+    if (!(await ask({ title: `Delete ${a.filename}?`, body: 'It will be removed from the conversation for everyone.', confirmLabel: 'Delete file', danger: true }))) return;
     setBusy(true);
     try {
       await api.deleteFile(wid, a.id);
       onDeleted(a.id);
     } catch (e) {
-      alert(errMsg(e));
+      toast(errMsg(e), 'error');
       setBusy(false);
     }
   }
@@ -58,7 +62,13 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
   return (
     <li className="file-row">
       <button type="button" className="file-thumb" onClick={canPreview ? openPreview : undefined} disabled={!canPreview} aria-label={canPreview ? `Preview ${a.filename}` : a.filename}>
-        {isPreviewableImage(a.mimeType) ? <img src={api.fileUrl(a, token)} alt="" loading="lazy" /> : <span aria-hidden>{ICON[kind]}</span>}
+        {isPreviewableImage(a.mimeType) ? (
+          <img src={api.fileUrl(a, token)} alt="" loading="lazy" />
+        ) : (
+          <span className="file-tile" style={{ background: fileBadge(a.filename, a.mimeType).color }} aria-hidden>
+            {fileBadge(a.filename, a.mimeType).label}
+          </span>
+        )}
       </button>
       <div className="file-info">
         <div className="file-name">
@@ -84,7 +94,7 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
         <button className="btn ghost sm" onClick={() => nav(`/w/${wid}/c/${f.channelId}${f.parentId ? `?thread=${f.parentId}` : ''}`)}>
           Jump to message
         </button>
-        <button className="btn ghost sm" onClick={() => download(f).catch((e) => alert(errMsg(e)))}>
+        <button className="btn ghost sm" onClick={() => download(f).catch((e) => toast(errMsg(e), 'error'))}>
           Download
         </button>
         {canDeleteFile(me.role, me.userId, f) && (

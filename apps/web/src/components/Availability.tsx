@@ -3,19 +3,20 @@ import { DND_PRESETS, formatWhen, isDndActive, type DndSchedule } from '@huddle/
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { useCommands } from '../state/commands';
-import { PopMenu } from './PopMenu';
+import type { MenuEntry } from './ui/Menu';
 import { Modal } from './Modal';
 import { TimePickerModal } from './TimePicker';
 import { Toggle } from './Toggle';
-import { useNotify } from '../state/notify';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Sidebar control: away/active, pause notifications, notification schedule. */
-export function AvailabilityMenu() {
+/**
+ * Availability controls (away/active, pause notifications, notification schedule) as menu
+ * entries for the account menu, plus the dialogs they open.
+ */
+export function useAvailability() {
   const { wid, me } = useWorkspace();
   const cx = useCommands();
-  const { openPrefs } = useNotify();
   const [dialog, setDialog] = useState<'custom' | 'schedule' | null>(null);
   const dnd = isDndActive(me, cx.now);
   const snoozed = !!me.dndUntil && new Date(me.dndUntil) > cx.now;
@@ -28,33 +29,31 @@ export function AvailabilityMenu() {
       cx.toast(errMsg(e));
     }
   };
-  const pause = (d: Date) => update({ dndUntil: d.toISOString() }, `🔕 Notifications paused until ${formatWhen(d)}`);
+  const pause = (d: Date) => update({ dndUntil: d.toISOString() }, `Notifications paused until ${formatWhen(d)}`);
 
-  const items = [
-    me.manualAway
-      ? { label: 'Set yourself as active', onSelect: () => void update({ manualAway: false }, "You're active") }
-      : { label: 'Set yourself as away', onSelect: () => void update({ manualAway: true }, "You're set to away") },
-    ...(snoozed ? [{ label: 'Resume notifications', hint: `paused until ${formatWhen(me.dndUntil!)}`, onSelect: () => void update({ dndUntil: null }, 'Notifications resumed') }] : []),
-    ...DND_PRESETS.map((p) => ({ label: `Pause for ${p.label.toLowerCase().replace('until ', 'until ')}`.replace('Pause for until', 'Pause until'), onSelect: () => void pause(p.until(new Date(), cx.tz)) })),
-    { label: 'Pause until a custom time…', onSelect: () => setDialog('custom') },
-    { label: 'Notification schedule…', hint: me.dndSchedule ? 'on' : undefined, onSelect: () => setDialog('schedule') },
-    { label: 'Notification preferences…', onSelect: openPrefs },
+  const pauseItems: MenuEntry[] = [
+    { heading: 'Pause notifications' },
+    ...DND_PRESETS.map((p) => ({ label: p.label.replace(/^until /i, 'Until '), onSelect: () => void pause(p.until(new Date(), cx.tz)) })),
+    { label: 'Custom…', onSelect: () => setDialog('custom') },
+    'sep',
+    { label: 'Notification schedule…', hint: me.dndSchedule ? 'On' : undefined, onSelect: () => setDialog('schedule') },
   ];
-
-  return (
+  const items: MenuEntry[] = [
+    me.manualAway
+      ? { label: <>Set yourself as <b>active</b></>, ariaLabel: 'Set yourself as active', onSelect: () => void update({ manualAway: false }, "You're active") }
+      : { label: <>Set yourself as <b>away</b></>, ariaLabel: 'Set yourself as away', onSelect: () => void update({ manualAway: true }, "You're set to away") },
+    snoozed
+      ? { label: 'Resume notifications', icon: 'bell', hint: `until ${formatWhen(me.dndUntil!)}`, onSelect: () => void update({ dndUntil: null }, 'Notifications resumed') }
+      : { label: 'Pause notifications', icon: 'bellOff', submenu: pauseItems },
+  ];
+  const dialogs = (
     <>
-      <PopMenu
-        label={dnd ? '🔕' : me.manualAway ? '◌' : '●'}
-        title={`Availability: ${me.manualAway ? 'away' : 'active'}${dnd ? ', notifications paused' : ''}`}
-        heading={dnd ? 'Notifications are paused' : me.manualAway ? 'You are away' : 'You are active'}
-        className={`icon-btn avail-btn ${me.manualAway ? 'away' : 'active'} ${dnd ? 'dnd' : ''}`}
-        align="left"
-        items={items}
-      />
       {dialog === 'custom' && <TimePickerModal title="Pause notifications until…" confirmLabel="Pause" tz={cx.tz} onPick={pause} onClose={() => setDialog(null)} />}
       {dialog === 'schedule' && <ScheduleModal onClose={() => setDialog(null)} />}
     </>
   );
+  const status = dnd ? 'Notifications paused' : me.manualAway ? 'Away' : 'Active';
+  return { items, dialogs, dnd, away: !!me.manualAway, status };
 }
 
 function ScheduleModal({ onClose }: { onClose: () => void }) {

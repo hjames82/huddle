@@ -26,6 +26,7 @@ import { Modal } from '../components/Modal';
 import { PopMenu } from '../components/PopMenu';
 import { TimePickerModal } from '../components/TimePicker';
 import { relLabel } from '../lib/time';
+import { useConfirm } from '../components/ui/Confirm';
 
 function Head({ title, children }: { title: string; children?: ReactNode }) {
   const nav = useNavigate();
@@ -91,7 +92,7 @@ function DraftsTab() {
   const list = [...drafts.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   if (!list.length)
     return (
-      <Empty icon="✎" title="No drafts">
+      <Empty icon="edit" title="No drafts">
         Anything you start typing and don't send is saved here — on every device you use.
       </Empty>
     );
@@ -125,6 +126,7 @@ function DraftsTab() {
 }
 
 function ScheduledTab() {
+  const ask = useConfirm();
   const { wid, memberMap } = useWorkspace();
   const { scheduled, upsertScheduled, removeScheduled, toast, tz } = useCommands();
   const where = useWhere();
@@ -143,7 +145,7 @@ function ScheduledTab() {
 
   if (!scheduled.length)
     return (
-      <Empty icon="🕘" title="Nothing scheduled">
+      <Empty icon="clock" title="Nothing scheduled">
         Use the ▾ next to Send to schedule a message for later.
       </Empty>
     );
@@ -183,7 +185,7 @@ function ScheduledTab() {
                 </button>
                 <button
                   className="btn sm ghost danger-text"
-                  onClick={() => confirm('Cancel this scheduled message?') && run(async () => (await api.cancelScheduled(wid, s.id), removeScheduled(s.id)), 'Scheduled message canceled')}
+                  onClick={async () => (await ask({ title: 'Cancel this scheduled message?', body: 'It won’t be sent. This can’t be undone.', confirmLabel: 'Cancel message', cancelLabel: 'Keep it', danger: true })) && run(async () => (await api.cancelScheduled(wid, s.id), removeScheduled(s.id)), 'Scheduled message canceled')}
                 >
                   Cancel
                 </button>
@@ -252,7 +254,7 @@ function SentTab() {
   }, [wid]);
   if (err) return <div className="error-box">{err}</div>;
   if (!items) return <p className="muted">Loading…</p>;
-  if (!items.length) return <Empty icon="📤" title="Nothing sent yet" />;
+  if (!items.length) return <Empty icon="send" title="Nothing sent yet" />;
   return (
     <ul className="later-list">
       {items.map(({ message: m }) => (
@@ -391,7 +393,7 @@ export function RemindersPage() {
           Tip: type <code>/remind me to … in 20 minutes</code> in any conversation, or use ⏰ on a message.
         </p>
         {reminders.length === 0 && (
-          <Empty icon="⏰" title="No reminders">
+          <Empty icon="alarm" title="No reminders">
             Huddlebot will message you when a reminder is due.
           </Empty>
         )}

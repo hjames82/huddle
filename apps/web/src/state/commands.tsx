@@ -13,6 +13,7 @@ import {
 import { api } from '../lib/api';
 import { useWorkspace } from './workspace';
 import { useSocketEvent } from './socket';
+import { useToast } from '../components/ui/Toast';
 
 export const draftKey = (channelId: string, parentId?: string | null) => `${channelId}|${parentId ?? ''}`;
 
@@ -65,12 +66,8 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date());
   const tz = useMemo(() => localTimeZone(), []);
   const saving = useRef(new Map<string, number>());
-  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
-  const toast = useCallback((text: string) => {
-    const id = Date.now() + Math.random();
-    setToasts((l) => [...l.slice(-2), { id, text }]);
-    window.setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 4000);
-  }, []);
+  const showToast = useToast();
+  const toast = useCallback((text: string) => showToast(text), [showToast]);
 
   const refreshScheduled = useCallback(async () => setScheduled((await api.listScheduled(wid)).scheduled), [wid]);
   const refreshReminders = useCallback(async () => setReminders((await api.listReminders(wid)).reminders), [wid]);
@@ -213,15 +210,6 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
     toast,
   };
   return (
-    <Ctx.Provider value={value}>
-      {children}
-      <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className="toast">
-            {t.text}
-          </div>
-        ))}
-      </div>
-    </Ctx.Provider>
+<Ctx.Provider value={value}>{children}</Ctx.Provider>
   );
 }

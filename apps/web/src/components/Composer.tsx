@@ -11,6 +11,7 @@ import {
   searchEmoji,
   shortcutFormat,
   type Attachment,
+  type Channel,
   type FormatKind,
   type Member,
   type Trigger,
@@ -30,6 +31,10 @@ import { FormatToolbar } from './FormatToolbar';
 import { EmojiPicker } from './EmojiPicker';
 import { EmojiGlyph } from './Emoji';
 import { confirmBroadcast } from '../lib/broadcast';
+import { fileBadge } from '../lib/files';
+import { Icon } from './ui/Icon';
+import { useConfirm } from './ui/Confirm';
+import { ChannelGlyph } from './shell/ChannelGlyph';
 
 /** `#channel` / `:emoji:` autocomplete entries. */
 interface AutoItem {
@@ -58,6 +63,20 @@ interface Props {
   onCancel?: () => void;
   submitLabel?: string;
   allowFiles?: boolean;
+  /** 'thread' is the slimmer reply box; formatting starts hidden there. */
+  variant?: 'main' | 'thread';
+  /** Extra control in the bottom bar (the thread's "Also send to #channel"). */
+  barExtra?: ReactNode;
+}
+
+const FMT_KEY = 'huddle.composer.formatting';
+function readFmt(variant: string) {
+  try {
+    const v = localStorage.getItem(`${FMT_KEY}.${variant}`);
+    return v === null ? variant === 'main' : v === '1';
+  } catch {
+    return variant === 'main';
+  }
 }
 
 export function Composer({
@@ -73,12 +92,15 @@ export function Composer({
   submitLabel = 'Send',
   allowFiles = true,
   onLeft,
+  variant = 'main',
+  barExtra,
 }: Props) {
   const { wid, members, workspace, channels, me } = useWorkspace();
   const { socket } = useSocket();
   const { groups } = usePeople();
   const dir = useChannelDirectory();
   const emoji = useEmoji();
+  const ask = useConfirm();
   const [text, setText] = useState(() => decodeChannelLinks(initial?.text ?? '', dir.nameOf));
   const picked = useRef(new Map<string, string>(initial?.picked ?? []));
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -98,6 +120,17 @@ export function Composer({
   const [linkOpen, setLinkOpen] = useState(false);
   const [picker, setPicker] = useState(false);
   const emojiBtn = useRef<HTMLButtonElement>(null);
+  const editMode = !!onCancel;
+  const [showFmt, setShowFmt] = useState(() => (editMode ? false : readFmt(variant)));
+  const toggleFmt = () =>
+    setShowFmt((v) => {
+      try {
+        if (!editMode) localStorage.setItem(`${FMT_KEY}.${variant}`, v ? '0' : '1');
+      } catch {
+        /* private mode */
+      }
+      return !v;
+    });
   const canUpload = allowFiles && workspace.settings.features.fileUploads;
   // Drafts, slash commands and scheduling (not for the inline edit composer).
   const extras = useComposerExtras({ channelId, parentId, enabled: !onCancel && !initial, text, setText, picked });
@@ -147,7 +180,7 @@ export function Composer({
         .filter((c) => c.name.includes(q))
         .sort((a, b) => Number(!a.name.startsWith(q)) - Number(!b.name.startsWith(q)))
         .slice(0, 8)
-        .map((c) => ({ key: c.id, icon: c.kind === 'private' ? '🔒' : '#', label: c.name, sub: c.topic, insert: `#${c.name}` }));
+        .map((c) => ({ key: c.id, icon: <ChannelGlyph channel={channels.find((x) => x.id === c.id) ?? (c as unknown as Channel)} size={18} />, label: c.name, sub: c.topic, insert: `#${c.name}` }));
     }
     const custom = emoji.custom
       .filter((c) => c.name.includes(q))
@@ -155,7 +188,7 @@ export function Composer({
       .map((c) => ({ key: c.id, icon: <EmojiGlyph value={`:${c.name}:`} />, label: `:${c.name}:`, insert: `:${c.name}:` }));
     const std = searchEmoji(q, 8).map((e) => ({ key: e.emoji, icon: e.emoji, label: `:${e.names[0]}:`, insert: e.emoji }));
     return [...custom, ...std].slice(0, 8);
-  }, [auto, dir.channels, emoji.custom]);
+  }, [auto, dir.channels, emoji.custom, channels]);
 
   const autoOpen = !!auto && autoItems.length > 0;
 
@@ -203,6 +236,24 @@ export function Composer({
     pendingCaret.current = start + ins.length;
     setText(before + ins + text.slice(end));
     setPicker(false);
+  }
+
+  /** The @ button: type an @ at the caret (with a space before it if needed) to open the people list. */
+  function startMention() {
+    const el = ta.current;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    const before = text.slice(0, start);
+    const ins = (before && !/\s$/.test(before) ? ' ' : '') + '@';
+    const next = before + ins + text.slice(end);
+    pendingCaret.current = start + ins.length;
+    setText(next);
+    updateMention(next, start + ins.length);
+  }
+  /** The / button: start a slash command in an empty composer. */
+  function startCommand() {
+    pendingCaret.current = 1;
+    setText('/');
   }
 
   function updateMention(value: string, caret: number) {
@@ -275,7 +326,7 @@ export function Composer({
         if (r.left) onLeft?.();
         return;
       }
-      if (!confirmBroadcast(body, channels.find((c) => c.id === channelId), me.role, workspace.settings)) return;
+      if (!(await confirmBroadcast(body, channels.find((c) => c.id === channelId), me.role, workspace.settings, ask))) return;
       await onSend(body, files.map((f) => f.id));
       setText('');
       setFiles([]);
@@ -362,11 +413,19 @@ export function Composer({
     }
   }
 
-  if (disabled) return <div className="composer disabled">{disabled}</div>;
+  if (disabled)
+    return (
+      <div className="composer disabled" role="note">
+        <Icon name="lock" size={14} /> {disabled}
+      </div>
+    );
+
+  const empty = !text.trim() && files.length === 0;
+  const canSend = !sending && uploading === 0 && !empty;
 
   return (
     <div
-      className="composer"
+      className={`composer ${editMode ? 'edit' : ''} ${variant}`}
       onDragOver={(e) => canUpload && e.preventDefault()}
       onDrop={(e) => {
         if (!canUpload) return;
@@ -376,7 +435,7 @@ export function Composer({
     >
       {extras.menu}
       {!extras.menu && !autoOpen && mention && suggestions.length > 0 && (
-        <ul className="mention-menu" role="listbox">
+        <ul className="mention-menu" role="listbox" aria-label="People and groups">
           {suggestions.map((sg, i) => (
             <li
               key={sg.kind === 'member' ? sg.m.userId : sg.g.id}
@@ -390,16 +449,16 @@ export function Composer({
             >
               {sg.kind === 'member' ? (
                 <>
-                  <Avatar name={sg.m.displayName} url={sg.m.avatarUrl} id={sg.m.userId} size={22} />
-                  <span>{sg.m.displayName}</span>
+                  <Avatar name={sg.m.displayName} url={sg.m.avatarUrl} id={sg.m.userId} size={20} />
+                  <span className="mm-name">{sg.m.displayName}</span>
                   <span className="muted">{sg.m.title || sg.m.email}</span>
                 </>
               ) : (
                 <>
                   <span className="group-icon" aria-hidden>
-                    @
+                    <Icon name="users" size={14} />
                   </span>
-                  <span>@{sg.g.handle}</span>
+                  <span className="mm-name">@{sg.g.handle}</span>
                   <span className="muted">
                     {sg.g.name} · {sg.g.memberIds.length} {sg.g.memberIds.length === 1 ? 'person' : 'people'}
                   </span>
@@ -425,42 +484,36 @@ export function Composer({
               <span className="auto-icon" aria-hidden>
                 {it.icon}
               </span>
-              <span>{it.label}</span>
+              <span className="mm-name">{it.label}</span>
               {it.sub && <span className="muted">{it.sub}</span>}
             </li>
           ))}
         </ul>
       )}
-      <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} />
-      {files.length > 0 && (
-        <div className="composer-files">
-          {files.map((f) => (
-            <span key={f.id} className="chip">
-              📎 {f.filename} <span className="muted">{formatSize(f.size)}</span>
-              <button className="icon-btn sm" aria-label="Remove file" onClick={() => setFiles((l) => l.filter((x) => x.id !== f.id))}>
-                ✕
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="composer-row">
-        {canUpload && (
-          <>
-            <button className="icon-btn" title="Attach a file" aria-label="Attach a file" onClick={() => fileInput.current?.click()}>
-              ＋
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) upload(e.target.files);
-                e.target.value = '';
-              }}
-            />
-          </>
+      <div className="composer-box">
+        {showFmt && <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} />}
+        {!showFmt && linkOpen && <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} linkOnly />}
+        {files.length > 0 && (
+          <div className="composer-files">
+            {files.map((f) => {
+              const b = fileBadge(f.filename, f.mimeType);
+              return (
+                <span key={f.id} className="composer-file">
+                  <span className="file-tile sm" style={{ background: b.color }} aria-hidden>
+                    {b.label}
+                  </span>
+                  <span className="composer-file-text">
+                    <span className="att-name">{f.filename}</span>
+                    <span className="att-meta">{formatSize(f.size)}</span>
+                  </span>
+                  <button type="button" className="composer-file-x" aria-label={`Remove ${f.filename}`} onClick={() => setFiles((l) => l.filter((x) => x.id !== f.id))}>
+                    <Icon name="close" size={12} strokeWidth={2.6} />
+                  </button>
+                </span>
+              );
+            })}
+            {uploading > 0 && <span className="composer-file uploading">Uploading…</span>}
+          </div>
         )}
         <textarea
           ref={ta}
@@ -479,39 +532,99 @@ export function Composer({
             }
           }}
         />
-        <button
-          ref={emojiBtn}
-          type="button"
-          className="icon-btn"
-          title="Emoji"
-          aria-label="Insert emoji"
-          aria-expanded={picker}
-          onClick={() => setPicker((p) => !p)}
-        >
-          ☺
-        </button>
-        {picker && <EmojiPicker anchor={emojiBtn} onPick={insertEmoji} onClose={() => setPicker(false)} title="Insert emoji" />}
-        {onCancel && (
-          <button className="btn ghost" onClick={onCancel}>
-            Cancel
+        <div className="composer-bar">
+          {canUpload && (
+            <>
+              <button type="button" className="cb-btn attach" aria-label="Attach a file" data-tooltip="Attach a file" onClick={() => fileInput.current?.click()}>
+                <Icon name="plus" size={16} strokeWidth={2.2} />
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  if (e.target.files) upload(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </>
+          )}
+          <button
+            type="button"
+            className={`cb-btn aa ${showFmt ? 'on' : ''}`}
+            aria-label={showFmt ? 'Hide formatting' : 'Show formatting'}
+            aria-pressed={showFmt}
+            data-tooltip={showFmt ? 'Hide formatting' : 'Show formatting'}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleFmt}
+          >
+            Aa
           </button>
-        )}
-        <button className="btn primary" onClick={submit} disabled={sending || uploading > 0 || (!text.trim() && files.length === 0)}>
-          {uploading ? 'Uploading…' : submitLabel}
-        </button>
-        {extras.enabled && (
-          <ScheduleButton tz={extras.tz} disabled={sending || uploading > 0 || (!text.trim() && files.length === 0) || text.trim().startsWith('/')} onSchedule={scheduleSend} />
-        )}
+          <button
+            ref={emojiBtn}
+            type="button"
+            className="cb-btn"
+            aria-label="Insert emoji"
+            data-tooltip="Emoji"
+            aria-expanded={picker}
+            onClick={() => setPicker((p) => !p)}
+          >
+            <Icon name="emoji" size={16} />
+          </button>
+          {variant === 'main' && (
+            <button type="button" className="cb-btn" aria-label="Mention someone" data-tooltip="Mention someone" onMouseDown={(e) => e.preventDefault()} onClick={startMention}>
+              <Icon name="at" size={16} />
+            </button>
+          )}
+          {variant === 'main' && extras.enabled && (
+            <button
+              type="button"
+              className="cb-btn"
+              aria-label="Slash commands"
+              data-tooltip={text ? 'Commands start a new message' : 'Slash commands'}
+              disabled={!!text}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={startCommand}
+            >
+              <Icon name="slash" size={16} />
+            </button>
+          )}
+          {barExtra}
+          <div className="grow" />
+          {picker && <EmojiPicker anchor={emojiBtn} onPick={insertEmoji} onClose={() => setPicker(false)} title="Insert emoji" />}
+          {editMode ? (
+            <>
+              <button type="button" className="btn sm" onClick={onCancel}>
+                Cancel
+              </button>
+              <button type="button" className="btn sm primary" onClick={submit} disabled={!canSend}>
+                {submitLabel}
+              </button>
+            </>
+          ) : (
+            <div className={`send-split ${canSend ? 'ready' : ''}`}>
+              <button type="button" className="send-btn" onClick={submit} disabled={!canSend} aria-label={uploading ? 'Uploading…' : `${submitLabel} now`} data-tooltip={uploading ? 'Uploading…' : submitLabel}>
+                <Icon name="sendFill" size={16} />
+              </button>
+              {extras.enabled && (
+                <>
+                  <span className="send-sep" aria-hidden />
+                  <ScheduleButton tz={extras.tz} disabled={!canSend || text.trim().startsWith('/')} onSchedule={scheduleSend} />
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-      {error && <div className="composer-error">{error}</div>}
-      {notice && (
-        <div className="composer-notice" role="status">
-          {notice}
+      {error && (
+        <div className="composer-error" role="alert">
+          {error}
         </div>
       )}
-      {!onCancel && (
-        <div className="composer-hint">
-          <b>Enter</b> to send · <b>Shift+Enter</b> new line · <b>@</b> mention · <b>#</b> channel · <b>:</b> emoji · <b>/</b> commands
+      {notice && (
+        <div className="composer-notice" role="status">
+          <Icon name="clock" size={14} /> {notice}
         </div>
       )}
     </div>

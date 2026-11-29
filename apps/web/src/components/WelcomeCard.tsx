@@ -17,7 +17,7 @@ export function WelcomeCard() {
   return (
     <div className="welcome-card">
       <div>
-        <b>👋 Welcome to {workspace.name}, {me.displayName.split(' ')[0]}!</b>
+        <b>Welcome to {workspace.name}, {me.displayName.split(' ')[0]}!</b>
         <p>{msg}</p>
       </div>
       <button

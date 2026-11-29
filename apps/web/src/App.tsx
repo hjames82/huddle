@@ -14,6 +14,11 @@ import { AdminPage } from './pages/admin/Admin';
 import { ThreadsPage } from './pages/Threads';
 import { DraftsPage, RemindersPage } from './pages/Later';
 import { UnsubscribePage } from './pages/Unsubscribe';
+import { DmsPage } from './pages/Dms';
+import { AppearanceProvider } from './state/appearance';
+import { ToastProvider } from './components/ui/Toast';
+import { TooltipLayer } from './components/ui/Tooltip';
+import { ConfirmProvider } from './components/ui/Confirm';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -36,6 +41,9 @@ function LastWorkspace() {
 export function App() {
   return (
     <AuthProvider>
+      <AppearanceProvider>
+      <ToastProvider>
+      <ConfirmProvider>
       <SocketProvider>
         <BrowserRouter>
           <Routes>
@@ -53,6 +61,7 @@ export function App() {
               <Route path="c/:cid" element={<ChannelView />} />
               <Route path="c/:cid/m/:mid" element={<ChannelView />} />
               <Route path="threads" element={<ThreadsPage />} />
+              <Route path="dms" element={<DmsPage />} />
               <Route path="activity" element={<ActivityPage />} />
               <Route path="saved" element={<SavedPage />} />
               <Route path="drafts" element={<DraftsPage />} />
@@ -68,7 +77,11 @@ export function App() {
             <Route path="*" element={<RequireAuth><LastWorkspace /></RequireAuth>} />
           </Routes>
         </BrowserRouter>
+        <TooltipLayer />
       </SocketProvider>
+      </ConfirmProvider>
+      </ToastProvider>
+      </AppearanceProvider>
     </AuthProvider>
   );
 }

@@ -71,7 +71,7 @@ export function SavedPage() {
         {!items ? (
           <p className="muted">Loading…</p>
         ) : items.length === 0 ? (
-          <Empty icon="★" title="Nothing saved yet">
+          <Empty icon="bookmark" title="Nothing saved yet">
             Hover over any message and click ☆ to save it here — a simple to-do list for things to come back to.
           </Empty>
         ) : (
@@ -115,7 +115,7 @@ export function ActivityPage() {
         {!items ? (
           <p className="muted">Loading…</p>
         ) : shown.length === 0 ? (
-          <Empty icon="🔔" title="You're all caught up">
+          <Empty icon="bell" title="You're all caught up">
             Mentions of you and replies to your threads show up here.
           </Empty>
         ) : (
@@ -163,7 +163,7 @@ export function BrowsePage() {
         {!list ? (
           <p className="muted">Loading…</p>
         ) : shown.length === 0 ? (
-          <Empty icon="#" title="No channels found" action={canNew ? <button className="btn primary" onClick={() => setCreating(true)}>Create one</button> : undefined} />
+          <Empty icon="hash" title="No channels found" action={canNew ? <button className="btn primary" onClick={() => setCreating(true)}>Create one</button> : undefined} />
         ) : (
           <ul className="browse-list">
             {shown.map((c) => (

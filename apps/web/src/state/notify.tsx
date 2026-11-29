@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { syncWebPush } from '../lib/webpush';
 import { useSocket, useSocketEvent } from './socket';
 import { useWorkspace } from './workspace';
-import { NotificationPrefsModal } from '../components/NotificationPrefs';
+import { PreferencesModal, type PrefsSection } from '../components/Preferences';
 
 interface NotifyState {
   prefs: NotificationPrefs;
@@ -15,6 +15,8 @@ interface NotifyState {
   update: (patch: Partial<NotificationPrefs>) => Promise<void>;
   refresh: () => Promise<void>;
   openPrefs: () => void;
+  /** Open Preferences at a section (appearance, notifications, account). */
+  openPreferences: (section?: PrefsSection) => void;
 }
 
 const Ctx = createContext<NotifyState>({
@@ -24,6 +26,7 @@ const Ctx = createContext<NotifyState>({
   update: async () => {},
   refresh: async () => {},
   openPrefs: () => {},
+  openPreferences: () => {},
 });
 
 export const useNotify = () => useContext(Ctx);
@@ -53,7 +56,7 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
   const [params, setParams] = useSearchParams();
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
   const [push, setPush] = useState<PushStatus | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<PrefsSection | null>(null);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   const activeRef = useRef(activeChannelId);
@@ -73,7 +76,7 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
   // Links in notification emails open the preferences (…?preferences=notifications).
   useEffect(() => {
     if (params.get('preferences') === 'notifications') {
-      setOpen(true);
+      setOpen('notifications');
       params.delete('preferences');
       setParams(params, { replace: true });
     }
@@ -136,11 +139,11 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
     }
   });
 
-  const value: NotifyState = { prefs, push, keywords: prefs.keywords, update, refresh, openPrefs: () => setOpen(true) };
+  const value: NotifyState = { prefs, push, keywords: prefs.keywords, update, refresh, openPrefs: () => setOpen('notifications'), openPreferences: (s = 'appearance') => setOpen(s) };
   return (
     <Ctx.Provider value={value}>
       {children}
-      {open && <NotificationPrefsModal onClose={() => setOpen(false)} />}
+      {open && <PreferencesModal initial={open} onClose={() => setOpen(null)} />}
     </Ctx.Provider>
   );
 }

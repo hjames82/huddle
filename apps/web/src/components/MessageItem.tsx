@@ -1,23 +1,33 @@
 import { useRef, useState } from 'react';
-import { canDeleteMessage, canEditMessage, QUICK_REACTIONS, type Message } from '@huddle/shared';
+import { canDeleteMessage, canEditMessage, type Message } from '@huddle/shared';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { decodeMentions } from '../lib/mentions';
-import { formatSize, fullLabel, relLabel, timeLabel } from '../lib/time';
+import { agoLabel, formatSize, fullLabel, timeLabel } from '../lib/time';
+import { fileBadge } from '../lib/files';
 import { useWorkspace } from '../state/workspace';
 import { usePeople } from '../state/people';
+import { useEmoji } from '../state/emoji';
 import { Avatar } from './Avatar';
 import { Body } from './Body';
 import { Composer } from './Composer';
 import { MessageRefs, ReplyContext } from './MessageRefs';
-import { MessageMenu } from './MessageMenu';
-import { ReminderActions, RemindMenu } from './CommandBits';
+import { useMessageLinkActions } from './MessageMenu';
+import { ReminderActions, useRemindItems } from './CommandBits';
 import { EmojiGlyph, emojiLabel } from './Emoji';
 import { EmojiPicker } from './EmojiPicker';
 import { LinkPreviews } from './LinkPreviews';
 import { IMAGE_RE, imagesOf, Lightbox, useLightbox } from './Lightbox';
+import { ShareModal } from './ShareModal';
+import { ConfirmDialog } from './Modal';
+import { Icon } from './ui/Icon';
+import { MenuPopup, type MenuEntry } from './ui/Menu';
+import { useToast } from './ui/Toast';
+
+const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
 interface Props {
   message: Message;
+  /** A continuation of the previous message by the same person (no avatar/name). */
   compact?: boolean;
   /** Can the viewer interact (member of channel, not archived)? */
   interactive: boolean;
@@ -34,12 +44,18 @@ interface Props {
 export function MessageItem({ message: m, compact, interactive, inThread, editing, onEditingChange, onChange, onRemove, onOpenThread, context }: Props) {
   const { wid, workspace, me, memberMap } = useWorkspace();
   const { groupMap, openProfile } = usePeople();
+  const { recent } = useEmoji();
+  const toast = useToast();
+  const links = useMessageLinkActions();
+  const remind = useRemindItems(m);
   /** Which button opened the reaction picker (toolbar or the + next to reactions). */
   const [picker, setPickerFrom] = useState<'bar' | 'row' | null>(null);
-  const setPicker = (open: boolean | ((p: boolean) => boolean)) =>
-    setPickerFrom((cur) => ((typeof open === 'function' ? open(!!cur) : open) ? cur ?? 'bar' : null));
+  const [more, setMore] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const pickerBtn = useRef<HTMLButtonElement>(null);
   const rowPickerBtn = useRef<HTMLButtonElement>(null);
+  const moreBtn = useRef<HTMLButtonElement>(null);
   const lightbox = useLightbox();
   const [soloImage, setSoloImage] = useState<number | null>(null);
   const [localEditing, setLocalEditing] = useState(false);
@@ -54,110 +70,140 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   const canReact = interactive && f.reactions;
   const canThread = f.threads && !inThread && !m.parentId && !!onOpenThread;
   const token = tokenStore.get();
+  const mentionsMe = m.userId !== me.userId && m.mentions.includes(me.userId);
+  const quick = [...recent.filter((e) => !e.startsWith(':')), ...DEFAULT_QUICK].filter((e, i, l) => l.indexOf(e) === i).slice(0, 3);
+  const images = m.attachments.filter((a) => IMAGE_RE.test(a.mimeType));
+  const files = m.attachments.filter((a) => !IMAGE_RE.test(a.mimeType));
 
   async function react(emoji: string) {
-    setPicker(false);
+    setPickerFrom(null);
     try {
       const r = await api.toggleReaction(wid, m.id, emoji);
       onChange({ ...m, reactions: r.reactions });
     } catch (e) {
-      alert(errMsg(e));
+      toast(errMsg(e), 'error');
     }
   }
   async function del() {
-    if (!confirm('Delete this message? This cannot be undone.')) return;
     try {
       await api.deleteMessage(wid, m.id);
       onRemove(m.id);
     } catch (e) {
-      alert(errMsg(e));
+      toast(errMsg(e), 'error');
     }
   }
   async function pin() {
     try {
       await api.setPinned(wid, m.id, !m.pinned);
       onChange({ ...m, pinned: !m.pinned });
+      toast(m.pinned ? 'Unpinned from the conversation' : 'Pinned to the conversation');
     } catch (e) {
-      alert(errMsg(e));
+      toast(errMsg(e), 'error');
     }
   }
   async function save() {
     try {
       await api.setSaved(wid, m.id, !m.saved);
       onChange({ ...m, saved: !m.saved });
+      toast(m.saved ? 'Removed from Later' : 'Saved for later');
     } catch (e) {
-      alert(errMsg(e));
+      toast(errMsg(e), 'error');
     }
   }
 
+  const moreItems: MenuEntry[] = [
+    ...(canThread ? [{ label: 'Reply in thread', icon: 'message' as const, onSelect: () => onOpenThread!(m) }] : []),
+    { label: 'Copy link', icon: 'link', onSelect: () => void links.copyLink(m) },
+    ...(interactive ? [{ label: 'Mark unread', icon: 'unread' as const, onSelect: () => void links.markUnread(m) }] : []),
+    ...(remind.items ? [{ label: 'Remind me about this', icon: 'alarm' as const, submenu: remind.items }] : []),
+    ...(canPin ? [{ label: m.pinned ? 'Unpin from conversation' : 'Pin to conversation', icon: 'pin' as const, onSelect: pin }] : []),
+    ...(canEdit || canDelete ? (['sep'] as MenuEntry[]) : []),
+    ...(canEdit ? [{ label: 'Edit message', icon: 'edit' as const, onSelect: () => setEditing(true) }] : []),
+    ...(canDelete ? [{ label: 'Delete message…', icon: 'trash' as const, danger: true, onSelect: () => setConfirmDelete(true) }] : []),
+  ];
+
+  const replyIds = (m.replyUserIds?.length ? m.replyUserIds : [m.userId]).slice(0, 5);
+  const busy = !!picker || more;
+
   return (
-    <div className={`msg ${picker ? 'picking' : ''} ${compact ? 'compact' : ''} ${m.pinned ? 'pinned' : ''} ${isEditing ? 'editing' : ''}`} data-id={m.id}>
+    <div
+      className={`msg ${busy ? 'picking' : ''} ${compact ? 'compact' : ''} ${m.pinned ? 'pinned' : ''} ${isEditing ? 'editing' : ''} ${mentionsMe ? 'mentions-me' : ''}`}
+      data-id={m.id}
+    >
       {context && <div className="msg-context">{context}</div>}
-      <div className="msg-gutter">
-        {compact ? (
-          <span className="msg-time-hover" title={fullLabel(m.createdAt)}>
-            {timeLabel(m.createdAt)}
-          </span>
-        ) : (
-          <button type="button" className="avatar-btn" onClick={() => openProfile(m.userId)} aria-label={`View ${author?.displayName ?? 'this person'}'s profile`}>
-            <Avatar name={author?.displayName ?? 'Unknown'} url={author?.avatarUrl} id={m.userId} />
-          </button>
-        )}
-      </div>
-      <div className="msg-main">
-        {!inThread && <ReplyContext m={m} />}
-        {!compact && (
-          <div className="msg-head">
-            <button type="button" className="msg-author" onClick={() => openProfile(m.userId)}>
-              {author?.displayName ?? 'Former member'}
-            </button>
-            {author?.role === 'guest' && <span className="tag">guest</span>}
-            {author?.isBot && <span className="tag">bot</span>}
-            {author?.statusEmoji && <span title={author.statusText}>{author.statusEmoji}</span>}
-            <span className="msg-time" title={fullLabel(m.createdAt)}>
-              {timeLabel(m.createdAt)}
+      {m.pinned && !compact && (
+        <div className="msg-pin-note">
+          <Icon name="pin" size={12} /> Pinned
+        </div>
+      )}
+      <div className="msg-row">
+        <div className="msg-gutter">
+          {compact ? (
+            <span className="msg-time-hover" title={fullLabel(m.createdAt)}>
+              {timeLabel(m.createdAt).replace(/\s?[AP]M$/i, '')}
             </span>
-            {m.pinned && <span className="tag pin">📌 pinned</span>}
-          </div>
-        )}
-        {isEditing ? (
-          <Composer
-            channelId={m.channelId}
-            placeholder="Edit message"
-            autoFocus
-            allowFiles={false}
-            submitLabel="Save"
-            initial={decodeMentions(m.body, memberMap, groupMap)}
-            onCancel={() => setEditing(false)}
-            onSend={async (body) => {
-              const r = await api.editMessage(wid, m.id, body);
-              onChange(r.message);
-              setEditing(false);
-            }}
-          />
-        ) : (
-          m.body && (
-            <div className="msg-body">
-              <Body
-                body={m.body}
-                trailing={
-                  m.editedAt && (
-                    <span className="edited" title={fullLabel(m.editedAt)}>
-                      {' '}
-                      (edited)
-                    </span>
-                  )
-                }
-              />
+          ) : (
+            <button type="button" className="avatar-btn" onClick={() => openProfile(m.userId)} aria-label={`View ${author?.displayName ?? 'this person'}'s profile`}>
+              <Avatar name={author?.displayName ?? 'Unknown'} url={author?.avatarUrl} id={m.userId} size={36} />
+            </button>
+          )}
+        </div>
+        <div className="msg-main">
+          {!inThread && <ReplyContext m={m} />}
+          {!compact && (
+            <div className="msg-head">
+              <button type="button" className="msg-author" onClick={() => openProfile(m.userId)}>
+                {author?.displayName ?? 'Former member'}
+              </button>
+              {author?.role === 'guest' && <span className="tag">Guest</span>}
+              {author?.isBot && <span className="tag">App</span>}
+              {author?.statusEmoji && (
+                <span className="msg-status" title={author.statusText}>
+                  {author.statusEmoji}
+                </span>
+              )}
+              <time className="msg-time" dateTime={m.createdAt} title={fullLabel(m.createdAt)}>
+                {timeLabel(m.createdAt)}
+              </time>
             </div>
-          )
-        )}
-        {!isEditing && <MessageRefs m={m} />}
-        {!isEditing && <LinkPreviews message={m} onChange={onChange} />}
-        {m.attachments.length > 0 && (
-          <div className="attachments">
-            {m.attachments.map((a) =>
-              IMAGE_RE.test(a.mimeType) ? (
+          )}
+          {isEditing ? (
+            <Composer
+              channelId={m.channelId}
+              placeholder="Edit message"
+              autoFocus
+              allowFiles={false}
+              submitLabel="Save"
+              initial={decodeMentions(m.body, memberMap, groupMap)}
+              onCancel={() => setEditing(false)}
+              onSend={async (body) => {
+                const r = await api.editMessage(wid, m.id, body);
+                onChange(r.message);
+                setEditing(false);
+              }}
+            />
+          ) : (
+            m.body && (
+              <div className="msg-body">
+                <Body
+                  body={m.body}
+                  trailing={
+                    m.editedAt && (
+                      <span className="edited" title={`Edited ${fullLabel(m.editedAt)}`}>
+                        {' '}
+                        (edited)
+                      </span>
+                    )
+                  }
+                />
+              </div>
+            )
+          )}
+          {!isEditing && <MessageRefs m={m} />}
+          {!isEditing && <LinkPreviews message={m} onChange={onChange} />}
+          {images.length > 0 && (
+            <div className={`att-images n${Math.min(images.length, 4)}`}>
+              {images.map((a) => (
                 <a
                   key={a.id}
                   href={api.fileUrl(a, token)}
@@ -174,110 +220,145 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
                 >
                   <img src={api.fileUrl(a, token)} alt={a.filename} loading="lazy" />
                 </a>
-              ) : (
-                <a key={a.id} href={api.fileUrl(a, token)} target="_blank" rel="noreferrer" className="att-file">
-                  <span className="att-icon">📄</span>
-                  <span>
-                    <span className="att-name">{a.filename}</span>
-                    <span className="muted">{formatSize(a.size)}</span>
-                  </span>
-                </a>
-              ),
-            )}
-          </div>
-        )}
-        {soloImage !== null && soloImage >= 0 && <Lightbox images={imagesOf([m])} index={soloImage} onIndex={setSoloImage} onClose={() => setSoloImage(null)} />}
-        {m.reactions.length > 0 && (
-          <div className="reactions">
-            {m.reactions.map((r) => {
-              const mine = r.userIds.includes(me.userId);
-              const names = r.userIds.map((u) => (u === me.userId ? 'You' : memberMap.get(u)?.displayName ?? 'Someone')).join(', ');
-              return (
+              ))}
+            </div>
+          )}
+          {files.length > 0 && (
+            <div className="att-files">
+              {files.map((a) => {
+                const b = fileBadge(a.filename, a.mimeType);
+                return (
+                  <a key={a.id} href={api.fileUrl(a, token)} target="_blank" rel="noreferrer" className="att-file">
+                    <span className="file-tile" style={{ background: b.color }} aria-hidden>
+                      {b.label}
+                    </span>
+                    <span className="att-file-text">
+                      <span className="att-name">{a.filename}</span>
+                      <span className="att-meta">
+                        {b.label} · {formatSize(a.size)}
+                      </span>
+                    </span>
+                    <span className="att-dl" aria-hidden>
+                      <Icon name="download" size={16} />
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          )}
+          {soloImage !== null && soloImage >= 0 && <Lightbox images={imagesOf([m])} index={soloImage} onIndex={setSoloImage} onClose={() => setSoloImage(null)} />}
+          {m.reactions.length > 0 && (
+            <div className="reactions">
+              {m.reactions.map((r) => {
+                const mine = r.userIds.includes(me.userId);
+                const names = r.userIds.map((u) => (u === me.userId ? 'You' : memberMap.get(u)?.displayName ?? 'Someone')).join(', ');
+                return (
+                  <button
+                    key={r.emoji}
+                    type="button"
+                    className={`reaction ${mine ? 'mine' : ''}`}
+                    data-tooltip={`${names} reacted with ${emojiLabel(r.emoji)}`}
+                    aria-label={`${emojiLabel(r.emoji)}, ${r.userIds.length} ${r.userIds.length === 1 ? 'reaction' : 'reactions'}${mine ? ' including you' : ''}`}
+                    aria-pressed={mine}
+                    disabled={!canReact}
+                    onClick={() => react(r.emoji)}
+                  >
+                    <EmojiGlyph value={r.emoji} /> <span>{r.userIds.length}</span>
+                  </button>
+                );
+              })}
+              {canReact && (
                 <button
-                  key={r.emoji}
-                  className={`reaction ${mine ? 'mine' : ''}`}
-                  title={`${names} reacted with ${emojiLabel(r.emoji)}`}
-                  aria-label={`${emojiLabel(r.emoji)} ${r.userIds.length}${mine ? ', including you' : ''}`}
-                  aria-pressed={mine}
-                  disabled={!canReact}
-                  onClick={() => react(r.emoji)}
+                  ref={rowPickerBtn}
+                  type="button"
+                  className="reaction add"
+                  aria-label="Add reaction"
+                  data-tooltip="Add reaction"
+                  aria-expanded={picker === 'row'}
+                  onClick={() => setPickerFrom((p) => (p ? null : 'row'))}
                 >
-                  <EmojiGlyph value={r.emoji} /> <span>{r.userIds.length}</span>
+                  <Icon name="emojiAdd" size={16} />
                 </button>
-              );
-            })}
-            {canReact && (
-              <button
-                ref={rowPickerBtn}
-                className="reaction add"
-                title="Add reaction"
-                aria-label="Add reaction"
-                aria-expanded={picker === 'row'}
-                onClick={() => setPickerFrom((p) => (p ? null : 'row'))}
-              >
-                ☺︎+
-              </button>
-            )}
-          </div>
-        )}
-        {author?.isBot && <ReminderActions messageId={m.id} />}
-        {canThread && m.replyCount > 0 && (
-          <button className="thread-link" onClick={() => onOpenThread!(m)}>
-            💬 {m.replyCount} {m.replyCount === 1 ? 'reply' : 'replies'}
-            {m.lastReplyAt && <span className="muted"> · last {relLabel(m.lastReplyAt)}</span>}
-          </button>
-        )}
+              )}
+            </div>
+          )}
+          {author?.isBot && <ReminderActions messageId={m.id} />}
+          {canThread && m.replyCount > 0 && (
+            <button type="button" className="thread-chip" onClick={() => onOpenThread!(m)}>
+              <span className="thread-chip-avatars" aria-hidden>
+                {replyIds.map((id) => (
+                  <Avatar key={id} name={memberMap.get(id)?.displayName ?? '?'} url={memberMap.get(id)?.avatarUrl} id={id} size={20} />
+                ))}
+              </span>
+              <span className="thread-chip-count">
+                {m.replyCount} {m.replyCount === 1 ? 'reply' : 'replies'}
+              </span>
+              {m.lastReplyAt && <span className="thread-chip-last">Last reply {agoLabel(m.lastReplyAt)}</span>}
+              <span className="thread-chip-view">View thread</span>
+              <Icon name="chevronRight" size={14} className="thread-chip-arrow" />
+            </button>
+          )}
+        </div>
       </div>
       {!isEditing && (
         <div className="msg-actions" role="toolbar" aria-label="Message actions">
           {canReact &&
-            QUICK_REACTIONS.slice(0, 3).map((e) => (
-              <button key={e} className="icon-btn sm" title={`React ${e}`} onClick={() => react(e)}>
-                {e}
+            quick.map((e) => (
+              <button key={e} type="button" className="msg-act emoji" aria-label={`React with ${emojiLabel(e)}`} data-tooltip={emojiLabel(e)} onClick={() => react(e)}>
+                <EmojiGlyph value={e} />
               </button>
             ))}
+          {canReact && <span className="msg-act-sep" aria-hidden />}
           {canReact && (
-            <span className="picker-wrap">
-              <button
-                ref={pickerBtn}
-                className="icon-btn sm"
-                title="Add reaction"
-                aria-label="Add reaction"
-                aria-expanded={picker === 'bar'}
-                onClick={() => setPickerFrom((p) => (p ? null : 'bar'))}
-              >
-                ☺︎
-              </button>
-              {picker && (
-                <EmojiPicker anchor={picker === 'row' ? rowPickerBtn : pickerBtn} title="Add reaction" onPick={react} onClose={() => setPicker(false)} />
-              )}
-            </span>
+            <button
+              ref={pickerBtn}
+              type="button"
+              className="msg-act"
+              aria-label="Add reaction"
+              data-tooltip="Add reaction"
+              aria-expanded={picker === 'bar'}
+              onClick={() => setPickerFrom((p) => (p ? null : 'bar'))}
+            >
+              <Icon name="emojiAdd" size={18} />
+            </button>
           )}
           {canThread && (
-            <button className="icon-btn sm" title="Reply in thread" aria-label="Reply in thread" onClick={() => onOpenThread!(m)}>
-              💬
+            <button type="button" className="msg-act" aria-label="Reply in thread" data-tooltip="Reply in thread" onClick={() => onOpenThread!(m)}>
+              <Icon name="message" size={18} />
             </button>
           )}
-          <RemindMenu message={m} />
-          <button className="icon-btn sm" title={m.saved ? 'Remove from saved' : 'Save for later'} aria-label="Save for later" onClick={save}>
-            {m.saved ? '★' : '☆'}
+          <button type="button" className="msg-act" aria-label="Share message" data-tooltip="Share message" onClick={() => setSharing(true)}>
+            <Icon name="share" size={18} />
           </button>
-          {canPin && (
-            <button className="icon-btn sm" title={m.pinned ? 'Unpin' : 'Pin to channel'} aria-label="Pin" onClick={pin}>
-              📌
-            </button>
-          )}
-          <MessageMenu m={m} interactive={interactive} />
-          {canEdit && (
-            <button className="icon-btn sm" title="Edit" aria-label="Edit" onClick={() => setEditing(true)}>
-              ✎
-            </button>
-          )}
-          {canDelete && (
-            <button className="icon-btn sm danger" title="Delete" aria-label="Delete" onClick={del}>
-              🗑
-            </button>
-          )}
+          <button
+            type="button"
+            className={`msg-act ${m.saved ? 'on' : ''}`}
+            aria-label={m.saved ? 'Remove from Later' : 'Save for later'}
+            aria-pressed={!!m.saved}
+            data-tooltip={m.saved ? 'Remove from Later' : 'Save for later'}
+            onClick={save}
+          >
+            <Icon name={m.saved ? 'bookmarkFill' : 'bookmark'} size={18} />
+          </button>
+          <button ref={moreBtn} type="button" className="msg-act" aria-label="More actions" data-tooltip="More actions" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore((o) => !o)}>
+            <Icon name="moreV" size={18} />
+          </button>
+        </div>
+      )}
+      {picker && <EmojiPicker anchor={picker === 'row' ? rowPickerBtn : pickerBtn} title="Add reaction" onPick={react} onClose={() => setPickerFrom(null)} />}
+      {more && <MenuPopup anchor={moreBtn} items={moreItems} label="More actions" align="end" width={250} onClose={() => setMore(false)} />}
+      {remind.dialog}
+      {sharing && (
+        // Dialogs live on <body>; keep their events away from click handlers around the message (search results).
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <ShareModal message={m} onClose={() => setSharing(false)} />
+        </div>
+      )}
+      {confirmDelete && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <ConfirmDialog title="Delete message?" confirmLabel="Delete" danger onConfirm={del} onClose={() => setConfirmDelete(false)}>
+            This removes the message for everyone. It can't be undone.
+          </ConfirmDialog>
         </div>
       )}
     </div>

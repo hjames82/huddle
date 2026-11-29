@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errMsg } from '../lib/api';
+import { Brand } from '../components/Brand';
+import { Icon } from '../components/ui/Icon';
 
 /** /unsubscribe?token=… — the link in notification emails. Works without signing in. */
 export function UnsubscribePage() {
@@ -29,7 +31,12 @@ export function UnsubscribePage() {
   }
 
   return (
+    <div className="auth-page">
     <div className="unsubscribe-card">
+      <Brand />
+      <span className="empty-icon" aria-hidden>
+        <Icon name="mail" size={28} strokeWidth={1.75} />
+      </span>
       <h2>Email notifications</h2>
       {err ? (
         <div className="error-box">{err}</div>
@@ -53,6 +60,7 @@ export function UnsubscribePage() {
       <p className="small">
         <Link to="/">Open Huddle</Link>
       </p>
+    </div>
     </div>
   );
 }

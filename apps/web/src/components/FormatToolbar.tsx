@@ -1,18 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { FormatKind } from '@huddle/shared';
+import { Icon, type IconName } from './ui/Icon';
 
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
-const BUTTONS: { kind: FormatKind; label: string; icon: string; keys?: string; cls?: string }[] = [
-  { kind: 'bold', label: 'Bold', icon: 'B', keys: `${mod}B`, cls: 'b' },
-  { kind: 'italic', label: 'Italic', icon: 'I', keys: `${mod}I`, cls: 'i' },
-  { kind: 'strike', label: 'Strikethrough', icon: 'S', keys: `${mod}Shift+X`, cls: 's' },
-  { kind: 'code', label: 'Code', icon: '</>', keys: `${mod}Shift+C`, cls: 'mono' },
-  { kind: 'link', label: 'Link', icon: '🔗', keys: `${mod}Shift+U` },
-  { kind: 'bullet', label: 'Bulleted list', icon: '•≡', keys: `${mod}Shift+8` },
-  { kind: 'numbered', label: 'Numbered list', icon: '1≡', keys: `${mod}Shift+7` },
-  { kind: 'quote', label: 'Quote', icon: '❝', keys: `${mod}Shift+9` },
-  { kind: 'codeblock', label: 'Code block', icon: '{ }', keys: `${mod}Alt+Shift+C`, cls: 'mono' },
+/** Grouped like the approved design: text styles | link & lists | quote & code. */
+const GROUPS: { kind: FormatKind; label: string; icon: IconName; keys?: string }[][] = [
+  [
+    { kind: 'bold', label: 'Bold', icon: 'bold', keys: `${mod}B` },
+    { kind: 'italic', label: 'Italic', icon: 'italic', keys: `${mod}I` },
+    { kind: 'strike', label: 'Strikethrough', icon: 'strike', keys: `${mod}Shift+X` },
+  ],
+  [
+    { kind: 'link', label: 'Link', icon: 'link', keys: `${mod}Shift+U` },
+    { kind: 'numbered', label: 'Numbered list', icon: 'listOl', keys: `${mod}Shift+7` },
+    { kind: 'bullet', label: 'Bulleted list', icon: 'listUl', keys: `${mod}Shift+8` },
+  ],
+  [
+    { kind: 'quote', label: 'Quote', icon: 'quote', keys: `${mod}Shift+9` },
+    { kind: 'code', label: 'Code', icon: 'code', keys: `${mod}Shift+C` },
+    { kind: 'codeblock', label: 'Code block', icon: 'codeBlock', keys: `${mod}Alt+Shift+C` },
+  ],
 ];
 
 /**
@@ -23,10 +31,13 @@ export function FormatToolbar({
   onFormat,
   linkOpen,
   setLinkOpen,
+  linkOnly,
 }: {
   onFormat: (kind: FormatKind, url?: string) => void;
   linkOpen: boolean;
   setLinkOpen: (v: boolean) => void;
+  /** Formatting row hidden: only show the link field (opened with the shortcut). */
+  linkOnly?: boolean;
 }) {
   const [url, setUrl] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -38,20 +49,27 @@ export function FormatToolbar({
   }, [linkOpen]);
 
   return (
-    <div className="fmt-bar" role="toolbar" aria-label="Formatting">
-      {BUTTONS.map((b) => (
-        <button
-          key={b.kind}
-          type="button"
-          className={`fmt-btn ${b.cls ?? ''} ${b.kind === 'link' && linkOpen ? 'on' : ''}`}
-          title={b.keys ? `${b.label} (${b.keys})` : b.label}
-          aria-label={b.label}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => (b.kind === 'link' ? setLinkOpen(!linkOpen) : onFormat(b.kind))}
-        >
-          {b.icon}
-        </button>
-      ))}
+    <div className={`fmt-bar ${linkOnly ? 'link-only' : ''}`} role="toolbar" aria-label="Formatting">
+      {!linkOnly &&
+        GROUPS.map((g, gi) => (
+          <Fragment key={gi}>
+            {gi > 0 && <span className="fmt-sep" aria-hidden />}
+            {g.map((b) => (
+              <button
+                key={b.kind}
+                type="button"
+                className={`fmt-btn ${b.kind === 'link' && linkOpen ? 'on' : ''}`}
+                data-tooltip={b.keys ? `${b.label}  ${b.keys}` : b.label}
+                aria-label={b.label}
+                aria-keyshortcuts={b.keys?.replace('⌘', 'Meta+').replace('Ctrl+', 'Control+')}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => (b.kind === 'link' ? setLinkOpen(!linkOpen) : onFormat(b.kind))}
+              >
+                <Icon name={b.icon} size={16} strokeWidth={b.kind === 'bold' ? 2.6 : 2} />
+              </button>
+            ))}
+          </Fragment>
+        ))}
       {linkOpen && (
         <form
           className="fmt-link"
