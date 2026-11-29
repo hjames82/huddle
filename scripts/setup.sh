@@ -24,6 +24,27 @@ else
   echo "Created .env with fresh secrets."
 fi
 
+# Local installs: if the web port is taken (e.g. by another project), pick the next free one.
+port_busy() {
+  if command -v lsof >/dev/null 2>&1; then lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+  else (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
+}
+if ! docker compose ps web --format '{{.State}}' 2>/dev/null | grep -q running; then
+  PORT=$(grep '^HTTP_PORT=' .env | cut -d= -f2)
+  if [[ "$PORT" != "80" ]] && port_busy "$PORT"; then
+    NEW=$PORT
+    while port_busy "$NEW"; do NEW=$((NEW + 1)); done
+    echo "Port $PORT is already in use on this computer; using $NEW instead."
+    sed -i.bak "s/^HTTP_PORT=.*/HTTP_PORT=$NEW/; s#^APP_URL=http://localhost:.*#APP_URL=http://localhost:$NEW#" .env
+    HPORT=$(grep '^HTTPS_PORT=' .env | cut -d= -f2)
+    if port_busy "$HPORT"; then
+      NH=$HPORT; while port_busy "$NH"; do NH=$((NH + 1)); done
+      sed -i.bak "s/^HTTPS_PORT=.*/HTTPS_PORT=$NH/" .env
+    fi
+    rm -f .env.bak
+  fi
+fi
+
 docker compose up -d --build
 echo
 echo "Waiting for Huddle to become healthy..."
