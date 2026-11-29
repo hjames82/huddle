@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, Share, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
-import { canChangeRole, canInvite, type Invite, type Member, type Role } from '@huddle/shared';
+import { canChangeRole, canInvite, extendGuestExpiry, GUEST_EXPIRY_PRESETS, guestExpiryLabel, type Invite, type Member, type Role } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { ActionSheet, type SheetAction } from '../../src/components/ActionSheet';
 import { Avatar, Button, Chip, Field, Row, SectionTitle, Segmented } from '../../src/components/ui';
+import { GuestExpiryChooser, guestExpiryIso } from '../../src/components/ControlBits';
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', guest: 'Guest' };
 
@@ -23,6 +24,10 @@ function Members() {
   const [role, setRole] = useState<Role>('member');
   const [guestChannels, setGuestChannels] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [guestDays, setGuestDays] = useState<number | null>(() => {
+    const d = ws.settings.guestExpiryDays;
+    return d && (GUEST_EXPIRY_PRESETS as readonly number[]).includes(d) ? d : null;
+  });
 
   async function load() {
     const [m, i] = await Promise.all([api.listMembers(ws.id), api.listInvites(ws.id)]);
@@ -43,10 +48,25 @@ function Members() {
     }
   }
 
+  async function setExpiry(m: Member, iso: string | null) {
+    try {
+      await api.setGuestExpiry(ws.id, m.userId, iso);
+      await load();
+      await actions.refreshMembers();
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
+    }
+  }
+
   async function invite() {
     setBusy(true);
     try {
-      const r = await api.createInvite(ws.id, { email: email.trim() || undefined, role, channelIds: role === 'guest' ? guestChannels : [] });
+      const r = await api.createInvite(ws.id, {
+        email: email.trim() || undefined,
+        role,
+        channelIds: role === 'guest' ? guestChannels : [],
+        ...(role === 'guest' ? { guestExpiresAt: guestExpiryIso(guestDays) } : {}),
+      });
       setEmail('');
       await load();
       await Share.share({ message: `Join ${ws.name} on Huddle: ${r.url}` });
@@ -63,6 +83,14 @@ function Members() {
       if (r !== target.role && canChangeRole(ws.role, target.role, r) && (r !== 'guest' || ws.settings.allowGuests)) {
         sheet.push({ label: `Make ${ROLE_LABEL[r].toLowerCase()}`, icon: 'shield', onPress: () => update(target, { role: r }) });
       }
+    }
+    if (target.role === 'guest') {
+      // control: extend or end a guest's access period (extending an expired guest lets them back in)
+      const exp = target.guestExpiresAt ?? null;
+      for (const d of GUEST_EXPIRY_PRESETS) {
+        sheet.push({ label: exp ? `Extend access by ${d} days` : `Give ${d} days of access`, icon: 'clock', onPress: () => setExpiry(target, extendGuestExpiry(exp, d)) });
+      }
+      if (exp) sheet.push({ label: 'Remove expiry', icon: 'x-circle', onPress: () => setExpiry(target, null) });
     }
     if (canChangeRole(ws.role, target.role) && !target.deactivated && target.userId !== meId) {
       // auth: sign them out on every device (lost phone, departing employee…)
@@ -122,6 +150,8 @@ function Members() {
                 );
               })}
             </View>
+            <Text style={{ color: t.muted, fontSize: 13, marginTop: 12, marginBottom: 8 }}>Access ends</Text>
+            <GuestExpiryChooser value={guestDays} onChange={setGuestDays} />
           </View>
         ) : null}
         <View style={{ height: 10 }} />
@@ -144,7 +174,7 @@ function Members() {
         <Row
           key={m.userId}
           title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}
-          subtitle={`${ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''} · ${m.email}`}
+          subtitle={`${ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''}${m.role === 'guest' && m.guestExpiresAt ? ` · ${guestExpiryLabel(m.guestExpiresAt)}` : ''} · ${m.email}`}
           left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
           chevron={m.userId !== meId}
           onPress={m.userId === meId ? undefined : () => setTarget(m)}

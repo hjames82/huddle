@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DND_PRESETS, formatWhen, isAdmin, isDndActive, THEMES } from '@huddle/shared';
+import { canInviteOrRequest, DND_PRESETS, formatWhen, isAdmin, isDndActive, THEMES } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme, useUiPrefs } from '../../src/theme';
@@ -142,6 +142,7 @@ export default function You() {
         <ListRow icon="check-square" title="Reminders" value={dueReminders ? `${dueReminders} due` : undefined} onPress={() => router.push('/reminders')} chevron />
         <ListRow icon="file" title="Files" onPress={() => router.push('/files')} chevron />
         <ListRow icon="users" title="People & groups" onPress={() => router.push('/directory')} chevron />
+        {canInviteOrRequest(ws.role, ws.settings) ? <ListRow icon="user-plus" title="Invite people" onPress={() => router.push('/invite-people')} chevron /> : null}
 
         <SectionHeader>Account</SectionHeader>
         <ListRow icon="user" title="Edit profile" onPress={() => router.push('/edit-profile')} chevron />

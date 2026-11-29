@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Switch } from '../../src/ui/primitives';
 import { Text } from '../../src/ui/Text';
-import { mergeSettings, type Audience, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
+import { mergeSettings, type ApprovalAudience, type Audience, type NotifyLevel, type WorkspaceSettings } from '@huddle/shared';
+import { router } from 'expo-router';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
-import { Button, Field, SectionTitle, Segmented, useToast } from '../../src/components/ui';
+import { Button, Field, Icon, SectionTitle, Segmented, useToast } from '../../src/components/ui';
 import { SecurityPolicySection } from '../../src/components/SecurityPolicies';
 
 /** Presets keep choices simple; a custom server value still shows up as its own option. */
@@ -60,6 +61,19 @@ function Policies() {
     />
   );
 
+  // control: channel creation and invites can also be "members ask, an admin approves".
+  const whoApproval = (v: ApprovalAudience, on: (v: ApprovalAudience) => void) => (
+    <Segmented<ApprovalAudience>
+      value={v}
+      onChange={on}
+      options={[
+        { label: 'Everyone', value: 'everyone' },
+        { label: 'With approval', value: 'everyone_with_approval' },
+        { label: 'Admins', value: 'admins' },
+      ]}
+    />
+  );
+
   function Item({ title, help, children }: { title: string; help: string; children: React.ReactNode }) {
     return (
       <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
@@ -105,6 +119,18 @@ function Policies() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <Pressable
+        onPress={() => router.push('/admin/presets')}
+        accessibilityRole="button"
+        style={{ margin: 16, marginBottom: 0, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: t.border, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      >
+        <Icon name="layers" size={20} color={t.accentInk} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>Start from a preset</Text>
+          <Text style={{ color: t.muted, fontSize: 13 }}>Simple team, Company or Client-facing — preview before applying</Text>
+        </View>
+        <Icon name="chevron-right" size={18} color={t.faint} />
+      </Pressable>
       <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
         <Field label="Workspace name" value={name} onChangeText={setName} />
         <Field label="Welcome message" value={s.welcomeMessage} onChangeText={(welcomeMessage) => set({ welcomeMessage })} multiline hint="Shown at the top of everyone’s home screen. Leave blank to hide." />
@@ -112,13 +138,13 @@ function Policies() {
 
       <SectionTitle>Who can…</SectionTitle>
       <Item title="Create public channels" help="Public channels can be found and joined by any member.">
-        {who(s.whoCanCreatePublicChannels, (v) => set({ whoCanCreatePublicChannels: v }))}
+        {whoApproval(s.whoCanCreatePublicChannels, (v) => set({ whoCanCreatePublicChannels: v }))}
       </Item>
       <Item title="Create private channels" help="Private channels are invite-only.">
-        {who(s.whoCanCreatePrivateChannels, (v) => set({ whoCanCreatePrivateChannels: v }))}
+        {whoApproval(s.whoCanCreatePrivateChannels, (v) => set({ whoCanCreatePrivateChannels: v }))}
       </Item>
-      <Item title="Invite people" help="Admins can always invite. Guests never can.">
-        {who(s.whoCanInvite, (v) => set({ whoCanInvite: v }))}
+      <Item title="Invite people" help="Admins can always invite. Guests never can. “With approval” lets members ask; admins approve in Requests.">
+        {whoApproval(s.whoCanInvite, (v) => set({ whoCanInvite: v }))}
       </Item>
       <Item title="Manage user groups" help="Create, edit and delete groups like @design. Guests never can.">
         {who(s.whoCanManageUserGroups, (v) => set({ whoCanManageUserGroups: v }))}
@@ -150,9 +176,31 @@ function Policies() {
       </View>
       <Toggle title="Let my domain join without an invite" help="People with an allowed domain can find and join this workspace." value={s.autoJoinAllowedDomains} onChange={(autoJoinAllowedDomains) => set({ autoJoinAllowedDomains })} />
       <Toggle title="Allow guests" help="Guests only see the channels you pick for them." value={s.allowGuests} onChange={(allowGuests) => set({ allowGuests })} />
+      <Item title="Guest access ends" help="Default for new guest invites. The inviter is reminded 3 days before.">
+        <Segmented<number | null>
+          value={s.guestExpiryDays}
+          onChange={(guestExpiryDays) => set({ guestExpiryDays })}
+          options={withCurrent<number | null>(
+            [
+              { label: 'Never', value: null },
+              { label: '7 days', value: 7 },
+              { label: '30 days', value: 30 },
+              { label: '90 days', value: 90 },
+            ],
+            s.guestExpiryDays,
+            (v) => `${v} days`,
+          )}
+        />
+      </Item>
       <Toggle title="Allow direct messages" help="Turn off to keep all conversation in channels." value={s.allowDirectMessages} onChange={(allowDirectMessages) => set({ allowDirectMessages })} />
 
       <SecurityPolicySection value={s} onChange={set} />
+      <Toggle
+        title="Recommend two-factor authentication"
+        help="Members without it show up in Admin → Health, without being locked out."
+        value={s.recommend2fa}
+        onChange={(recommend2fa) => set({ recommend2fa })}
+      />
 
       <SectionTitle>Features</SectionTitle>
       <Text style={{ color: t.muted, fontSize: 13, paddingHorizontal: 16 }}>Turn off what your team doesn’t need — the app gets simpler for everyone.</Text>

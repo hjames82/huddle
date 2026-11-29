@@ -10,6 +10,7 @@ import { plainText } from '../../src/notifications';
 import { Avatar, Button, ChannelIcon, Empty, Field, Loading, Row, SectionTitle, Segmented, SwitchRow } from '../../src/components/ui';
 import { ChannelIconPicker, type IconValue } from '../../src/components/ChannelIconPicker';
 import { DmAvatar } from '../../src/components/ConversationRow';
+import { RetentionRow } from '../../src/components/ControlBits';
 
 export default function ChannelInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -153,6 +154,16 @@ export default function ChannelInfo() {
         );
       })}
 
+      {isAdmin(ws.role) && !isDm ? (
+        <>
+          <SectionTitle>Retention</SectionTitle>
+          <RetentionRow
+            value={channel.retentionDays}
+            workspaceDays={ws.settings.messageRetentionDays}
+            onChange={(v) => run(() => api.setChannelRetention(ws.id, id, v), (r) => actions.dispatch({ type: 'channel', channel: { ...channel, retentionDays: r.channel.retentionDays } }))}
+          />
+        </>
+      ) : null}
       <View style={{ padding: 16, gap: 10 }}>
         {isAdmin(ws.role) && channel.kind === 'public' ? (
           <Button

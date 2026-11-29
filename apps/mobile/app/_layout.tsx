@@ -65,6 +65,10 @@ function StoreBound() {
               <Stack.Screen name="admin/members" options={{ title: 'Members & invites' }} />
               <Stack.Screen name="admin/policies" options={{ title: 'Policies' }} />
               <Stack.Screen name="admin/audit" options={{ title: 'Audit log' }} />
+              <Stack.Screen name="admin/requests" options={{ title: 'Requests' }} />
+              <Stack.Screen name="admin/presets" options={{ title: 'Policy presets' }} />
+              <Stack.Screen name="admin/data" options={{ title: 'Your data' }} />
+              <Stack.Screen name="invite-people" options={{ title: 'Invite people', presentation: 'modal' }} />
               <Stack.Screen name="drafts" options={{ title: 'Drafts & sent' }} />
               <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
               <Stack.Screen name="availability" options={{ title: 'Availability' }} />

@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { buildSidebar, canCreateChannel, canStartDirectMessage, isDndActive, type Channel } from '@huddle/shared';
+import { buildSidebar, canCreateOrRequestChannel, canStartDirectMessage, isDndActive, type Channel } from '@huddle/shared';
 import { api } from '../../src/api';
 import { channelLabel, useStore } from '../../src/store';
 import { useCommands } from '../../src/commands';
@@ -106,7 +106,7 @@ export default function Home() {
   }
 
   if (!ws || !state.user) return null;
-  const canCreate = canCreateChannel(ws.role, 'public', ws.settings) || canCreateChannel(ws.role, 'private', ws.settings);
+  const canCreate = canCreateOrRequestChannel(ws.role, ws.settings);
   const composeActions: SheetAction[] = [
     ...(canStartDirectMessage(ws.role, ws.settings) ? [{ label: 'New message', icon: 'edit' as const, onPress: () => router.push('/new-dm') }] : []),
     ...(canCreate ? [{ label: 'New channel', icon: 'hash' as const, onPress: () => router.push('/new-channel') }] : []),

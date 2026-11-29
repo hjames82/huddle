@@ -7,7 +7,8 @@ import { api } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
-import { Row, SectionTitle } from '../../src/components/ui';
+import { Badge, Row, SectionTitle } from '../../src/components/ui';
+import { HealthSection, usePendingRequests } from '../../src/components/ControlBits';
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   const t = useTheme();
@@ -24,6 +25,7 @@ function AdminHome() {
   const { state } = useStore();
   const ws = state.workspace!;
   const [stats, setStats] = useState<WorkspaceStats | null>(null);
+  const pending = usePendingRequests(ws.id);
 
   useEffect(() => {
     api.stats(ws.id).then((r) => setStats(r.stats)).catch(() => {});
@@ -49,11 +51,22 @@ function AdminHome() {
           </View>
         </View>
       ) : null}
+      <HealthSection workspaceId={ws.id} />
       <SectionTitle>Manage</SectionTitle>
-      <Row icon="users" chevron title="Members & invites" subtitle="Roles, deactivation, invite links" onPress={() => router.push('/admin/members')} />
+      <Row
+        icon="inbox"
+        chevron
+        title="Requests"
+        subtitle="Channels and invites waiting for approval"
+        right={pending ? <Badge count={pending} /> : undefined}
+        onPress={() => router.push('/admin/requests')}
+      />
+      <Row icon="users" chevron title="Members & invites" subtitle="Roles, guest access, invite links" onPress={() => router.push('/admin/members')} />
       <Row icon="at-sign" chevron title="User groups" subtitle="Groups like @design that people can mention" onPress={() => router.push('/directory?tab=groups')} />
+      <Row icon="layers" chevron title="Policy presets" subtitle="Simple team, Company or Client-facing" onPress={() => router.push('/admin/presets')} />
       <Row icon="sliders" chevron title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} />
       <Row icon="list" chevron title="Audit log" subtitle="Every admin-relevant change" onPress={() => router.push('/admin/audit')} />
+      <Row icon="database" chevron title="Your data" subtitle="Where it lives, retention, export" onPress={() => router.push('/admin/data')} />
     </ScrollView>
   );
 }
