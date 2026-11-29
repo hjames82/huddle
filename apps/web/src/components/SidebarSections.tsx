@@ -1,121 +1,30 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
 import { buildSidebar, type Channel, type SidebarGroup, type SidebarItemPref, type SidebarState } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { usePeople } from '../state/people';
-
-interface MenuItem {
-  label: string;
-  onSelect: () => void;
-  checked?: boolean;
-  danger?: boolean;
-  disabled?: boolean;
-}
-
-/** A small accessible popover menu (Escape / outside click closes, arrow keys move). */
-export function PopMenu({ label, icon = '⋯', items, className = '' }: { label: string; icon?: ReactNode; items: (MenuItem | 'sep' | { heading: string })[]; className?: string }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', key);
-    ref.current?.querySelector<HTMLButtonElement>('[role=menuitem]:not(:disabled)')?.focus();
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open]);
-  function onKey(e: React.KeyboardEvent) {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const all = [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)') ?? [])];
-    const i = all.indexOf(document.activeElement as HTMLButtonElement);
-    all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
-  }
-  return (
-    <div className={`popmenu ${className} ${open ? 'open' : ''}`} ref={ref}>
-      <button
-        type="button"
-        className="icon-btn sm"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={label}
-        title={label}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setOpen((o) => !o);
-        }}
-      >
-        {icon}
-      </button>
-      {open && (
-        <div className="popmenu-list" role="menu" aria-label={label} onKeyDown={onKey}>
-          {items.map((it, i) =>
-            it === 'sep' ? (
-              <hr key={i} />
-            ) : 'heading' in it ? (
-              <div key={i} className="popmenu-heading">
-                {it.heading}
-              </div>
-            ) : (
-              <button
-                key={i}
-                type="button"
-                role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-                aria-checked={it.checked}
-                disabled={it.disabled}
-                className={it.danger ? 'danger' : ''}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setOpen(false);
-                  it.onSelect();
-                }}
-              >
-                <span className="popmenu-check" aria-hidden>
-                  {it.checked ? '✓' : ''}
-                </span>
-                {it.label}
-              </button>
-            ),
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+import { Icon } from './ui/Icon';
+import { Menu, type MenuEntry } from './ui/Menu';
+import { useToast } from './ui/Toast';
+import { ConfirmDialog, Modal } from './Modal';
 
 const DRAG_CHANNEL = 'application/x-huddle-channel';
 const DRAG_SECTION = 'application/x-huddle-section';
 
+type Ask = { kind: 'new'; channelId?: string } | { kind: 'rename'; id: string; current: string } | { kind: 'delete'; id: string; name: string } | null;
+
 /**
- * The sidebar's conversation sections: Starred, custom sections, Channels, Direct messages.
- * Drag conversations between sections (or use each row's ⋯ menu); drag section headers to reorder.
+ * Sidebar layout actions (sections, stars, sort, unreads-only), synced to the account.
+ * Used by the sidebar header's options menu and by the sections list.
  */
-export function SidebarSections({
-  renderItem,
-  onNewChannel,
-  onNewDm,
-  channelsFooter,
-  dmsFooter,
-}: {
-  renderItem: (c: Channel) => ReactNode;
-  onNewChannel?: () => void;
-  onNewDm?: () => void;
-  channelsFooter?: ReactNode;
-  dmsFooter?: ReactNode;
-}) {
+export function useSidebarActions() {
   const { wid, channels, channelLabel, activeChannelId } = useWorkspace();
   const { sidebar, updateSidebar, setPrefs } = usePeople();
-  const [dropKey, setDropKey] = useState<string | null>(null);
+  const toast = useToast();
+  const [ask, setAsk] = useState<Ask>(null);
   const groups = buildSidebar(channels, sidebar, { label: channelLabel, keepId: activeChannelId });
   const custom = [...sidebar.sections].sort((a, b) => a.position - b.position);
-
-  const fail = (e: unknown) => alert(errMsg(e));
+  const fail = (e: unknown) => toast(errMsg(e), 'error');
 
   function setItem(channelId: string, patch: Partial<Omit<SidebarItemPref, 'channelId'>>) {
     const local = (s: SidebarState): SidebarState => {
@@ -130,9 +39,7 @@ export function SidebarSections({
     else if (key === 'channels' || key === 'dms') setItem(channelId, { starred: false, sectionId: null });
     else setItem(channelId, { starred: false, sectionId: key });
   }
-  async function newSection(channelId?: string) {
-    const name = prompt('Name the new section', 'Projects')?.trim();
-    if (!name) return;
+  async function createSection(name: string, channelId?: string) {
     try {
       const { section } = await api.createSidebarSection(wid, name);
       await updateSidebar((s) => ({ ...s, sections: [...s.sections.filter((x) => x.id !== section.id), section] }), async () => {});
@@ -141,13 +48,10 @@ export function SidebarSections({
       fail(e);
     }
   }
-  function renameSection(id: string, current: string) {
-    const name = prompt('Rename section', current)?.trim();
-    if (!name || name === current) return;
+  function renameSection(id: string, name: string) {
     updateSidebar((s) => ({ ...s, sections: s.sections.map((x) => (x.id === id ? { ...x, name } : x)) }), () => api.updateSidebarSection(wid, id, { name })).catch(fail);
   }
-  function deleteSection(id: string, name: string) {
-    if (!confirm(`Delete the "${name}" section? Its conversations move back to Channels and Direct messages.`)) return;
+  function deleteSection(id: string) {
     updateSidebar(
       (s) => ({ ...s, sections: s.sections.filter((x) => x.id !== id), items: s.items.map((i) => (i.sectionId === id ? { ...i, sectionId: null } : i)) }),
       () => api.deleteSidebarSection(wid, id),
@@ -176,7 +80,89 @@ export function SidebarSections({
     }
   }
 
-  // ---- drag & drop
+  const prefItems: MenuEntry[] = [
+    { heading: 'Sort conversations' },
+    { label: 'Alphabetically', checked: sidebar.sort === 'alpha', onSelect: () => setPrefs({ sort: 'alpha' }).catch(fail) },
+    { label: 'By recent activity', checked: sidebar.sort === 'recent', onSelect: () => setPrefs({ sort: 'recent' }).catch(fail) },
+    'sep',
+    { label: 'Show unreads only', checked: sidebar.unreadsOnly, onSelect: () => setPrefs({ unreadsOnly: !sidebar.unreadsOnly }).catch(fail) },
+    'sep',
+    { label: 'Create a section…', icon: 'plus', onSelect: () => setAsk({ kind: 'new' }) },
+  ];
+
+  const dialogs = (
+    <>
+      {ask?.kind === 'new' && <SectionNameModal title="Create a section" initial="" confirm="Create" onClose={() => setAsk(null)} onSave={(n) => createSection(n, ask.channelId)} />}
+      {ask?.kind === 'rename' && <SectionNameModal title="Rename section" initial={ask.current} confirm="Save" onClose={() => setAsk(null)} onSave={(n) => n !== ask.current && renameSection(ask.id, n)} />}
+      {ask?.kind === 'delete' && (
+        <ConfirmDialog title={`Delete “${ask.name}”?`} confirmLabel="Delete section" danger onConfirm={() => deleteSection(ask.id)} onClose={() => setAsk(null)}>
+          Its conversations move back to Channels and Direct messages.
+        </ConfirmDialog>
+      )}
+    </>
+  );
+
+  return { sidebar, setPrefs, groups, custom, setItem, moveTo, reorder, moveSection, toggleCollapsed, prefItems, setAsk, dialogs, fail };
+}
+
+export type SidebarActions = ReturnType<typeof useSidebarActions>;
+
+function SectionNameModal({ title, initial, confirm, onClose, onSave }: { title: string; initial: string; confirm: string; onClose: () => void; onSave: (name: string) => void }) {
+  const [name, setName] = useState(initial);
+  return (
+    <Modal title={title} onClose={onClose} size="sm">
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          onSave(name.trim());
+          onClose();
+        }}
+      >
+        <label>
+          Name
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Projects" />
+          <span className="hint">Sections are just for you. Drag conversations into them.</span>
+        </label>
+        <div className="form-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" disabled={!name.trim()}>
+            {confirm}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * The sidebar's conversation sections: Starred, custom sections, Channels, Direct messages.
+ * Drag conversations between sections (or use each row's menu); drag section headers to reorder.
+ */
+export function SidebarSections({
+  actions: a,
+  renderItem,
+  hide,
+  onNewChannel,
+  onNewDm,
+  channelsFooter,
+  dmsFooter,
+}: {
+  actions: SidebarActions;
+  renderItem: (c: Channel) => ReactNode;
+  /** Conversations shown elsewhere (bot DMs live under Apps). */
+  hide?: (c: Channel, groupKey: string) => boolean;
+  onNewChannel?: () => void;
+  onNewDm?: () => void;
+  channelsFooter?: ReactNode;
+  dmsFooter?: ReactNode;
+}) {
+  const [dropKey, setDropKey] = useState<string | null>(null);
+  const { sidebar, custom } = a;
+
   function onDragOver(e: DragEvent, key: string) {
     const types = e.dataTransfer.types;
     if (!types.includes(DRAG_CHANNEL) && !(types.includes(DRAG_SECTION) && key !== 'starred' && key !== 'channels' && key !== 'dms')) return;
@@ -189,48 +175,36 @@ export function SidebarSections({
     setDropKey(null);
     const cid = e.dataTransfer.getData(DRAG_CHANNEL);
     const sid = e.dataTransfer.getData(DRAG_SECTION);
-    if (cid) moveTo(cid, key);
+    if (cid) a.moveTo(cid, key);
     else if (sid && sid !== key) {
       const ids = custom.map((s) => s.id).filter((x) => x !== sid);
       ids.splice(ids.indexOf(key), 0, sid);
-      reorder(ids);
+      a.reorder(ids);
     }
   }
 
-  const prefItems: (MenuItem | 'sep' | { heading: string })[] = [
-    { heading: 'Sort conversations' },
-    { label: 'Alphabetically', checked: sidebar.sort === 'alpha', onSelect: () => setPrefs({ sort: 'alpha' }).catch(fail) },
-    { label: 'By recent activity', checked: sidebar.sort === 'recent', onSelect: () => setPrefs({ sort: 'recent' }).catch(fail) },
-    'sep',
-    { label: 'Show unreads only', checked: sidebar.unreadsOnly, onSelect: () => setPrefs({ unreadsOnly: !sidebar.unreadsOnly }).catch(fail) },
-    'sep',
-    { label: 'Create a section…', onSelect: () => newSection() },
-  ];
-
   return (
     <>
-      <div className="side-prefs">
-        <span className="side-prefs-label">{sidebar.sort === 'recent' ? 'Sorted by recent activity' : 'Sorted A–Z'}</span>
-        {sidebar.unreadsOnly && (
-          <button type="button" className="side-filter-pill" onClick={() => setPrefs({ unreadsOnly: false }).catch(fail)} title="Show all conversations">
-            Unreads only ✕
-          </button>
-        )}
-        <PopMenu label="Sidebar options" icon="⚙︎" items={prefItems} />
-      </div>
-      {groups.map((g) => {
+      {sidebar.unreadsOnly && (
+        <button type="button" className="side-filter-pill" onClick={() => a.setPrefs({ unreadsOnly: false }).catch(a.fail)} title="Show all conversations">
+          Showing unreads only
+          <Icon name="close" size={12} />
+        </button>
+      )}
+      {a.groups.map((g) => {
         const isCustom = g.kind === 'custom';
         const idx = custom.findIndex((s) => s.id === g.key);
-        const sectionMenu: (MenuItem | 'sep')[] = isCustom
+        const sectionMenu: MenuEntry[] = isCustom
           ? [
-              { label: 'Rename section…', onSelect: () => renameSection(g.key, g.title) },
-              { label: 'Move up', disabled: idx <= 0, onSelect: () => moveSection(g.key, -1) },
-              { label: 'Move down', disabled: idx >= custom.length - 1, onSelect: () => moveSection(g.key, 1) },
+              { label: 'Rename section…', icon: 'edit', onSelect: () => a.setAsk({ kind: 'rename', id: g.key, current: g.title }) },
+              { label: 'Move up', icon: 'arrowUp', disabled: idx <= 0, onSelect: () => a.moveSection(g.key, -1) },
+              { label: 'Move down', icon: 'arrowDown', disabled: idx >= custom.length - 1, onSelect: () => a.moveSection(g.key, 1) },
               'sep',
-              { label: 'Delete section', danger: true, onSelect: () => deleteSection(g.key, g.title) },
+              { label: 'Delete section', icon: 'trash', danger: true, onSelect: () => a.setAsk({ kind: 'delete', id: g.key, name: g.title }) },
             ]
           : [];
-        const empty = g.channels.length === 0;
+        const shown = g.channels.filter((c) => !hide?.(c, g.key));
+        const empty = shown.length === 0;
         return (
           <div
             key={g.key}
@@ -248,29 +222,36 @@ export function SidebarSections({
                 e.dataTransfer.effectAllowed = 'move';
               }}
             >
-              <button className="section-toggle" onClick={() => toggleCollapsed(g)} aria-expanded={!g.collapsed}>
-                {g.collapsed ? '▸' : '▾'} {g.key === 'starred' ? '★ ' : ''}
-                {g.title}
+              <button type="button" className="section-toggle" onClick={() => a.toggleCollapsed(g)} aria-expanded={!g.collapsed}>
+                <span className={`section-caret ${g.collapsed ? 'collapsed' : ''}`}>
+                  <Icon name="caretDown" size={12} />
+                </span>
+                {g.key === 'starred' && <Icon name="starFill" size={13} />}
+                <span className="section-name">{g.title}</span>
                 {g.collapsed && g.unread > 0 && <span className="section-unread" aria-label={`${g.unread} unread`} />}
               </button>
               <span className="side-section-actions">
-                {isCustom && <PopMenu label={`${g.title} section options`} items={sectionMenu} />}
+                {isCustom && (
+                  <Menu label={`${g.title} section options`} className="side-mini" items={sectionMenu} align="end">
+                    <Icon name="moreV" size={14} />
+                  </Menu>
+                )}
                 {g.key === 'channels' && onNewChannel && (
-                  <button className="icon-btn sm" onClick={onNewChannel} title="Create a channel" aria-label="Create a channel">
-                    ＋
+                  <button type="button" className="side-mini" onClick={onNewChannel} aria-label="Create a channel" data-tooltip="Create a channel">
+                    <Icon name="plus" size={14} />
                   </button>
                 )}
                 {g.key === 'dms' && onNewDm && (
-                  <button className="icon-btn sm" onClick={onNewDm} title="New message" aria-label="New direct message">
-                    ＋
+                  <button type="button" className="side-mini" onClick={onNewDm} aria-label="New direct message" data-tooltip="New message">
+                    <Icon name="plus" size={14} />
                   </button>
                 )}
               </span>
             </div>
             {!g.collapsed && (
               <ul className="side-list">
-                {g.channels.map((c) => (
-                  <ChannelRow key={c.id} c={c} groupKey={g.key} sections={custom} onMove={moveTo} onNewSection={newSection} onStar={(v) => setItem(c.id, { starred: v })}>
+                {shown.map((c) => (
+                  <ChannelRow key={c.id} c={c} groupKey={g.key} sections={custom} onMove={a.moveTo} onNewSection={(cid) => a.setAsk({ kind: 'new', channelId: cid })} onStar={(v) => a.setItem(c.id, { starred: v })}>
                     {renderItem(c)}
                   </ChannelRow>
                 ))}
@@ -306,13 +287,13 @@ function ChannelRow({
 }) {
   const starred = groupKey === 'starred';
   const isDm = c.kind === 'dm' || c.kind === 'group_dm';
-  const items: (MenuItem | 'sep' | { heading: string })[] = [
-    { label: starred ? 'Unstar' : 'Star', onSelect: () => onStar(!starred) },
+  const items: MenuEntry[] = [
+    { label: starred ? 'Unstar' : 'Star', icon: starred ? 'starFill' : 'star', onSelect: () => onStar(!starred) },
     'sep',
     { heading: 'Move to' },
     ...sections.map((s) => ({ label: s.name, checked: groupKey === s.id, onSelect: () => onMove(c.id, s.id) })),
     { label: isDm ? 'Direct messages' : 'Channels', checked: groupKey === 'channels' || groupKey === 'dms', onSelect: () => onMove(c.id, isDm ? 'dms' : 'channels') },
-    { label: 'New section…', onSelect: () => onNewSection(c.id) },
+    { label: 'New section…', icon: 'plus', onSelect: () => onNewSection(c.id) },
   ];
   return (
     <li
@@ -324,7 +305,9 @@ function ChannelRow({
       }}
     >
       {children}
-      <PopMenu className="side-row-menu" label="Conversation options" items={items} />
+      <Menu label="Conversation options" className="side-mini side-row-menu" items={items} align="end" tooltip={false}>
+        <Icon name="moreV" size={14} />
+      </Menu>
     </li>
   );
 }

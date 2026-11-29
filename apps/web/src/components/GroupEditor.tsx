@@ -5,6 +5,7 @@ import { useWorkspace } from '../state/workspace';
 import { usePeople } from '../state/people';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
+import { useConfirm } from './ui/Confirm';
 
 /** Create or edit a user group: handle, name, description, members and default channels. */
 export function GroupEditor({ group, onClose }: { group?: UserGroup; onClose: () => void }) {
@@ -94,7 +95,7 @@ export function GroupEditor({ group, onClose }: { group?: UserGroup; onClose: ()
             {rooms.map((c) => (
               <label key={c.id} className={`chip check-chip ${channelIds.includes(c.id) ? 'on' : ''}`}>
                 <input type="checkbox" checked={channelIds.includes(c.id)} onChange={() => setChannelIds((l) => toggle(l, c.id))} />
-                {c.kind === 'private' ? '🔒' : '#'} {c.name}
+                {c.kind === 'private' ? 'Private: ' : '#'}{c.name}
               </label>
             ))}
           </div>
@@ -116,6 +117,7 @@ export function GroupEditor({ group, onClose }: { group?: UserGroup; onClose: ()
 
 /** Read-only view of a group, with Edit/Delete for people allowed to manage groups. */
 export function GroupView({ group, onClose, onEdit }: { group: UserGroup; onClose: () => void; onEdit: () => void }) {
+  const ask = useConfirm();
   const { wid, me, workspace, memberMap, online, channels } = useWorkspace();
   const { refreshGroups, openProfile } = usePeople();
   const [err, setErr] = useState<string | null>(null);
@@ -123,7 +125,7 @@ export function GroupView({ group, onClose, onEdit }: { group: UserGroup; onClos
   const defaults = group.defaultChannelIds.map((id) => channels.find((c) => c.id === id)).filter(Boolean);
 
   async function remove() {
-    if (!confirm(`Delete @${group.handle}? Messages that mention it will show it as an unknown group.`)) return;
+    if (!(await ask({ title: `Delete @${group.handle}?`, body: 'Messages that mention it will show it as an unknown group.', confirmLabel: 'Delete group', danger: true }))) return;
     try {
       await api.deleteGroup(wid, group.id);
       await refreshGroups();
@@ -139,7 +141,7 @@ export function GroupView({ group, onClose, onEdit }: { group: UserGroup; onClos
       {group.description && <p>{group.description}</p>}
       {defaults.length > 0 && (
         <p className="muted small">
-          Default channels: {defaults.map((c) => `${c!.kind === 'private' ? '🔒' : '#'}${c!.name}`).join(', ')}
+          Default channels: {defaults.map((c) => `#${c!.name}`).join(', ')}
         </p>
       )}
       <h4>
@@ -164,7 +166,7 @@ export function GroupView({ group, onClose, onEdit }: { group: UserGroup; onClos
       {err && <div className="error-box">{err}</div>}
       {canManage && (
         <div className="form-actions spread">
-          <button className="btn danger" onClick={remove}>
+          <button className="btn danger-ghost" onClick={remove}>
             Delete group
           </button>
           <button className="btn primary" onClick={onEdit}>

@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import type { UserGroup } from '@huddle/shared';
 import { useWorkspace } from '../../state/workspace';
 import { usePeople } from '../../state/people';
+import { Icon } from '../../components/ui/Icon';
 import { Empty } from '../../components/Empty';
 import { GroupEditor, GroupView } from '../../components/GroupEditor';
 import { GroupTable } from '../Directory';
@@ -23,11 +24,11 @@ export function AdminGroups() {
           <NavLink to={`/w/${wid}/admin/policies`}>Policies</NavLink>.
         </p>
         <button className="btn primary" onClick={() => setCreating(true)}>
-          ＋ New group
+          <Icon name="plus" size={16} /> New group
         </button>
       </div>
       {groups.length === 0 ? (
-        <Empty icon="@" title="No user groups yet" action={<button className="btn primary" onClick={() => setCreating(true)}>Create the first group</button>}>
+        <Empty icon="at" title="No user groups yet" action={<button className="btn primary" onClick={() => setCreating(true)}>Create the first group</button>}>
           Groups like @design or @oncall let people notify a whole team with one mention, and can add new members to channels automatically.
         </Empty>
       ) : (

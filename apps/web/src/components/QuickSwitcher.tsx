@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { Avatar } from './Avatar';
+import { ChannelGlyph } from './shell/ChannelGlyph';
+import { Icon, type IconName } from './ui/Icon';
 
 type Item = { key: string; label: string; sub?: string; icon: React.ReactNode; go: () => void | Promise<void> };
 
@@ -21,9 +23,9 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
       if (label.toLowerCase().includes(ql))
         out.push({
           key: c.id,
-          label: c.kind === 'public' || c.kind === 'private' ? `${c.kind === 'private' ? '🔒' : '#'} ${label}` : label,
+          label,
           sub: (c.unreadCount ?? 0) > 0 ? `${c.unreadCount} unread` : undefined,
-          icon: c.kind === 'public' || c.kind === 'private' ? '#' : '✉',
+          icon: <ChannelGlyph channel={c} size={18} presence />,
           go: () => nav(`/w/${wid}/c/${c.id}`),
         });
     }
@@ -41,14 +43,18 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
         },
       });
     }
-    const pages: [string, string][] = [
-      ['Activity', 'activity'],
-      ['Saved items', 'saved'],
-      ['People', 'people'],
-      ['Browse channels', 'browse'],
+    const pages: [string, string, IconName][] = [
+      ['Direct messages', 'dms', 'message'],
+      ['Activity', 'activity', 'bell'],
+      ['Later', 'saved', 'bookmark'],
+      ['Threads', 'threads', 'threads'],
+      ['Drafts & sent', 'drafts', 'send'],
+      ['Files', 'files', 'file'],
+      ['People & groups', 'people', 'users'],
+      ['Browse channels', 'browse', 'hash'],
     ];
-    for (const [l, p] of pages) if (l.toLowerCase().includes(ql)) out.push({ key: p, label: l, icon: '→', go: () => nav(`/w/${wid}/${p}`) });
-    if (q.trim()) out.push({ key: 'search', label: `Search messages for “${q}”`, icon: '🔍', go: () => nav(`/w/${wid}/search?q=${encodeURIComponent(q)}`) });
+    for (const [l, p, i] of pages) if (l.toLowerCase().includes(ql)) out.push({ key: p, label: l, icon: <Icon name={i} />, go: () => nav(`/w/${wid}/${p}`) });
+    if (q.trim()) out.push({ key: 'search', label: `Search messages for “${q}”`, icon: <Icon name="search" />, go: () => nav(`/w/${wid}/search?q=${encodeURIComponent(q)}`) });
     return out.slice(0, 12);
   }, [q, channels, members, me.userId, channelLabel, nav, wid, online]);
 
@@ -60,8 +66,15 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-backdrop top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="switcher" role="dialog" aria-label="Jump to">
-        <input
+        <label className="switcher-input">
+          <Icon name="search" size={18} />
+          <input
           autoFocus
+          aria-label="Jump to"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="switcher-list"
+          aria-activedescendant={items[sel] ? `sw-${sel}` : undefined}
           placeholder="Jump to a channel, person or page…"
           value={q}
           onChange={(e) => {
@@ -79,9 +92,10 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
             } else if (e.key === 'Enter' && items[sel]) choose(items[sel]);
           }}
         />
-        <ul>
+        </label>
+        <ul id="switcher-list" role="listbox" aria-label="Results">
           {items.map((it, i) => (
-            <li key={it.key} className={i === sel ? 'sel' : ''} onMouseEnter={() => setSel(i)} onClick={() => choose(it)}>
+            <li key={it.key} id={`sw-${i}`} role="option" aria-selected={i === sel} className={i === sel ? 'sel' : ''} onMouseEnter={() => setSel(i)} onClick={() => choose(it)}>
               <span className="sw-icon">{it.icon}</span>
               <span className="grow">{it.label}</span>
               {it.sub && <span className="muted small">{it.sub}</span>}
@@ -89,7 +103,17 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
           ))}
           {items.length === 0 && <li className="muted">No matches</li>}
         </ul>
-        <div className="switcher-foot muted small">↑↓ to navigate · Enter to open · Esc to close</div>
+        <div className="switcher-foot muted small">
+          <span>
+            <kbd>↑</kbd> <kbd>↓</kbd> to navigate
+          </span>
+          <span>
+            <kbd>Enter</kbd> to open
+          </span>
+          <span>
+            <kbd>Esc</kbd> to close
+          </span>
+        </div>
       </div>
     </div>
   );

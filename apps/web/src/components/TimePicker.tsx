@@ -49,7 +49,7 @@ export function TimePickerModal({
   }
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} size="sm">
       <form className="form" onSubmit={submit}>
         <label>
           Date and time
@@ -60,7 +60,7 @@ export function TimePickerModal({
           <input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="tomorrow at 9am" />
         </label>
         <p className="hint" aria-live="polite">
-          {picked && !isNaN(picked.getTime()) ? `→ ${formatWhen(picked)} (${tz.replace(/_/g, ' ')})` : phrase.trim() ? 'Not sure when that is yet…' : ''}
+          {picked && !isNaN(picked.getTime()) ? `${formatWhen(picked)} (${tz.replace(/_/g, ' ')})` : phrase.trim() ? 'Not sure when that is yet…' : ''}
         </p>
         {err && <div className="error-box">{err}</div>}
         <div className="form-actions">

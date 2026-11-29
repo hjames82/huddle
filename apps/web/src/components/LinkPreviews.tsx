@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { canRemoveLinkPreview, type Message } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
+import { Icon } from './ui/Icon';
+import { useToast } from './ui/Toast';
 
 /** Preview cards for the links in a message. The author can remove one with ×. */
 export function LinkPreviews({ message, onChange }: { message: Message; onChange: (m: Message) => void }) {
   const { wid, me } = useWorkspace();
+  const toast = useToast();
   const [broken, setBroken] = useState<Set<string>>(new Set());
   const previews = message.previews ?? [];
   if (!previews.length) return null;
@@ -16,7 +19,7 @@ export function LinkPreviews({ message, onChange }: { message: Message; onChange
       const r = await api.removeLinkPreview(wid, message.id, url);
       onChange({ ...r.message, saved: message.saved });
     } catch (e) {
-      alert(errMsg(e));
+      toast(errMsg(e), 'error');
     }
   }
 
@@ -43,8 +46,8 @@ export function LinkPreviews({ message, onChange }: { message: Message; onChange
             </a>
           )}
           {canRemove && (
-            <button className="icon-btn sm unfurl-x" aria-label={`Remove preview of ${p.siteName}`} title="Remove preview" onClick={() => remove(p.url)}>
-              ✕
+            <button className="icon-btn sm unfurl-x" aria-label={`Remove preview of ${p.siteName}`} data-tooltip="Remove preview" onClick={() => remove(p.url)}>
+              <Icon name="close" size={14} />
             </button>
           )}
         </div>

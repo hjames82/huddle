@@ -1,0 +1,344 @@
+/* ===== Composer ===== */
+.composer {
+  position: relative;
+  flex: none;
+  padding: 0 var(--row-pad-x) 20px;
+}
+.thread-panel .composer {
+  --row-pad-x: 16px;
+}
+.composer-box {
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.composer-box:focus-within {
+  border-color: color-mix(in srgb, var(--text) 55%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+.composer textarea {
+  display: block;
+  width: 100%;
+  border: 0;
+  resize: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  padding: 10px 12px 6px;
+  min-height: 38px;
+  max-height: 240px;
+  color: var(--text);
+  box-shadow: none;
+  border-radius: var(--radius-lg);
+}
+.composer textarea:focus,
+.composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 6px;
+  min-width: 0;
+}
+.cb-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+.cb-btn:hover:not(:disabled) {
+  background: var(--bg-chip);
+  color: var(--text);
+}
+.cb-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cb-btn.attach {
+  border-radius: 14px;
+  background: var(--bg-chip);
+}
+.cb-btn.attach:hover {
+  background: var(--bg-active);
+}
+.cb-btn.aa {
+  width: auto;
+  padding: 0 6px;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cb-btn.aa.on {
+  color: var(--text);
+}
+.send-split {
+  display: flex;
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex: none;
+  background: var(--bg-chip);
+}
+.send-split.ready {
+  background: var(--accent);
+}
+.send-btn,
+.send-more {
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--text-disabled);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.send-btn {
+  width: 32px;
+}
+.send-more {
+  width: 24px;
+}
+.send-split.ready .send-btn,
+.send-split.ready .send-more {
+  color: #fff;
+}
+.send-split.ready .send-btn:hover,
+.send-split.ready .send-more:hover,
+.send-split.ready .send-more.is-open {
+  background: var(--accent-hover);
+}
+.send-btn:disabled,
+.send-more:disabled {
+  cursor: default;
+}
+.send-sep {
+  width: 1px;
+  background: rgba(255, 255, 255, 0.4);
+  margin: 4px 0;
+}
+.send-split:not(.ready) .send-sep {
+  background: var(--border-strong);
+}
+.composer-bar .btn.sm {
+  margin-left: 4px;
+}
+.composer.edit {
+  padding: 4px 0 2px;
+}
+.composer.edit .composer-box {
+  background: var(--surface);
+}
+.composer.disabled {
+  margin: 0 var(--row-pad-x) 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--text-soft);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+.composer-error,
+.composer-notice {
+  font-size: 13px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.composer-error {
+  color: var(--danger-text);
+}
+.composer-notice {
+  color: var(--text-soft);
+}
+.composer-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px 0;
+}
+.composer-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 28px 6px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  max-width: 260px;
+  background: var(--surface);
+}
+.composer-file.uploading {
+  padding: 6px 12px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.composer-file-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.composer-file-text .att-name {
+  font-size: 13px;
+}
+.composer-file-text .att-meta {
+  font-size: 12px;
+}
+.composer-file-x {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: #1d1c1d;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* Formatting toolbar */
+.fmt-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--bg-soft);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.fmt-bar.link-only {
+  background: transparent;
+  padding-bottom: 0;
+}
+.fmt-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.fmt-btn:hover,
+.fmt-btn.on {
+  background: var(--bg-chip);
+  color: var(--text);
+}
+.fmt-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-strong);
+  margin: 0 4px;
+}
+.fmt-link {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: 1 1 260px;
+  min-width: 200px;
+  margin-left: 6px;
+}
+.fmt-link input {
+  height: 28px;
+  padding: 2px 8px;
+  font-size: 14px;
+}
+
+/* Autocomplete menus above the composer */
+.mention-menu {
+  position: absolute;
+  left: var(--row-pad-x);
+  right: var(--row-pad-x);
+  bottom: calc(100% - 12px);
+  z-index: 20;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  background: var(--surface-raised);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+  max-height: 300px;
+  overflow-y: auto;
+}
+.mention-menu li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 16px;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 15px;
+}
+.mention-menu li .muted {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.mention-menu li.sel {
+  background: var(--accent);
+  color: #fff;
+}
+.mention-menu li.sel .muted,
+.mention-menu li.sel .auto-icon,
+.mention-menu li.sel .group-icon {
+  color: rgba(255, 255, 255, 0.85);
+}
+.mm-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.group-icon,
+.auto-icon {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-soft);
+  flex: none;
+  font-size: 18px;
+}
+.auto-icon .emoji-img {
+  width: 20px;
+  height: 20px;
+}
+.command-menu li {
+  display: flex;
+  gap: 12px;
+}
+.cmd-usage {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}

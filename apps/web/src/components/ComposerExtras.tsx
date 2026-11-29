@@ -7,6 +7,7 @@ import { draftKey, useOptionalCommands } from '../state/commands';
 import { usePeople } from '../state/people';
 import { PopMenu } from './PopMenu';
 import { TimePickerModal } from './TimePicker';
+import { Icon } from './ui/Icon';
 
 interface Opts {
   channelId: string;
@@ -160,10 +161,10 @@ export function ScheduleButton({ disabled, tz, onSchedule }: { disabled: boolean
   return (
     <>
       <PopMenu
-        label="▾"
+        label={<Icon name="chevronDown" size={14} strokeWidth={2.6} />}
         title="Schedule for later"
         heading="Schedule message"
-        className="btn primary schedule-btn"
+        className="send-more"
         up
         disabled={disabled}
         items={[

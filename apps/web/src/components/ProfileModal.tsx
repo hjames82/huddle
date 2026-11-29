@@ -8,7 +8,6 @@ import { useAuth } from '../state/auth';
 import { useWorkspace } from '../state/workspace';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
-import { SecurityModal } from './Security';
 import { useNotify } from '../state/notify';
 
 const STATUS_PRESETS: [string, string][] = [
@@ -23,7 +22,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   const { user, setUser, signOut } = useAuth();
   const { wid, me, refreshMembers, refreshWorkspace } = useWorkspace();
   const nav = useNavigate();
-  const { openPrefs } = useNotify();
+  const { openPreferences } = useNotify();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [title, setTitle] = useState(me.title);
   const [statusEmoji, setStatusEmoji] = useState(me.statusEmoji);
@@ -40,7 +39,6 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   }, [timezone]);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
-  const [security, setSecurity] = useState(false);
   const notifState = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
 
   async function save() {
@@ -91,13 +89,13 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="Your profile" onClose={onClose}>
+    <Modal title="Edit your profile" onClose={onClose} size="lg">
       <div className="form">
         <div className="profile-head">
-          <Avatar name={displayName || '?'} url={user?.avatarUrl} id={user?.id} size={72} />
+          <Avatar name={displayName || '?'} url={user?.avatarUrl} id={user?.id} size={88} />
           <div>
             <b>{user?.email}</b>
-            <div className="muted small">Role in this workspace: {me.role}</div>
+            <div className="muted small">{me.role === 'owner' ? 'Workspace owner' : me.role === 'admin' ? 'Workspace admin' : me.role === 'guest' ? 'Guest' : 'Member'}</div>
             <div className="photo-actions">
               <button type="button" className="btn sm" onClick={() => fileInput.current?.click()} disabled={photoBusy}>
                 {photoBusy ? 'Uploading…' : user?.avatarUrl ? 'Change photo' : 'Upload photo'}
@@ -222,7 +220,7 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
                 Turn on
               </button>
             )}
-            <button className="btn sm" onClick={() => (onClose(), openPrefs())}>
+            <button className="btn sm" onClick={() => (onClose(), openPreferences('notifications'))}>
               Preferences…
             </button>
           </div>
@@ -232,11 +230,10 @@ export function ProfileModal({ onClose }: { onClose: () => void }) {
             <b>Account & security</b>
             <div className="hint">Email, password, two-factor authentication and where you’re signed in.</div>
           </div>
-          <button className="btn sm" onClick={() => setSecurity(true)}>
+          <button className="btn sm" onClick={() => (onClose(), openPreferences('account'))}>
             Manage
           </button>
         </div>
-        {security && <SecurityModal onClose={() => setSecurity(false)} />}
         {err && <div className="error-box">{err}</div>}
         {ok && <div className="ok-box">Saved</div>}
         <div className="form-actions spread">

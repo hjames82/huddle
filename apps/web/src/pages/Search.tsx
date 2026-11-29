@@ -22,6 +22,12 @@ import { FileRow } from '../components/FileRow';
 import { Highlight, HighlightBody } from '../components/Highlight';
 import { PageHead } from './Discover';
 import { PersonTile } from './Directory';
+import { loadRecent, pushRecent, saveRecent } from '../lib/recentSearches';
+import { ChannelGlyph } from '../components/shell/ChannelGlyph';
+import { Icon, type IconName } from '../components/ui/Icon';
+import { Tabs } from '../components/ui/Tabs';
+
+const TAB_ICONS: Record<SearchTab, IconName> = { messages: 'message', files: 'file', channels: 'hash', people: 'users' };
 
 const TABS: [SearchTab, string][] = [
   ['messages', 'Messages'],
@@ -30,23 +36,6 @@ const TABS: [SearchTab, string][] = [
   ['people', 'People'],
 ];
 const QUICK = ['has:link', 'has:file', 'has:image', 'has:reaction', 'is:thread', 'is:saved', 'to:me'];
-const MAX_RECENT = 8;
-
-const recentKey = (wid: string) => `huddle.recentSearches.${wid}`;
-function loadRecent(wid: string): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(recentKey(wid)) ?? '[]');
-  } catch {
-    return [];
-  }
-}
-function saveRecent(wid: string, list: string[]) {
-  try {
-    localStorage.setItem(recentKey(wid), JSON.stringify(list.slice(0, MAX_RECENT)));
-  } catch {
-    /* private mode */
-  }
-}
 
 /** A name usable in from:/in: modifiers ("from:@ada"). */
 const handleOf = (m: Member) => (m.displayName.split(/\s+/)[0] || m.email.split('@')[0]).toLowerCase();
@@ -95,9 +84,7 @@ export function SearchPage() {
       return;
     }
     setParams({ q: v, tab: nextTab });
-    const list = [v, ...recent.filter((r) => r !== v)].slice(0, MAX_RECENT);
-    setRecent(list);
-    saveRecent(wid, list);
+    setRecent(pushRecent(wid, v));
   }
   const addModifier = (mod: string) => run(`${term || q} ${mod}`.trim());
 
@@ -108,7 +95,7 @@ export function SearchPage() {
 
   return (
     <div className="pane page">
-      <PageHead title="Search" />
+      <PageHead title={term ? `Results for “${term}”` : 'Search'} icon="search" />
       <form
         className="search-bar"
         role="search"
@@ -117,14 +104,17 @@ export function SearchPage() {
           run(q);
         }}
       >
-        <input
-          autoFocus
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search — try: launch from:@ada in:#design has:file after:2026-01-01"
-          aria-label="Search"
-        />
+        <label className="input-with-icon grow">
+          <Icon name="search" size={16} />
+          <input
+            autoFocus={!term}
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search — try: launch from:@ada in:#design has:file after:2026-01-01"
+            aria-label="Search"
+          />
+        </label>
         <button className="btn primary">Search</button>
       </form>
 
@@ -133,7 +123,7 @@ export function SearchPage() {
           <span key={c.raw} className="chip filter-chip on">
             {c.raw}
             <button type="button" className="icon-btn sm" aria-label={`Remove filter ${c.raw}`} onClick={() => run(removeSearchToken(term, c.raw))}>
-              ✕
+              <Icon name="close" size={12} strokeWidth={2.6} />
             </button>
           </span>
         ))}
@@ -167,19 +157,13 @@ export function SearchPage() {
         </label>
         {QUICK.filter((m) => !chips.some((c) => c.raw === m)).map((m) => (
           <button key={m} type="button" className="chip filter-chip" onClick={() => addModifier(m)}>
-            ＋ {m}
+            <Icon name="plus" size={12} strokeWidth={2.6} /> {m}
           </button>
         ))}
       </div>
 
       {term && (
-        <div className="tabs search-tabs" role="tablist">
-          {TABS.map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setParams({ q: term, tab: k })}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <Tabs<SearchTab> label="Result types" className="search-tabs" value={tab} onChange={(k) => setParams({ q: term, tab: k })} items={TABS.map(([id, label]) => ({ id, label, icon: TAB_ICONS[id] }))} />
       )}
       {err && <div className="error-box">{err}</div>}
       {parsed.invalid.length > 0 && (
@@ -216,7 +200,7 @@ function SearchHome({ recent, onPick, onClear }: { recent: string[]; onPick: (q:
             {recent.map((r) => (
               <li key={r}>
                 <button type="button" onClick={() => onPick(r)}>
-                  <span aria-hidden>🕘</span> {r}
+                  <Icon name="clock" /> {r}
                 </button>
               </li>
             ))}
@@ -250,10 +234,10 @@ function SearchHome({ recent, onPick, onClear }: { recent: string[]; onPick: (q:
 
 function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) => void }) {
   if (data.tab === 'messages') {
-    if (!data.results.length) return <Empty icon="🤷" title="No messages found">Try fewer words, or remove a filter.</Empty>;
+    if (!data.results.length) return <Empty icon="search" title="No messages found">Try fewer words, or remove a filter.</Empty>;
     return (
       <>
-        <p className="muted small">
+        <p className="muted small search-count">
           {data.results.length}
           {data.results.length === 50 ? '+' : ''} {data.results.length === 1 ? 'result' : 'results'}
         </p>
@@ -266,7 +250,7 @@ function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) 
     );
   }
   if (data.tab === 'files') {
-    if (!data.files.length) return <Empty icon="📁" title="No files found">Search matches file names and the message they were shared with.</Empty>;
+    if (!data.files.length) return <Empty icon="folder" title="No files found">Search matches file names and the message they were shared with.</Empty>;
     return (
       <ul className="file-list">
         {data.files.map((f) => (
@@ -314,7 +298,7 @@ function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
               <span className="search-hit-files">
                 {m.attachments.map((a) => (
                   <span key={a.id} className="chip">
-                    📎 <Highlight text={a.filename} terms={terms} />
+                    <Icon name="paperclip" size={12} /> <Highlight text={a.filename} terms={terms} />
                   </span>
                 ))}
               </span>
@@ -329,18 +313,20 @@ function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
 function ChannelHits({ channels }: { channels: Channel[] }) {
   const { wid } = useWorkspace();
   const nav = useNavigate();
-  if (!channels.length) return <Empty icon="#" title="No channels match" />;
+  if (!channels.length) return <Empty icon="hash" title="No channels match" />;
   return (
     <ul className="browse-list">
       {channels.map((c) => (
         <li key={c.id} onClick={() => nav(`/w/${wid}/c/${c.id}`)}>
+          <ChannelGlyph channel={c} size={20} />
           <div className="grow">
-            <b>
-              {c.kind === 'private' ? '🔒' : '#'} {c.name}
-            </b>{' '}
-            {c.isArchived && <span className="tag">archived</span>}
+            <b className="browse-name">{c.name}</b> {c.isArchived && <span className="tag">Archived</span>}
             <div className="muted small">
-              {c.isMember && <span className="joined">✓ Joined · </span>}
+              {c.isMember && (
+                <span className="joined">
+                  <Icon name="check" size={12} strokeWidth={3} /> Joined ·{' '}
+                </span>
+              )}
               {c.memberCount} {c.memberCount === 1 ? 'member' : 'members'}
               {(c.topic || c.description) && ` · ${c.topic || c.description}`}
             </div>
@@ -352,7 +338,7 @@ function ChannelHits({ channels }: { channels: Channel[] }) {
 }
 
 function PeopleHits({ members }: { members: Member[] }) {
-  if (!members.length) return <Empty icon="👤" title="No one matches" />;
+  if (!members.length) return <Empty icon="user" title="No one matches" />;
   return (
     <ul className="people-grid">
       {members.map((m) => (

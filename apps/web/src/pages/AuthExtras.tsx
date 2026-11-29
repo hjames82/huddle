@@ -3,16 +3,10 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { PASSWORD_MIN_LENGTH, type AuthProviders } from '@huddle/shared';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { useAuth } from '../state/auth';
+import { Brand } from '../components/Brand';
 
 /** Sign-in extras: Google button, the 2FA step, password reset, email confirmation, OAuth return. */
 
-function Brand() {
-  return (
-    <div className="brand">
-      <span className="brand-mark">◆</span> Huddle
-    </div>
-  );
-}
 
 let providersCache: Promise<AuthProviders> | null = null;
 export function useProviders(): AuthProviders | null {

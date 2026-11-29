@@ -6,6 +6,7 @@ import { useWorkspace } from '../state/workspace';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
 import { QuoteCard } from './MessageRefs';
+import { ChannelGlyph } from './shell/ChannelGlyph';
 
 /** Share (forward) a message to a channel or DM, with an optional comment. */
 export function ShareModal({ message, onClose }: { message: Message; onClose: () => void }) {
@@ -26,7 +27,7 @@ export function ShareModal({ message, onClose }: { message: Message; onClose: ()
   }, [channels, q, me.role, channelLabel]);
 
   const isRoom = (c: Channel) => c.kind === 'public' || c.kind === 'private';
-  const label = (c: Channel) => (isRoom(c) ? `${c.kind === 'private' ? '🔒 ' : '#'}${c.name}` : channelLabel(c));
+  const label = (c: Channel) => (isRoom(c) ? `#${c.name}` : channelLabel(c));
 
   async function share() {
     if (!target) return;
@@ -107,7 +108,9 @@ export function ShareModal({ message, onClose }: { message: Message; onClose: ()
                   {other ? (
                     <Avatar name={memberMap.get(other)?.displayName ?? '?'} url={memberMap.get(other)?.avatarUrl} id={other} size={22} />
                   ) : (
-                    <span className="sw-icon">{c.kind === 'private' ? '🔒' : '#'}</span>
+                    <span className="sw-icon">
+                      <ChannelGlyph channel={c} size={20} />
+                    </span>
                   )}
                   <span className="grow">{isRoom(c) ? c.name : channelLabel(c)}</span>
                 </label>

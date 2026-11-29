@@ -1,0 +1,98 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { mergeUiPrefs, THEMES, type UiPrefs } from '@huddle/shared';
+import { api } from '../lib/api';
+import { useAuth } from './auth';
+
+const KEY = 'huddle.ui';
+
+export function loadLocalPrefs(): UiPrefs {
+  try {
+    return mergeUiPrefs(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+  } catch {
+    return mergeUiPrefs(null);
+  }
+}
+function saveLocal(p: UiPrefs) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(p));
+  } catch {
+    /* private mode */
+  }
+}
+
+const darkQuery = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null);
+
+/**
+ * Put the preferences on <html>: theme colours as CSS variables (from the shared THEMES, the
+ * single source of truth), `data-mode` light/dark and `data-density`. Called before the first
+ * render (main.tsx) so there's no flash, and again whenever they change.
+ */
+export function applyAppearance(p: UiPrefs) {
+  const root = document.documentElement;
+  const t = THEMES[p.theme];
+  root.style.setProperty('--frame', t.frame);
+  root.style.setProperty('--sidebar', t.sidebar);
+  root.style.setProperty('--active', t.active);
+  root.style.setProperty('--accent', t.accent);
+  root.dataset.theme = p.theme;
+  const dark = p.colorMode === 'dark' || (p.colorMode === 'system' && !!darkQuery()?.matches);
+  root.dataset.mode = dark ? 'dark' : 'light';
+  root.dataset.density = p.density;
+  root.style.colorScheme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.frame);
+}
+
+interface AppearanceState {
+  prefs: UiPrefs;
+  /** Applies at once, remembers locally, and syncs to the account (and so to mobile). */
+  update: (patch: Partial<UiPrefs>) => Promise<void>;
+  resolvedMode: 'light' | 'dark';
+}
+
+const Ctx = createContext<AppearanceState | null>(null);
+
+export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const { user, setUser } = useAuth();
+  const [prefs, setPrefs] = useState<UiPrefs>(loadLocalPrefs);
+  const [systemDark, setSystemDark] = useState(() => !!darkQuery()?.matches);
+
+  // The account's saved preferences win over this browser's copy once we know them.
+  const serverPrefs = user?.uiPrefs ? JSON.stringify(user.uiPrefs) : null;
+  useEffect(() => {
+    if (!serverPrefs) return;
+    const p = mergeUiPrefs(JSON.parse(serverPrefs));
+    setPrefs(p);
+    saveLocal(p);
+  }, [serverPrefs]);
+
+  useEffect(() => {
+    const mq = darkQuery();
+    if (!mq) return;
+    const f = () => setSystemDark(mq.matches);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
+
+  useEffect(() => applyAppearance(prefs), [prefs, systemDark]);
+
+  const update = useCallback(
+    async (patch: Partial<UiPrefs>) => {
+      const next = mergeUiPrefs({ ...prefs, ...patch });
+      setPrefs(next);
+      saveLocal(next);
+      if (!user) return;
+      const r = await api.updateMe({ uiPrefs: next });
+      setUser(r.user);
+    },
+    [prefs, user, setUser],
+  );
+
+  const resolvedMode = prefs.colorMode === 'dark' || (prefs.colorMode === 'system' && systemDark) ? 'dark' : 'light';
+  return <Ctx.Provider value={{ prefs, update, resolvedMode }}>{children}</Ctx.Provider>;
+}
+
+export function useAppearance() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useAppearance outside AppearanceProvider');
+  return c;
+}

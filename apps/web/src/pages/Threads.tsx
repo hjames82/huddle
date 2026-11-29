@@ -10,6 +10,8 @@ import { MessageItem } from '../components/MessageItem';
 import { Composer } from '../components/Composer';
 import { Empty } from '../components/Empty';
 import { MessageMenuProvider } from '../components/MessageMenu';
+import { Icon } from '../components/ui/Icon';
+import { PageHead } from './Discover';
 
 type Patch = (id: string, fn: (t: ThreadSummary) => ThreadSummary | null) => void;
 
@@ -94,28 +96,23 @@ export function ThreadsPage() {
   const unread = threads?.filter((t) => t.unreadCount > 0).length ?? 0;
   return (
     <div className="pane page">
-      <header className="page-head">
-        <button className="icon-btn mobile-only" onClick={() => nav(`/w/${wid}`)} aria-label="Back">
-          ←
-        </button>
-        <h1>Threads</h1>
-        <div className="grow" />
+      <PageHead title="Threads" icon="threads">
         {unread > 0 && (
-          <button className="btn ghost sm" onClick={markAll}>
-            Mark all read
+          <button className="btn sm" onClick={markAll}>
+            <Icon name="check" size={14} /> Mark all read
           </button>
         )}
-      </header>
-      {err && <div className="error-box">{err}</div>}
+      </PageHead>
+      {err && <div className="error-box inset">{err}</div>}
       <div className="page-body">
         {!workspace.settings.features.threads ? (
-          <Empty icon="🧵" title="Threads are turned off">
+          <Empty icon="threads" title="Threads are turned off">
             An admin turned off threads in this workspace.
           </Empty>
         ) : threads === null ? (
           <p className="muted">Loading…</p>
         ) : threads.length === 0 ? (
-          <Empty icon="🧵" title="No threads yet">
+          <Empty icon="threads" title="No threads yet">
             Threads you start, reply to, or are mentioned in show up here. You can also follow any thread from its panel.
           </Empty>
         ) : (
@@ -232,6 +229,7 @@ function ThreadCard({ t, since, patch }: { t: ThreadSummary; since: string | nul
           channelId={t.channelId}
           parentId={t.threadId}
           placeholder="Reply…"
+          variant="thread"
           onSend={async (body, attachmentIds) => {
             const r = await api.postReply(wid, t.channelId, { body, parentId: t.threadId, attachmentIds });
             hold.current = false;

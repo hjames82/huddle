@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   decodeChannelLinks,
@@ -26,21 +26,11 @@ import { Modal } from '../components/Modal';
 import { PopMenu } from '../components/PopMenu';
 import { TimePickerModal } from '../components/TimePicker';
 import { relLabel } from '../lib/time';
+import { LaterTabs, PageHead } from './Discover';
+import { Icon } from '../components/ui/Icon';
+import { Tabs } from '../components/ui/Tabs';
+import { useConfirm } from '../components/ui/Confirm';
 
-function Head({ title, children }: { title: string; children?: ReactNode }) {
-  const nav = useNavigate();
-  const { wid } = useWorkspace();
-  return (
-    <header className="page-head">
-      <button className="icon-btn mobile-only" onClick={() => nav(`/w/${wid}`)} aria-label="Back">
-        ←
-      </button>
-      <h1>{title}</h1>
-      <div className="grow" />
-      {children}
-    </header>
-  );
-}
 
 /** "#general", "Grace Hopper", "a thread in #general" */
 function useWhere() {
@@ -65,16 +55,11 @@ export function DraftsPage() {
   ];
   return (
     <div className="pane page">
-      <Head title="Drafts & sent" />
+      <PageHead title="Drafts & sent" icon="send" />
+      <div className="page-sub">
+        <Tabs<Tab> label="Drafts and sent messages" value={tab} onChange={(k) => setParams({ tab: k })} items={tabs.map(([id, label, count]) => ({ id, label, count }))} />
+      </div>
       <div className="page-body">
-        <div className="tabs" role="tablist">
-          {tabs.map(([k, label, n]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setParams({ tab: k })}>
-              {label}
-              {n ? <span className="count">{n}</span> : null}
-            </button>
-          ))}
-        </div>
         {tab === 'drafts' && <DraftsTab />}
         {tab === 'scheduled' && <ScheduledTab />}
         {tab === 'sent' && <SentTab />}
@@ -91,7 +76,7 @@ function DraftsTab() {
   const list = [...drafts.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   if (!list.length)
     return (
-      <Empty icon="✎" title="No drafts">
+      <Empty icon="edit" title="No drafts">
         Anything you start typing and don't send is saved here — on every device you use.
       </Empty>
     );
@@ -125,6 +110,7 @@ function DraftsTab() {
 }
 
 function ScheduledTab() {
+  const ask = useConfirm();
   const { wid, memberMap } = useWorkspace();
   const { scheduled, upsertScheduled, removeScheduled, toast, tz } = useCommands();
   const where = useWhere();
@@ -143,8 +129,8 @@ function ScheduledTab() {
 
   if (!scheduled.length)
     return (
-      <Empty icon="🕘" title="Nothing scheduled">
-        Use the ▾ next to Send to schedule a message for later.
+      <Empty icon="clock" title="Nothing scheduled">
+        Use the arrow next to Send to schedule a message for later.
       </Empty>
     );
   const now = new Date();
@@ -160,7 +146,12 @@ function ScheduledTab() {
               </span>
               <span className="later-body">
                 <Body body={s.body} inert />
-                {s.attachmentIds.length > 0 && <span className="muted small"> · 📎 {s.attachmentIds.length}</span>}
+                {s.attachmentIds.length > 0 && (
+                  <span className="muted small">
+                    {' '}
+                    · {s.attachmentIds.length} {s.attachmentIds.length === 1 ? 'file' : 'files'}
+                  </span>
+                )}
               </span>
               {s.error && <span className="error-text small">{s.error}</span>}
             </div>
@@ -170,7 +161,11 @@ function ScheduledTab() {
                   Send now
                 </button>
                 <PopMenu
-                  label="Reschedule ▾"
+                  label={
+                    <>
+                      Reschedule <Icon name="chevronDown" size={12} />
+                    </>
+                  }
                   title="Reschedule"
                   className="btn sm"
                   items={[
@@ -183,7 +178,7 @@ function ScheduledTab() {
                 </button>
                 <button
                   className="btn sm ghost danger-text"
-                  onClick={() => confirm('Cancel this scheduled message?') && run(async () => (await api.cancelScheduled(wid, s.id), removeScheduled(s.id)), 'Scheduled message canceled')}
+                  onClick={async () => (await ask({ title: 'Cancel this scheduled message?', body: 'It won’t be sent. This can’t be undone.', confirmLabel: 'Cancel message', cancelLabel: 'Keep it', danger: true })) && run(async () => (await api.cancelScheduled(wid, s.id), removeScheduled(s.id)), 'Scheduled message canceled')}
                 >
                   Cancel
                 </button>
@@ -252,7 +247,7 @@ function SentTab() {
   }, [wid]);
   if (err) return <div className="error-box">{err}</div>;
   if (!items) return <p className="muted">Loading…</p>;
-  if (!items.length) return <Empty icon="📤" title="Nothing sent yet" />;
+  if (!items.length) return <Empty icon="send" title="Nothing sent yet" />;
   return (
     <ul className="later-list">
       {items.map(({ message: m }) => (
@@ -261,7 +256,7 @@ function SentTab() {
             <span className="later-where">
               {where(m.channelId, m.parentId)} · {relLabel(m.createdAt)}
             </span>
-            <span className="later-body">{m.body ? <Body body={m.body} inert /> : <span className="muted">📎 Attachment</span>}</span>
+            <span className="later-body">{m.body ? <Body body={m.body} inert /> : <span className="muted">Shared a file</span>}</span>
           </button>
         </li>
       ))}
@@ -300,7 +295,7 @@ export function RemindersPage() {
       const { reminder } = await api.createReminder(wid, { text: text.trim(), when });
       upsertReminder(reminder);
       setText('');
-      toast(`⏰ I'll remind you ${reminder.recurrence ? describeRecurrence(reminder.recurrence) : formatWhen(reminder.remindAt)}`);
+      toast(`I'll remind you ${reminder.recurrence ? describeRecurrence(reminder.recurrence) : formatWhen(reminder.remindAt)}`);
     } catch (x) {
       setErr(errMsg(x));
     }
@@ -332,12 +327,16 @@ export function RemindersPage() {
       <div className="later-actions">
         {r.status !== 'completed' && (
           <button className="btn sm" onClick={() => run(() => api.completeReminder(wid, r.id), 'Marked complete')}>
-            ✓ Complete
+            <Icon name="check" size={14} /> Complete
           </button>
         )}
         {!r.recurrence && (
           <PopMenu
-            label={r.status === 'pending' ? 'Change time ▾' : 'Snooze ▾'}
+            label={
+              <>
+                {r.status === 'pending' ? 'Change time' : 'Snooze'} <Icon name="chevronDown" size={12} />
+              </>
+            }
             title={r.status === 'pending' ? 'Change time' : 'Snooze'}
             className="btn sm"
             items={[
@@ -365,7 +364,8 @@ export function RemindersPage() {
 
   return (
     <div className="pane page">
-      <Head title="Reminders" />
+      <PageHead title="Later" icon="bookmark" />
+      <LaterTabs current="reminders" />
       <div className="page-body">
         <form className="reminder-form" onSubmit={add}>
           <label>
@@ -383,15 +383,15 @@ export function RemindersPage() {
           </label>
           <button className="btn primary">Add</button>
           <span className="hint" aria-live="polite">
-            {when.trim() ? (parsed ? `→ ${parsed.recurrence ? describeRecurrence(parsed.recurrence) : formatWhen(parsed.at, now)}` : 'Not sure when that is…') : ''}
+            {when.trim() ? (parsed ? `${parsed.recurrence ? describeRecurrence(parsed.recurrence) : formatWhen(parsed.at, now)}` : 'Not sure when that is…') : ''}
           </span>
         </form>
         {err && <div className="error-box">{err}</div>}
         <p className="hint">
-          Tip: type <code>/remind me to … in 20 minutes</code> in any conversation, or use ⏰ on a message.
+          Tip: type <code>/remind me to … in 20 minutes</code> in any conversation, or choose “Remind me about this” in a message's More actions menu.
         </p>
         {reminders.length === 0 && (
-          <Empty icon="⏰" title="No reminders">
+          <Empty icon="alarm" title="No reminders">
             Huddlebot will message you when a reminder is due.
           </Empty>
         )}

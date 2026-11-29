@@ -7,6 +7,8 @@ import { useSocketEvent } from '../state/socket';
 import { Empty } from '../components/Empty';
 import { FileRow } from '../components/FileRow';
 import { PageHead } from './Discover';
+import { Icon } from '../components/ui/Icon';
+import { Tabs } from '../components/ui/Tabs';
 
 const TYPES: [FileTypeFilter, string][] = [
   ['all', 'All types'],
@@ -64,16 +66,23 @@ export function FilesPage() {
 
   return (
     <div className="pane page">
-      <PageHead title="Files" />
+      <PageHead title="Files" icon="file" />
+      <div className="page-sub">
+        <Tabs<'all' | 'mine'>
+          label="Whose files"
+          value={scope}
+          onChange={(v) => set('scope', v)}
+          items={[
+            { id: 'all', label: 'All files' },
+            { id: 'mine', label: 'Shared by me' },
+          ]}
+        />
+      </div>
       <div className="toolbar files-toolbar">
-        <div className="segmented" role="group" aria-label="Whose files">
-          <button className={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => set('scope', 'all')}>
-            All files
-          </button>
-          <button className={scope === 'mine' ? 'on' : ''} aria-pressed={scope === 'mine'} onClick={() => set('scope', 'mine')}>
-            Shared by me
-          </button>
-        </div>
+        <label className="input-with-icon grow">
+          <Icon name="search" size={16} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by file name" aria-label="Filter by file name" />
+        </label>
         <select aria-label="File type" value={type} onChange={(e) => set('type', e.target.value)}>
           {TYPES.map(([k, l]) => (
             <option key={k} value={k}>
@@ -89,14 +98,13 @@ export function FilesPage() {
             </option>
           ))}
         </select>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by file name" aria-label="Filter by file name" />
       </div>
-      {err && <div className="error-box">{err}</div>}
+      {err && <div className="error-box inset">{err}</div>}
       <div className="page-body">
         {!files ? (
           <p className="muted">Loading…</p>
         ) : files.length === 0 ? (
-          <Empty icon="📁" title={scope === 'mine' ? "You haven't shared any files yet" : 'No files here yet'}>
+          <Empty icon="folder" title={scope === 'mine' ? "You haven't shared any files yet" : 'No files here yet'}>
             Files shared in conversations you can see show up here.
           </Empty>
         ) : (
@@ -108,7 +116,7 @@ export function FilesPage() {
             </ul>
             {hasMore && (
               <button
-                className="btn load-older"
+                className="btn sm load-more-btn"
                 disabled={loadingMore}
                 onClick={async () => {
                   setLoadingMore(true);

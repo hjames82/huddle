@@ -23,17 +23,28 @@ import { Empty } from '../../components/Empty';
 import { AdminGroups } from './Groups';
 import { EmojiAdmin } from './EmojiAdmin';
 import { SecurityPolicyRows, SignOutEverywhereButton } from './SecurityPolicies';
+import { Icon, type IconName } from '../../components/ui/Icon';
+import { useConfirm } from '../../components/ui/Confirm';
 
-const TABS: [string, string, string][] = [
-  ['overview', 'Overview', '📊'],
-  ['members', 'Members', '👥'],
-  ['groups', 'User groups', '@'],
-  ['channels', 'Channels', '#'],
-  ['policies', 'Policies', '🛡'],
-  ['emoji', 'Emoji', '😀'],
-  ['audit', 'Audit log', '📜'],
-  ['data', 'Data & export', '📦'],
+const TABS: [string, string, IconName][] = [
+  ['overview', 'Overview', 'chart'],
+  ['members', 'Members', 'users'],
+  ['groups', 'User groups', 'at'],
+  ['channels', 'Channels', 'hash'],
+  ['policies', 'Policies', 'sliders'],
+  ['security', 'Security', 'shield'],
+  ['notifications', 'Notifications', 'bell'],
+  ['emoji', 'Emoji', 'smile'],
+  ['audit', 'Audit log', 'scroll'],
+  ['data', 'Data & export', 'box'],
 ];
+
+/** Which policy groups each settings tab shows. */
+const POLICY_TABS: Record<string, string[]> = {
+  policies: ['General', 'Permissions', 'Messaging', 'Features', 'Files', 'Retention'],
+  security: ['Security & sign-up'],
+  notifications: ['Notifications'],
+};
 
 export function AdminPage() {
   const { tab = 'overview' } = useParams();
@@ -43,27 +54,31 @@ export function AdminPage() {
   return (
     <div className="pane page admin">
       <header className="page-head">
-        <button className="icon-btn mobile-only" onClick={() => nav(`/w/${wid}`)} aria-label="Back">
-          ←
-        </button>
-        <h1>Admin · {workspace.name}</h1>
+        <span className="admin-mark" aria-hidden>
+          <Icon name="shield" size={16} />
+        </span>
+        <h1>Admin</h1>
+        <span className="page-head-sub">{workspace.name}</span>
       </header>
-      <nav className="admin-tabs" aria-label="Admin sections">
-        {TABS.map(([k, l, i]) => (
-          <NavLink key={k} to={`/w/${wid}/admin/${k}`} className={() => (tab === k ? 'on' : '')}>
-            <span aria-hidden>{i}</span> {l}
-          </NavLink>
-        ))}
-      </nav>
-      <div className="page-body admin-body">
+      <div className="admin-layout">
+        <nav className="admin-nav" aria-label="Admin sections">
+          {TABS.map(([k, l, i]) => (
+            <NavLink key={k} to={`/w/${wid}/admin/${k}`} className={() => `admin-nav-item ${tab === k ? 'on' : ''}`} aria-current={tab === k ? 'page' : undefined}>
+              <Icon name={i} size={16} /> <span>{l}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="page-body admin-body">
+          <h2 className="admin-title">{TABS.find(([k]) => k === tab)?.[1] ?? 'Overview'}</h2>
         {tab === 'overview' && <Overview />}
         {tab === 'members' && <Members />}
         {tab === 'groups' && <AdminGroups />}
         {tab === 'channels' && <Channels />}
-        {tab === 'policies' && <Policies />}
+        {POLICY_TABS[tab] && <Policies key={tab} groups={POLICY_TABS[tab]} />}
         {tab === 'emoji' && <EmojiAdmin />}
         {tab === 'audit' && <Audit />}
         {tab === 'data' && <DataExport />}
+        </div>
       </div>
     </div>
   );
@@ -119,6 +134,7 @@ const ROLE_HELP: Record<Role, string> = {
 };
 
 function Members() {
+  const ask = useConfirm();
   const { wid, me, workspace, members, refreshMembers, online } = useWorkspace();
   const [invites, setInvites] = useState<Invite[]>([]);
   const [q, setQ] = useState('');
@@ -166,7 +182,7 @@ function Members() {
         </select>
         <div className="grow" />
         <button className="btn primary" onClick={() => setInviting(true)}>
-          ＋ Invite people
+          <Icon name="userPlus" size={16} /> Invite people
         </button>
       </div>
       {err && <div className="error-box">{err}</div>}
@@ -201,9 +217,9 @@ function Members() {
                       <select
                         value={m.role}
                         aria-label={`Role for ${m.displayName}`}
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const role = e.target.value as Role;
-                          if (role === 'owner' && !confirm(`Make ${m.displayName} an owner? Owners have full control.`)) return;
+                          if (role === 'owner' && !(await ask({ title: `Make ${m.displayName} an owner?`, body: 'Owners have full control of the workspace.', confirmLabel: 'Make owner' }))) return;
                           run(() => api.updateMember(wid, m.userId, { role }));
                         }}
                       >
@@ -227,9 +243,9 @@ function Members() {
                         </button>
                       ) : (
                         <button
-                          className="btn sm danger"
-                          onClick={() => {
-                            if (confirm(`Deactivate ${m.displayName}? They are signed out of this workspace immediately. Their messages stay.`))
+                          className="btn sm danger-ghost"
+                          onClick={async () => {
+                            if (await ask({ title: `Deactivate ${m.displayName}?`, body: 'They are signed out of this workspace immediately. Their messages stay.', confirmLabel: 'Deactivate', danger: true }))
                               run(() => api.updateMember(wid, m.userId, { deactivated: true }));
                           }}
                         >
@@ -283,7 +299,7 @@ function Members() {
                     >
                       Copy link
                     </button>{' '}
-                    <button className="btn sm danger" onClick={() => run(async () => (await api.revokeInvite(wid, i.id), loadInvites()))}>
+                    <button className="btn sm danger-ghost" onClick={() => run(async () => (await api.revokeInvite(wid, i.id), loadInvites()))}>
                       Revoke
                     </button>
                   </td>
@@ -299,6 +315,7 @@ function Members() {
 }
 
 function Channels() {
+  const ask = useConfirm();
   const { wid, refreshChannels } = useWorkspace();
   const [list, setList] = useState<Channel[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -344,7 +361,9 @@ function Channels() {
               <tr key={c.id} className={c.isArchived ? 'dim' : ''}>
                 <td>
                   <b>
-                    {c.kind === 'private' ? '🔒' : '#'} {c.name}
+                    <span className="browse-name">
+                      <Icon name={c.kind === 'private' ? 'lock' : 'hash'} size={14} /> {c.name}
+                    </span>
                   </b>{' '}
                   {c.isArchived && <span className="tag">archived</span>}
                   {c.description && <div className="muted small">{c.description}</div>}
@@ -368,9 +387,9 @@ function Channels() {
                 </td>
                 <td className="right">
                   <button
-                    className={`btn sm ${c.isArchived ? '' : 'danger'}`}
-                    onClick={() => {
-                      if (!c.isArchived && !confirm(`Archive #${c.name}? It becomes read-only.`)) return;
+                    className={`btn sm ${c.isArchived ? '' : 'danger-ghost'}`}
+                    onClick={async () => {
+                      if (!c.isArchived && !(await ask({ title: `Archive #${c.name}?`, body: 'It becomes read-only and leaves everyone’s sidebar.', confirmLabel: 'Archive', danger: true }))) return;
                       run(() => api.archiveChannel(wid, c.id, !c.isArchived));
                     }}
                   >
@@ -390,7 +409,8 @@ function Channels() {
 
 type Draft = WorkspaceSettings & { name: string };
 
-function Policies() {
+function Policies({ groups }: { groups: string[] }) {
+  const ask = useConfirm();
   const { wid, workspace, refreshWorkspace } = useWorkspace();
   const initial: Draft = useMemo(() => ({ ...workspace.settings, features: { ...workspace.settings.features }, name: workspace.name }), [workspace]);
   const [d, setD] = useState<Draft>(initial);
@@ -450,11 +470,12 @@ function Policies() {
     </select>
   );
 
+  const show = (title: string) => groups.includes(title);
   return (
     <div className="policies">
       <p className="muted">Each setting says exactly what it does. Nothing changes until you press Save, and every change is recorded in the audit log.</p>
 
-      <PolicyGroup title="General">
+      <PolicyGroup show={show('General')} title="General">
         <Row title="Workspace name">
           <input value={d.name} onChange={(e) => set('name', e.target.value)} maxLength={80} />
         </Row>
@@ -463,7 +484,7 @@ function Policies() {
         </Row>
       </PolicyGroup>
 
-      <PolicyGroup title="Permissions">
+      <PolicyGroup show={show('Permissions')} title="Permissions">
         <Row title="Who can create public channels">{aud('whoCanCreatePublicChannels')}</Row>
         <Row title="Who can create private channels">{aud('whoCanCreatePrivateChannels')}</Row>
         <Row title="Who can invite people" hint="Only admins can ever invite other admins.">
@@ -480,7 +501,7 @@ function Policies() {
         </Row>
       </PolicyGroup>
 
-      <PolicyGroup title="Messaging">
+      <PolicyGroup show={show('Messaging')} title="Messaging">
         <Row title="Editing messages" hint="How long after posting people can edit their own messages.">
           <select
             value={d.messageEditWindowMinutes === null ? 'always' : String(d.messageEditWindowMinutes)}
@@ -501,7 +522,7 @@ function Policies() {
         </Row>
       </PolicyGroup>
 
-      <PolicyGroup title="Notifications">
+      <PolicyGroup show={show('Notifications')} title="Notifications">
         <Row title="Default for new members" hint="What people are notified about when they join. Everyone can change their own in Notification preferences.">
           <select value={d.defaultNotifyLevel} onChange={(e) => set('defaultNotifyLevel', e.target.value as NotifyLevel)}>
             {NOTIFY_LEVELS.map((l) => (
@@ -522,7 +543,7 @@ function Policies() {
         </Row>
       </PolicyGroup>
 
-      <PolicyGroup title="Features" hint="Fewer features means a simpler workspace. Turning one off hides it for everyone; existing content is kept.">
+      <PolicyGroup show={show('Features')} title="Features" hint="Fewer features means a simpler workspace. Turning one off hides it for everyone; existing content is kept.">
         <Row title="Threads" hint="Reply to a message in a side conversation.">
           <Toggle label="Threads" on={d.features.threads} onChange={(v) => setFeature('threads', v)} />
         </Row>
@@ -534,7 +555,7 @@ function Policies() {
         </Row>
       </PolicyGroup>
 
-      <PolicyGroup title="Files">
+      <PolicyGroup show={show('Files')} title="Files">
         <Row title="Allow file uploads">
           <Toggle label="File uploads" on={d.features.fileUploads} onChange={(v) => setFeature('fileUploads', v)} />
         </Row>
@@ -543,7 +564,7 @@ function Policies() {
         </Row>
       </PolicyGroup>
 
-      <PolicyGroup title="Security & sign-up">
+      <PolicyGroup show={show('Security & sign-up')} title="Security & sign-up">
         <Row title="Allowed email domains" hint="Comma-separated, e.g. acme.com, acme.co.uk. Leave blank to allow any email. Applies to all new invites and joins.">
           <input value={domains} onChange={(e) => (setOk(false), setDomains(e.target.value))} placeholder="Any domain" />
         </Row>
@@ -553,7 +574,7 @@ function Policies() {
         <SecurityPolicyRows value={d} onChange={(p) => (setOk(false), setD((x) => ({ ...x, ...p })))} />
       </PolicyGroup>
 
-      <PolicyGroup title="Retention">
+      <PolicyGroup show={show('Retention')} title="Retention">
         <Row title="Keep messages" hint="Older messages and their files are permanently deleted every hour. This applies to all channels and DMs.">
           <select
             value={d.messageRetentionDays === null ? 'forever' : String(d.messageRetentionDays)}
@@ -574,7 +595,11 @@ function Policies() {
       {(dirty || ok || err) && (
       <div className={`save-bar ${dirty ? 'show' : ''}`}>
         {err && <span className="error-text">{err}</span>}
-        {ok && !dirty && <span className="ok-text">Saved ✓</span>}
+        {ok && !dirty && (
+          <span className="ok-text">
+            <Icon name="checkCircle" size={14} /> Saved
+          </span>
+        )}
         {dirty && <span>You have unsaved changes</span>}
         <div className="grow" />
         <button className="btn ghost" disabled={!dirty} onClick={() => (setD(initial), setDomains(initial.allowedEmailDomains.join(', ')))}>
@@ -583,8 +608,8 @@ function Policies() {
         <button
           className="btn primary"
           disabled={!dirty || busy}
-          onClick={() => {
-            if (changes.messageRetentionDays != null && !confirm(`Messages older than ${changes.messageRetentionDays} days will be permanently deleted. Continue?`)) return;
+          onClick={async () => {
+            if (changes.messageRetentionDays != null && !(await ask({ title: 'Delete older messages?', body: `Messages older than ${changes.messageRetentionDays} days will be permanently deleted.`, confirmLabel: 'Save and delete', danger: true }))) return;
             save();
           }}
         >
@@ -596,7 +621,8 @@ function Policies() {
   );
 }
 
-function PolicyGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function PolicyGroup({ title, hint, children, show = true }: { title: string; hint?: string; children: ReactNode; show?: boolean }) {
+  if (!show) return null;
   return (
     <section className="card policy-group">
       <h3>{title}</h3>
@@ -692,7 +718,7 @@ function Audit() {
   }
 
   if (!entries) return <p className="muted">Loading…</p>;
-  if (entries.length === 0) return <Empty icon="📜" title="No activity yet" />;
+  if (entries.length === 0) return <Empty icon="scroll" title="No activity yet" />;
   return (
     <>
       <p className="muted">Who changed what, and when. Kept for the life of the workspace.</p>
@@ -719,6 +745,7 @@ function Audit() {
 }
 
 function DataExport() {
+  const ask = useConfirm();
   const { wid, me, workspace } = useWorkspace();
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -764,8 +791,14 @@ function DataExport() {
           <button
             className="btn danger"
             onClick={async () => {
-              const typed = prompt(`Type the workspace name (${workspace.name}) to confirm deletion`);
-              if (typed !== workspace.name) return;
+              const ok = await ask({
+                title: `Delete ${workspace.name}?`,
+                body: 'Every channel, message and file is permanently deleted. This cannot be undone.',
+                typeToConfirm: workspace.name,
+                confirmLabel: 'Delete workspace',
+                danger: true,
+              });
+              if (!ok) return;
               try {
                 await api.deleteWorkspace(wid);
                 nav('/workspaces');

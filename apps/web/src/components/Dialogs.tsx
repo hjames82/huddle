@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { canCreateChannel, canInvite, isAdmin, normalizeChannelName, type Channel, type Role } from '@huddle/shared';
+import { canCreateChannel, canInvite, CHANNEL_COLORS, isAdmin, normalizeChannelName, type Channel, type Role } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
+import { Icon } from './ui/Icon';
+import { EmojiPicker } from './EmojiPicker';
 
 export function NewChannelModal({ onClose }: { onClose: () => void }) {
   const { wid, me, workspace, upsertChannel } = useWorkspace();
@@ -14,6 +16,10 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [kind, setKind] = useState<'public' | 'private'>(canPublic ? 'public' : 'private');
+  const [iconEmoji, setIconEmoji] = useState<string | null>(null);
+  const [iconColor, setIconColor] = useState<string>(CHANNEL_COLORS[0]);
+  const [picking, setPicking] = useState(false);
+  const emojiBtn = useRef<HTMLButtonElement>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const normalized = normalizeChannelName(name);
@@ -22,7 +28,7 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await api.createChannel(wid, { name, kind, description });
+      const r = await api.createChannel(wid, { name, kind, description, iconEmoji, iconColor: iconEmoji ? iconColor : null });
       upsertChannel(r.channel);
       onClose();
       nav(`/w/${wid}/c/${r.channel.id}`);
@@ -43,11 +49,48 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
         }}
       >
         <p className="hint">Channels are where conversations about a topic happen — like a project, a team, or #lunch-plans.</p>
-        <label>
-          Name
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. project-apollo" maxLength={80} />
-          {name && normalized !== name && <span className="hint">Will be created as #{normalized}</span>}
-        </label>
+        <div className="new-channel-name">
+          <button
+            ref={emojiBtn}
+            type="button"
+            className="icon-preview sm"
+            style={iconEmoji ? { background: iconColor } : undefined}
+            aria-label={iconEmoji ? `Channel icon ${iconEmoji}, change` : 'Choose a channel icon'}
+            data-tooltip="Channel icon"
+            onClick={() => setPicking((p) => !p)}
+          >
+            {iconEmoji ?? <Icon name={kind === 'private' ? 'lock' : 'hash'} size={20} strokeWidth={2.2} />}
+          </button>
+          <label className="grow">
+            Name
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. project-apollo" maxLength={80} />
+            {name && normalized !== name && <span className="hint">Will be created as #{normalized}</span>}
+          </label>
+        </div>
+        {iconEmoji && (
+          <div className="swatches" role="radiogroup" aria-label="Icon colour">
+            {CHANNEL_COLORS.map((c) => (
+              <button key={c} type="button" role="radio" aria-checked={iconColor === c} aria-label={`Colour ${c}`} className="swatch" style={{ background: c }} onClick={() => setIconColor(c)}>
+                {iconColor === c && <Icon name="check" size={14} strokeWidth={3} />}
+              </button>
+            ))}
+            <button type="button" className="btn sm ghost" onClick={() => setIconEmoji(null)}>
+              Use # instead
+            </button>
+          </div>
+        )}
+        {picking && (
+          <EmojiPicker
+            anchor={emojiBtn}
+            align="start"
+            title="Channel icon"
+            onClose={() => setPicking(false)}
+            onPick={(e) => {
+              setPicking(false);
+              if (!e.startsWith(':')) setIconEmoji(e);
+            }}
+          />
+        )}
         <label>
           Description <span className="hint">(optional)</span>
           <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's it for?" />
@@ -57,13 +100,13 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
           <label className="radio">
             <input type="radio" checked={kind === 'public'} disabled={!canPublic} onChange={() => setKind('public')} />
             <span>
-              <b># Public</b> <span className="hint">Anyone in {workspace.name} can find and join</span>
+              <b>Public</b> <span className="hint">Anyone in {workspace.name} can find and join</span>
             </span>
           </label>
           <label className="radio">
             <input type="radio" checked={kind === 'private'} disabled={!canPrivate} onChange={() => setKind('private')} />
             <span>
-              <b>🔒 Private</b> <span className="hint">Only people you add can see it</span>
+              <b>Private</b> <span className="hint">Only people you add can see it</span>
             </span>
           </label>
           {(!canPublic || !canPrivate) && <p className="hint">Your admins limited who can create some kinds of channels.</p>}
@@ -202,7 +245,8 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
             {all.map((c) => (
               <label key={c.id} className="check">
                 <input type="checkbox" checked={channelIds.includes(c.id)} onChange={(e) => setChannelIds((l) => (e.target.checked ? [...l, c.id] : l.filter((x) => x !== c.id)))} />
-                {c.kind === 'private' ? '🔒' : '#'} {c.name}
+                {c.kind === 'private' ? 'Private: ' : '#'}
+                {c.name}
               </label>
             ))}
           </fieldset>
@@ -219,7 +263,7 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
                 setCopied(true);
               }}
             >
-              {copied ? 'Copied ✓' : 'Copy link'}
+              <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Copied' : 'Copy link'}
             </button>
           </div>
         )}

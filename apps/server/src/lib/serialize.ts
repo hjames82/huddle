@@ -100,7 +100,8 @@ export const toAttachment = (r: any): Attachment => ({
 export async function hydrateMessages(rows: any[], viewerId: string, db?: Queryable): Promise<Message[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [reacts, atts, pins, saved, previews] = await Promise.all([
+  const threaded = rows.filter((r) => r.reply_count > 0).map((r) => r.id);
+  const [reacts, atts, pins, saved, previews, repliers] = await Promise.all([
     q(
       `SELECT message_id, emoji, array_agg(user_id ORDER BY created_at) AS user_ids, min(created_at) AS first
        FROM reactions WHERE message_id = ANY($1) GROUP BY message_id, emoji ORDER BY first`,
@@ -111,7 +112,21 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     q(`SELECT message_id FROM pins WHERE message_id = ANY($1)`, [ids], db),
     q(`SELECT message_id FROM saved_items WHERE message_id = ANY($1) AND user_id = $2`, [ids, viewerId], db),
     previewsFor(ids, db),
+    threaded.length
+      ? q(
+          `SELECT parent_id, user_id, max(created_at) AS last FROM messages WHERE parent_id = ANY($1)
+           GROUP BY parent_id, user_id ORDER BY last DESC`,
+          [threaded],
+          db,
+        )
+      : Promise.resolve([] as any[]),
   ]);
+  const replyUsers = new Map<string, string[]>();
+  for (const r of repliers) {
+    const l = replyUsers.get(r.parent_id) ?? [];
+    if (l.length < 5) l.push(r.user_id);
+    replyUsers.set(r.parent_id, l);
+  }
   const rmap = new Map<string, Reaction[]>();
   for (const r of reacts) {
     if (!rmap.has(r.message_id)) rmap.set(r.message_id, []);
@@ -136,6 +151,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     createdAt: r.created_at,
     replyCount: r.reply_count,
     lastReplyAt: r.last_reply_at,
+    replyUserIds: replyUsers.get(r.id) ?? [],
     reactions: rmap.get(r.id) ?? [],
     attachments: amap.get(r.id) ?? [],
     pinned: pinned.has(r.id),

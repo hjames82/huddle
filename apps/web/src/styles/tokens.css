@@ -1,0 +1,177 @@
+/*
+ * Huddle design tokens (docs/design/README.md).
+ * Theme colours (--frame, --sidebar, --active, --accent) are set on <html> from the shared
+ * THEMES table by state/appearance.tsx; the values here are the Indigo defaults.
+ * data-mode="light|dark" and data-density="comfortable|compact" live on <html> too.
+ */
+:root {
+  /* theme */
+  --frame: #221d52;
+  --sidebar: #2f2a6b;
+  --active: #5b5bd6;
+  --accent: #4f46e5;
+  --active-row: color-mix(in srgb, var(--active) 90%, #000);
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, #000);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  --accent-text: #ffffff;
+  --on-frame: #ffffff;
+  --on-frame-2: rgba(255, 255, 255, 0.85);
+  --on-frame-3: rgba(255, 255, 255, 0.72);
+  --frame-hover: rgba(255, 255, 255, 0.14);
+  --frame-selected: rgba(255, 255, 255, 0.22);
+  --side-text: rgba(255, 255, 255, 0.76);
+  --side-text-strong: #ffffff;
+  --side-hover: rgba(255, 255, 255, 0.08);
+  --side-chip: rgba(255, 255, 255, 0.14);
+
+  /* surfaces */
+  --bg: #ffffff;
+  --bg-soft: #f8f8f8;
+  --bg-chip: #f2f2f2;
+  --bg-hover: #f2f2f2;
+  --bg-active: #e8e8e8;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --backdrop: rgba(17, 17, 20, 0.55);
+
+  /* text */
+  --text: #1d1c1d;
+  --text-2: #454245;
+  --text-soft: #616061;
+  --text-faint: #6e6d6f;
+  --text-disabled: #9a9a9a;
+  --link: #1264a3;
+  --link-hover: #0b4c80;
+
+  /* lines */
+  --border: #e2e2e2;
+  --border-strong: #dddddd;
+  --border-input: #bbbbbb;
+  --focus: color-mix(in srgb, var(--accent) 70%, #1264a3);
+
+  /* semantic */
+  --mention-bg: #fcefc7;
+  --mention-text: #1264a3;
+  --mention-me-bg: #fcefc7;
+  --mention-row: #fef9e7;
+  --react-bg: #f2f2f2;
+  --react-own-border: #1d9bd1;
+  --react-own-bg: #e8f5fa;
+  --react-own-text: #1264a3;
+  --danger: #d93036;
+  --danger-line: #e5484d;
+  --danger-soft: #fdecec;
+  --danger-text: #c42b30;
+  --ok: #1f7a5c;
+  --ok-soft: #e6f4ee;
+  --warn: #8a5a00;
+  --warn-soft: #fff6dd;
+  --presence: #2bac76;
+  /* Presence dots cut into whatever they sit on: containers set --ring to their background. */
+  --ring: var(--bg);
+  --presence-off: var(--text-soft);
+  --code-text: #c01343;
+  --code-bg: #f7f7f9;
+  --pre-bg: #f8f8f8;
+  --ephemeral-bg: #f1f6fd;
+  --ephemeral-border: #c9dcf3;
+  --highlight-row: #fff8e1;
+
+  /* type */
+  --font: 'Lato', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: Menlo, Consolas, 'SFMono-Regular', ui-monospace, monospace;
+  --fs-body: 15px;
+  --lh-body: 22px;
+  --fs-sm: 13px;
+  --fs-xs: 12px;
+  --fs-title: 18px;
+
+  /* shape */
+  --radius-panel: 10px;
+  --radius: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-menu: 0 0 0 1px rgba(29, 28, 29, 0.13), 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-modal: 0 18px 48px rgba(0, 0, 0, 0.35);
+
+  /* layout */
+  --topbar-h: 44px;
+  --rail-w: 70px;
+  --sidebar-w: 260px;
+  --header-h: 49px;
+  --thread-w: 400px;
+
+  /* density */
+  --msg-pad-y: 8px;
+  --msg-cont-pad-y: 2px;
+  --msg-avatar: 36px;
+  --msg-gap: 8px;
+  --side-row-h: 28px;
+  --row-pad-x: 20px;
+
+  color-scheme: light;
+}
+
+:root[data-density='compact'] {
+  --msg-pad-y: 4px;
+  --msg-cont-pad-y: 1px;
+  --msg-avatar: 28px;
+  --side-row-h: 26px;
+  --fs-body: 14px;
+  --lh-body: 20px;
+}
+
+:root[data-mode='dark'] {
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  --bg: #1a1d21;
+  --bg-soft: #222529;
+  --bg-chip: #2c2e33;
+  --bg-hover: #2c2e33;
+  --bg-active: #35373b;
+  --surface: #1a1d21;
+  --surface-raised: #222529;
+  --backdrop: rgba(0, 0, 0, 0.65);
+
+  --text: #d1d2d3;
+  --text-2: #c2c3c4;
+  --text-soft: #ababad;
+  --text-faint: #9a9b9d;
+  --text-disabled: #6c6d70;
+  --link: #1d9bd1;
+  --link-hover: #4ab3e0;
+
+  --border: #35373b;
+  --border-strong: #3f4145;
+  --border-input: #565856;
+  --focus: #4ab3e0;
+
+  --mention-bg: rgba(242, 199, 68, 0.2);
+  --mention-text: #4ab3e0;
+  --mention-me-bg: rgba(242, 199, 68, 0.24);
+  --mention-row: rgba(242, 199, 68, 0.08);
+  --react-bg: #2c2e33;
+  --react-own-border: #1d9bd1;
+  --react-own-bg: rgba(29, 155, 209, 0.18);
+  --react-own-text: #4ab3e0;
+  --danger: #d93036;
+  --danger-line: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.16);
+  --danger-text: #ff8589;
+  --ok: #3fc08f;
+  --ok-soft: rgba(43, 172, 118, 0.16);
+  --warn: #f2c744;
+  --warn-soft: rgba(242, 199, 68, 0.14);
+  --code-text: #e8912d;
+  --code-bg: #232529;
+  --pre-bg: #222529;
+  --ephemeral-bg: rgba(29, 155, 209, 0.08);
+  --ephemeral-border: rgba(29, 155, 209, 0.35);
+  --highlight-row: rgba(242, 199, 68, 0.1);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-menu: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 6px 16px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 18px 48px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}

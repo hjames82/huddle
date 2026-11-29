@@ -180,6 +180,8 @@ export interface Message {
   createdAt: string;
   replyCount: number;
   lastReplyAt: string | null;
+  /** Up to five people who replied in the thread, most recent first (thread summaries). */
+  replyUserIds?: string[];
   reactions: Reaction[];
   attachments: Attachment[];
   pinned: boolean;

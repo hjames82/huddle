@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import qrcode from 'qrcode-generator';
 import { PASSWORD_MIN_LENGTH, SIGN_IN_METHOD_LABELS, type AccessProblem, type AccountSecurity, type SessionInfo, type TwoFactorSetup as Setup } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
@@ -7,6 +6,8 @@ import { relLabel, fullLabel } from '../lib/time';
 import { useAuth } from '../state/auth';
 import { Modal } from './Modal';
 import { GoogleButton, useProviders } from '../pages/AuthExtras';
+import { Brand } from './Brand';
+import { Icon } from './ui/Icon';
 
 // ---------------------------------------------------------------- QR code
 
@@ -63,7 +64,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       </ul>
       <div className="row-actions">
         <button type="button" className="btn sm" onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true))}>
-          {copied ? 'Copied ✓' : 'Copy'}
+          {copied ? 'Copied' : 'Copy'}
         </button>
         <button type="button" className="btn sm" onClick={download}>
           Download
@@ -331,7 +332,7 @@ function TwoFactorSection({ s, reload }: { s: AccountSecurity; reload: () => voi
                 <button className="btn sm" onClick={() => setMode('codes')}>
                   New recovery codes
                 </button>
-                <button className="btn sm danger" onClick={() => setMode('disable')}>
+                <button className="btn sm danger-ghost" onClick={() => setMode('disable')}>
                   Turn off
                 </button>
               </>
@@ -397,7 +398,7 @@ export function SessionsList() {
       title="Where you’re signed in"
       aside={
         others > 0 && (
-          <button className="btn sm danger" disabled={a.busy} onClick={() => a.run(async () => (await api.revokeOtherSessions(), load()), 'Signed out of your other devices.')}>
+          <button className="btn sm danger-ghost" disabled={a.busy} onClick={() => a.run(async () => (await api.revokeOtherSessions(), load()), 'Signed out of your other devices.')}>
             Sign out all other devices
           </button>
         )
@@ -410,10 +411,10 @@ export function SessionsList() {
           {sessions.map((s) => (
             <li key={s.id}>
               <span className="session-icon" aria-hidden>
-                {/iOS|Android|app/i.test(s.label) ? '📱' : '💻'}
+                <Icon name={/iOS|Android|app/i.test(s.label) ? 'mobile' : 'monitor'} size={20} />
               </span>
               <div className="grow">
-                <b>{s.label}</b> {s.current && <span className="tag ok">This device</span>}
+                <b>{s.label}</b> {s.current && <span className="tag accent">This device</span>}
                 <div className="hint" title={`Signed in ${fullLabel(s.createdAt)}`}>
                   {SIGN_IN_METHOD_LABELS[s.method]} · {s.ip || 'unknown IP'} · {s.current ? 'active now' : `last active ${relLabel(s.lastUsedAt)}`}
                 </div>
@@ -436,33 +437,35 @@ export function SessionsList() {
   );
 }
 
-/** Rendered into <body> so it can open on top of another dialog (the profile). */
-export function SecurityModal({ onClose }: { onClose: () => void }) {
+/** Email, password, Google, 2FA and sessions; in its own dialog and in Preferences. */
+export function SecurityPanel() {
   const { security, reload } = useAccountSecurity();
   const providers = useProviders();
-  return createPortal(
-    <Modal title="Account & security" onClose={onClose} wide>
-      {!security ? (
-        <p className="muted">Loading…</p>
-      ) : (
-        <div className="security">
-          <EmailSection s={security} reload={reload} />
-          <PasswordSection s={security} reload={reload} />
-          {providers?.google && (
-            <Section title="Google" aside={security.googleLinked ? <span className="tag ok">Linked</span> : <span className="tag">Not linked</span>}>
-              <p className="muted small">
-                {security.googleLinked
-                  ? 'You can sign in with your Google account.'
-                  : `Sign in with a Google account that uses ${security.email} and it will be linked automatically.`}
-              </p>
-            </Section>
-          )}
-          <TwoFactorSection s={security} reload={reload} />
-          <SessionsList />
-        </div>
+  if (!security) return <p className="muted">Loading…</p>;
+  return (
+    <div className="security">
+      <EmailSection s={security} reload={reload} />
+      <PasswordSection s={security} reload={reload} />
+      {providers?.google && (
+        <Section title="Google" aside={security.googleLinked ? <span className="tag accent">Linked</span> : <span className="tag">Not linked</span>}>
+          <p className="muted small">
+            {security.googleLinked
+              ? 'You can sign in with your Google account.'
+              : `Sign in with a Google account that uses ${security.email} and it will be linked automatically.`}
+          </p>
+        </Section>
       )}
-    </Modal>,
-    document.body,
+      <TwoFactorSection s={security} reload={reload} />
+      <SessionsList />
+    </div>
+  );
+}
+
+export function SecurityModal({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Account & security" onClose={onClose} wide>
+      <SecurityPanel />
+    </Modal>
   );
 }
 
@@ -489,7 +492,7 @@ export function VerifyEmailBanner() {
         </button>
       )}
       <button className="icon-btn sm" aria-label="Dismiss" onClick={() => setHidden(true)}>
-        ✕
+        <Icon name="close" />
       </button>
     </div>
   );
@@ -518,9 +521,7 @@ export function WorkspaceGate({ wid, children }: { wid: string; children: ReactN
   return (
     <div className="auth-page">
       <div className="auth-card wide">
-        <div className="brand">
-          <span className="brand-mark">◆</span> Huddle
-        </div>
+        <Brand />
         {problem.code === 'two_factor_setup_required' ? (
           <>
             <h1>Turn on two-factor authentication</h1>

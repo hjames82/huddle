@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@fontsource/lato": "^5.3.0",
     "@huddle/shared": "workspace:*",
     "qrcode-generator": "^1.5.2",
     "react": "19.3.0",

@@ -5,6 +5,7 @@ import { useWorkspace } from '../../state/workspace';
 import { Toggle } from '../../components/Toggle';
 import { useProviders } from '../AuthExtras';
 import { useAccountSecurity } from '../../components/Security';
+import { useConfirm } from '../../components/ui/Confirm';
 
 type AuthPolicy = Pick<WorkspaceSettings, 'allowedSignInMethods' | 'require2fa' | 'requireVerifiedEmail'>;
 
@@ -68,7 +69,7 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
           <>
             Members without it are asked to set it up before they can use the workspace.
             {overview && ` ${overview.twoFactorEnabled} of ${overview.members} members have it on.`}
-            {no2fa && !value.require2fa && ' Turn it on for your own account first (Profile → Account & security).'}
+            {no2fa && !value.require2fa && ' Turn it on for your own account first (Preferences, Account & security).'}
           </>
         }
       >
@@ -86,6 +87,7 @@ export function SecurityPolicyRows({ value, onChange }: { value: AuthPolicy; onC
 
 /** Admin → Members: sign someone out on every device. */
 export function SignOutEverywhereButton({ member, onError }: { member: Member; onError: (msg: string) => void }) {
+  const ask = useConfirm();
   const { wid } = useWorkspace();
   const [done, setDone] = useState(false);
   return (
@@ -94,7 +96,7 @@ export function SignOutEverywhereButton({ member, onError }: { member: Member; o
       disabled={done}
       title="Signs them out of Huddle on every phone and computer. They can sign in again."
       onClick={async () => {
-        if (!confirm(`Sign ${member.displayName} out on all their devices? They can sign in again right away.`)) return;
+        if (!(await ask({ title: `Sign ${member.displayName} out everywhere?`, body: 'They are signed out on all their devices and can sign in again right away.', confirmLabel: 'Sign out everywhere', danger: true }))) return;
         try {
           await api.revokeMemberSessions(wid, member.userId);
           setDone(true);
@@ -103,7 +105,7 @@ export function SignOutEverywhereButton({ member, onError }: { member: Member; o
         }
       }}
     >
-      {done ? 'Signed out ✓' : 'Sign out everywhere'}
+      {done ? 'Signed out' : 'Sign out everywhere'}
     </button>
   );
 }
