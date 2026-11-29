@@ -33,6 +33,12 @@ button is only shown when the server will actually allow the action.
 - **Live updates:** typing indicators, presence, and unread and mention badges synced across devices. An Activity feed and a quick switcher.
 - **Notifications:** one server-side engine for DMs, mentions, @groups, @channel/@here, highlight keywords and followed threads, honouring per-channel levels, mute, Do Not Disturb and schedules. Delivered in-app, as browser push (tab closed), as mobile push (Expo, with deep links and badges), and as a batched email when you've been away — never for a conversation you're looking at. Preferences on web and mobile, with a test button.
 
+**Apps & API** (developer platform — see [docs/api.md](docs/api.md) and `/developers`)
+- **Build an app:** a bot user, client/signing secrets, scoped bot tokens (`hdb_…`), an OAuth 2.0 install flow with optional admin approval, and a delivery log. People add the bot to the conversations it may see.
+- **Public REST API v1:** Slack-style methods (`chat.postMessage`, `conversations.history`, `users.list`, `files.upload`, `search.messages`…) with plain JSON, cursors, tiered rate limits, idempotency keys and an OpenAPI 3.1 document. Personal tokens (`hdp_…`) for scripts: scoped, expiring, revocable.
+- **Data in and out:** incoming webhooks per channel, the Events API (signed, retried, SSRF-protected), app slash commands in the `/` menu, and interactive messages with buttons and menus on web and mobile.
+- **Control:** Admin → Apps (scopes, who installed, last activity, turn off, uninstall, everyone's tokens, who can build/install apps), and a platform-wide "Allow third-party apps" switch.
+
 **Getting things done** (actions)
 - **Intent tags:** mark a message *FYI*, *Needs reply* or *Action needed* (composer flag button, or start it with `/fyi`, `/ask`, `/action`). The tag shows as a small coloured label.
 - **Action items:** assign people (default: whoever you mention), with an optional due date. Each assignee ticks their own *Done*; the sender sees "2 of 3 done" and who's outstanding; the sender or an admin can close it. *Needs reply* tracks whether the people you mentioned (or DM'd) replied, in the thread or the DM. Everything updates live. "Assigned to me" / "Waiting on others" collect them across conversations.
