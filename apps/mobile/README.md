@@ -7,7 +7,7 @@ admin turns off disappears here too.
 ## Run it
 
 ```bash
-# from the repo root (huddle/)
+# from the repo root
 pnpm install
 pnpm dev:server            # API on :4000 (needs Postgres; see the root README)
 cp apps/mobile/.env.example apps/mobile/.env

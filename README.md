@@ -58,7 +58,7 @@ A shared database with workspace-scoped rows:
 Requires Node 22, pnpm 10 and PostgreSQL 16.
 
 ```bash
-cd huddle
+git clone https://github.com/hjames82/huddle.git && cd huddle
 ```
 
 ```bash

@@ -24,7 +24,7 @@ only inside Docker's private network.
 about 2 GB of free RAM for the first build.
 
 ```bash
-git clone <your-repo-url> && cd <repo>/huddle
+git clone https://github.com/hjames82/huddle.git && cd huddle
 ```
 
 ```bash
@@ -57,7 +57,7 @@ Your phone must be on the same Wi-Fi. In `apps/mobile/.env`, set
 
 ---
 
-## 2. Everyday commands (run inside `huddle/`)
+## 2. Everyday commands (run inside the `huddle` folder)
 
 | Task | Command |
 | --- | --- |
@@ -95,7 +95,7 @@ This setup runs on one server.
    ssh root@<droplet-ip>
    ```
    ```bash
-   git clone <your-repo-url> && cd <repo>/huddle
+   git clone https://github.com/hjames82/huddle.git && cd huddle
    ```
    ```bash
    ./scripts/setup.sh chat.yourcompany.com
@@ -108,7 +108,7 @@ This setup runs on one server.
 
 **Moving your local data across:**
 1. Run `./scripts/backup.sh` locally.
-2. Copy the folder up with `scp -r backups/<timestamp> root@<ip>:<repo>/huddle/backups/`.
+2. Copy the folder up with `scp -r backups/<timestamp> root@<ip>:huddle/backups/`.
 3. Run `./scripts/restore.sh backups/<timestamp>` on the Droplet.
 4. Keep the same `JWT_SECRET` if you want existing sign-ins to keep working. Otherwise people just sign in again.
 
@@ -116,7 +116,7 @@ This setup runs on one server.
 - Turn on DigitalOcean's weekly Droplet backups.
 - Also add a nightly cron job that runs `scripts/backup.sh`. For example, in `crontab -e`:
   ```
-  15 3 * * * cd /root/<repo>/huddle && ./scripts/backup.sh && find backups -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
+  15 3 * * * cd /root/huddle && ./scripts/backup.sh && find backups -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
   ```
 - Copy the backups off the server from time to time, e.g. to DigitalOcean Spaces with `s3cmd`.
 
