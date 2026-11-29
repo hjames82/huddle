@@ -152,6 +152,7 @@ export default function You() {
         <ListRow icon="user" title="Edit profile" onPress={() => router.push('/edit-profile')} chevron />
         <ListRow icon="briefcase" title="Profile details" subtitle="About, working hours, manager, links, expertise" onPress={() => router.push('/profile-details')} chevron />
         <ListRow icon="shield" title="Account & security" subtitle="Email, password, two-factor, devices" onPress={() => router.push('/security')} chevron />
+        <ListRow icon="archive" title="Your data" subtitle="Download your profile, messages and files" onPress={() => router.push('/my-data')} chevron />
         {isAdmin(ws.role) ? <ListRow icon="settings" title="Admin" subtitle={`Manage ${ws.name}`} onPress={() => router.push('/admin')} chevron /> : null}
         <ListRow icon="repeat" title="Switch or add workspace" onPress={() => router.push('/workspaces')} chevron />
         <ListRow icon="log-out" title={`Leave ${ws.name}`} onPress={leave} />

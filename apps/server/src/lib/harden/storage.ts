@@ -3,6 +3,7 @@ import path from 'node:path';
 import { q } from '../../db';
 import { config } from '../../config';
 import { storage } from '../storage';
+import { removeWorkspaceDataioFiles } from '../dataio/core';
 
 /**
  * harden (P0-8): file bytes follow their rows.
@@ -64,6 +65,16 @@ export async function runStorageGc(opts: { log?: (msg: string) => void } = {}): 
   return { removed, kept, failed };
 }
 
+/**
+ * Queue stored bytes that no row will own (an import or inbound email that stored files but then failed
+ * or skipped them). The drain only removes keys nothing references, so over-queueing is harmless.
+ */
+export async function queueStorageRemoval(keys: string[], reason: string) {
+  const unique = [...new Set(keys.filter(Boolean))];
+  if (!unique.length) return;
+  await q(`INSERT INTO storage_gc (storage_key, reason) SELECT unnest($1::text[]), $2`, [unique, reason.slice(0, 40)]);
+}
+
 /** Uploads never attached to a message are deleted after this long. */
 export const UNATTACHED_UPLOAD_HOURS = 24;
 
@@ -95,4 +106,5 @@ export async function runFileCleanup() {
 export async function removeWorkspaceFiles(workspaceId: string) {
   if (!/^[0-9a-f-]{36}$/.test(workspaceId)) return;
   await rm(path.join(path.resolve(config.uploadDir), workspaceId), { recursive: true, force: true }).catch(() => {});
+  await removeWorkspaceDataioFiles(workspaceId); // dataio: import uploads and export ZIPs live elsewhere (DATAIO_DIR)
 }

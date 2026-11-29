@@ -7,6 +7,7 @@ import type { ApprovalRequest } from './control';
 import type { ReceiptSummary } from './actions';
 import type { InboxUpdatedPayload } from './inbox';
 import type { Huddle, HuddleRing } from './huddles';
+import type { DataioJobPayload } from './dataio';
 
 /** Real-time events pushed from server to clients over Socket.IO. */
 export interface ServerToClientEvents {
@@ -76,6 +77,9 @@ export interface ServerToClientEvents {
   // ---- harden
   /** Your access to this workspace changed (e.g. an admin signed you out of it): re-check access. */
   'workspace.access_changed': (p: { workspaceId: string }) => void;
+  // ---- dataio
+  /** An import/export job changed (its creator's devices, and the workspace admins for workspace jobs). */
+  'dataio.job': (p: DataioJobPayload) => void;
 }
 
 export interface ClientToServerEvents {

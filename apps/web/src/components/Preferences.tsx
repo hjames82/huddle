@@ -9,13 +9,15 @@ import { NotificationPrefsPanel } from './NotificationPrefs';
 import { SecurityPanel } from './Security';
 import { useToast } from './ui/Toast';
 import { GifPrefsSection } from './Gif';
+import { MyDataPanel } from './MyData';
 
-export type PrefsSection = 'appearance' | 'notifications' | 'account';
+export type PrefsSection = 'appearance' | 'notifications' | 'account' | 'data';
 
 const SECTIONS: [PrefsSection, string, IconName][] = [
   ['notifications', 'Notifications', 'bell'],
   ['appearance', 'Appearance', 'sun'],
   ['account', 'Account & security', 'shield'],
+  ['data', 'Your data', 'archive'], // dataio
 ];
 
 /** Preferences: notifications, appearance (theme, colour mode, density) and account security. */
@@ -36,6 +38,7 @@ export function PreferencesModal({ onClose, initial = 'appearance' }: { onClose:
           {section === 'appearance' && <AppearancePanel />}
           {section === 'notifications' && <NotificationPrefsPanel onClose={onClose} />}
           {section === 'account' && <SecurityPanel />}
+          {section === 'data' && <MyDataPanel />}
         </div>
       </div>
     </Modal>

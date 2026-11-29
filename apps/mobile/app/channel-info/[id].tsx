@@ -8,6 +8,7 @@ import { channelLabel, useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { plainText } from '../../src/notifications';
 import { Avatar, Button, ChannelIcon, Empty, Field, Loading, Row, SectionTitle, Segmented, SwitchRow } from '../../src/components/ui';
+import { ChannelIntegrationsStatus } from '../../src/components/DataioBits';
 import { ChannelIconPicker, type IconValue } from '../../src/components/ChannelIconPicker';
 import { DmAvatar } from '../../src/components/ConversationRow';
 import { RetentionRow } from '../../src/components/ControlBits';
@@ -122,6 +123,7 @@ export default function ChannelInfo() {
         onValueChange={(muted) => run(() => api.setChannelPrefs(ws.id, id, { muted }), (r) => r.channel && actions.dispatch({ type: 'channel', channel: r.channel }))}
       />
 
+      {!isDm ? <ChannelIntegrationsStatus wid={ws.id} channelId={channel.id} /> : null}
       {pins.length > 0 ? <SectionTitle>Pinned</SectionTitle> : null}
       {pins.map((m) => (
         <Row key={m.id} title={state.members[m.userId]?.displayName ?? 'Someone'} subtitle={plainText(m.body, state.members)} icon="map-pin" onPress={() => router.push(`/channel/${id}?focus=${m.id}`)} />

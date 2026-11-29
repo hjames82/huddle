@@ -614,11 +614,16 @@ export function DataPage() {
           Download a JSON file with members, channels and message history, including direct messages.{' '}
           {me.role !== 'owner' && <b>Only workspace owners can export workspace data.</b>}
         </p>
-        {me.role === 'owner' && (
-          <Button variant="primary" icon="download" onClick={download} disabled={busy}>
-            {busy ? 'Preparing…' : 'Download export'}
-          </Button>
-        )}
+        <div className="row-gap">
+          {me.role === 'owner' && (
+            <Button variant="primary" icon="download" onClick={download} disabled={busy}>
+              {busy ? 'Preparing…' : 'Download export'}
+            </Button>
+          )}
+          <Link className="btn" to={`/w/${wid}/admin/dataio`}>
+            {me.role === 'owner' ? 'ZIP export, Slack import…' : 'Slack import…'}
+          </Link>
+        </div>
       </section>
 
       {me.role === 'owner' && (

@@ -27,6 +27,7 @@ button is only shown when the server will actually allow the action.
 - **Media:** link previews (protected against SSRF), file and image uploads with an image viewer, and a Files browser.
 - **Writing:** drafts synced across devices, scheduled messages, reminders from Huddlebot, and a `/` command menu (`/remind`, `/status`, `/dnd`, `/invite`, `/msg`, `/shrug`…).
 - **Search:** Slack-style filters (`from:`, `in:`, `has:link`, `before:`, `during:`…) across messages, files, channels and people.
+- **Feeds and email into channels:** `/feed subscribe <url>` posts new RSS/Atom items to a channel; admins can give a channel its own email address (Brevo inbound parsing or any JSON/MIME webhook), limited to sender domains if they like.
 - **GIFs:** search GIPHY from the composer or preview with `/giphy cats` (Send / Shuffle / Cancel, only you see it). The key stays on the server; admins choose on/off and the content rating; reduced motion and an "Autoplay GIFs" preference are respected.
 - **Rich profiles:** banner, About me, working hours ("9–6 · 3:42 PM local time"), start date, manager and reports, links, expertise and admin-defined custom fields (with admins-only visibility), a hover card on names, a "Complete your profile" checklist, and a directory you can filter by expertise, manager, custom fields and who's working now.
 - **People and sidebar:** profiles with photos, pronouns and local time. Status that clears itself, Away, and Do Not Disturb with schedules. Custom sidebar sections, starred channels and sorting.
@@ -73,7 +74,8 @@ button is only shown when the server will actually allow the action.
 | Security | Allowed email domains for invites and sign-ups. Optional auto-join for your company domain. Allowed sign-in methods (password / email link / Google / Apple), required two-factor authentication, required confirmed email. Sign a member out on every device. Deactivate people instantly; their live connections are dropped too. |
 | Retention | Automatically delete messages older than N days (an hourly job). |
 | Files | On/off, plus a per-file size limit. |
-| Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners can include DMs). |
+| Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners only). |
+| Import & export | Import a Slack export ZIP (preview first, live progress, re-import never duplicates, people matched by email and imported history claimed when they join), a Slack-compatible ZIP export for owners (dates, channels, CSV, files, optionally DMs) with an emailed download that's deleted after 7 days, per-channel CSV (public channels: admins; private channels and DMs: owners), and "Download my data" for everyone. |
 | AI | The workspace's own Anthropic API key (write-only, verify button), AI summaries on/off, summaries per person per hour. |
 
 **Platform control** (Platform admin console at `/platform`, for the people who run the server)

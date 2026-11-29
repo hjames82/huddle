@@ -67,6 +67,11 @@ services:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       LIVEKIT_API_URL: http://livekit:7880
+      # dataio: email into channels (optional, see DEPLOY.md → Email into channels) and import/export limits
+      INBOUND_EMAIL_DOMAIN: ${INBOUND_EMAIL_DOMAIN:-}
+      INBOUND_EMAIL_SECRET: ${INBOUND_EMAIL_SECRET:-}
+      DATAIO_MAX_UPLOAD_MB: ${DATAIO_MAX_UPLOAD_MB:-}
+      DATAIO_EXPORT_TTL_DAYS: ${DATAIO_EXPORT_TTL_DAYS:-}
     volumes:
       - uploads:/data
     depends_on:

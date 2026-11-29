@@ -5,7 +5,7 @@ tokens with scopes, an OAuth 2.0 install flow, incoming webhooks, the Events API
 webhooks with retries), app slash commands and interactive messages (Block Kit-lite).
 
 - In the product: **Apps** (More → Apps, `/w/:wid/apps`), **Admin → Apps**, **Account & security →
-  API tokens**, channel details → **Integrations**, and the docs page at **`/developers`**.
+  API tokens**, channel details → **Apps**, and the docs page at **`/developers`**.
 - Machine-readable: **`GET /api/v1/openapi.json`** (OpenAPI 3.1, generated from the method table).
 - Code: `apps/server/src/lib/apps/*`, `apps/server/src/routes/apps.ts`, `packages/shared/src/apps.ts`,
   migration `apps/server/migrations/008_apps.sql`, tests `apps/server/test/apps.test.ts`.
@@ -17,7 +17,7 @@ webhooks with retries), app slash commands and interactive messages (Block Kit-l
 An **app** is built in one workspace (its *home* workspace). Creating one also creates its **bot user**
 (`users.is_bot = true`, like Huddlebot; it can't sign in). Installing the app in a workspace makes the
 bot a member of that workspace — *not* of any channel. People add the bot to conversations
-(channel details → Integrations → Add an app, `/invite @Deploybot`, or `conversations.invite`).
+(channel details → Apps → Add an app, `/invite @Deploybot`, or `conversations.invite`).
 
 Credentials (all shown **once**; only hashes or sealed values are stored):
 
@@ -156,7 +156,7 @@ notifications, realtime events and link previews are exactly what a person would
 ## 3. Incoming webhooks
 
 With the `incoming-webhook` scope, anyone in a channel (not guests) can create a URL for an installed
-app (channel details → Integrations, or the app's settings → Incoming webhooks). The bot joins the
+app (channel details → Apps, or the app's settings → Incoming webhooks). The bot joins the
 channel. The URL is shown once.
 
 ```bash

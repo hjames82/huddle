@@ -1,3 +1,4 @@
+import { removeWorkspaceFiles } from '../lib/harden/storage';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -544,8 +545,8 @@ export async function platformRoutes(app: FastifyInstance) {
         emit()?.to(rooms.ws(id)).emit('workspace.suspended', { workspaceId: id });
         await evictWorkspace(id);
         await q(`DELETE FROM workspaces WHERE id=$1`, [id]);
-        // Uploaded files are stored under <UPLOAD_DIR>/<workspace id>/.
-        await rm(path.join(path.resolve(config.uploadDir), id), { recursive: true, force: true }).catch(() => {});
+        // Uploaded files are stored under <UPLOAD_DIR>/<workspace id>/; import/export files under DATAIO_DIR.
+        await removeWorkspaceFiles(id);
         storageCache = null;
         await platformAudit(req, 'workspace.deleted', { type: 'workspace', id, label: w.name }, { slug: w.slug });
         reply.code(204);

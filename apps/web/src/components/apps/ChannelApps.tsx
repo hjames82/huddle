@@ -10,7 +10,7 @@ import { AppIcon } from './Blocks';
 import { SecretOnce } from './bits';
 
 /**
- * Channel details → Integrations: apps in this conversation (add / remove the app's bot) and the
+ * Channel details → Apps: apps in this conversation (add / remove the app's bot) and the
  * incoming webhooks that post here (add / revoke).
  */
 export function ChannelApps({ channel, userIds, onMembers }: { channel: Channel; userIds: string[]; onMembers: (ids: string[]) => void }) {

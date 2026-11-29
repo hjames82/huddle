@@ -5,6 +5,7 @@ import { api } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
+import { DataioAdminStatus } from '../../src/components/DataioBits';
 import { Icon, ListRow, Notice, SectionTitle, Text } from '../../src/components/ui';
 
 function Data() {
@@ -46,12 +47,13 @@ function Data() {
       {(s?.retention.overrides ?? []).map((o) => (
         <ListRow key={o.channelId} icon={o.kind === 'private' ? 'lock' : 'hash'} title={o.name} subtitle={channelRetentionLabel(o.retentionDays, days)} />
       ))}
-      <SectionTitle>Export & delete</SectionTitle>
-      <View style={{ paddingHorizontal: 16 }}>
+      <SectionTitle>Import & export</SectionTitle>
+      <DataioAdminStatus wid={ws.id} />
+      <View style={{ paddingHorizontal: 16, marginTop: 8 }}>
         <Notice icon="monitor">
           {ws.role === 'owner'
-            ? 'Download a full export, or delete the workspace, from Admin → Your data on the web.'
-            : 'Only workspace owners can export workspace data or delete the workspace.'}
+            ? 'Import from Slack, start an export, or delete the workspace from Admin on the web. Finished exports can be downloaded here.'
+            : 'Import from Slack from Admin on the web. Only workspace owners can export workspace data or delete the workspace.'}
         </Notice>
       </View>
     </ScrollView>

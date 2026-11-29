@@ -52,6 +52,9 @@ const SettingsPatch = z
     showEmailTo: z.enum(['everyone', 'members', 'admins']),
     guestsCanMessageAnyone: z.boolean(),
     ...appsSettingsShape, // ---- apps
+    // ---- dataio
+    emailToChannels: z.boolean(),
+    channelFeeds: z.boolean(),
   })
   .partial()
   .strict();

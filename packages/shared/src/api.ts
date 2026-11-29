@@ -1060,6 +1060,64 @@ export class ApiClient {
   setPlatformApps(b: { allowThirdPartyApps: boolean }) {
     return this.request<import('./apps').PlatformAppsInfo>('PATCH', '/platform/apps', b);
   }
+  // ---- dataio
+  dataioStatus(wid: string) {
+    return this.request<{ emailAvailable: boolean; inboundDomain: string | null; maxUploadMb: number; exportTtlDays: number }>('GET', `/w/${wid}/dataio/status`);
+  }
+  listDataioJobs(wid: string, kind?: import('./dataio').DataioJobKind) {
+    return this.request<{ jobs: import('./dataio').DataioJob[] }>('GET', `/w/${wid}/dataio/jobs${qs({ kind })}`);
+  }
+  getDataioJob(wid: string, id: string) {
+    return this.request<{ job: import('./dataio').DataioJob }>('GET', `/w/${wid}/dataio/jobs/${id}`);
+  }
+  /** Upload a Slack export ZIP (FormData with a `file` field). */
+  uploadSlackExport(wid: string, form: FormData) {
+    return this.request<{ job: import('./dataio').DataioJob }>('POST', `/w/${wid}/dataio/imports`, form);
+  }
+  startImport(wid: string, id: string, b: import('./dataio').ImportOptions) {
+    return this.request<{ job: import('./dataio').DataioJob }>('POST', `/w/${wid}/dataio/imports/${id}/start`, b as unknown as Json);
+  }
+  cancelDataioJob(wid: string, id: string) {
+    return this.request<{ job: import('./dataio').DataioJob }>('POST', `/w/${wid}/dataio/jobs/${id}/cancel`);
+  }
+  deleteDataioJob(wid: string, id: string) {
+    return this.request<void>('DELETE', `/w/${wid}/dataio/jobs/${id}`);
+  }
+  startWorkspaceExport(wid: string, b: Partial<import('./dataio').ExportOptions>) {
+    return this.request<{ job: import('./dataio').DataioJob }>('POST', `/w/${wid}/dataio/exports`, b as Json);
+  }
+  startPersonalExport(wid: string) {
+    return this.request<{ job: import('./dataio').DataioJob }>('POST', `/w/${wid}/dataio/personal-export`);
+  }
+  /** A link that downloads the finished archive for a few minutes (open it directly). */
+  dataioDownloadLink(wid: string, id: string) {
+    return this.request<{ url: string; expiresAt: string }>('POST', `/w/${wid}/dataio/jobs/${id}/download`);
+  }
+  importedPlaceholders(wid: string) {
+    return this.request<{ placeholders: import('./dataio').ImportedPlaceholder[] }>('GET', `/w/${wid}/dataio/placeholders`);
+  }
+  mergePlaceholder(wid: string, placeholderId: string, userId: string) {
+    return this.request<{ placeholders: import('./dataio').ImportedPlaceholder[] }>('POST', `/w/${wid}/dataio/placeholders/${placeholderId}/claim`, { userId });
+  }
+  /** Admin CSV of one channel (fetch with the bearer token). */
+  channelCsvUrl(wid: string, cid: string) {
+    return `${this.opts.baseUrl}/api/w/${wid}/channels/${cid}/export.csv`;
+  }
+  channelIntegrations(wid: string, cid: string) {
+    return this.request<{ integrations: import('./dataio').ChannelIntegrations }>('GET', `/w/${wid}/channels/${cid}/integrations`);
+  }
+  addChannelFeed(wid: string, cid: string, url: string) {
+    return this.request<{ feed: import('./dataio').ChannelFeed; existed: boolean }>('POST', `/w/${wid}/channels/${cid}/feeds`, { url });
+  }
+  removeChannelFeed(wid: string, cid: string, fid: string) {
+    return this.request<void>('DELETE', `/w/${wid}/channels/${cid}/feeds/${fid}`);
+  }
+  setChannelEmail(wid: string, cid: string, b: { enabled?: boolean; allowedDomains?: string[]; rotate?: boolean }) {
+    return this.request<{ email: import('./dataio').ChannelEmail }>('PUT', `/w/${wid}/channels/${cid}/email`, b);
+  }
+  removeChannelEmail(wid: string, cid: string) {
+    return this.request<void>('DELETE', `/w/${wid}/channels/${cid}/email`);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

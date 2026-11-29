@@ -19,3 +19,4 @@ export * from './signin';
 export * from './huddles';
 export * from './harden';
 export * from './apps';
+export * from './dataio';

@@ -464,6 +464,141 @@ rung during Do Not Disturb or outside their notification hours.
 
 **Mobile.** Huddles on iOS/Android need a development or store build (EAS) because they use
 native WebRTC; in Expo Go the app works with huddles hidden. See `apps/mobile/README.md` → Huddles.
+## 6d. Import, export, email into channels and RSS feeds
+
+Everything here runs on your own server; none of it needs an outside service except inbound email.
+
+### Import from Slack
+
+Workspace admins open **Admin → Import & export** and upload the ZIP from Slack's *Tools & settings →
+Workspace settings → Import/Export data → Export* (Free/Pro exports and Business+ full exports with DMs
+both work). Huddle checks the archive first and shows a preview — message, thread and file counts, who
+matches an existing member by email, who doesn't, and which channels are new or merge into one of the
+same name. Nothing is imported until an admin presses **Import**. The import runs in the background with
+live progress; a restart resumes it, and importing the same (or a newer) export again only adds what's new.
+
+People who aren't in the workspace yet get a placeholder (a deactivated account that can't sign in) so
+their messages keep their names. When someone joins with that email address — once it's confirmed — the
+history becomes theirs; admins can also merge a placeholder into a member by hand.
+
+Files stay as links to Slack unless the admin ticks *Download files from Slack* (only links that work
+without a Slack login can be fetched, with the same SSRF protection as link previews, and within the
+workspace's file size limit). Files inside the ZIP under `__uploads/<file id>/` are always imported.
+
+Safety limits (environment, optional):
+
+| Variable | Default | |
+| --- | --- | --- |
+| `DATAIO_MAX_UPLOAD_MB` | `2048` | Largest ZIP an admin can upload |
+| `DATAIO_MAX_UNCOMPRESSED_MB` | `20480` | Refuse archives that expand beyond this (zip-bomb guard; also enforced while reading) |
+| `DATAIO_MAX_ZIP_ENTRIES` | `200000` | Refuse archives with more files |
+| `DATAIO_EXPORT_TTL_DAYS` | `7` | How long finished exports can be downloaded |
+| `DATAIO_DIR` | `$UPLOAD_DIR/dataio` | Where uploads and exports are kept while needed |
+
+Archives with unsafe file names (`../`, absolute paths, backslashes) or encryption are refused.
+
+### Exports
+
+**Admin → Import & export → Export the workspace** builds a ZIP in Slack's export layout (so it can be
+imported into Huddle or anything that reads Slack exports), optionally with a CSV per channel and the
+files, for all or selected channels and a date range. Workspace exports are **owner-only** (like every
+export policy since harden P0-15): admins see the section with a note that only owners can export, and
+can't start, see or download workspace exports. Owners can also include direct messages. The owner gets
+an email when it's ready; the download needs them signed in (and still an owner) and stops working after
+`DATAIO_EXPORT_TTL_DAYS` — the ZIP is then deleted from disk by the export cleanup job (every minute), as
+are unstarted import uploads after a day. Deleting the workspace deletes its import/export files too.
+Every request and download is in the audit log. Messages whose author's account was deleted are exported
+with the author "Deleted user"; deleted messages kept as thread placeholders are exported as Slack
+`tombstone` messages (no content), and re-importing such an export keeps them as placeholders.
+
+Anyone can download their own data from **Preferences → Your data** (web) or **You → Your data**
+(mobile): their profile, every message they wrote in the workspace, their reactions and uploads.
+
+A single channel can be downloaded as CSV from the channel's details → **Integrations**: public channels
+by admins and owners (their history is open to every member anyway); private channels, DMs and group
+DMs by owners only.
+
+Imports stay open to admins (they only add data). Imported people without an account become placeholders
+on the reserved `imported.huddle.invalid` domain: no password, can't sign in or hold a session, and
+nobody can register their address; their history moves to a real member only through the verified-email
+claim (or an admin's merge).
+
+### RSS and Atom feeds
+
+`/feed subscribe https://example.com/feed.xml` in a channel (or channel details → **Integrations**).
+New items are posted by the *Feeds* app; feeds are checked every 10 minutes with conditional requests,
+at most 5 new items per check, never twice. The server must be able to reach the feed (public addresses
+only — private and cloud metadata addresses are refused). Admins can switch feeds off in
+**Admin → Import & export**.
+
+### Email into channels
+
+Each channel can get its own address like `support.k3j9x2m4p7@in.chat.example.com`. Emails sent to it
+are posted by the *Email* app with the sender and subject; HTML is turned into plain text, attachments
+follow the workspace's file rules, and admins can limit a channel to sender domains.
+
+1. **Pick a subdomain for incoming mail**, e.g. `in.chat.example.com` (don't use your main domain — its
+   MX records point at your normal mailbox).
+2. **Point the subdomain's MX records at Brevo's inbound servers.** Brevo's *Inbound parsing* guide lists
+   them; at the time of writing they are:
+
+   ```
+   in.chat.example.com.  MX  10  inbound1.sendinblue.com.
+   in.chat.example.com.  MX  20  inbound2.sendinblue.com.
+   ```
+
+   Check Brevo's documentation for the current host names — DNS changes can take a while to spread.
+3. **Choose a long random secret** (`openssl rand -hex 24`) and create the inbound webhook in Brevo,
+   pointing at `https://chat.example.com/api/inbound/email/<secret>` (Brevo creates inbound webhooks
+   through its API):
+
+   ```bash
+   curl -X POST https://api.brevo.com/v3/webhooks \
+     -H "api-key: $BREVO_API_KEY" -H 'Content-Type: application/json' \
+     -d '{"type":"inbound","events":["inboundEmailProcessed"],"domain":"in.chat.example.com",
+          "url":"https://chat.example.com/api/inbound/email/<secret>","description":"Huddle channels"}'
+   ```
+
+   Brevo then posts each email there as JSON. With `BREVO_API_KEY` set (or the key in Platform admin →
+   Integrations), attachments are downloaded from Brevo too.
+4. In `.env`:
+
+   ```bash
+   INBOUND_EMAIL_DOMAIN=in.chat.example.com
+   INBOUND_EMAIL_SECRET=<the same secret>
+   ```
+
+   then `docker compose up -d`.
+5. A workspace admin switches on **Admin → Import & export → Email into channels**, opens a channel's
+   details → **Integrations** and presses **Get an email address**.
+
+Any other provider (Mailgun, Postmark, Cloudflare Email Workers, your own MTA) works too: POST either
+raw MIME (`Content-Type: message/rfc822`) or JSON `{ "from", "to", "subject", "text", "html",
+"attachments": [{ "filename", "contentType", "content": "<base64>" }] }` to the same URL. A wrong secret
+gets `404`; mail that is refused (unknown address, sender not allowed, switched off) still gets `200`
+with the reason, so the provider doesn't retry it.
+
+**Test locally** (server on port 4000, with `INBOUND_EMAIL_DOMAIN=in.localhost` and
+`INBOUND_EMAIL_SECRET=dev-secret-dev-secret` in `apps/server/.env`; create a channel address first):
+
+```bash
+curl -X POST http://localhost:4000/api/inbound/email/dev-secret-dev-secret \
+  -H 'Content-Type: application/json' \
+  -d '{"from":"Pat <pat@example.com>","to":"general.abcdefghij@in.localhost","subject":"Hello","text":"First email!"}'
+```
+
+```bash
+# Brevo's format
+curl -X POST http://localhost:4000/api/inbound/email/dev-secret-dev-secret \
+  -H 'Content-Type: application/json' \
+  -d '{"items":[{"From":{"Name":"Pat","Address":"pat@example.com"},"To":[{"Address":"general.abcdefghij@in.localhost"}],"Subject":"Hello","RawTextBody":"Hi from Brevo"}]}'
+```
+
+```bash
+# Raw MIME, e.g. a saved .eml file
+curl -X POST http://localhost:4000/api/inbound/email/dev-secret-dev-secret \
+  -H 'Content-Type: message/rfc822' --data-binary @message.eml
+```
 
 ## 7. Platform admin console
 

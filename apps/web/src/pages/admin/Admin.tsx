@@ -33,6 +33,7 @@ import { AiAdmin } from './AiAdmin';
 import { HuddlesAdmin } from './HuddlesAdmin';
 import { ContactPolicyRows, DemoteToGuestDialog, OwnerLock, OwnerOnlyNotice, OwnerOnlyTag } from './HardenAdmin';
 import { AppsAdmin } from './AppsAdmin';
+import { DataioAdmin, DATAIO_AUDIT_LABELS } from './DataioAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -48,6 +49,7 @@ const TABS: [string, string, IconName][] = [
   ['ai', 'AI', 'bulb'],
   ['huddles', 'Huddles', 'headphones'],
   ['apps', 'Apps', 'apps'],
+  ['dataio', 'Import & export', 'upload'],
   ['audit', 'Audit log', 'scroll'],
   ['data', 'Your data', 'box'],
 ];
@@ -97,6 +99,7 @@ export function AdminPage() {
         {tab === 'audit' && <Audit />}
         {tab === 'requests' && <RequestsAdmin />}
         {tab === 'data' && <DataPage />}
+        {tab === 'dataio' && <DataioAdmin />}
         </div>
       </div>
     </div>
@@ -727,6 +730,7 @@ const ACTION_LABELS: Record<string, string> = {
   'workspace.created': 'created the workspace',
   'workspace.updated': 'changed workspace settings',
   'workspace.exported': 'exported workspace data',
+  ...DATAIO_AUDIT_LABELS,
   'member.joined': 'joined',
   'member.left': 'left the workspace',
   'member.role_changed': 'changed a role',

@@ -325,8 +325,8 @@ Slack's own direction changed what parity means:
 | DLP, EKM, data residency, information barriers | Missing | |
 | Audit log | Done | UI only. Not exportable. |
 | Analytics (members, messages, channels) | Partial | A 14-day chart. No per-member or per-channel analytics, no CSV. |
-| Data export | Partial | JSON for admins. DMs for owners. Many omissions (see loopholes). Full exports in progress. |
-| Import from Slack | In progress | |
+| Data export | Done | Owner-only (P0-15): Slack-layout ZIP as a background job (files, reactions, pins, threads, edits, membership, CSV; DMs optional), expiring download deleted from disk; legacy JSON export. Channel CSV (public: admins; private/DMs: owners). "Download my data" for everyone. Not yet: emoji and audit log in the archive. |
+| Import from Slack | Done | Admins. Preview, resumable/idempotent jobs, placeholders on the reserved domain claimed by verified email or admin merge; tombstones stay placeholders. |
 | Workspace policy presets | Done (beyond Slack) | |
 | Platform (multi-tenant operator) console | Done (beyond Slack) | |
 
@@ -615,7 +615,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | P0-14 | SAML 2.0 / OIDC SSO, plus SCIM 2.0 provisioning | Add `sso` as a sign-in method that plugs into `allowedSignInMethods`, with a per-workspace IdP config (metadata URL, cert, attribute mapping) and JIT provisioning. SCIM `/scim/v2/Users` and `/Groups`, mapped to members and user groups, authenticated with a workspace SCIM token. |
 | P0-15 | **Done** — Owner-only policy keys | Done (harden): `OWNER_ONLY_SETTING_KEYS` (sign-in methods, 2FA, verified email, email domains, auto-join, `showEmailTo`, guest messaging, retention) checked on `PATCH /w/:wid` and presets (only changed values count); export, AI key, channel retention and deletion are owner-only. Web and mobile show them read-only for admins with an "Owners only" mark. Tests: P0-15. |
 | P0-16 | **Done** — Public API, apps, webhooks, Events, slash commands and blocks | Done (apps, reconciled with harden in wave4): every `/api/v1` method runs through the real routes, so `loadChannel` (bots see only their conversations, like guests), `canPostInChannel`, guest visibility and `showEmailTo` redaction apply to tokens; app bot users are reserved-domain, password-less and can't hold sessions; per-token tiered limits are separate from per-account lockouts. Tests: `apps.test.ts`, `wave4.test.ts`. |
-| P0-17 | Complete data exports and Slack import | In progress. The export must include files, reactions, pins, threads, edits, membership, groups, emoji and the audit log. Run it as a background job producing a ZIP in Slack's export layout. |
+| P0-17 | **Mostly done** — Complete data exports and Slack import | Done (dataio, reconciled with harden in wave4): background ZIP export in Slack's layout (files, reactions, pins, threads, edits, membership, private channels, optional DMs), owner-only per P0-15 with admins shown a note; deleted messages exported as tombstones and deleted authors as "Deleted user"; ZIPs deleted after `DATAIO_EXPORT_TTL_DAYS` and with the workspace; Slack import for admins, import placeholders can't sign in, unused imported bytes go to storage GC. Still open: custom emoji and the audit log in the archive. Tests: `dataio.test.ts`, `wave4.test.ts`. |
 | P0-18 | Huddles | In progress (LiveKit). |
 
 ### P1: important for parity and operations

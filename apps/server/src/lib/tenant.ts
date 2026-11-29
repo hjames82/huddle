@@ -7,6 +7,7 @@ import { toChannel, toWorkspace } from './serialize';
 import { joinChannelRoom } from '../realtime';
 import { workspaceSuspended } from './platform';
 import { SESSION_ENDED_MESSAGE, sessionEnded } from './harden/sessions';
+import { autoClaim } from './dataio/claim';
 
 export interface Tenant {
   userId: string;
@@ -108,6 +109,7 @@ export async function addWorkspaceMember(
       db,
     );
   }
+  await autoClaim(db, workspaceId, userId); // dataio: imported Slack history with this (confirmed) email
   return channels.map((c) => c.id as string);
 }
 
