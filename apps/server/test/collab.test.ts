@@ -276,7 +276,7 @@ describe('canvases', () => {
     expect(A.frag.toString()).toBe(B.frag.toString());
     expect(C.frag.toString()).toBe(A.frag.toString());
     // Concurrent typing inside the same paragraph.
-    (A.frag.get(0) as Y.XmlElement).get(0).insert(0, 'A:');
+    ((A.frag.get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(0, 'A:');
     ((B.frag.get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(0, 'B:');
     await until(() => A.frag.toString() === B.frag.toString() && A.frag.toString().includes('A:') && A.frag.toString().includes('B:'));
     // A viewer's edit is refused and never reaches others.
