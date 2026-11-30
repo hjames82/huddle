@@ -6,6 +6,8 @@ import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { DataioAdminStatus } from '../../src/components/DataioBits';
+import { ExportStarter } from '../../src/polish/ExportStarter';
+import { ManageOnWeb } from '../../src/polish/bits';
 import { Icon, ListRow, Notice, SectionTitle, Text } from '../../src/components/ui';
 
 function Data() {
@@ -48,14 +50,16 @@ function Data() {
         <ListRow key={o.channelId} icon={o.kind === 'private' ? 'lock' : 'hash'} title={o.name} subtitle={channelRetentionLabel(o.retentionDays, days)} />
       ))}
       <SectionTitle>Import & export</SectionTitle>
+      {ws.role === 'owner' ? <ExportStarter wid={ws.id} /> : null}
       <DataioAdminStatus wid={ws.id} />
       <View style={{ paddingHorizontal: 16, marginTop: 8 }}>
         <Notice icon="monitor">
           {ws.role === 'owner'
-            ? 'Import from Slack, start an export, or delete the workspace from Admin on the web. Finished exports can be downloaded here.'
+            ? 'Import from Slack, export chosen channels or dates, or delete the workspace from Admin on the web. Imports and exports show their progress here.'
             : 'Import from Slack from Admin on the web. Only workspace owners can export workspace data or delete the workspace.'}
         </Notice>
       </View>
+      <ManageOnWeb path={`/w/${ws.id}/admin/dataio`} title="Import & export on the web" />
     </ScrollView>
   );
 }

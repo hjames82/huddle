@@ -355,8 +355,9 @@ function useStoreValue() {
     [afterAuth],
   );
   const signUp = useCallback(
-    async (email: string, password: string, displayName: string) => {
-      const body = { email, password, displayName, device: deviceLabel() };
+    async (email: string, password: string, displayName: string, inviteToken?: string) => {
+      // polish: signing up from an invite link lets invite-only servers accept the account.
+      const body = { email, password, displayName, device: deviceLabel(), ...(inviteToken ? { inviteToken } : {}) };
       const r = await api.register(body);
       await setToken(r.token);
       await afterAuth(r.user);

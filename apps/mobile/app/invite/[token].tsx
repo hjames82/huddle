@@ -24,10 +24,31 @@ export default function InviteScreen() {
 
   if (!state.ready) return <Loading />;
   if (!state.user) {
+    // polish: sign up (or in) right from the invitation; the token travels along so invite-only
+    // servers accept the new account, and sign-in comes back here to accept.
+    const q = (mode?: 'signup') => `/sign-in?invite=${encodeURIComponent(String(token))}${mode ? '&mode=signup' : ''}${info?.email ? `&email=${encodeURIComponent(info.email)}` : ''}`;
     return (
-      <View style={{ flex: 1, padding: 24, backgroundColor: t.bg }}>
-        <Text style={{ color: t.text, fontSize: 17, marginBottom: 16 }}>Sign in or create an account first, then open the invite link again.</Text>
-        <Button title="Sign in" onPress={() => router.replace('/sign-in')} />
+      <View style={{ flex: 1, padding: 24, paddingTop: 48, backgroundColor: t.bg, alignItems: 'center' }}>
+        <ErrorText>{error}</ErrorText>
+        {info ? (
+          <>
+            <WorkspaceIcon name={info.workspace.name} size={72} inverted />
+            <Text style={{ fontSize: 24, fontWeight: '900', marginTop: 18, textAlign: 'center' }} accessibilityRole="header">
+              Join {info.workspace.name}
+            </Text>
+            <Text style={{ color: t.muted, fontSize: 16, lineHeight: 22, marginTop: 6, marginBottom: 28, textAlign: 'center' }}>
+              You’ve been invited as {info.role === 'guest' ? 'a guest' : `an ${info.role === 'admin' ? 'admin' : 'member'}`}
+              {info.email ? ` (${info.email})` : ''}. Create an account or sign in to accept.
+            </Text>
+            <Button title="Create an account" onPress={() => router.push(q('signup') as never)} style={{ alignSelf: 'stretch' }} />
+            <View style={{ height: 10 }} />
+            <Button kind="secondary" title="I already have an account" onPress={() => router.push(q() as never)} style={{ alignSelf: 'stretch' }} />
+          </>
+        ) : !error ? (
+          <Loading />
+        ) : (
+          <Button kind="secondary" title="Go to sign in" onPress={() => router.replace('/sign-in')} />
+        )}
       </View>
     );
   }

@@ -65,9 +65,14 @@ function AdminHome() {
       <Row icon="at-sign" chevron title="User groups" subtitle="Groups like @design that people can mention" onPress={() => router.push('/directory?tab=groups')} />
       <Row icon="layers" chevron title="Policy presets" subtitle="Simple team, Company or Client-facing" onPress={() => router.push('/admin/presets')} />
       <Row icon="sliders" chevron title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} />
-      <Row icon="grid" chevron title="Apps" subtitle="Installed apps and their permissions (manage on the web)" onPress={() => router.push('/apps')} />
+      <Row icon="hash" chevron title="Channels" subtitle="Default channels, who can post, retention, archive" onPress={() => router.push('/admin/channels')} />
+      <Row icon="smile" chevron title="Custom emoji" subtitle="Add and remove your team’s emoji" onPress={() => router.push('/admin/emoji')} />
+      <Row icon="user" chevron title="Profile fields" subtitle="Team, office and other fields on every profile" onPress={() => router.push('/admin/profile-fields')} />
+      <Row icon="grid" chevron title="Apps" subtitle="Installed apps: approve, turn off, uninstall" onPress={() => router.push('/admin/apps')} />
+      <Row icon="tool" chevron title="Connected tools" subtitle="MCP servers Ask Huddle AI can use" onPress={() => router.push('/admin/mcp-tools')} />
+      <Row icon="shield" chevron title="Single sign-on" subtitle="Identity provider, domains and enforcement" onPress={() => router.push('/admin/sso')} />
       <Row icon="list" chevron title="Audit log" subtitle="Every admin-relevant change" onPress={() => router.push('/admin/audit')} />
-      <Row icon="database" chevron title="Your data" subtitle="Where it lives, retention, export" onPress={() => router.push('/admin/data')} />
+      <Row icon="database" chevron title="Your data" subtitle="Where it lives, retention, import & export" onPress={() => router.push('/admin/data')} />
     </ScrollView>
   );
 }
