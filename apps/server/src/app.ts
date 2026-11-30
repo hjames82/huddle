@@ -32,6 +32,7 @@ import { workflowPublicRoutes, workflowTenantRoutes } from './routes/workflows';
 import { ssoPublicRoutes, ssoTenantRoutes } from './routes/sso';
 import { scimRoutes } from './routes/scim';
 import { chanRoutes } from './routes/chan';
+import { polishRoutes } from './routes/polish';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024, trustProxy: config.trustProxy }); // harden: TRUST_PROXY
@@ -97,6 +98,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(workflowTenantRoutes); // workflows: Workflow Builder
           await w.register(ssoTenantRoutes); // sso: Admin → Security → Single sign-on, domains, SCIM tokens
           await w.register(chanRoutes); // chan: channel managers, convert channels, guest types, edit history, all unreads
+          await w.register(polishRoutes); // polish: first-run checklist
         },
         { prefix: '/w/:wid' },
       );

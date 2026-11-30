@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { BrandMark } from '../src/components/Brand';
 import { Text } from '../src/ui/Text';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EMAIL_SIGNIN_TTL_MINUTES, type LoginResult, type SsoDiscovery } from '@huddle/shared';
 import { useStore } from '../src/store';
@@ -24,10 +24,19 @@ export default function SignIn() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { actions } = useStore();
+  // polish: opened from an invite link (huddle://invite/<token>) — the token lets invite-only
+  // servers accept the sign-up, and we go back to the invitation afterwards to accept it.
+  const params = useLocalSearchParams<{ invite?: string; mode?: string; email?: string }>();
+  const invite = typeof params.invite === 'string' && params.invite ? params.invite : undefined;
+  const home = invite ? `/invite/${encodeURIComponent(invite)}` : '/';
+  const [joining, setJoining] = useState<string | null>(null);
+  useEffect(() => {
+    if (invite) api.previewInvite(invite).then((r) => setJoining(r.workspace.name), () => {});
+  }, [invite]);
   const providers = useProviders();
   const nativeApple = useNativeApple(providers);
-  const [step, setStep] = useState<Step>('email');
-  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<Step>(params.mode === 'signup' ? 'signup' : 'email');
+  const [email, setEmail] = useState(typeof params.email === 'string' ? params.email : '');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -66,7 +75,7 @@ export default function SignIn() {
     if (r.twoFactorRequired) return setPending(r.pendingToken);
     await actions.acceptToken(r.token);
     if (r.newAccount) setAskName(true);
-    else router.replace('/');
+    else router.replace(home as never);
   }
 
   async function fromBrowser(r: GoogleResult) {
@@ -75,18 +84,18 @@ export default function SignIn() {
     await finish(await api.exchangeLoginCode({ code: r.code, device: deviceLabel() }));
   }
 
-  const google = () => run(async () => fromBrowser(await signInWithGoogle()));
+  const google = () => run(async () => fromBrowser(await signInWithGoogle(invite)));
   const apple = () =>
     run(async () => {
       if (nativeApple && providers?.appleNative) {
-        const r = await signInWithAppleNative();
+        const r = await signInWithAppleNative(invite);
         if (r) await finish(r);
-      } else await fromBrowser(await signInWithAppleWeb());
+      } else await fromBrowser(await signInWithAppleWeb(invite));
     });
 
   const sendLink = () =>
     run(async () => {
-      await api.requestEmailSignIn({ email: email.trim(), platform: 'mobile' });
+      await api.requestEmailSignIn({ email: email.trim(), platform: 'mobile', inviteToken: invite });
       setCode('');
       setStep('sent');
       setResendAt(Date.now() + 30_000);
@@ -100,7 +109,7 @@ export default function SignIn() {
       setSso(found);
       if (found && found.enforcement !== 'optional') return setStep('sso');
       if (!found && !passwordOn && linkOn) {
-        await api.requestEmailSignIn({ email: email.trim(), platform: 'mobile' });
+        await api.requestEmailSignIn({ email: email.trim(), platform: 'mobile', inviteToken: invite });
         setCode('');
         setResendAt(Date.now() + 30_000);
         return setStep('sent');
@@ -115,15 +124,15 @@ export default function SignIn() {
     run(async () => {
       const r = await actions.signIn(email.trim(), password);
       if (r) return setPending(r.pendingToken);
-      router.replace('/');
+      router.replace(home as never);
     });
 
   const signInWithCode = () => run(async () => finish(await api.verifyEmailSignIn({ email: email.trim(), code, device: deviceLabel() })));
 
   const signUp = () =>
     run(async () => {
-      await actions.signUp(email.trim(), password, name.trim());
-      router.replace('/');
+      await actions.signUp(email.trim(), password, name.trim(), invite);
+      router.replace(home as never);
     });
 
   const back = (to: Step) => {
@@ -157,7 +166,7 @@ export default function SignIn() {
     ) : null;
 
   let body: React.ReactNode;
-  if (askName) body = <NameStep onDone={() => router.replace('/')} />;
+  if (askName) body = <NameStep onDone={() => router.replace(home as never)} />;
   else if (pending)
     body = (
       <TwoFactorPrompt
@@ -165,7 +174,7 @@ export default function SignIn() {
         onCancel={() => (setPending(null), setPassword(''))}
         onSignedIn={async (token) => {
           await actions.acceptToken(token);
-          router.replace('/');
+          router.replace(home as never);
         }}
       />
     );
@@ -314,6 +323,14 @@ export default function SignIn() {
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          {joining ? (
+            <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.accentSoft, marginBottom: 20 }} accessibilityRole="text">
+              <Icon name="users" size={16} color={t.accentInk} />
+              <Text style={{ flex: 1, lineHeight: 20 }}>
+                You’re joining <Text style={{ fontWeight: '700' }}>{joining}</Text>. Sign in or create an account to accept the invitation.
+              </Text>
+            </View>
+          ) : null}
           {body}
         </ScrollView>
       </KeyboardAvoidingView>

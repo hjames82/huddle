@@ -21,6 +21,7 @@ import { shortWhen } from '../../src/time';
 import { SwipeRow, useSwipeGuard } from '../../src/components/SwipeRow';
 import { SummarySheet } from '../../src/components/AiSummary';
 import { ActionSheet, Avatar, Button, Chip, IconButton, Icon, Sheet, TabHeader, Tag, Text, TextField, type IconName } from '../../src/components/ui';
+import { OnboardingChecklist } from '../../src/polish/Onboarding';
 
 const KIND_ICON: Record<string, IconName> = { dm: 'message-circle', mention: 'at-sign', thread: 'message-square', reminder: 'clock' };
 
@@ -95,6 +96,7 @@ export default function Today() {
       <FlatList
         data={list}
         keyExtractor={(i) => i.key}
+        ListHeaderComponent={<OnboardingChecklist /> /* polish: new workspace owners */}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

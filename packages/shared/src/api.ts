@@ -1438,6 +1438,25 @@ export class ApiClient {
   allUnreads(wid: string) {
     return this.request<{ groups: import('./chan').UnreadGroup[] }>('GET', `/w/${wid}/unreads`);
   }
+
+  // ---- polish
+  /** Post (or re-post after a failure) a queued message; the client id makes retries idempotent. */
+  sendOutgoing(wid: string, o: import('./polish').OutgoingMessage) {
+    return this.request<{ message: Message }>('POST', `/w/${wid}/channels/${o.channelId}/messages`, {
+      body: o.body,
+      clientMsgId: o.clientMsgId,
+      ...(o.parentId ? { parentId: o.parentId } : {}),
+      ...(o.attachmentIds?.length ? { attachmentIds: o.attachmentIds } : {}),
+      ...(o.alsoInChannel ? { alsoInChannel: true } : {}),
+      ...(o.meta ?? {}),
+    });
+  }
+  onboarding(wid: string) {
+    return this.request<{ onboarding: import('./polish').OnboardingState }>('GET', `/w/${wid}/onboarding`);
+  }
+  updateOnboarding(wid: string, b: { step?: import('./polish').OnboardingStepId; done?: boolean; dismissed?: boolean }) {
+    return this.request<{ onboarding: import('./polish').OnboardingState }>('POST', `/w/${wid}/onboarding`, b);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

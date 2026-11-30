@@ -15,6 +15,7 @@ import { MenuPopup, type MenuEntry } from '../components/ui/Menu';
 import { Tabs } from '../components/ui/Tabs';
 import { listTime } from '../lib/time';
 import { PageHead } from './Discover';
+import { OnboardingChecklist } from '../components/polish/OnboardingChecklist';
 
 const KIND_ICON: Record<string, IconName> = { dm: 'message', mention: 'at', thread: 'threads', reminder: 'alarm' };
 const FILTER_KEY = 'huddle.todayFilter';
@@ -158,6 +159,8 @@ export function TodayPage() {
           </p>
           <Tabs label="Filter Today" size="sm" className="today-filters" value={filter} onChange={setFilter} items={filters} />
         </div>
+
+        <OnboardingChecklist onTryToday={() => document.querySelector<HTMLElement>('.today-filters [role="tab"]')?.focus()} />
 
         {catchUp > 0 && (
           <section className="today-catchup card" aria-label="Catch-up summary">

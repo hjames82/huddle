@@ -12,6 +12,7 @@ import {
   type Member,
   type SearchResult,
   type SearchTab,
+  type CollabSearchHit,
 } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { channelLabel, useStore } from '../src/store';
@@ -26,18 +27,22 @@ import { previewBody } from '../src/chan';
 
 const QUICK = ['from:me', 'to:me', 'has:link', 'has:file', 'has:image', 'is:thread', 'is:saved', 'during:today'];
 const MAX_RECENT = 8;
-const TABS: { value: SearchTab; label: string }[] = [
+const TABS: { value: Tab; label: string }[] = [
   { value: 'messages', label: 'Messages' },
   { value: 'files', label: 'Files' },
   { value: 'channels', label: 'Channels' },
   { value: 'people', label: 'People' },
+  { value: 'collab', label: 'Canvases & lists' }, // polish
 ];
+/** polish: the server search tabs plus canvases & lists (its own endpoint). */
+type Tab = SearchTab | 'collab';
 
 type Results =
   | { tab: 'messages'; results: SearchResult[]; terms: string[]; invalid: string[] }
   | { tab: 'files'; files: FileItem[]; terms: string[]; invalid: string[] }
   | { tab: 'channels'; channels: Channel[] }
-  | { tab: 'people'; members: Member[] };
+  | { tab: 'people'; members: Member[] }
+  | { tab: 'collab'; hits: CollabSearchHit[] };
 
 /** "Jump to or search…": jump to a conversation or person as you type, or search everything. */
 export default function Search() {
@@ -48,7 +53,7 @@ export default function Search() {
   const meId = state.user?.id;
   const [q, setQ] = useState('');
   const [term, setTerm] = useState('');
-  const [tab, setTab] = useState<SearchTab>('messages');
+  const [tab, setTab] = useState<Tab>('messages');
   const [data, setData] = useState<Results | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,8 +75,7 @@ export default function Search() {
     let live = true;
     setLoading(true);
     setError(null);
-    api
-      .searchAll(wid, tab, term, { tz: detectTimeZone() ?? undefined })
+    (tab === 'collab' ? api.collabSearch(wid, term) : api.searchAll(wid, tab, term, { tz: detectTimeZone() ?? undefined }))
       .then((r) => live && setData({ tab, ...(r as any) }))
       .catch((e) => live && setError(errorMessage(e)))
       .finally(() => live && setLoading(false));
@@ -237,6 +241,23 @@ export default function Search() {
         )}
       />
     );
+  } else if (data && data.tab === 'collab') {
+    body = (
+      <FlatList
+        {...listProps}
+        data={data.hits}
+        keyExtractor={(h) => `${h.kind}:${h.id}`}
+        ListEmptyComponent={<EmptyState icon="file-text" title="No canvases or lists match" body="Search finds canvas text, list titles and list items you can open." />}
+        renderItem={({ item: h }) => (
+          <ListRow
+            icon={h.kind === 'canvas' ? 'file-text' : h.kind === 'list' ? 'list' : 'check-square'}
+            title={h.title}
+            subtitle={[h.kind === 'list_item' && h.listTitle ? `In ${h.listTitle}` : null, h.snippet || null].filter(Boolean).join(' · ') || relative(h.updatedAt)}
+            onPress={() => router.push((h.kind === 'canvas' ? `/canvas/${h.id}` : `/list/${h.kind === 'list_item' ? h.listId : h.id}`) as never)}
+          />
+        )}
+      />
+    );
   } else if (data && data.tab === 'people') {
     body = (
       <FlatList
@@ -284,7 +305,7 @@ export default function Search() {
       </View>
       {term && !typing ? (
         <>
-          <View style={[s.tabs, { borderBottomColor: t.border }]} accessibilityRole="tablist">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[s.tabs, { flexGrow: 0, borderBottomColor: t.border }]} accessibilityRole="tablist">
             {TABS.map((x) => {
               const on = tab === x.value;
               return (
@@ -294,7 +315,7 @@ export default function Search() {
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
             {chips.map((c) => (
               <Chip key={c.raw} label={c.raw} selected onRemove={() => run(removeSearchToken(term, c.raw))} accessibilityLabel={`Remove filter ${c.raw}`} />

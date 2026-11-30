@@ -51,6 +51,7 @@ export default function HuddleScreen() {
             {call.state === 'connected' ? elapsed : call.state === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'} · {people.length} {people.length === 1 ? 'person' : 'people'}
           </Text>
         </View>
+        <Ctl icon="user-plus" label="Invite people" onPress={() => router.push('/huddle-invite')} />
         {messageId ? <Ctl icon="message-square" label="Huddle thread" onPress={() => router.push(`/thread/${messageId}`)} /> : null}
       </View>
       <ScrollView contentContainerStyle={s.grid}>

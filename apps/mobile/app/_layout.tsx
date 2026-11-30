@@ -16,6 +16,8 @@ import { ToastProvider } from '../src/ui/Toast';
 import { InboxProvider } from '../src/inbox';
 import { HuddleProvider } from '../src/huddles/state';
 import { HuddleFrame } from '../src/huddles/ui';
+import { OutboxHost } from '../src/polish/outbox';
+import { useReducedMotion } from '../src/ui/motion';
 
 function ThemedApp() {
   const t = useTheme();
@@ -34,6 +36,7 @@ function ThemedApp() {
 
 function StoreBound() {
   const t = useTheme();
+  const reduceMotion = useReducedMotion(); // polish: no screen slides with Reduce Motion
   return (
     <GiphyProvider>
     <PeopleProvider>
@@ -44,6 +47,7 @@ function StoreBound() {
             <HuddleProvider>
             <HuddleFrame>
             <StatusBar style="light" />
+            <OutboxHost />
             <Stack
               screenOptions={{
                 headerBackTitle: 'Back',
@@ -52,6 +56,7 @@ function StoreBound() {
                 headerTitleStyle: { color: t.onFrame, fontFamily: fonts.black, fontSize: 17 },
                 headerShadowVisible: false,
                 contentStyle: { backgroundColor: t.bg },
+                ...(reduceMotion ? { animation: 'none' as const } : {}),
               }}
             >
               <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -78,6 +83,16 @@ function StoreBound() {
               <Stack.Screen name="admin/requests" options={{ title: 'Requests' }} />
               <Stack.Screen name="admin/presets" options={{ title: 'Policy presets' }} />
               <Stack.Screen name="admin/data" options={{ title: 'Your data' }} />
+              {/* polish: mobile admin parity, canvases & lists, workflow runs, huddle invites */}
+              <Stack.Screen name="admin/channels" options={{ title: 'Channels' }} />
+              <Stack.Screen name="admin/emoji" options={{ title: 'Custom emoji' }} />
+              <Stack.Screen name="admin/profile-fields" options={{ title: 'Profile fields' }} />
+              <Stack.Screen name="admin/apps" options={{ title: 'Apps' }} />
+              <Stack.Screen name="admin/mcp-tools" options={{ title: 'Connected tools' }} />
+              <Stack.Screen name="admin/sso" options={{ title: 'Single sign-on' }} />
+              <Stack.Screen name="canvases" options={{ title: 'Canvases & lists' }} />
+              <Stack.Screen name="workflow-runs" options={{ title: 'Workflow runs' }} />
+              <Stack.Screen name="huddle-invite" options={{ title: 'Invite to huddle', presentation: 'modal' }} />
               <Stack.Screen name="invite-people" options={{ title: 'Invite people', presentation: 'modal' }} />
               <Stack.Screen name="drafts" options={{ title: 'Drafts & sent' }} />
               <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />

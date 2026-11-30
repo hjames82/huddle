@@ -8,8 +8,8 @@ export function ChannelRetentionRow({ channel, onChanged, run }: { channel: Chan
   const { wid, workspace } = useWorkspace();
   const ws = workspace.settings.messageRetentionDays;
   return (
-    <div className="setting-row">
-      <div>
+    <div className="setting-row retention-row">
+      <div className="retention-text">
         <b>Keep messages</b>
         <div className="hint">
           Overrides the workspace policy for this channel only. Older messages are deleted every hour. Now: {channelRetentionLabel(channel.retentionDays, ws).toLowerCase()}.

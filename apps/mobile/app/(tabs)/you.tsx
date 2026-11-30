@@ -146,6 +146,7 @@ export default function You() {
         />
         <ListRow icon="check-square" title="Reminders" value={dueReminders ? `${dueReminders} due` : undefined} onPress={() => router.push('/reminders')} chevron />
         <ListRow icon="file" title="Files" onPress={() => router.push('/files')} chevron />
+        <ListRow icon="file-text" title="Canvases & lists" subtitle="Docs and trackers shared with you" onPress={() => router.push('/canvases')} chevron />
         <ListRow icon="grid" title="Apps" subtitle="Apps installed in this workspace" onPress={() => router.push('/apps')} chevron />
         <ListRow icon="zap" title="Workflows" subtitle="Shortcuts and forms waiting for you" onPress={() => router.push('/workflows')} chevron />
         <ListRow icon="users" title="People & groups" onPress={() => router.push('/directory')} chevron />

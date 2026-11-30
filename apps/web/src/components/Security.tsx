@@ -1,34 +1,47 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import qrcode from 'qrcode-generator';
 import { PASSWORD_MIN_LENGTH, SIGN_IN_METHOD_LABELS, type AccessProblem, type AccountSecurity, type SessionInfo, type TwoFactorSetup as Setup } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { relLabel, fullLabel } from '../lib/time';
 import { useAuth } from '../state/auth';
 import { useSocketEvent } from '../state/socket';
 import { Modal } from './Modal';
-import { SignInMethodsSection, GateSignInOptions } from './SignInMethods';
+import type { AccountSecurity as SignInSecurity, SignInMethod } from '@huddle/shared';
+import { lazyPage } from '../lib/lazyPage';
 import { Brand } from './Brand';
 import { Icon } from './ui/Icon';
 import { ApiTokensSection } from './apps/ApiTokens';
 import { ConnectedAppsSection } from './mcp/ConnectedApps';
 
+// polish: sign-in method UI (and the provider buttons it pulls in) loads on demand.
+const SignInMethodsSection = lazyPage<{ s: SignInSecurity; reload: () => void }>(() => import('./SignInMethods'), 'SignInMethodsSection');
+const GateSignInOptions = lazyPage<{ methods: SignInMethod[]; wid: string }>(() => import('./SignInMethods'), 'GateSignInOptions');
+
 // ---------------------------------------------------------------- QR code
 
 /** QR code drawn as SVG squares (no HTML injection). */
 export function QrCode({ text, size = 176 }: { text: string; size?: number }) {
-  const { n, path } = useMemo(() => {
-    const qr = qrcode(0, 'M');
-    qr.addData(text);
-    qr.make();
-    const n = qr.getModuleCount();
-    let d = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
-    return { n, path: d };
+  // polish: the QR encoder loads on demand (only 2FA setup needs it).
+  const [qr, setQr] = useState<{ n: number; path: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    import('qrcode-generator').then(({ default: qrcode }) => {
+      const q = qrcode(0, 'M');
+      q.addData(text);
+      q.make();
+      const n = q.getModuleCount();
+      let d = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+      if (live) setQr({ n, path: d });
+    });
+    return () => {
+      live = false;
+    };
   }, [text]);
+  const n = qr?.n ?? 21;
   return (
     <svg className="qr" width={size} height={size} viewBox={`0 0 ${n + 4} ${n + 4}`} role="img" aria-label="QR code for your authenticator app" shapeRendering="crispEdges">
       <rect width={n + 4} height={n + 4} fill="#fff" />
-      <path d={path} fill="#000" />
+      {qr ? <path d={qr.path} fill="#000" /> : null}
     </svg>
   );
 }

@@ -5,6 +5,7 @@ import {
   hasBroadcast,
   inChannelTimeline,
   mergeMessage,
+  PENDING_ID_PREFIX,
   type Channel,
   type ClientToServerEvents,
   type Member,
@@ -97,6 +98,8 @@ function byTime(a: Message, b: Message) {
 
 /** Insert or replace a message, keeping local-only fields the broadcast omits. */
 function upsert(list: Message[], m: Message): Message[] {
+  // polish: the server copy of an optimistic send replaces its pending copy.
+  if (m.clientMsgId && !m.pending) list = list.filter((x) => x.id !== `${PENDING_ID_PREFIX}${m.clientMsgId}`);
   const i = list.findIndex((x) => x.id === m.id);
   if (i === -1) return [...list, m].sort(byTime);
   const copy = list.slice();
@@ -169,7 +172,10 @@ function reducer(s: State, a: Action): State {
       };
     case 'messages': {
       const prev = s.messages[a.channelId];
-      const items = a.older && prev ? [...a.items, ...prev.items.filter((m) => !a.items.some((x) => x.id === m.id))] : a.items;
+      const fresh = a.older && prev ? [...a.items, ...prev.items.filter((m) => !a.items.some((x) => x.id === m.id))] : a.items;
+      // polish: a reload keeps unsent (pending / failed) messages that the server doesn't have yet.
+      const unsent = !a.older && prev ? prev.items.filter((m) => m.pending && !a.items.some((x) => x.clientMsgId === m.clientMsgId)) : [];
+      const items = unsent.length ? [...fresh, ...unsent] : fresh;
       return { ...s, messages: { ...s.messages, [a.channelId]: { items, hasMore: a.hasMore, loaded: true } } };
     }
     case 'message': {
@@ -207,7 +213,10 @@ function reducer(s: State, a: Action): State {
     case 'reactions':
       return { ...s, ...mapMessages(s, (m) => (m.id === a.messageId ? { ...m, reactions: a.reactions } : m)) };
     case 'thread':
-      return { ...s, threads: { ...s.threads, [a.parentId]: { parent: a.parent, replies: a.replies, loaded: true } } };
+    {
+      const unsent = (s.threads[a.parentId]?.replies ?? []).filter((m) => m.pending && !a.replies.some((x) => x.clientMsgId === m.clientMsgId)); // polish
+      return { ...s, threads: { ...s.threads, [a.parentId]: { parent: a.parent, replies: unsent.length ? [...a.replies, ...unsent] : a.replies, loaded: true } } };
+    }
     case 'online':
       return { ...s, online: Object.fromEntries(a.ids.map((id) => [id, true])) };
     case 'presence': {
@@ -355,8 +364,9 @@ function useStoreValue() {
     [afterAuth],
   );
   const signUp = useCallback(
-    async (email: string, password: string, displayName: string) => {
-      const body = { email, password, displayName, device: deviceLabel() };
+    async (email: string, password: string, displayName: string, inviteToken?: string) => {
+      // polish: signing up from an invite link lets invite-only servers accept the account.
+      const body = { email, password, displayName, device: deviceLabel(), ...(inviteToken ? { inviteToken } : {}) };
       const r = await api.register(body);
       await setToken(r.token);
       await afterAuth(r.user);

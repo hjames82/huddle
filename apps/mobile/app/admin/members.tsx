@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Share, View } from 'react-native';
+import { Alert, FlatList, Share, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
 import { canChangeRole, canInvite, extendGuestExpiry, guestLabel, GUEST_EXPIRY_PRESETS, guestExpiryLabel, type Invite, type Member, type Role } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
@@ -141,11 +141,32 @@ function Members() {
     }
   }
 
+  const people = members.filter((m) => !m.isBot); // polish: bots (Huddlebot, apps, Workflows…) aren't people
   const inviteRoles = (['member', 'guest', 'admin'] as Role[]).filter((r) => canInvite(ws.role, ws.settings, r));
   const channelChoices = state.channels.filter((c) => c.kind === 'public' || c.kind === 'private');
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    // polish: virtualized — large workspaces have hundreds of members.
+    <>
+    <FlatList
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      data={people}
+      keyExtractor={(m) => m.userId}
+      initialNumToRender={20}
+      windowSize={9}
+      renderItem={({ item: m }) => (
+        <Row
+          title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}
+          subtitle={`${guestLabel(m) ?? ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''}${m.role === 'guest' && m.guestExpiresAt ? ` · ${guestExpiryLabel(m.guestExpiresAt)}` : ''} · ${m.email}`}
+          left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
+          chevron={m.userId !== meId}
+          onPress={m.userId === meId ? undefined : () => setTarget(m)}
+        />
+      )}
+      ListHeaderComponent={
+      <>
       <View style={{ paddingHorizontal: 16 }}>
         <SectionTitle>Invite people</SectionTitle>
         <Field value={email} onChangeText={setEmail} placeholder="Email (optional — leave blank for a shareable link)" autoCapitalize="none" keyboardType="email-address" />
@@ -188,17 +209,10 @@ function Members() {
         />
       ))}
 
-      <SectionTitle>{`Members (${members.filter((m) => !m.deactivated).length})`}</SectionTitle>
-      {members.map((m) => (
-        <Row
-          key={m.userId}
-          title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}
-          subtitle={`${guestLabel(m) ?? ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''}${m.role === 'guest' && m.guestExpiresAt ? ` · ${guestExpiryLabel(m.guestExpiresAt)}` : ''} · ${m.email}`}
-          left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
-          chevron={m.userId !== meId}
-          onPress={m.userId === meId ? undefined : () => setTarget(m)}
-        />
-      ))}
+      <SectionTitle>{`Members (${people.filter((m) => !m.deactivated).length})`}</SectionTitle>
+      </>
+      }
+    />
       <ActionSheet visible={!!target} onClose={() => setTarget(null)} title={target?.displayName} actions={sheet} />
       <DemoteToGuestSheet
         workspaceId={ws.id}
@@ -206,7 +220,7 @@ function Members() {
         onClose={() => setDemoting(null)}
         onDone={() => void load().then(() => actions.refreshMembers()).catch((e) => Alert.alert('Error', errorMessage(e)))}
       />
-    </ScrollView>
+    </>
   );
 }
 

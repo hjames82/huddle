@@ -32,6 +32,7 @@ import { AppIcon, MessageBlocks } from './apps/Blocks';
 import { CollabEmbeds } from './collab/CollabEmbeds';
 import { EditedLabel } from './chan/ChanBits';
 import { useRetagItems } from './chan/Retag';
+import { PendingStatus } from './polish/PendingStatus';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -52,6 +53,7 @@ interface Props {
 }
 
 export function MessageItem({ message: m, compact, interactive, inThread, editing, onEditingChange, onChange, onRemove, onOpenThread, context }: Props) {
+  if (m.pending) interactive = false; // polish: optimistic copy until the server has it
   const { wid, workspace, me, memberMap } = useWorkspace();
   const { groupMap, openProfile } = usePeople();
   const { recent } = useEmoji();
@@ -146,7 +148,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
 
   return (
     <div
-      className={`msg ${busy ? 'picking' : ''} ${compact ? 'compact' : ''} ${m.pinned ? 'pinned' : ''} ${isEditing ? 'editing' : ''} ${mentionsMe ? 'mentions-me' : ''}`}
+      className={`msg ${busy ? 'picking' : ''} ${compact ? 'compact' : ''} ${m.pinned ? 'pinned' : ''} ${isEditing ? 'editing' : ''} ${mentionsMe ? 'mentions-me' : ''} ${m.pending ? `pending ${m.pending}` : ''}`}
       data-id={m.id}
     >
       {context && <div className="msg-context">{context}</div>}
@@ -313,6 +315,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               )}
             </div>
           )}
+          <PendingStatus m={m} />
           {!isEditing && <IntentPanel m={m} onChange={onChange} interactive={interactive} />}
           {!isEditing && <ReceiptsLine m={m} />}
           {author?.isBot && <ReminderActions messageId={m.id} />}
@@ -333,7 +336,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
           )}
         </div>
       </div>
-      {!isEditing && (
+      {!isEditing && !m.pending && (
         <div className="msg-actions" role="toolbar" aria-label="Message actions">
           {canReact &&
             quick.map((e) => (

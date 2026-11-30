@@ -50,7 +50,7 @@ export function PlatformWorkspaces() {
       ) : (
         <>
           <div className="table-wrap">
-            <table className="table platform-table">
+            <table className="table platform-table reflow">
               <thead>
                 <tr>
                   <th>Workspace</th>
@@ -70,15 +70,15 @@ export function PlatformWorkspaces() {
                       </div>
                       <div className="muted small">{w.slug}</div>
                     </td>
-                    <td className="right">{w.members.toLocaleString()}</td>
-                    <td className="owners-cell" title={w.owners.map((o) => o.email).join(', ')}>
+                    <td className="right" data-label="Members">{w.members.toLocaleString()}</td>
+                    <td className="owners-cell" data-label="Owners" title={w.owners.map((o) => o.email).join(', ')}>
                       {w.owners.map((o) => o.name).join(', ') || <span className="muted">None</span>}
                     </td>
-                    <td className="muted small">{new Date(w.createdAt).toLocaleDateString()}</td>
-                    <td className="small">
+                    <td className="muted small" data-label="Created">{new Date(w.createdAt).toLocaleDateString()}</td>
+                    <td className="small" data-label="Last activity">
                       <When iso={w.lastActivityAt} />
                     </td>
-                    <td>{w.suspended ? <Tag tone="warn">Suspended</Tag> : <Tag>Active</Tag>}</td>
+                    <td data-label="Status">{w.suspended ? <Tag tone="warn">Suspended</Tag> : <Tag>Active</Tag>}</td>
                   </tr>
                 ))}
               </tbody>

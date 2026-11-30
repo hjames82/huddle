@@ -5,7 +5,11 @@ import { api } from '../lib/api';
 import { syncWebPush } from '../lib/webpush';
 import { useSocket, useSocketEvent } from './socket';
 import { useWorkspace } from './workspace';
-import { PreferencesModal, type PrefsSection } from '../components/Preferences';
+import type { PrefsSection } from '../components/Preferences';
+import { lazyPage } from '../lib/lazyPage';
+
+// polish: the preferences modal (security, notifications, your data…) loads when first opened.
+const PreferencesModal = lazyPage<{ initial: PrefsSection; onClose: () => void }>(() => import('../components/Preferences'), 'PreferencesModal');
 
 interface NotifyState {
   prefs: NotificationPrefs;

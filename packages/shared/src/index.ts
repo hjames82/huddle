@@ -25,3 +25,4 @@ export * from './mcp';
 export * from './workflows';
 export * from './sso';
 export * from './chan';
+export * from './polish';

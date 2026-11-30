@@ -3,6 +3,7 @@ import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { Icon, type IconName } from './Icon';
+import { motion } from './motion'; // polish: Reduce Motion
 
 type Toast = { id: number; text: string; icon?: IconName };
 const Ctx = createContext<(text: string, icon?: IconName) => void>(() => {});
@@ -28,7 +29,7 @@ function ToastView({ toast }: { toast: Toast }) {
   const insets = useSafeAreaInsets();
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(a, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start();
+    Animated.timing(a, { toValue: 1, duration: motion(180), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [a]);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: insets.bottom + 96 }]}>

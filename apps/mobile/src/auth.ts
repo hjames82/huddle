@@ -18,9 +18,10 @@ export type GoogleResult = { code: string } | { error: string } | null;
  * Google sign-in: open the server's OAuth start URL in an auth session; the server's callback
  * sends the browser back to `huddle://auth?code=…` (or `?error=…`). null = the person closed it.
  */
-export async function signInWithGoogle(): Promise<GoogleResult> {
+export async function signInWithGoogle(inviteToken?: string): Promise<GoogleResult> {
   const redirect = Linking.createURL('auth');
-  const res = await WebBrowser.openAuthSessionAsync(api.googleSignInUrl({ platform: 'mobile', redirect }), redirect);
+  const url = api.googleSignInUrl({ platform: 'mobile', redirect }) + (inviteToken ? `&invite=${encodeURIComponent(inviteToken)}` : ''); // polish: invite-only sign-up
+  const res = await WebBrowser.openAuthSessionAsync(url, redirect);
   if (res.type !== 'success') return null;
   const { queryParams } = Linking.parse(res.url);
   const code = typeof queryParams?.code === 'string' ? queryParams.code : null;
@@ -77,9 +78,9 @@ export async function linkAppleNative(password?: string): Promise<boolean> {
 }
 
 /** Android & others: Apple's web sign-in in an auth session, back via huddle://auth?code=… */
-export async function signInWithAppleWeb(): Promise<GoogleResult> {
+export async function signInWithAppleWeb(inviteToken?: string): Promise<GoogleResult> {
   const redirect = Linking.createURL('auth');
-  const res = await WebBrowser.openAuthSessionAsync(api.appleSignInUrl({ platform: 'mobile', redirect }), redirect);
+  const res = await WebBrowser.openAuthSessionAsync(api.appleSignInUrl({ platform: 'mobile', redirect, inviteToken }), redirect);
   if (res.type !== 'success') return null;
   const { queryParams } = Linking.parse(res.url);
   const code = typeof queryParams?.code === 'string' ? queryParams.code : null;

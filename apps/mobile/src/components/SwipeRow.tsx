@@ -3,6 +3,7 @@ import { Animated, PanResponder, Platform, StyleSheet, useWindowDimensions, View
 import { useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import { Icon, type IconName } from '../ui/Icon';
+import { motion } from '../ui/motion'; // polish: Reduce Motion
 
 const native = Platform.OS !== 'web';
 const THRESHOLD = 88;
@@ -53,7 +54,7 @@ export function SwipeRow({
       onPanResponderRelease: (_, g) => {
         swipedAt.current = Date.now();
         if (g.dx > THRESHOLD && cbs.current.onSwipeRight) {
-          Animated.timing(x, { toValue: width, duration: 160, useNativeDriver: native }).start(() => {
+          Animated.timing(x, { toValue: width, duration: motion(160), useNativeDriver: native }).start(() => {
             cbs.current.onSwipeRight?.();
             x.setValue(0);
           });
@@ -79,7 +80,7 @@ export function SwipeRow({
       accessibilityActions={actions}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'done' ? onSwipeRight?.() : e.nativeEvent.actionName === 'snooze' ? onSwipeLeft?.() : undefined)}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, s.under, { backgroundColor: t.success, opacity: doneOpacity, justifyContent: 'flex-start' }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, s.under, { backgroundColor: t.successFill, opacity: doneOpacity, justifyContent: 'flex-start' }]}>
         <Icon name={right.icon} size={20} color="#FFFFFF" />
         <Text style={s.label}>{right.label}</Text>
       </Animated.View>

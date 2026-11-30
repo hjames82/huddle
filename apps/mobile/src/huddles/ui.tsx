@@ -7,8 +7,9 @@ import { channelLabel, useStore } from '../store';
 import { useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import { Icon } from '../ui/Icon';
-import { Avatar, Button, IconButton } from '../ui/primitives';
+import { Button, IconButton } from '../ui/primitives';
 import { useHuddles } from './state';
+import { IncomingCall } from '../polish/IncomingCall';
 
 /** "12:05" since a time, ticking every second. */
 export function useElapsed(since: string | null | undefined) {
@@ -39,7 +40,7 @@ export function HuddleHeaderAction({ channel }: { channel: Channel }) {
         onPress={() => (inThis ? router.push('/huddle') : h.join(live.id))}
         accessibilityRole="button"
         accessibilityLabel={inThis ? 'Open huddle' : `Join huddle with ${live.participants.length} ${live.participants.length === 1 ? 'person' : 'people'}`}
-        style={({ pressed }) => [s.pill, { backgroundColor: t.success, opacity: pressed ? 0.85 : 1 }]}
+        style={({ pressed }) => [s.pill, { backgroundColor: t.successFill, opacity: pressed ? 0.85 : 1 }]}
       >
         <Icon name="headphones" size={15} color="#FFFFFF" />
         <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>{inThis ? 'Open' : 'Join'}</Text>
@@ -57,7 +58,7 @@ export function HuddleRowBadge({ channelId }: { channelId: string }) {
   const live = h?.live.get(channelId);
   if (!live) return null;
   return (
-    <View style={[s.rowBadge, { backgroundColor: t.success }]} accessibilityLabel="Huddle live">
+    <View style={[s.rowBadge, { backgroundColor: t.successFill }]} accessibilityLabel="Huddle live">
       <Icon name="headphones" size={11} color="#FFFFFF" />
     </View>
   );
@@ -80,7 +81,7 @@ export function HuddleCard({ message }: { message: Message }) {
   const starter = message.userId === state.user?.id ? 'You' : (state.members[message.userId]?.displayName ?? 'Someone');
   return (
     <View style={[s.card, { borderColor: live ? t.success : t.border, backgroundColor: live ? t.surface : t.card }]}>
-      <View style={[s.cardIcon, { backgroundColor: live ? t.success : t.chip }]}>
+      <View style={[s.cardIcon, { backgroundColor: live ? t.successFill : t.chip }]}>
         <Icon name="headphones" size={17} color={live ? '#FFFFFF' : t.muted} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -123,7 +124,7 @@ export function HuddleFrame({ children }: { children: React.ReactNode }) {
           onPress={() => router.push('/huddle')}
           accessibilityRole="button"
           accessibilityLabel={`Huddle in ${label}, ${call.state === 'connected' ? elapsed : 'connecting'}. Open`}
-          style={[s.bar, { backgroundColor: t.success, paddingTop: insets.top }]}
+          style={[s.bar, { backgroundColor: t.successFill, paddingTop: insets.top }]}
         >
           <Icon name="headphones" size={15} color="#FFFFFF" />
           <Text style={s.barText} numberOfLines={1}>
@@ -136,19 +137,7 @@ export function HuddleFrame({ children }: { children: React.ReactNode }) {
       <SafeAreaInsetsContext.Provider value={inner}>
         <View style={{ flex: 1 }}>{children}</View>
       </SafeAreaInsetsContext.Provider>
-      {ring && h ? (
-        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 8 }]}>
-          <View style={[s.ring, { backgroundColor: t.card, borderColor: t.success }]} accessibilityRole="alert">
-            <Avatar name={state.members[ring.fromUserId]?.displayName ?? '?'} url={state.members[ring.fromUserId]?.avatarUrl} size={40} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '900', fontSize: 16 }}>{state.members[ring.fromUserId]?.displayName ?? 'Someone'}</Text>
-              <Text style={{ color: t.muted, fontSize: 13 }}>{ring.channelKind === 'dm' ? 'is calling you' : `invited you to a huddle${ring.channelName ? ` in #${ring.channelName}` : ''}`}</Text>
-            </View>
-            <IconButton icon="phone-off" accessibilityLabel="Decline" color={t.danger} filled onPress={h.decline} />
-            <IconButton icon="headphones" accessibilityLabel="Join huddle" color="#FFFFFF" style={{ backgroundColor: t.success }} onPress={h.answer} />
-          </View>
-        </View>
-      ) : null}
+      {ring && h ? <IncomingCall ring={ring} onAnswer={h.answer} onDecline={h.decline} /> : null /* polish: full-screen for calls */}
     </View>
   );
 }
@@ -158,7 +147,6 @@ const s = StyleSheet.create({
   rowBadge: { width: 22, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, borderWidth: 1, marginTop: 4 },
   cardIcon: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  ring: { marginHorizontal: 10, padding: 12, borderRadius: 14, borderLeftWidth: 4, flexDirection: 'row', alignItems: 'center', gap: 10, elevation: 6, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   bar: { paddingLeft: 14, paddingRight: 4, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8 },
   barText: { color: '#FFFFFF', fontWeight: '900', fontSize: 14, flex: 1 },
 });
