@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { clientBadge } from '@huddle/shared';
 import { Alert, Linking, ScrollView, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -56,7 +57,7 @@ export default function ProfileScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: online ? t.online : t.away, backgroundColor: online ? t.online : 'transparent' }} />
           <Text style={{ color: t.muted, fontSize: 14 }}>
-            {online ? 'Active' : 'Away'} · {ROLE_LABEL[m.role]}
+            {online ? 'Active' : 'Away'} · {clientBadge(m) ?? ROLE_LABEL[m.role]}
           </Text>
         </View>
         <WorkingLineView member={m} profile={profile} online={online} />

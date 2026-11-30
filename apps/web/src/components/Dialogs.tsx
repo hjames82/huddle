@@ -10,6 +10,8 @@ import { EmojiPicker } from './EmojiPicker';
 import { GuestExpiryPicker } from './ControlBits';
 import { GuestKindPicker } from './chan/ChanBits';
 import { useToast } from './ui/Toast';
+import { InviteClientHint } from './clients/ClientMenu';
+import { useShell } from '../state/shell';
 
 export function NewChannelModal({ onClose }: { onClose: () => void }) {
   const { wid, me, workspace, upsertChannel } = useWorkspace();
@@ -199,6 +201,7 @@ export function NewDmModal({ onClose }: { onClose: () => void }) {
 
 export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInvited?: () => void }) {
   const { wid, me, workspace } = useWorkspace();
+  const { openDialog } = useShell(); // clients
   const s = workspace.settings;
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('member');
@@ -275,6 +278,7 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
             ))}
           </select>
         </label>
+        {role === 'guest' && !asRequest && <InviteClientHint onPick={() => (onClose(), openDialog('client'))} />}
         {role === 'guest' && !asRequest && <GuestKindPicker value={guestKind} onChange={(k) => (setGuestKind(k), k === 'single' && setChannelIds((l) => l.slice(0, 1)))} />}
         {role === 'guest' && (
           <fieldset className="check-group">

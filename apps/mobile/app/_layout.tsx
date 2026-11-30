@@ -94,6 +94,7 @@ function StoreBound() {
               <Stack.Screen name="workflow-runs" options={{ title: 'Workflow runs' }} />
               <Stack.Screen name="huddle-invite" options={{ title: 'Invite to huddle', presentation: 'modal' }} />
               <Stack.Screen name="invite-people" options={{ title: 'Invite people', presentation: 'modal' }} />
+              <Stack.Screen name="invite-client" options={{ title: 'Invite a client', presentation: 'modal' }} />
               <Stack.Screen name="drafts" options={{ title: 'Drafts & sent' }} />
               <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
               <Stack.Screen name="availability" options={{ title: 'Availability' }} />

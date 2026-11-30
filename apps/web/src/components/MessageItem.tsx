@@ -34,6 +34,7 @@ import { EditedLabel } from './chan/ChanBits';
 import { useRetagItems } from './chan/Retag';
 import { PendingStatus } from './polish/PendingStatus';
 import { useFileKey } from '../lib/useFileKey';
+import { ClientTag } from './clients/ClientBits';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -186,7 +187,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
                   {authorName}
                 </button>
               </ProfileHover>
-              {author?.role === 'guest' && <span className="tag">Guest</span>}
+              {author?.role === 'guest' && (author.isClient ? <ClientTag member={author} /> : <span className="tag">Guest</span>)}
               {author?.isBot && <span className="tag">App</span>}
               {author?.statusEmoji && (
                 <span className="msg-status" title={author.statusText}>

@@ -1650,6 +1650,26 @@ export class ApiClient {
     if (!res.ok) throw new ApiError(res.status, 'error', res.statusText);
     return res.blob();
   }
+
+  // ---- clients
+  setClientChannel(wid: string, cid: string, clientChannel: boolean) {
+    return this.request<{ channel: Channel }>('PUT', `/w/${wid}/channels/${cid}/client-channel`, { clientChannel });
+  }
+  createClientChannel(wid: string, b: import('./clients').ClientChannelInput) {
+    return this.request<{ channel: Channel; invited: import('./clients').ClientInviteResult | null }>('POST', `/w/${wid}/client-channels`, b as unknown as Json);
+  }
+  inviteClients(wid: string, b: import('./clients').ClientInviteInput) {
+    return this.request<import('./clients').ClientInviteResult>('POST', `/w/${wid}/clients/invites`, b as unknown as Json);
+  }
+  listClients(wid: string) {
+    return this.request<{ companies: { company: string; members: (Member & { channelIds: string[] })[] }[] }>('GET', `/w/${wid}/clients`);
+  }
+  updateClient(wid: string, uid: string, b: { isClient?: boolean; company?: string }) {
+    return this.request<{ member: Member }>('PATCH', `/w/${wid}/clients/${uid}`, b);
+  }
+  clientView(wid: string, cid: string, uid: string, p: { before?: string; limit?: number } = {}) {
+    return this.request<import('./clients').ClientViewPreview>('GET', `/w/${wid}/channels/${cid}/client-view/${uid}${qs({ before: p.before, limit: p.limit })}`);
+  }
 }
 
 /** ?a=1&b=x for the defined, non-empty values. */

@@ -17,6 +17,7 @@ import { useToast } from './ui/Toast';
 import { useInbox } from '../state/inbox';
 import { HuddleSideBadge } from './huddles/HuddleBits';
 import { HuddleBar } from './huddles/HuddleCall';
+import { clientMenuItems } from './clients/ClientMenu';
 
 function NavItem({ to, icon, label, count, bold }: { to: string; icon: IconName; label: string; count?: number; bold?: boolean }) {
   return (
@@ -105,6 +106,7 @@ export function Sidebar() {
   const wsMenu: MenuEntry[] = [
     ...(inviter ? [{ label: `Invite people to ${workspace.name}`, icon: 'userPlus' as const, onSelect: () => openDialog('invite') }] : []),
     ...(canNewChannel ? [{ label: 'Create a channel', icon: 'hash' as const, onSelect: () => openDialog('channel') }] : []),
+    ...clientMenuItems(me.role, workspace.settings, openDialog), // clients
     ...(inviter || canNewChannel ? (['sep'] as MenuEntry[]) : []),
     { label: 'Preferences', icon: 'settings', onSelect: () => openPreferences('appearance') },
     { label: 'Notification preferences', icon: 'bell', onSelect: () => openPreferences('notifications') },

@@ -86,6 +86,7 @@ function InvitePeople() {
               ]}
             />
           ) : null}
+          {!asRequest ? <Button title="Inviting a client? Use Invite a client" kind="ghost" size="sm" onPress={() => router.replace('/invite-client')} /> : null}
           <Text style={{ color: t.muted, fontSize: 13 }}>{guestKind === 'single' && !asRequest ? 'Pick the one channel they can see:' : 'Guests can only see these channels:'}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {choices.map((c) => {

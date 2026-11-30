@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, FlatList, Share, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
+import { clientBadge } from '@huddle/shared';
+import { router } from 'expo-router';
 import { canChangeRole, canInvite, extendGuestExpiry, guestLabel, GUEST_EXPIRY_PRESETS, guestExpiryLabel, type Invite, type Member, type Role } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
@@ -178,7 +180,7 @@ function Members() {
       renderItem={({ item: m }) => (
         <Row
           title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}
-          subtitle={`${guestLabel(m) ?? ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''}${m.role === 'guest' && m.guestExpiresAt ? ` · ${guestExpiryLabel(m.guestExpiresAt)}` : ''} · ${m.email}`}
+          subtitle={`${clientBadge(m) ?? guestLabel(m) ?? ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''}${m.role === 'guest' && m.guestExpiresAt ? ` · ${guestExpiryLabel(m.guestExpiresAt)}` : ''} · ${m.email}`}
           left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
           chevron={m.userId !== meId}
           onPress={m.userId === meId ? undefined : () => setTarget(m)}
@@ -188,6 +190,7 @@ function Members() {
       <>
       <View style={{ paddingHorizontal: 16 }}>
         <SectionTitle>Invite people</SectionTitle>
+        {ws.settings.allowGuests ? <Button title="Invite a client" kind="secondary" size="sm" icon="briefcase" onPress={() => router.push('/invite-client')} /> : null}
         <Field value={email} onChangeText={setEmail} placeholder="Email (optional — leave blank for a shareable link)" autoCapitalize="none" keyboardType="email-address" />
         {inviteRoles.length > 1 ? (
           <Segmented value={role} onChange={setRole} options={inviteRoles.map((r) => ({ label: ROLE_LABEL[r], value: r }))} />

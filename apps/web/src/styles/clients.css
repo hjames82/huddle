@@ -1,0 +1,64 @@
+/* clients: client guests and client channels. Uses tokens only; the v2 redesign can re-skin these hooks. */
+.client-tag {
+  white-space: nowrap;
+}
+.client-channel-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+.client-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.client-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.client-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.client-company h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+.client-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 70vh;
+  overflow: auto;
+}
+.client-view-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.client-view-msg {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.client-invite-result .invite-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.client-invite-result code {
+  word-break: break-all;
+}

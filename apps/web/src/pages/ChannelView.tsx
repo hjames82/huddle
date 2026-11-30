@@ -31,6 +31,7 @@ import { LocalTime } from '../components/LocalTime';
 import { HuddleHeaderControl } from '../components/huddles/HuddleBits';
 import { BookmarksBar } from '../components/collab/BookmarksBar';
 import { ChannelCanvasTab } from '../components/collab/CanvasPane';
+import { ClientChannelTag } from '../components/clients/ClientBits';
 
 // polish: channel details, files and pins load when first opened.
 const ChannelDetails = lazyPage<ComponentProps<typeof import('../components/ChannelDetails').ChannelDetails>>(() => import('../components/ChannelDetails'), 'ChannelDetails');
@@ -298,6 +299,7 @@ export function ChannelView() {
               <span className="channel-name">{label}</span>
               <Icon name="chevronDown" size={14} strokeWidth={2.4} />
             </button>
+            <ClientChannelTag channel={channel} />
             {channel.isArchived && <span className="tag">Archived</span>}
             {channel.postingPolicy === 'admins' && <span className="tag">Announcements</span>}
             {channel.muted && (
