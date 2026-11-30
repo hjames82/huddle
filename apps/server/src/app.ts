@@ -24,6 +24,7 @@ import { inboxRoutes } from './routes/inbox';
 import { platformRoutes, platformTenantRoutes } from './routes/platform';
 import { reloadRuntimeConfig } from './lib/runtimeConfig';
 import { huddleRoutes } from './routes/huddles';
+import { billingRoutes } from './routes/billing';
 import { hardenRoutes } from './routes/harden';
 import { appsPublicRoutes, appsTenantRoutes, installAppEventTaps } from './routes/apps';
 import { dataioPublicRoutes, dataioRoutes } from './routes/dataio';
@@ -76,6 +77,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await api.register(dataioPublicRoutes); // dataio: signed export downloads, inbound email webhook
       await api.register(workflowPublicRoutes); // workflows: incoming webhook triggers
       await api.register(ssoPublicRoutes); // sso: SAML/OIDC sign-in, SP metadata, ACS, OIDC callback
+      await api.register(billingRoutes); // billing: Stripe webhook + /w/:wid/billing (checkout, portal)
       await api.register(scaleRoutes); // scale: file keys (signed URLs), platform File storage + quotas, audit export
       // Everything under /api/w/:wid is tenant-scoped: membership is checked once, here.
       await api.register(

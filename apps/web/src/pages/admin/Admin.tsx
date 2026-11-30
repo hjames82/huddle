@@ -39,6 +39,7 @@ import { WorkflowsAdmin } from './WorkflowsAdmin';
 import { SsoAdmin, SSO_AUDIT_LABELS } from './SsoAdmin';
 import { AuditExportBar, LegalHoldsAdmin, SCALE_AUDIT_LABELS, StorageUsagePanel } from './ScaleAdmin';
 import { ClientsAdmin } from '../../components/clients/ClientBits';
+import { BillingAdmin } from './BillingAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -59,6 +60,7 @@ const TABS: [string, string, IconName][] = [
   ['workflows', 'Workflows', 'flow'],
   ['audit', 'Audit log', 'scroll'],
   ['legal-holds', 'Legal holds', 'lock'], // scale
+  ['billing', 'Billing', 'key'], // billing
   ['data', 'Your data', 'box'],
 ];
 
@@ -112,6 +114,7 @@ export function AdminPage() {
         {tab === 'dataio' && <DataioAdmin />}
         {tab === 'security' && <SsoAdmin />}
         {tab === 'legal-holds' && <LegalHoldsAdmin />}
+        {tab === 'billing' && <BillingAdmin />}
         </div>
       </div>
     </div>

@@ -907,6 +907,36 @@ Nothing to configure on the server: migration `014_clients.sql` adds everything.
 - **Audit log.** `client.invited`, `client.joined`, `client.added`, `client.removed`, `client.updated` and
   `channel.client_channel_changed`.
 
+## 6i. Billing with Stripe (hosted plans)
+
+Billing is **off** unless Stripe keys are set, and with it off every workspace has every feature. Turn it on
+only if you sell Huddle to other teams.
+
+1. In the Stripe dashboard, create one product per plan (**Pro** and **Business**) with recurring
+   **per-unit** prices: monthly and yearly for each. Our list prices are Pro $2.50 / month or $2 / month
+   billed yearly ($24 / year), and Business $5 / month or $4 / month billed yearly ($48 / year).
+2. Copy the four price ids (`price_…`) into `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_YEARLY`,
+   `STRIPE_PRICE_BUSINESS_MONTHLY` and `STRIPE_PRICE_BUSINESS_YEARLY`, and your secret key into
+   `STRIPE_SECRET_KEY`.
+3. Add a webhook endpoint at `https://<your site>/api/billing/stripe-webhook` for these events:
+   `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Put its signing secret in
+   `STRIPE_WEBHOOK_SECRET`.
+4. Turn on the **customer portal** (Settings → Billing → Customer portal) so owners can change their card,
+   switch plans, download invoices and cancel.
+5. Restart: `docker compose up -d`.
+
+How it works:
+
+- **Admin → Billing** shows the plan, trial and renewal dates, and the billable member count. Only owners
+  can start checkout (Stripe Checkout, 30-day trial the first time) or open the portal.
+- The website's *Create a workspace* flow sends people on Pro or Business straight to Stripe Checkout.
+- **Billable members** are owners, admins and members who aren't deactivated. Guests and bots are free. An
+  hourly job sets the subscription quantity to that count, prorated.
+- **Email:** receipts (`invoice.paid`) and failed-payment notices go to the workspace owners through the
+  server's email (Brevo or SMTP, section 4). Trial invoices for $0 send nothing.
+- Webhooks are signature-checked and applied once each. The last delivery shows in Platform → Overview → Health.
+
 ## 7. Platform admin console
 
 Workspace admins run *their* workspace (Admin in the app). **Platform admins** run the whole install:

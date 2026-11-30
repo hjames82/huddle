@@ -945,6 +945,18 @@ export class ApiClient {
     return this.request<void>('POST', `/w/${wid}/huddles/${hid}/decline`, {});
   }
   /** Admin → Huddles. */
+  /** billing: the workspace's plan (Stripe). */
+  billing(wid: string) {
+    return this.request<{ billing: import('./billing').WorkspaceBilling }>('GET', `/w/${wid}/billing`);
+  }
+  /** billing: owners start a Stripe Checkout session; open the returned url. */
+  billingCheckout(wid: string, plan: 'pro' | 'business', interval: import('./billing').BillingInterval) {
+    return this.request<{ url: string }>('POST', `/w/${wid}/billing/checkout`, { plan, interval });
+  }
+  /** billing: owners open Stripe's customer portal (card, invoices, cancel). */
+  billingPortal(wid: string) {
+    return this.request<{ url: string }>('POST', `/w/${wid}/billing/portal`, {});
+  }
   updateHuddleSettings(wid: string, s: import('./huddles').HuddleSettings) {
     return this.request<{ settings: import('./huddles').HuddleSettings; capability: import('./huddles').HuddleCapability; ended: number }>('PUT', `/w/${wid}/huddles/settings`, s as unknown as Json);
   }
