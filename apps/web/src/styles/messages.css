@@ -881,8 +881,8 @@ button.mention:hover {
   gap: 8px;
   padding: 4px 4px 4px 14px;
   border-radius: 18px;
-  background: var(--link);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 700;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
@@ -893,12 +893,12 @@ button.mention:hover {
   height: 26px;
   border-radius: 13px;
   border-color: transparent;
-  background: rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--accent-text) 18%, transparent);
   color: #fff;
 }
 .unread-banner .btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.3);
-  color: #fff;
+  background: color-mix(in srgb, var(--accent-text) 30%, transparent);
+  color: var(--accent-text);
   box-shadow: none;
 }
 .unread-banner .grow {
@@ -917,8 +917,8 @@ button.mention:hover {
   padding: 0 14px;
   border-radius: 16px;
   border: 0;
-  background: var(--link);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-size: 13px;
   font-weight: 700;

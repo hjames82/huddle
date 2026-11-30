@@ -1,0 +1,75 @@
+/*
+ * ===== Viewport: keep what you type above the on-screen keyboard =====
+ *
+ * The page is the dynamic viewport (100dvh: follows mobile URL bars and, with the viewport meta's
+ * `interactive-widget=resizes-content`, Android Chrome's keyboard). iOS Safari doesn't resize
+ * the page for its keyboard, so lib/keepFocusVisible.ts sets `data-keyboard="open"` on <html>
+ * with `--app-height` (the visible height) and `--vv-top` (how far Safari panned) while it is up;
+ * the app shell and full-screen layers then sit exactly in the visible area, composer included.
+ */
+body,
+#root {
+  height: 100%;
+  height: 100dvh;
+}
+
+/* Signed-in shell and full-screen layers: pinned to the visible area while the keyboard is up. */
+:root[data-keyboard='open'] .app {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0px);
+  height: var(--app-height, 100dvh);
+}
+:root[data-keyboard='open'] .modal-backdrop,
+:root[data-keyboard='open'] .drawer-backdrop,
+:root[data-keyboard='open'] .huddle-window-backdrop,
+:root[data-keyboard='open'] .lightbox {
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: var(--app-height, 100dvh);
+}
+@media (max-width: 768px) {
+  :root[data-keyboard='open'] .navpane,
+  :root[data-keyboard='open'] .thread-panel {
+    top: var(--vv-top, 0px);
+    bottom: auto;
+    height: var(--app-height, 100dvh);
+  }
+}
+
+/* Dialogs never outgrow what's visible; their body scrolls to the focused field. */
+.modal {
+  max-height: min(88dvh, 860px, 100%);
+}
+:root[data-keyboard='open'] .modal-backdrop,
+:root[data-keyboard='open'] .modal-backdrop.top,
+:root[data-keyboard='open'] .palette-backdrop {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.modal-body {
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px;
+}
+@media (max-width: 768px) {
+  .modal,
+  .modal.sm,
+  .modal.lg,
+  .modal.xl {
+    max-height: min(94dvh, 100%);
+  }
+}
+
+/* The composer grows with its text, but leaves room for the conversation (less with a keyboard up). */
+.composer textarea {
+  max-height: min(240px, calc(var(--app-height, 100dvh) * 0.3));
+}
+
+/* Focused fields keep a little space from the edge they're scrolled to. */
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  scroll-margin-block: 12px;
+}

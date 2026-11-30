@@ -4,7 +4,7 @@
   height: 28px;
   border-radius: var(--radius-md);
   background: var(--frame);
-  color: #fff;
+  color: var(--on-frame);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,7 +55,7 @@
   font-weight: 700;
 }
 .admin-nav-item.on:hover {
-  color: #fff;
+  color: var(--accent-text);
 }
 .admin-body {
   max-width: 1040px;

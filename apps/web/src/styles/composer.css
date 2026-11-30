@@ -115,7 +115,7 @@
 }
 .send-split.ready .send-btn,
 .send-split.ready .send-more {
-  color: #fff;
+  color: var(--accent-text);
 }
 .send-split.ready .send-btn:hover,
 .send-split.ready .send-more:hover,
@@ -211,8 +211,8 @@
   height: 20px;
   border-radius: 50%;
   border: 0;
-  background: #1d1c1d;
-  color: #fff;
+  background: var(--p-text);
+  color: var(--p-surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -311,7 +311,7 @@
 .mention-menu li.sel .muted,
 .mention-menu li.sel .auto-icon,
 .mention-menu li.sel .group-icon {
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--accent-text) 85%, transparent);
 }
 .mm-name {
   font-weight: 700;

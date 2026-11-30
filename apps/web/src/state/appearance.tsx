@@ -40,7 +40,9 @@ export function applyAppearance(p: UiPrefs) {
   root.dataset.theme = p.theme;
   root.dataset.mode = dark ? 'dark' : 'light';
   root.dataset.density = p.density;
+  // Native form controls, scrollbars and the browser chrome follow the resolved mode too.
   root.style.colorScheme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=color-scheme]')?.setAttribute('content', dark ? 'dark' : 'light');
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', pal.nav);
 }
 
@@ -73,6 +75,13 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const f = () => setSystemDark(mq.matches);
     mq.addEventListener('change', f);
     return () => mq.removeEventListener('change', f);
+  }, []);
+
+  // Another tab changed the look (e.g. signed in, or Preferences there): follow it.
+  useEffect(() => {
+    const f = (e: StorageEvent) => e.key === KEY && setPrefs(loadLocalPrefs());
+    window.addEventListener('storage', f);
+    return () => window.removeEventListener('storage', f);
   }, []);
 
   useEffect(() => applyAppearance(prefs), [prefs, systemDark]);
