@@ -5,10 +5,10 @@ import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { useHuddles } from '../src/huddles/state';
-import { Avatar, Button, Empty, ErrorText, Icon, ListRow, SearchField, Text, useToast } from '../src/components/ui';
+import { Avatar, Button, Empty, ErrorText, Icon, ListRow, SearchField, Text, useToast, Loading } from '../src/components/ui';
 
 /** polish: invite people to the huddle you're in — they get a call (or a push). Same rules as the web. */
-export default function HuddleInviteScreen() {
+function HuddleInviteScreenInner() {
   const t = useTheme();
   const toast = useToast();
   const h = useHuddles();
@@ -96,4 +96,11 @@ export default function HuddleInviteScreen() {
       </View>
     </View>
   );
+}
+
+/** Waits for the workspace (cold start from a link). */
+export default function HuddleInviteScreen() {
+  const { state } = useStore();
+  if (!state.workspace) return <Loading />;
+  return <HuddleInviteScreenInner />;
 }

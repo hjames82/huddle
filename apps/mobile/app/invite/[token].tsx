@@ -37,7 +37,7 @@ export default function InviteScreen() {
               Join {info.workspace.name}
             </Text>
             <Text style={{ color: t.muted, fontSize: 16, lineHeight: 22, marginTop: 6, marginBottom: 28, textAlign: 'center' }}>
-              You’ve been invited as {info.role === 'guest' ? 'a guest' : `an ${info.role === 'admin' ? 'admin' : 'member'}`}
+              You’ve been invited as {info.role === 'guest' ? 'a guest' : info.role === 'admin' ? 'an admin' : info.role === 'owner' ? 'an owner' : 'a member'}
               {info.email ? ` (${info.email})` : ''}. Create an account or sign in to accept.
             </Text>
             <Button title="Create an account" onPress={() => router.push(q('signup') as never)} style={{ alignSelf: 'stretch' }} />
@@ -76,7 +76,7 @@ export default function InviteScreen() {
           <WorkspaceIcon name={info.workspace.name} size={72} inverted />
           <Text style={{ fontSize: 24, fontWeight: '900', marginTop: 18, textAlign: 'center' }}>Join {info.workspace.name}</Text>
           <Text style={{ color: t.muted, fontSize: 16, lineHeight: 22, marginTop: 6, marginBottom: 28, textAlign: 'center' }}>
-            You’ve been invited as {info.role === 'guest' ? 'a guest' : `an ${info.role === 'admin' ? 'admin' : 'member'}`}
+            You’ve been invited as {info.role === 'guest' ? 'a guest' : info.role === 'admin' ? 'an admin' : info.role === 'owner' ? 'an owner' : 'a member'}
             {info.email ? ` (${info.email})` : ''}.
           </Text>
           <Button title="Accept invitation" onPress={accept} loading={busy} style={{ alignSelf: 'stretch' }} />

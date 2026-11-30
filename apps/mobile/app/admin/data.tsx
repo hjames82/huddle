@@ -52,7 +52,7 @@ function Data() {
       <SectionTitle>Import & export</SectionTitle>
       {ws.role === 'owner' ? <ExportStarter wid={ws.id} /> : null}
       <DataioAdminStatus wid={ws.id} />
-      <View style={{ paddingHorizontal: 16, marginTop: 8 }}>
+      <View style={{ marginTop: 8 }}>
         <Notice icon="monitor">
           {ws.role === 'owner'
             ? 'Import from Slack, export chosen channels or dates, or delete the workspace from Admin on the web. Imports and exports show their progress here.'

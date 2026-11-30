@@ -21,7 +21,7 @@ const STATUS: Record<string, { label: string; tone: 'accent' | 'muted' | 'danger
 const duration = (ms: number | null) => (ms === null ? '' : ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60_000)} min`);
 
 /** polish: a workflow's run history (read-only): status, trigger, who started it, and each step. */
-export default function WorkflowRunsScreen() {
+function WorkflowRunsScreenInner() {
   const t = useTheme();
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { state } = useStore();
@@ -117,4 +117,11 @@ export default function WorkflowRunsScreen() {
       </Sheet>
     </>
   );
+}
+
+/** Waits for the workspace (cold start from a link). */
+export default function WorkflowRunsScreen() {
+  const { state } = useStore();
+  if (!state.workspace) return <Loading />;
+  return <WorkflowRunsScreenInner />;
 }

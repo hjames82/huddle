@@ -389,7 +389,7 @@ function Channels() {
       </div>
       {err && <div className="error-box">{err}</div>}
       <div className="table-wrap">
-        <table className="table">
+        <table className="table reflow">
           <thead>
             <tr>
               <th>Channel</th>
@@ -412,8 +412,8 @@ function Channels() {
                   {c.isArchived && <span className="tag">archived</span>}
                   {c.description && <div className="muted small">{c.description}</div>}
                 </td>
-                <td>{c.memberCount}</td>
-                <td>
+                <td data-label="Members">{c.memberCount}</td>
+                <td data-label="Default">
                   <Toggle
                     label={`Default channel ${c.name}`}
                     on={c.isDefault}
@@ -421,7 +421,7 @@ function Channels() {
                     onChange={(v) => run(() => api.updateChannel(wid, c.id, { isDefault: v }))}
                   />
                 </td>
-                <td>
+                <td data-label="Admins-only posting">
                   <Toggle
                     label={`Admins-only posting ${c.name}`}
                     on={c.postingPolicy === 'admins'}
@@ -429,7 +429,7 @@ function Channels() {
                     onChange={(v) => run(() => api.updateChannel(wid, c.id, { postingPolicy: v ? 'admins' : 'everyone' }))}
                   />
                 </td>
-                <td>
+                <td data-label="Keep messages">
                   <ChannelRetentionCell channel={c} onChanged={() => load()} onError={setErr} />
                 </td>
                 <td className="right">

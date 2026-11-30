@@ -6,14 +6,14 @@ import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { relative } from '../src/time';
-import { Button, Empty, ErrorText, Field, ListRow, SearchField, Segmented, Sheet } from '../src/components/ui';
+import { Button, Empty, ErrorText, Field, ListRow, SearchField, Segmented, Sheet, Loading } from '../src/components/ui';
 import { useLoad } from '../src/polish/bits';
 
 type Kind = 'canvases' | 'lists';
 type Row = { id: string; kind: 'canvas' | 'list'; title: string; subtitle: string; updatedAt: string };
 
 /** polish: Canvases & lists you can open (standalone, shared and channel canvases), plus "New list". */
-export default function CollabLibraryScreen() {
+function CollabLibraryScreenInner() {
   const t = useTheme();
   const { state } = useStore();
   const ws = state.workspace!;
@@ -109,4 +109,11 @@ export default function CollabLibraryScreen() {
       </Sheet>
     </>
   );
+}
+
+/** Waits for the workspace (cold start from a link). */
+export default function CollabLibraryScreen() {
+  const { state } = useStore();
+  if (!state.workspace) return <Loading />;
+  return <CollabLibraryScreenInner />;
 }

@@ -304,7 +304,7 @@ export default function Search() {
       </View>
       {term && !typing ? (
         <>
-          <View style={[s.tabs, { borderBottomColor: t.border }]} accessibilityRole="tablist">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[s.tabs, { flexGrow: 0, borderBottomColor: t.border }]} accessibilityRole="tablist">
             {TABS.map((x) => {
               const on = tab === x.value;
               return (
@@ -314,7 +314,7 @@ export default function Search() {
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
             {chips.map((c) => (
               <Chip key={c.raw} label={c.raw} selected onRemove={() => run(removeSearchToken(term, c.raw))} accessibilityLabel={`Remove filter ${c.raw}`} />
