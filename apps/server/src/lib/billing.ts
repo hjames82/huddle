@@ -11,7 +11,7 @@ import {
   type WorkspaceBilling,
 } from '@huddle/shared';
 import { config } from '../config';
-import { one, q } from '../db';
+import { one, pool, q, tx, type Queryable } from '../db';
 import { HttpError, badRequest, forbidden } from './errors';
 import { sendMail } from './mailer';
 import { render } from './emails/layout';
@@ -170,15 +170,26 @@ export async function startCheckout(t: Tenant, plan: BillingPlan, interval: Bill
   requireBillingOwner(t);
   const price = priceId(plan, interval);
   if (!price) throw badRequest('That plan isn’t available on this server', 'plan_unavailable');
-  const current = await one(`SELECT status, stripe_subscription_id FROM workspace_billing WHERE workspace_id=$1`, [t.workspace.id]);
-  if (current?.stripe_subscription_id && ['trialing', 'active', 'past_due'].includes(current.status)) {
-    throw new HttpError(409, 'already_subscribed', 'This workspace already has a plan. Change it from Manage billing.');
-  }
   const customer = await ensureCustomer(t);
   const seats = Math.max(1, await billableMembers(t.workspace.id));
   const base = `${config.appUrl}/w/${t.workspace.id}/admin/billing`;
-  const hadTrial = await one(`SELECT 1 FROM workspace_billing WHERE workspace_id=$1 AND trial_ends_at IS NOT NULL`, [t.workspace.id]);
-  const s = await stripe<{ url: string }>('POST', '/v1/checkout/sessions', {
+  // One subscription per workspace: the row is locked while the previous Checkout session is expired and a
+  // new one is created, so two clicks (or two owners) can't leave two sessions that could both be paid.
+  return tx(async (c) => {
+    const current = await one(
+      `SELECT status, stripe_subscription_id, checkout_session_id, trial_ends_at FROM workspace_billing WHERE workspace_id=$1 FOR UPDATE`,
+      [t.workspace.id],
+      c,
+    );
+    if (current?.stripe_subscription_id && LIVE.includes(current.status)) throw alreadySubscribed();
+    if (current?.checkout_session_id) await closeCheckout(current.checkout_session_id);
+    const s = await createSession(current?.trial_ends_at);
+    await q(`UPDATE workspace_billing SET checkout_session_id=$2, updated_at=now() WHERE workspace_id=$1`, [t.workspace.id, s.id], c);
+    return { url: s.url };
+  });
+
+  function createSession(hadTrial: unknown) {
+    return stripe<{ id: string; url: string }>('POST', '/v1/checkout/sessions', {
     mode: 'subscription',
     customer,
     client_reference_id: t.workspace.id,
@@ -188,8 +199,25 @@ export async function startCheckout(t: Tenant, plan: BillingPlan, interval: Bill
     allow_promotion_codes: 'true',
     success_url: `${base}?checkout=success`,
     cancel_url: `${base}?checkout=canceled`,
-  });
-  return { url: s.url };
+    });
+  }
+}
+
+const LIVE = ['trialing', 'active', 'past_due'];
+const alreadySubscribed = () => new HttpError(409, 'already_subscribed', 'This workspace already has a plan. Change it from Manage billing.');
+
+/** Expire an earlier Checkout session. One that was already paid means a subscription is on its way. */
+async function closeCheckout(id: string) {
+  const s = await stripe<{ status: string }>('GET', `/v1/checkout/sessions/${id}`);
+  if (s.status === 'complete') throw alreadySubscribed();
+  if (s.status !== 'open') return;
+  try {
+    await stripe('POST', `/v1/checkout/sessions/${id}/expire`, {});
+  } catch (e) {
+    // It may have completed between the two calls.
+    if ((await stripe<{ status: string }>('GET', `/v1/checkout/sessions/${id}`)).status === 'complete') throw alreadySubscribed();
+    throw e;
+  }
 }
 
 export async function openPortal(t: Tenant): Promise<{ url: string }> {
@@ -205,14 +233,23 @@ export async function openPortal(t: Tenant): Promise<{ url: string }> {
 
 const ts = (n: number | null | undefined) => (n ? new Date(n * 1000) : null);
 
-/** Copy a Stripe subscription onto its workspace. */
-export async function applySubscription(sub: any): Promise<string | null> {
+/**
+ * Copy a Stripe subscription onto its workspace. `sub` must be fresh from the Stripe API, not an event
+ * payload, so a late or out-of-order event can't bring back an older state. A subscription that isn't the
+ * workspace's current one is never allowed to replace a live one.
+ */
+export async function applySubscription(sub: any, db: Queryable = pool): Promise<{ wid: string | null; result: string }> {
   const wid: string | null =
-    sub?.metadata?.workspace_id ?? (await one(`SELECT workspace_id FROM workspace_billing WHERE stripe_customer_id=$1`, [sub?.customer]))?.workspace_id ?? null;
-  if (!wid) return null;
+    sub?.metadata?.workspace_id ?? (await one(`SELECT workspace_id FROM workspace_billing WHERE stripe_customer_id=$1`, [sub?.customer], db))?.workspace_id ?? null;
+  if (!wid) return { wid: null, result: 'unknown_workspace' };
   const item = sub.items?.data?.[0];
   const known = item?.price?.id ? planForPrice(item.price.id) : null;
   const ended = sub.status === 'canceled' || sub.status === 'incomplete_expired';
+  const cur = await one(`SELECT status, stripe_subscription_id FROM workspace_billing WHERE workspace_id=$1 FOR UPDATE`, [wid], db);
+  if (cur?.stripe_subscription_id && cur.stripe_subscription_id !== sub.id && LIVE.includes(cur.status)) {
+    if (!ended) console.error('billing: workspace', wid, 'has a second live subscription', sub.id, 'besides', cur.stripe_subscription_id);
+    return { wid, result: 'superseded' };
+  }
   await q(
     `INSERT INTO workspace_billing (workspace_id, plan, billing_interval, status, stripe_customer_id, stripe_subscription_id, stripe_item_id,
                                     seats, trial_ends_at, current_period_end, cancel_at_period_end, updated_at)
@@ -235,8 +272,9 @@ export async function applySubscription(sub: any): Promise<string | null> {
       ts(sub.current_period_end ?? item?.current_period_end),
       !!sub.cancel_at_period_end,
     ],
+    db,
   );
-  return wid;
+  return { wid, result: 'subscription_saved' };
 }
 
 async function ownerEmails(wid: string): Promise<{ email: string; name: string }[]> {
@@ -256,20 +294,33 @@ async function emailOwners(wid: string, build: (o: { email: string; name: string
 
 /** Apply one verified Stripe event. Returns what it did (for logs and tests). */
 export async function handleStripeEvent(ev: any): Promise<string> {
-  const fresh = await one(`INSERT INTO stripe_events (id, type) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [ev.id, ev.type]);
-  if (!fresh) return 'duplicate';
+  // The event row is written in the same transaction as its work: if the work fails, the row is rolled back
+  // and Stripe's retry runs it again. A concurrent delivery of the same event waits on the row, then sees it.
+  return tx(async (c) => {
+    const fresh = await one(`INSERT INTO stripe_events (id, type) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [ev.id, ev.type], c);
+    if (!fresh) return 'duplicate';
+    return applyEvent(ev, c);
+  });
+}
+
+async function applyEvent(ev: any, c: Queryable): Promise<string> {
   const o = ev.data?.object ?? {};
   switch (ev.type) {
-    case 'checkout.session.completed': {
-      if (!o.subscription) return 'ignored';
-      const sub = await stripe('GET', `/v1/subscriptions/${o.subscription}`);
-      if (!sub.metadata?.workspace_id && o.client_reference_id) sub.metadata = { ...(sub.metadata ?? {}), workspace_id: o.client_reference_id };
-      return (await applySubscription(sub)) ? 'subscription_saved' : 'unknown_workspace';
-    }
+    case 'checkout.session.completed':
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
-    case 'customer.subscription.deleted':
-      return (await applySubscription(o)) ? 'subscription_saved' : 'unknown_workspace';
+    case 'customer.subscription.deleted': {
+      const id = ev.type === 'checkout.session.completed' ? o.subscription : o.id;
+      if (!id) return 'ignored';
+      // Always the subscription as Stripe has it now, never the (possibly stale) payload.
+      const sub = await stripe('GET', `/v1/subscriptions/${id}`);
+      if (!sub.metadata?.workspace_id && o.client_reference_id) sub.metadata = { ...(sub.metadata ?? {}), workspace_id: o.client_reference_id };
+      const r = await applySubscription(sub, c);
+      if (r.wid && ev.type === 'checkout.session.completed') {
+        await q(`UPDATE workspace_billing SET checkout_session_id=NULL WHERE workspace_id=$1 AND checkout_session_id=$2`, [r.wid, o.id], c);
+      }
+      return r.result;
+    }
     case 'invoice.paid': {
       if (!o.amount_paid) return 'ignored'; // $0 trial invoices
       const wid = (await one(`SELECT workspace_id FROM workspace_billing WHERE stripe_customer_id=$1`, [o.customer]))?.workspace_id;

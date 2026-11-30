@@ -9,6 +9,8 @@ import { Client, mailbox, setup, signup, workspaceWith } from './helpers';
 // billing: a fake Stripe API. Records every call; answers with just enough of each object.
 const calls: { method: string; path: string; body: URLSearchParams }[] = [];
 const subscriptions = new Map<string, any>();
+const sessions = new Map<string, string>(); // checkout session id → status
+let failSubscriptionFetch = false;
 const WH_SECRET = 'whsec_test_123';
 
 function fakeStripe(): typeof fetch {
@@ -18,7 +20,17 @@ function fakeStripe(): typeof fetch {
     calls.push({ method: init.method, path: u.pathname, body });
     const ok = (j: unknown) => new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.pathname === '/v1/customers') return ok({ id: 'cus_1' });
-    if (u.pathname === '/v1/checkout/sessions') return ok({ id: 'cs_1', url: 'https://checkout.stripe.test/cs_1' });
+    if (u.pathname === '/v1/checkout/sessions') {
+      const id = `cs_${sessions.size + 1}`;
+      sessions.set(id, 'open');
+      return ok({ id, url: `https://checkout.stripe.test/${id}` });
+    }
+    const cs = u.pathname.match(/^\/v1\/checkout\/sessions\/(cs_\d+)(\/expire)?$/);
+    if (cs) {
+      if (cs[2]) sessions.set(cs[1], 'expired');
+      return ok({ id: cs[1], status: sessions.get(cs[1]) });
+    }
+    if (failSubscriptionFetch && u.pathname.startsWith('/v1/subscriptions/')) return new Response('{"error":{"message":"boom"}}', { status: 500 });
     if (u.pathname === '/v1/billing_portal/sessions') return ok({ url: 'https://billing.stripe.test/p_1' });
     if (u.pathname.startsWith('/v1/subscriptions/')) return ok(subscriptions.get(u.pathname.split('/').pop()!));
     if (u.pathname.startsWith('/v1/subscription_items/')) return ok({ id: u.pathname.split('/').pop(), quantity: Number(body.get('quantity')) });
@@ -71,6 +83,8 @@ afterAll(async () => {
 beforeEach(async () => {
   calls.length = 0;
   subscriptions.clear();
+  sessions.clear();
+  failSubscriptionFetch = false;
   mailbox.length = 0;
   Object.assign(config.stripe, JSON.parse(JSON.stringify(saved)));
   await q(`TRUNCATE users, workspaces, stripe_events RESTART IDENTITY CASCADE`);
@@ -105,9 +119,14 @@ describe('billing', () => {
     expect(cs.body.get('subscription_data[trial_period_days]')).toBe('30');
     expect(cs.body.get('client_reference_id')).toBe(wid);
     expect(calls.filter((c) => c.path === '/v1/customers')).toHaveLength(1);
-    // A second checkout reuses the Stripe customer.
-    await owner.ok('POST', `/w/${wid}/billing/checkout`, { plan: 'business', interval: 'month' });
+    // A second checkout reuses the Stripe customer and expires the first session, so only one can be paid.
+    const again = await owner.ok('POST', `/w/${wid}/billing/checkout`, { plan: 'business', interval: 'month' });
+    expect(again.url).toBe('https://checkout.stripe.test/cs_2');
     expect(calls.filter((c) => c.path === '/v1/customers')).toHaveLength(1);
+    expect(sessions.get('cs_1')).toBe('expired');
+    // Once a session has been paid, starting another is refused until the subscription arrives.
+    sessions.set('cs_2', 'complete');
+    expect((await owner.req('POST', `/w/${wid}/billing/checkout`, { plan: 'pro' })).status).toBe(409);
   });
 
   it('rejects webhooks with a bad signature', async () => {
@@ -136,8 +155,11 @@ describe('billing', () => {
     expect((await owner.req('POST', `/w/${wid}/billing/checkout`, { plan: 'business' })).status).toBe(409);
     expect((await owner.ok('POST', `/w/${wid}/billing/portal`)).url).toBe('https://billing.stripe.test/p_1');
 
-    const del = { ...subscriptions.get('sub_1'), status: 'canceled' };
-    await webhook({ id: 'evt_2', type: 'customer.subscription.deleted', data: { object: del } });
+    // A late "updated" event carrying the old trialing payload must not undo the cancellation.
+    const stale = { ...subscriptions.get('sub_1') };
+    subscriptions.set('sub_1', { ...stale, status: 'canceled' });
+    await webhook({ id: 'evt_2', type: 'customer.subscription.deleted', data: { object: subscriptions.get('sub_1') } });
+    await webhook({ id: 'evt_2b', type: 'customer.subscription.updated', data: { object: stale } });
     const after = (await owner.ok('GET', `/w/${wid}/billing`)).billing;
     expect(after).toMatchObject({ plan: 'free', status: 'canceled', seats: 0 });
     // A workspace that already had a trial doesn't get another one.
@@ -163,10 +185,8 @@ describe('billing', () => {
   it('keeps the seat count in step with billable members', async () => {
     configure();
     await owner.ok('POST', `/w/${wid}/billing/checkout`, { plan: 'business', interval: 'year' });
-    await webhook({
-      id: 'evt_6', type: 'customer.subscription.created',
-      data: { object: { id: 'sub_2', customer: 'cus_1', status: 'active', metadata: { workspace_id: wid }, current_period_end: 2000000000, items: { data: [{ id: 'si_2', quantity: 2, price: { id: 'price_biz_y' } }] } } },
-    });
+    subscriptions.set('sub_2', { id: 'sub_2', customer: 'cus_1', status: 'active', metadata: { workspace_id: wid }, current_period_end: 2000000000, items: { data: [{ id: 'si_2', quantity: 2, price: { id: 'price_biz_y' } }] } });
+    await webhook({ id: 'evt_6', type: 'customer.subscription.created', data: { object: subscriptions.get('sub_2') } });
     expect(await runBillingSeats()).toBe(0);
     const extra = await signup(app, 'new@acme.test');
     const { invite } = await owner.ok('POST', `/w/${wid}/invites`, { role: 'member' });
@@ -175,6 +195,22 @@ describe('billing', () => {
     const call = calls.find((c) => c.path === '/v1/subscription_items/si_2')!;
     expect(call.body.get('quantity')).toBe('3');
     expect((await owner.ok('GET', `/w/${wid}/billing`)).billing.seats).toBe(3);
+  });
+
+  it('retries an event whose work failed, and ignores old subscriptions once a new one is live', async () => {
+    configure();
+    await owner.ok('POST', `/w/${wid}/billing/checkout`, { plan: 'pro', interval: 'year' });
+    const live = { id: 'sub_new', customer: 'cus_1', status: 'active', metadata: { workspace_id: wid }, current_period_end: 2000000000, items: { data: [{ id: 'si_n', quantity: 2, price: { id: 'price_pro_y' } }] } };
+    subscriptions.set('sub_new', live);
+    const ev = { id: 'evt_r', type: 'customer.subscription.created', data: { object: live } };
+    failSubscriptionFetch = true;
+    expect((await webhook(ev)).status).toBe(502); // Stripe error → 5xx, so Stripe retries
+    failSubscriptionFetch = false;
+    expect((await webhook(ev)).body.result).toBe('subscription_saved'); // Stripe's retry is applied, not "duplicate"
+    // A late event from an older, canceled subscription doesn't touch the live one.
+    subscriptions.set('sub_old', { id: 'sub_old', customer: 'cus_1', status: 'canceled', metadata: { workspace_id: wid }, items: { data: [] } });
+    expect((await webhook({ id: 'evt_o', type: 'customer.subscription.deleted', data: { object: { id: 'sub_old' } } })).body.result).toBe('superseded');
+    expect((await owner.ok('GET', `/w/${wid}/billing`)).billing).toMatchObject({ plan: 'pro', status: 'active', seats: 2 });
   });
 
   it('form-encodes nested params the way Stripe expects', () => {

@@ -13,10 +13,13 @@ CREATE TABLE IF NOT EXISTS workspace_billing (
   trial_ends_at timestamptz,
   current_period_end timestamptz,
   cancel_at_period_end boolean NOT NULL DEFAULT false,
+  -- The last Checkout session started; expired before a new one so only one can ever complete.
+  checkout_session_id text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Stripe retries webhooks; each event is applied once.
+-- Stripe retries webhooks; each event is applied once. Rows are written in the same transaction as
+-- the event's work, so a failed attempt leaves no row and Stripe's retry runs it again.
 CREATE TABLE IF NOT EXISTS stripe_events (
   id text PRIMARY KEY,
   type text NOT NULL,

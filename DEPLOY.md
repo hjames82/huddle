@@ -935,7 +935,9 @@ How it works:
   hourly job sets the subscription quantity to that count, prorated.
 - **Email:** receipts (`invoice.paid`) and failed-payment notices go to the workspace owners through the
   server's email (Brevo or SMTP, section 4). Trial invoices for $0 send nothing.
-- Webhooks are signature-checked and applied once each. The last delivery shows in Platform → Overview → Health.
+- A workspace has at most one subscription: starting checkout again expires the earlier Checkout session.
+- Webhooks are signature-checked and applied once each; a delivery that fails is applied on Stripe's retry. Each
+  one re-reads the subscription from Stripe, so late or out-of-order events can't restore an old state. The last delivery shows in Platform → Overview → Health.
 
 ## 7. Platform admin console
 
