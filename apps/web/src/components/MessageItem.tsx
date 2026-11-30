@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { canDeleteMessage, canEditMessage, DELETED_USER_NAME, mediaKind, type Message } from '@huddle/shared';
+import { canDeleteMessage, canEditMessage, canViewEditHistory, DELETED_USER_NAME, mediaKind, type Message } from '@huddle/shared';
 import { DeletedMessage } from './DeletedMessage';
 import { api, errMsg, tokenStore } from '../lib/api';
 import { decodeMentions } from '../lib/mentions';
@@ -30,6 +30,8 @@ import { useToast } from './ui/Toast';
 import { IntentLabel, IntentPanel, ReceiptsLine } from './actions/MessageActions';
 import { AppIcon, MessageBlocks } from './apps/Blocks';
 import { CollabEmbeds } from './collab/CollabEmbeds';
+import { EditedLabel } from './chan/ChanBits';
+import { useRetagItems } from './chan/Retag';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -56,6 +58,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   const toast = useToast();
   const links = useMessageLinkActions();
   const remind = useRemindItems(m);
+  const retag = useRetagItems(m, onChange); // chan: change the tag after posting (author only)
   /** Which button opened the reaction picker (toolbar or the + next to reactions). */
   const [picker, setPickerFrom] = useState<'bar' | 'row' | null>(null);
   const [more, setMore] = useState(false);
@@ -128,8 +131,9 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
     ...(interactive ? [{ label: 'Mark unread', icon: 'unread' as const, onSelect: () => void links.markUnread(m) }] : []),
     ...(remind.items ? [{ label: 'Remind me about this', icon: 'alarm' as const, submenu: remind.items }] : []),
     ...(canPin ? [{ label: m.pinned ? 'Unpin from conversation' : 'Pin to conversation', icon: 'pin' as const, onSelect: pin }] : []),
-    ...(canEdit || canDelete ? (['sep'] as MenuEntry[]) : []),
+    ...(canEdit || canDelete || (interactive && retag) ? (['sep'] as MenuEntry[]) : []),
     ...(canEdit ? [{ label: 'Edit message', icon: 'edit' as const, onSelect: () => setEditing(true) }] : []),
+    ...(interactive && retag ? [{ label: m.intent ? 'Change tag' : 'Add a tag', icon: 'flag' as const, submenu: retag }] : []),
     ...(canDelete ? [{ label: 'Delete message…', icon: 'trash' as const, danger: true, onSelect: () => setConfirmDelete(true) }] : []),
   ];
 
@@ -216,14 +220,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               <div className="msg-body">
                 <Body
                   body={m.body}
-                  trailing={
-                    m.editedAt && (
-                      <span className="edited" title={`Edited ${fullLabel(m.editedAt)}`}>
-                        {' '}
-                        (edited)
-                      </span>
-                    )
-                  }
+                  trailing={m.editedAt && <EditedLabel m={m} canView={canViewEditHistory(me.role, me.userId, m, s)} />}
                 />
               </div>
             )

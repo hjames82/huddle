@@ -31,6 +31,7 @@ import { ChannelRetentionCell, DataPage, GuestExpiryCell, HealthPanel, PresetCar
 import { GifPolicyRows, ProfileFieldsAdmin } from './ProfileFieldsAdmin';
 import { AiAdmin } from './AiAdmin';
 import { HuddlesAdmin } from './HuddlesAdmin';
+import { GuestKindCell } from '../../components/chan/ChanBits';
 import { ContactPolicyRows, DemoteToGuestDialog, OwnerLock, OwnerOnlyNotice, OwnerOnlyTag } from './HardenAdmin';
 import { AppsAdmin } from './AppsAdmin';
 import { DataioAdmin, DATAIO_AUDIT_LABELS } from './DataioAdmin';
@@ -267,6 +268,7 @@ function Members() {
                   <td className="muted small">{new Date(m.joinedAt).toLocaleDateString()}</td>
                   <td>
                     <GuestExpiryCell member={m} onChanged={() => refreshMembers()} onError={setErr} />
+                    <GuestKindCell member={m} onChanged={() => void refreshMembers()} onError={setErr} />
                   </td>
                   <td className="right">
                     {editable && !m.deactivated && <SignOutEverywhereButton member={m} onError={setErr} />}{' '}
@@ -541,6 +543,12 @@ function Policies({ groups }: { groups: string[] }) {
         <Row title="Allow guests" hint="Guests only see the channels you add them to, can't browse, and can't invite.">
           <Toggle label="Allow guests" on={d.allowGuests} onChange={(v) => set('allowGuests', v)} />
         </Row>
+        <Row title="Who can add guests to channels" hint="Guests only ever see the channels they're added to. Channel managers can be allowed to add guests to the channels they manage.">
+          <select value={d.whoCanAddGuestsToChannels} disabled={!d.allowGuests} onChange={(e) => set('whoCanAddGuestsToChannels', e.target.value as WorkspaceSettings['whoCanAddGuestsToChannels'])}>
+            <option value="admins">Workspace admins only</option>
+            <option value="admins_and_managers">Admins and channel managers</option>
+          </select>
+        </Row>
         <Row title="Guest access ends" hint="The default for new guest invites. Whoever invited them is reminded 3 days before; admins can extend it in Members.">
           <select
             value={d.guestExpiryDays === null ? 'never' : String(d.guestExpiryDays)}
@@ -567,6 +575,13 @@ function Policies({ groups }: { groups: string[] }) {
             <option value="60">Up to 1 hour</option>
             <option value="1440">Up to 24 hours</option>
             <option value="0">Never</option>
+          </select>
+        </Row>
+        <Row title="Who can see edit history" hint="Earlier versions of edited messages are kept (and follow message retention). Admins can always see them; owner exports include them.">
+          <select value={d.whoCanViewEditHistory} onChange={(e) => set('whoCanViewEditHistory', e.target.value as WorkspaceSettings['whoCanViewEditHistory'])}>
+            <option value="author_and_admins">The author and admins</option>
+            <option value="everyone">Everyone who can see the message</option>
+            <option value="admins">Only admins</option>
           </select>
         </Row>
         <Row title="Deleting messages">

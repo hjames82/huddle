@@ -58,6 +58,7 @@ async function listDms(t: Tenant, userId: string): Promise<InboxEntry[]> {
     count: r.unread,
     reason: r.kind,
     target: { type: 'channel', channelId: r.id, messageId: null },
+    previewMessageId: r.mid, // chan: lets a shared message's quote fill the preview
   }));
 }
 

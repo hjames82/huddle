@@ -47,6 +47,7 @@ export function Sidebar() {
   const actions = useSidebarActions();
   const s = workspace.settings;
   const laterCount = drafts.size + scheduled.length;
+  const unreadConvos = channels.filter((c) => !c.muted && (c.unreadCount ?? 0) > 0).length; // chan: All unreads
   const anyUnread = channels.some((c) => (c.unreadCount ?? 0) > 0 || (c.mentionCount ?? 0) > 0);
   const hasDms = channels.some((c) => c.kind === 'dm' || c.kind === 'group_dm');
   const canNewChannel = canCreateOrRequestChannel(me.role, s);
@@ -169,6 +170,9 @@ export function Sidebar() {
         <ul className="side-list side-top">
           <li>
             <NavItem to={`/w/${wid}/today`} icon="sun" label="Today" count={todayCount} bold={todayCount > 0} />
+          </li>
+          <li>
+            <NavItem to={`/w/${wid}/unreads`} icon="unread" label="All unreads" count={unreadConvos} bold={unreadConvos > 0} />
           </li>
           {s.features.threads && (
             <li>

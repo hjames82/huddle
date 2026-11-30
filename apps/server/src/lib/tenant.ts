@@ -9,6 +9,7 @@ import { workspaceSuspended } from './platform';
 import { SESSION_ENDED_MESSAGE, sessionEnded } from './harden/sessions';
 import { autoClaim } from './dataio/claim';
 import { workspaceAccessFor } from './sso/access';
+import { assertGuestChannelSlots, MANAGER_IDS_SQL } from './chan';
 
 export interface Tenant {
   userId: string;
@@ -63,7 +64,7 @@ export function requireFeature(t: Tenant, f: keyof WorkspaceSettings['features']
 export async function loadChannel(t: Tenant, channelId: string, opts: { requireMember?: boolean } = {}) {
   if (!/^[0-9a-f-]{36}$/.test(channelId)) throw notFound('Channel not found');
   const row = await one(
-    `SELECT c.*, cm.user_id IS NOT NULL AS is_member, cm.last_read_at, cm.notify, cm.muted
+    `SELECT c.*, cm.user_id IS NOT NULL AS is_member, cm.last_read_at, cm.notify, cm.muted, ${MANAGER_IDS_SQL}
      FROM channels c
      LEFT JOIN channel_members cm ON cm.channel_id = c.id AND cm.user_id = $3
      WHERE c.id = $1 AND c.workspace_id = $2`,
@@ -123,6 +124,7 @@ export async function addChannelMembers(db: Queryable, workspaceId: string, chan
     db,
   );
   const ids = valid.map((v) => v.user_id);
+  await assertGuestChannelSlots(db, workspaceId, channelId, ids); // chan (P1-8): single-channel guests
   for (const u of ids) {
     await q(
       `INSERT INTO channel_members (channel_id, user_id, workspace_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,

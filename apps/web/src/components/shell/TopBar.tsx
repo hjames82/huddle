@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
-import type { Channel } from '@huddle/shared';
+import { SHORTCUTS, type Channel } from '@huddle/shared';
 import { api } from '../../lib/api';
 import { loadRecent, pushRecent, saveRecent } from '../../lib/recentSearches';
 import { useWorkspace } from '../../state/workspace';
@@ -120,34 +120,35 @@ function ShortcutsHotkey({ onOpen }: { onOpen: () => void }) {
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
-  const rows: [string, string[]][] = [
-    ['Jump to a conversation', [mod, 'K']],
-    ['Search the workspace', [mod, 'Shift', 'F']],
-    ['Mark the conversation read', ['Esc']],
-    ['Mark everything read', ['Shift', 'Esc']],
-    ['Edit your last message', ['↑']],
-    ['New line in a message', ['Shift', 'Enter']],
-    ['Bold / italic / strikethrough', [mod, 'B / I / Shift X']],
-    ['Insert a link', [mod, 'Shift', 'U']],
-    ['Show these shortcuts', [mod, '/']],
-  ];
+  // chan: one registry (shared SHORTCUTS) for the bindings and this list.
+  const groups = SHORTCUT_GROUPS.map((g) => [g, SHORTCUTS.filter((x) => x.group === g)] as const);
   return (
-    <Modal title="Keyboard shortcuts" onClose={onClose}>
-      <dl className="shortcuts">
-        {rows.map(([l, keys]) => (
-          <div key={l} className="shortcut-row">
-            <dt>{l}</dt>
-            <dd>
-              {keys.map((k) => (
-                <kbd key={k}>{k}</kbd>
+    <Modal title="Keyboard shortcuts" onClose={onClose} size="lg">
+      <div className="shortcut-groups">
+        {groups.map(([g, rows]) => (
+          <section key={g} aria-label={g}>
+            <h3 className="shortcut-group">{g}</h3>
+            <dl className="shortcuts">
+              {rows.map((r) => (
+                <div key={r.id} className="shortcut-row">
+                  <dt>{r.label}</dt>
+                  <dd>
+                    {r.keys.map((k) => (
+                      <kbd key={k}>{k === 'Mod' ? mod : k === 'Alt' && mod === '⌘' ? '⌥' : k}</kbd>
+                    ))}
+                  </dd>
+                </div>
               ))}
-            </dd>
-          </div>
+            </dl>
+          </section>
         ))}
-      </dl>
+      </div>
+      <p className="hint">Shortcuts that type text (like ↑ and Esc) only work when the message box is empty or not focused. Some browsers keep a few combinations for themselves.</p>
     </Modal>
   );
 }
+
+const SHORTCUT_GROUPS = ['Navigation', 'Messages', 'Formatting', 'Help'] as const;
 
 type Option = { key: string; icon: React.ReactNode; label: React.ReactNode; sub?: string; go: () => void };
 

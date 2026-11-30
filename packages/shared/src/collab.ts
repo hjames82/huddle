@@ -17,6 +17,7 @@
  */
 import { DELETED_USER_ID, DELETED_USER_NAME } from './harden';
 import type { Channel, Role } from './types';
+import { isManagerOf } from './chan';
 
 // ======================================================================== polls
 
@@ -631,12 +632,12 @@ export interface BookmarksState {
 export const BOOKMARK_TITLE_MAX = 120;
 export const MAX_BOOKMARKS = 100;
 
-/** Managers of a channel: workspace admins and the person who created it. */
-export function isChannelManager(role: Role, userId: string, channel: Pick<Channel, 'createdBy'>): boolean {
-  return role === 'owner' || role === 'admin' || channel.createdBy === userId;
+/** Managers of a channel: workspace admins and its channel managers (chan). */
+export function isChannelManager(role: Role, userId: string, channel: Pick<Channel, 'createdBy'> & { managerIds?: string[] }): boolean {
+  return role === 'owner' || role === 'admin' || (role !== 'guest' && isManagerOf(userId, channel)); // chan: channel managers
 }
 
-export function canEditBookmarks(role: Role, userId: string, channel: Pick<Channel, 'isMember' | 'isArchived' | 'createdBy'>, policy: BookmarksPolicy): boolean {
+export function canEditBookmarks(role: Role, userId: string, channel: Pick<Channel, 'isMember' | 'isArchived' | 'createdBy' | 'managerIds'>, policy: BookmarksPolicy): boolean {
   if (channel.isArchived || !channel.isMember || role === 'guest') return false;
   return policy === 'members' || isChannelManager(role, userId, channel);
 }

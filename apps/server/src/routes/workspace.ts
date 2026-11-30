@@ -20,6 +20,7 @@ import { demoteToGuest, emitMemberUpdated, memberFor, offerableChannels, refresh
 import { appsSettingsShape } from '../lib/apps/settings';
 import { mcpSettingsShape } from '../lib/mcp/settings';
 import { workflowsSettingsShape } from '../lib/workflows/settings';
+import { chanSettingsShape, checkGuestInvite } from '../lib/chan';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -59,6 +60,7 @@ const SettingsPatch = z
     channelFeeds: z.boolean(),
     ...mcpSettingsShape, // ---- mcp
     ...workflowsSettingsShape, // ---- workflows
+    ...chanSettingsShape, // ---- chan
   })
   .partial()
   .strict();
@@ -210,9 +212,11 @@ export async function workspaceRoutes(app: FastifyInstance) {
         role: z.enum(ROLES as [string, ...string[]]).default('member'),
         channelIds: z.array(z.string().uuid()).max(50).default([]),
         guestExpiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+        guestKind: z.enum(['multi', 'single']).default('multi'), // chan
       }),
       req.body,
     );
+    await checkGuestInvite(t, b); // chan: single-channel guests get exactly one channel; who can add guests to channels
     if (!canInvite(t.role, t.settings, b.role as any)) throw forbidden('You cannot send this kind of invite');
     if (b.email && !emailDomainAllowed(b.email, t.settings)) throw badRequest('That email domain is not allowed in this workspace');
     if (b.role === 'guest' && b.channelIds.length === 0) throw badRequest('Pick at least one channel for a guest');
@@ -222,9 +226,9 @@ export async function workspaceRoutes(app: FastifyInstance) {
     const valid = offerable.map((id) => ({ id }));
     const token = randomBytes(18).toString('base64url');
     const row = await one(
-      `INSERT INTO invites (workspace_id, email, token, role, channel_ids, invited_by, expires_at, guest_expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6, now() + interval '14 days', $7) RETURNING *`,
-      [t.workspace.id, b.email ?? null, token, b.role, valid.map((v) => v.id), t.userId, inviteGuestExpiry(t.settings, b.role, b.guestExpiresAt)],
+      `INSERT INTO invites (workspace_id, email, token, role, channel_ids, invited_by, expires_at, guest_expires_at, guest_kind)
+       VALUES ($1,$2,$3,$4,$5,$6, now() + interval '14 days', $7, $8) RETURNING *`,
+      [t.workspace.id, b.email ?? null, token, b.role, valid.map((v) => v.id), t.userId, inviteGuestExpiry(t.settings, b.role, b.guestExpiresAt), b.role === 'guest' ? b.guestKind : 'multi'],
     );
     await audit(t.workspace.id, t.userId, 'invite.created', { type: 'invite', id: row.id }, { email: b.email, role: b.role });
     // The link is also returned so it can be shared anywhere; email-targeted invites are emailed too.
@@ -338,5 +342,6 @@ export function toInvite(r: any) {
     usedAt: r.used_at,
     createdAt: r.created_at,
     guestExpiresAt: r.guest_expires_at ?? null,
+    ...(r.role === 'guest' ? { guestKind: r.guest_kind ?? 'multi' } : {}), // chan
   };
 }

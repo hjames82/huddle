@@ -12,6 +12,7 @@ import { runStorageGc, sweepUnattachedUploads } from './lib/harden/storage';
 import { runAppDeliveries } from './lib/apps/deliveries';
 import { startDataio } from './lib/dataio/runner';
 import { runWorkflowJobs } from './lib/workflows';
+import { pruneEditHistory } from './lib/chan';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -54,6 +55,7 @@ export async function runFrequent(app: FastifyInstance) {
 export function startJobs(app?: FastifyInstance) {
   const tick = () => {
     tracked('retention', runRetention).catch((e) => console.error('retention job failed', e));
+    tracked('edit_history_retention', pruneEditHistory).catch((e) => console.error('edit history retention failed', e)); // chan
     tracked('notify_prune', pruneNotifyEvents).catch((e) => console.error('notify prune failed', e));
     // harden: uploads never attached to a message, then their bytes (also drained every 15s with the app).
     tracked('unattached_uploads', async () => (await sweepUnattachedUploads()) + (await runStorageGc()).removed).catch((e) =>

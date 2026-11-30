@@ -24,6 +24,7 @@ import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { HuddleProvider } from '../state/huddles';
 import { HuddleLayer } from '../components/huddles/HuddleCall';
 import { IncomingHuddle } from '../components/huddles/HuddleBits';
+import { GlobalShortcuts } from '../components/chan/GlobalShortcuts';
 
 export function WorkspaceLayout() {
   const { wid = '' } = useParams();
@@ -77,7 +78,7 @@ function ShellInner() {
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSwitcher((s) => !s);
       }
@@ -96,6 +97,7 @@ function ShellInner() {
     <ShellProvider>
       <ShellFrame workspaces={workspaces} connected={connected} />
       {switcher && <QuickSwitcher onClose={() => setSwitcher(false)} />}
+      <GlobalShortcuts />
     </ShellProvider>
   );
 }

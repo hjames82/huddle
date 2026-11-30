@@ -24,8 +24,8 @@ const pending = new Set<Promise<unknown>>();
  * Work out and deliver notifications for a new message, in the background (the poster's
  * request doesn't wait for push services). Safe to call for any message, bots' included.
  */
-export function queueNotify(workspaceId: string, messageId: string) {
-  const p = notifyMessage(workspaceId, messageId)
+export function queueNotify(workspaceId: string, messageId: string, opts: NotifyOpts = {}) {
+  const p = notifyMessage(workspaceId, messageId, opts)
     .catch((e) => console.error('notify failed', e))
     .finally(() => pending.delete(p));
   pending.add(p);
@@ -152,8 +152,13 @@ export async function deliver(
   return { inApp: !!io, mobile, web };
 }
 
+export interface NotifyOpts {
+  /** chan: an edit added mentions — only these people, and only for a mention (not "all new messages"). */
+  onlyMentioned?: string[];
+}
+
 /** Decide and deliver notifications for one message. Returns each member's decision (for tests). */
-export async function notifyMessage(workspaceId: string, messageId: string): Promise<Map<string, Decision>> {
+export async function notifyMessage(workspaceId: string, messageId: string, opts: NotifyOpts = {}): Promise<Map<string, Decision>> {
   const decisions = new Map<string, Decision>();
   const m = await one(
     `SELECT m.*, c.kind AS channel_kind, c.name AS channel_name, w.name AS workspace_name, w.settings->>'defaultNotifyLevel' AS default_level,
@@ -174,14 +179,19 @@ export async function notifyMessage(workspaceId: string, messageId: string): Pro
     broadcast: m.broadcast ? broadcastKind(m.body) : null,
     text,
   };
-  const recipients = await loadRecipients(workspaceId, m.channel_id, m.parent_id, m.default_level);
+  const only = opts.onlyMentioned ? new Set(opts.onlyMentioned) : null;
+  if (only && !only.size) return decisions;
+  const recipients = (await loadRecipients(workspaceId, m.channel_id, m.parent_id, m.default_level)).filter((r) => !only || only.has(r.userId));
   const attachments = text.trim() ? 0 : Number((await one(`SELECT count(*) AS n FROM attachments WHERE message_id=$1`, [messageId]))?.n ?? 0);
   const preview = (text.trim() || (attachments ? `Sent ${attachments === 1 ? 'a file' : `${attachments} files`}` : m.shared_message_id ? 'Shared a message' : '')).slice(0, 240);
 
   const events: { userId: string; reason: string }[] = [];
   const sends: Promise<unknown>[] = [];
   for (const r of recipients) {
-    const d = decide(facts, r);
+    let d = decide(facts, r);
+    // chan: an edit only notifies the newly mentioned, and only because they were mentioned.
+    if (only && ((d.notify && d.reason !== 'mention' && d.reason !== 'group') || (!d.notify && d.wouldBe !== 'mention' && d.wouldBe !== 'group')))
+      d = { notify: false, skip: 'no_trigger' };
     decisions.set(r.userId, d);
     const reason = d.notify ? d.reason : d.wouldBe;
     // Missed-activity emails summarize what you were (or, during DND, would have been) notified about.

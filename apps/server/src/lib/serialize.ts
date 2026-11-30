@@ -69,6 +69,7 @@ export const toMember = (r: any): Member => ({
   timezone: r.timezone ?? null,
   // control
   guestExpiresAt: r.guest_expires_at ?? null,
+  ...(r.role === 'guest' ? { guestKind: r.guest_kind ?? 'multi' } : {}), // chan
 });
 
 export const toChannel = (r: any): Channel => {
@@ -96,6 +97,7 @@ export const toChannel = (r: any): Channel => {
   if (r.notify !== undefined && r.notify !== null) c.notify = r.notify;
   if (r.muted !== undefined && r.muted !== null) c.muted = r.muted;
   if (r.retention_days !== undefined) c.retentionDays = retentionFromDb(r.retention_days); // control
+  if (r.manager_ids !== undefined && (r.kind === 'public' || r.kind === 'private')) c.managerIds = r.manager_ids ?? []; // chan
   return c;
 };
 

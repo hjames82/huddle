@@ -8,6 +8,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './ui/Icon';
 import { EmojiPicker } from './EmojiPicker';
 import { GuestExpiryPicker } from './ControlBits';
+import { GuestKindPicker } from './chan/ChanBits';
 import { useToast } from './ui/Toast';
 
 export function NewChannelModal({ onClose }: { onClose: () => void }) {
@@ -210,6 +211,7 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
   // control: guest expiry (defaults to the workspace's period) and invite requests.
   const [guestExpiresAt, setGuestExpiresAt] = useState<string | null>(() => (s.guestExpiryDays ? daysFromNow(s.guestExpiryDays) : null));
   const [reason, setReason] = useState('');
+  const [guestKind, setGuestKind] = useState<'multi' | 'single'>('multi'); // chan
   const asRequest = !canInvite(me.role, s, role) && canRequestInvite(me.role, s, role);
 
   useEffect(() => {
@@ -246,7 +248,7 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
         email: withEmail ? email : undefined,
         role,
         channelIds: role === 'guest' ? channelIds : [],
-        ...(role === 'guest' ? { guestExpiresAt } : {}),
+        ...(role === 'guest' ? { guestExpiresAt, guestKind } : {}),
       });
       setLink(r.url);
       onInvited?.();
@@ -273,12 +275,18 @@ export function InviteModal({ onClose, onInvited }: { onClose: () => void; onInv
             ))}
           </select>
         </label>
+        {role === 'guest' && !asRequest && <GuestKindPicker value={guestKind} onChange={(k) => (setGuestKind(k), k === 'single' && setChannelIds((l) => l.slice(0, 1)))} />}
         {role === 'guest' && (
           <fieldset className="check-group">
             <legend>Guest can access</legend>
             {all.map((c) => (
               <label key={c.id} className="check">
-                <input type="checkbox" checked={channelIds.includes(c.id)} onChange={(e) => setChannelIds((l) => (e.target.checked ? [...l, c.id] : l.filter((x) => x !== c.id)))} />
+                <input
+                  type={guestKind === 'single' && !asRequest ? 'radio' : 'checkbox'}
+                  name="guest-channels"
+                  checked={channelIds.includes(c.id)}
+                  onChange={(e) => setChannelIds((l) => (guestKind === 'single' && !asRequest ? [c.id] : e.target.checked ? [...l, c.id] : l.filter((x) => x !== c.id)))}
+                />
                 {c.kind === 'private' ? 'Private: ' : '#'}
                 {c.name}
               </label>

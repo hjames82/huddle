@@ -5,6 +5,7 @@ import { badRequest } from '../lib/errors';
 import { parse, z } from '../lib/validate';
 import { buildInbox, markDone, restore, snooze } from '../lib/inbox';
 import { aiCapability, summarize } from '../lib/ai/summarize';
+import { fillSharedPreviews } from '../lib/chan';
 
 const Keys = z.array(z.string().min(3).max(200).regex(/^[a-z][a-z0-9_-]*:[A-Za-z0-9_.:-]+$/)).min(1).max(100);
 
@@ -13,7 +14,7 @@ export async function inboxRoutes(app: FastifyInstance) {
   app.get('/inbox', async (req): Promise<InboxResponse> => {
     const t = req.tenant;
     const { items, snoozed } = await buildInbox(t);
-    return { items, snoozed, ai: await aiCapability(t) };
+    return { items: await fillSharedPreviews(t, items), snoozed, ai: await aiCapability(t) }; // chan: shared quotes
   });
 
   app.get('/inbox/count', async (req) => ({ count: (await buildInbox(req.tenant)).items.length }));

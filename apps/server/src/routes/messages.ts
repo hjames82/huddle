@@ -18,6 +18,8 @@ import { uploadCapMb } from '../lib/platform';
 import { assertWritable, guestDmChannelBlocked, removeMessage } from '../lib/harden';
 import { isAdmin } from '@huddle/shared';
 import { appMessageShape, prepareAppMessage, saveAppMessage } from '../lib/apps/messages';
+import { recordEdit } from '../lib/chan';
+import { newlyMentioned } from '@huddle/shared';
 
 const MAX_BODY = 40_000;
 
@@ -152,12 +154,18 @@ export async function messageRoutes(app: FastifyInstance) {
     if (!msg.broadcast) await checkBroadcast(t, channel, b.body);
     const broadcast = channel.kind !== 'dm' && channel.kind !== 'group_dm' && hasBroadcast(b.body);
     const { mentions, groupMentions } = await resolveMentions(t.workspace.id, b.body);
-    await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, broadcast, groupMentions]);
+    await tx(async (c) => {
+      await recordEdit(c, msg, t.userId, b.body); // chan (P1-4): keep the previous version
+      await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, broadcast, groupMentions], c);
+    });
     await saveAppMessage(pool, appPlan, mid);
     const message = (await messageById(t, mid))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
     scheduleUnfurl(t.workspace.id, mid, b.body);
     await emitRefs(t, message);
+    // chan: people the edit newly mentions are notified (only them, only for the mention).
+    const added = newlyMentioned(msg.mentions ?? [], mentions);
+    if (added.length) queueNotify(t.workspace.id, mid, { onlyMentioned: added });
     return { message: (await withRefs(t, [message]))[0] };
   });
 
@@ -282,7 +290,7 @@ export async function messageRoutes(app: FastifyInstance) {
        WHERE s.user_id=$2 AND s.workspace_id=$1 AND ${VISIBLE} ORDER BY s.created_at DESC LIMIT 200`,
       [t.workspace.id, t.userId, t.role],
     );
-    const msgs = await hydrateMessages(rows, t.userId);
+    const msgs = await withRefs(t, await hydrateMessages(rows, t.userId)); // chan: shared quotes render
     return { items: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })) };
   });
 
@@ -302,7 +310,7 @@ export async function messageRoutes(app: FastifyInstance) {
        ORDER BY rank DESC, m.created_at DESC LIMIT 50`,
       [t.workspace.id, t.userId, t.role, b.q.replace(/[%_\\]/g, ''), b.channelId ?? null, b.userId ?? null],
     );
-    const msgs = await hydrateMessages(rows, t.userId);
+    const msgs = await withRefs(t, await hydrateMessages(rows, t.userId)); // chan: shared quotes render
     return { results: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })) };
   });
 
@@ -323,7 +331,7 @@ export async function messageRoutes(app: FastifyInstance) {
        ORDER BY m.created_at DESC LIMIT 50`,
       [t.workspace.id, t.userId],
     );
-    const msgs = await hydrateMessages(rows, t.userId);
+    const msgs = await withRefs(t, await hydrateMessages(rows, t.userId)); // chan: shared quotes render
     return { items: msgs.map((m, i) => ({ kind: rows[i].activity_kind, message: m, channelName: rows[i].channel_name })) };
   });
 

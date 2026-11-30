@@ -1,0 +1,111 @@
+/* chan: channel managers, edit history, All unreads, shortcuts dialog. */
+
+/* "(edited)" opens the edit history */
+.edited-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-soft);
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.edited-btn:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+.edited-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.edit-versions {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.edit-version {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.edit-version.current {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+.edit-version-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.edit-version-body {
+  color: var(--text);
+  word-break: break-word;
+}
+
+/* All unreads */
+.unreads-hint {
+  margin: 0 0 12px;
+}
+.unreads-hint kbd {
+  font-size: 11px;
+}
+.unread-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.unread-group:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.unread-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-soft);
+  flex-wrap: wrap;
+}
+.unread-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.unread-group-title:hover b {
+  text-decoration: underline;
+}
+.unread-group-body {
+  padding: 4px 0;
+}
+.unread-group-body .msg {
+  --row-pad-x: 14px;
+}
+
+/* Shortcuts dialog, grouped */
+.shortcut-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 4px 28px;
+}
+.shortcut-group {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+  margin: 12px 0 4px;
+}

@@ -8,12 +8,13 @@ import { addChannelMembers, loadChannel, requireAdmin, type Tenant } from '../li
 import { audit } from '../lib/audit';
 import { emit, joinChannelRoom, leaveChannelRoom, rooms } from '../realtime';
 import { assertWritable, guestDmBlocked } from '../lib/harden';
+import { assertCanAddGuests, MANAGER_IDS_SQL } from '../lib/chan';
 
 const IconEmoji = z.string().trim().min(1).max(16).refine((v) => !/[<>&"']/.test(v), 'invalid emoji');
 const IconColor = z.string().refine((v) => (CHANNEL_COLORS as readonly string[]).includes(v), 'unsupported colour');
 
 /** Sidebar query: the caller's channels with unread + mention counts. */
-const SIDEBAR_SQL = `
+export const SIDEBAR_SQL = `
   SELECT c.*, true AS is_member, cm.last_read_at, cm.notify, cm.muted,
     (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND (m.parent_id IS NULL OR m.also_in_channel)
        AND m.created_at > cm.last_read_at AND m.user_id <> $2) AS unread_count,
@@ -21,7 +22,7 @@ const SIDEBAR_SQL = `
        AND (c.kind IN ('dm','group_dm') OR $2 = ANY(m.mentions) OR m.broadcast)) AS mention_count,
     CASE WHEN c.kind IN ('dm','group_dm')
       THEN (SELECT array_agg(user_id) FROM channel_members x WHERE x.channel_id=c.id) END AS member_ids,
-    (SELECT count(*) FROM channel_members x WHERE x.channel_id=c.id) AS member_count
+    (SELECT count(*) FROM channel_members x WHERE x.channel_id=c.id) AS member_count, ${MANAGER_IDS_SQL}
   FROM channels c JOIN channel_members cm ON cm.channel_id=c.id AND cm.user_id=$2
   WHERE c.workspace_id=$1`;
 
@@ -85,7 +86,10 @@ export async function channelRoutes(app: FastifyInstance) {
         [t.workspace.id, name, b.kind, b.topic, b.description, t.userId, b.iconEmoji ?? null, b.iconColor ?? null],
         c,
       );
+      // chan: the creator is the channel's first manager; guests need an admin (P1-7).
+      await assertCanAddGuests(t, { createdBy: t.userId, managerIds: [t.userId] }, b.memberIds, c);
       await addChannelMembers(c, t.workspace.id, row.id, [t.userId, ...b.memberIds]);
+      await q(`UPDATE channel_members SET role='manager' WHERE channel_id=$1 AND user_id=$2`, [row.id, t.userId], c);
       await audit(t.workspace.id, t.userId, 'channel.created', { type: 'channel', id: row.id }, { name, kind: b.kind }, c);
       return row.id as string;
     });
@@ -157,8 +161,9 @@ export async function channelRoutes(app: FastifyInstance) {
     const onlyTopic = Object.keys(b).every((k) => k === 'topic' || k === 'iconEmoji' || k === 'iconColor');
     if (onlyTopic) {
       if (!channel.isMember || t.role === 'guest') throw forbidden();
-    } else if (!canManageChannel(t.role, t.userId, channel)) throw forbidden('Only the channel creator or an admin can change that');
-    if ((b.postingPolicy !== undefined || b.isDefault !== undefined) && !isAdmin(t.role)) throw forbidden('Only admins can change that');
+    } else if (!canManageChannel(t.role, t.userId, channel)) throw forbidden('Only channel managers and admins can change that');
+    // chan: channel managers set who can post; default channels stay an admin decision.
+    if (b.isDefault !== undefined && !isAdmin(t.role)) throw forbidden('Only admins can change that');
     if (b.isDefault && channel.kind !== 'public') throw badRequest('Only public channels can be default channels');
     let name: string | null = null;
     if (b.name !== undefined) {
@@ -236,6 +241,7 @@ export async function channelRoutes(app: FastifyInstance) {
     const b = parse(z.object({ userIds: z.array(z.string().uuid()).min(1).max(500) }), req.body);
     if (t.role === 'guest' || channel.kind === 'dm' || channel.kind === 'group_dm') throw forbidden();
     if (channel.isArchived) throw badRequest('This channel is archived');
+    await assertCanAddGuests(t, channel, b.userIds); // chan (P1-7)
     const added = await addChannelMembers(pool, t.workspace.id, cid, b.userIds);
     await audit(t.workspace.id, t.userId, 'channel.members_added', { type: 'channel', id: cid }, { userIds: added });
     for (const u of added) emit()?.to(rooms.user(u)).emit('channel.upserted', { channel });

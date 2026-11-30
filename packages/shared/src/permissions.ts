@@ -1,4 +1,5 @@
 import type { ApprovalAudience, Channel, Role, WorkspaceSettings } from './types';
+import { isManagerOf } from './chan';
 
 /**
  * Single source of truth for "who can do what". The server enforces these;
@@ -84,13 +85,15 @@ export function canPostInChannel(role: Role, channel: Pick<Channel, 'postingPoli
   return channel.postingPolicy === 'everyone' || isAdmin(role);
 }
 
+/** chan: workspace admins and the channel's managers (see `managerIds`; never guests). */
 export function canManageChannel(
   role: Role,
   userId: string,
-  channel: Pick<Channel, 'createdBy' | 'kind'>,
+  channel: Pick<Channel, 'createdBy' | 'kind'> & { managerIds?: string[] },
 ): boolean {
   if (channel.kind === 'dm' || channel.kind === 'group_dm') return false;
-  return isAdmin(role) || channel.createdBy === userId;
+  if (role === 'guest') return false;
+  return isAdmin(role) || isManagerOf(userId, channel);
 }
 
 export function canEditMessage(

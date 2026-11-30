@@ -17,7 +17,8 @@ import { Switch } from './ui/Field';
 import { useToast } from './ui/Toast';
 import { ChannelRetentionRow } from './ChannelRetention';
 import { ChannelIntegrations } from './ChannelIntegrations';
-import { canExportChannel } from '@huddle/shared';
+import { canAddGuestsToChannel, canExportChannel } from '@huddle/shared';
+import { ConvertChannelRow, ConvertGroupDm, MemberActions, MemberTags } from './chan/ChanBits';
 
 export type DetailsTab = 'about' | 'members' | 'settings' | 'notifications' | 'apps' | 'integrations';
 
@@ -35,7 +36,7 @@ export function ChannelDetails({
   onChanged: (c: Channel) => void;
   onLeft: () => void;
 }) {
-  const { wid, me, members, memberMap, online } = useWorkspace();
+  const { wid, me, members, memberMap, online, workspace } = useWorkspace();
   const { openProfile } = usePeople();
   const toast = useToast();
   const isChannel = channel.kind === 'public' || channel.kind === 'private';
@@ -65,8 +66,9 @@ export function ChannelDetails({
     }
   }
 
+  const guestsOk = canAddGuestsToChannel(me.role, me.userId, channel, workspace.settings); // chan (P1-7)
   const candidates = members.filter(
-    (m) => !m.deactivated && !userIds.includes(m.userId) && (m.displayName.toLowerCase().includes(adding.toLowerCase()) || m.email.includes(adding.toLowerCase())),
+    (m) => !m.deactivated && !userIds.includes(m.userId) && (guestsOk || m.role !== 'guest') && (m.displayName.toLowerCase().includes(adding.toLowerCase()) || m.email.includes(adding.toLowerCase())),
   );
   const dirty = topic !== channel.topic || (canManage && (description !== channel.description || name !== channel.name));
 
@@ -154,6 +156,12 @@ export function ChannelDetails({
                 </dd>
               </>
             )}
+            {isChannel && !!channel.managerIds?.length && (
+              <>
+                <dt>Channel managers</dt>
+                <dd>{channel.managerIds.map((id) => memberMap.get(id)?.displayName ?? 'a former member').join(', ')}</dd>
+              </>
+            )}
             {isChannel && (
               <>
                 <dt>Visibility</dt>
@@ -161,6 +169,7 @@ export function ChannelDetails({
               </>
             )}
           </dl>
+          <ConvertGroupDm channel={channel} onChanged={onChanged} onError={setErr} />
           <div className="danger-zone">
             {channel.isMember && channel.kind !== 'dm' && !channel.isDefault && (
               <button type="button" className="btn danger-ghost" onClick={() => (channel.kind === 'private' ? setConfirm('leave') : run(async () => (await api.leaveChannel(wid, channel.id), onLeft())))}>
@@ -223,21 +232,8 @@ export function ChannelDetails({
                     </div>
                     <div className="muted small">{m?.title || m?.email}</div>
                   </div>
-                  {m && m.role !== 'member' && <span className="tag">{m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : 'Guest'}</span>}
-                  {isChannel && canManage && id !== me.userId && !channel.isDefault && (
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      onClick={() =>
-                        run(async () => {
-                          await api.removeChannelMember(wid, channel.id, id);
-                          setUserIds((l) => l.filter((x) => x !== id));
-                        })
-                      }
-                    >
-                      Remove
-                    </button>
-                  )}
+                  <MemberTags member={m} channel={channel} />
+                  <MemberActions channel={channel} member={m} userId={id} onChannel={onChanged} onRemoved={(uid) => setUserIds((l) => l.filter((x) => x !== uid))} onError={setErr} />
                 </li>
               );
             })}
@@ -248,7 +244,7 @@ export function ChannelDetails({
       {tab === 'settings' && isChannel && (
         <div className="form">
           <IconPicker channel={channel} editable={canEditIcon} onChanged={onChanged} onError={setErr} />
-          {admin && (
+          {canManage && (
             <div className="setting-row">
               <div>
                 <b>Announcement channel</b>
@@ -271,6 +267,7 @@ export function ChannelDetails({
             </div>
           )}
           {admin && <ChannelRetentionRow channel={channel} onChanged={onChanged} run={run} />}
+          {channel.isMember && <ConvertChannelRow channel={channel} onChanged={onChanged} onError={setErr} />}
         </div>
       )}
 

@@ -15,6 +15,7 @@ import { one, pool, q, tx } from '../db';
 import { requireUser } from '../lib/auth';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { parse, z } from '../lib/validate';
+import { withRefs } from './threads';
 import { hydrateMessages, MEMBER_SELECT, toAttachment, toChannel, toMember, toUser } from '../lib/serialize';
 import { addChannelMembers, loadMessage, resolveTenant, type Tenant } from '../lib/tenant';
 import { audit } from '../lib/audit';
@@ -567,7 +568,7 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
          WHERE ${w.sql} ORDER BY rank DESC, m.created_at DESC LIMIT 50`,
         w.params,
       );
-      const msgs = await hydrateMessages(rows, t.userId);
+      const msgs = await withRefs(t, await hydrateMessages(rows, t.userId)); // chan: shared quotes render
       return { results: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })), terms: ps.terms, invalid: ps.invalid };
     }
 

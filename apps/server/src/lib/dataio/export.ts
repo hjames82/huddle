@@ -7,6 +7,7 @@ import { deliver } from '../mailer';
 import { render } from '../emails/layout';
 import { ZipWriter } from './zip';
 import { addCollabToZip } from './collabExport';
+import { addEditHistoryToZip } from '../chan';
 import { checkCancel, dataioConfig, fileSize, jobPath, newJobFile, progressReporter } from './core';
 
 /**
@@ -254,6 +255,7 @@ export async function runWorkspaceExport(job: any): Promise<ExportReport> {
       if (opts.includeCsv) await zip.addBuffer(`csv/${folder(c)}.csv`, '\uFEFF' + csv);
     }
     await addCollabToZip(zip, w, { channelIds: channels.map((c) => c.id) }); // collab: canvases + lists
+    await addEditHistoryToZip(zip, w, channels.map((c) => c.id)); // chan: previous versions of edited messages
     await zip.finish();
   } catch (e) {
     await zip.abort();

@@ -7,6 +7,7 @@ import { Icon } from './ui/Icon';
 import { Menu, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
 import { ConfirmDialog, Modal } from './Modal';
+import { useMuteToggle } from './chan/SidebarMute';
 
 const DRAG_CHANNEL = 'application/x-huddle-channel';
 const DRAG_SECTION = 'application/x-huddle-section';
@@ -287,8 +288,10 @@ function ChannelRow({
 }) {
   const starred = groupKey === 'starred';
   const isDm = c.kind === 'dm' || c.kind === 'group_dm';
+  const mute = useMuteToggle(c); // chan: mute / unmute from the sidebar
   const items: MenuEntry[] = [
     { label: starred ? 'Unstar' : 'Star', icon: starred ? 'starFill' : 'star', onSelect: () => onStar(!starred) },
+    mute,
     'sep',
     { heading: 'Move to' },
     ...sections.map((s) => ({ label: s.name, checked: groupKey === s.id, onSelect: () => onMove(c.id, s.id) })),

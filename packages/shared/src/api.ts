@@ -121,7 +121,7 @@ export class ApiClient {
   }
 
   // ---- invites
-  createInvite(wid: string, b: { email?: string; role?: Role; channelIds?: string[]; guestExpiresAt?: string | null }) {
+  createInvite(wid: string, b: { email?: string; role?: Role; channelIds?: string[]; guestExpiresAt?: string | null; guestKind?: import('./chan').GuestKind }) {
     return this.request<{ invite: Invite; url: string }>('POST', `/w/${wid}/invites`, b);
   }
   listInvites(wid: string) {
@@ -1419,6 +1419,24 @@ export class ApiClient {
   }
   revokeScimToken(wid: string, id: string) {
     return this.request<void>('DELETE', `/w/${wid}/sso/scim-tokens/${id}`);
+  }
+  // ---- chan
+  /** Make someone a channel manager (or not). Admins and the channel's managers. */
+  setChannelManager(wid: string, cid: string, uid: string, manager: boolean) {
+    return this.request<{ channel: Channel }>('PUT', `/w/${wid}/channels/${cid}/managers/${uid}`, { manager });
+  }
+  /** Public ↔ private, or a group DM → private channel (pass a name). */
+  convertChannel(wid: string, cid: string, to: 'public' | 'private', name?: string) {
+    return this.request<{ channel: Channel }>('POST', `/w/${wid}/channels/${cid}/convert`, name ? { to, name } : { to });
+  }
+  setGuestKind(wid: string, uid: string, guestKind: import('./chan').GuestKind) {
+    return this.request<{ member: Member }>('PUT', `/w/${wid}/members/${uid}/guest-kind`, { guestKind });
+  }
+  messageHistory(wid: string, mid: string) {
+    return this.request<import('./chan').EditHistory>('GET', `/w/${wid}/messages/${mid}/history`);
+  }
+  allUnreads(wid: string) {
+    return this.request<{ groups: import('./chan').UnreadGroup[] }>('GET', `/w/${wid}/unreads`);
   }
 }
 

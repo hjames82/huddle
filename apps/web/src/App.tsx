@@ -18,6 +18,7 @@ import { UnsubscribePage } from './pages/Unsubscribe';
 import { DmsPage } from './pages/Dms';
 import { ActionsPage } from './pages/Actions';
 import { TodayPage } from './pages/Today';
+import { AllUnreadsPage } from './pages/AllUnreads';
 import { AppearanceProvider } from './state/appearance';
 import { ToastProvider } from './components/ui/Toast';
 import { TooltipLayer } from './components/ui/Tooltip';
@@ -81,6 +82,7 @@ export function App() {
               <Route path="c/:cid" element={<ChannelView />} />
               <Route path="c/:cid/m/:mid" element={<ChannelView />} />
               <Route path="today" element={<TodayPage />} />
+              <Route path="unreads" element={<AllUnreadsPage />} />
               <Route path="threads" element={<ThreadsPage />} />
               <Route path="dms" element={<DmsPage />} />
               <Route path="actions" element={<ActionsPage />} />

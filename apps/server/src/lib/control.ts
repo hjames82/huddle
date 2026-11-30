@@ -59,11 +59,11 @@ export function inviteGuestExpiry(s: WorkspaceSettings, role: string, input: str
 }
 
 /** On joining via an invite: remember who invited them, and carry a guest invite's expiry over. */
-export async function recordInviteAccepted(db: Queryable, inv: { workspace_id: string; role: string; invited_by: string | null; guest_expires_at?: string | null }, uid: string) {
+export async function recordInviteAccepted(db: Queryable, inv: { workspace_id: string; role: string; invited_by: string | null; guest_expires_at?: string | null; guest_kind?: string | null }, uid: string) {
   await q(
-    `UPDATE workspace_members SET invited_by=$3, guest_expires_at=$4, guest_expiry_warned_at=NULL, guest_expired_at=NULL
+    `UPDATE workspace_members SET invited_by=$3, guest_expires_at=$4, guest_expiry_warned_at=NULL, guest_expired_at=NULL, guest_kind=$5
      WHERE workspace_id=$1 AND user_id=$2`,
-    [inv.workspace_id, uid, inv.invited_by, inv.role === 'guest' ? inv.guest_expires_at ?? null : null],
+    [inv.workspace_id, uid, inv.invited_by, inv.role === 'guest' ? inv.guest_expires_at ?? null : null, inv.role === 'guest' ? inv.guest_kind ?? 'multi' : 'multi'], // chan: guest_kind
     db,
   );
 }
