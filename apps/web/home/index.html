@@ -1700,6 +1700,7 @@ curl -X POST https://<span class="k">your-huddle</span>/api/v1/chat.postMessage 
         <div id="si-sso" class="form" style="max-width:none" hidden>
           <div class="notice" id="ssoMsg"><b>Acme uses single sign-on.</b> Your admin requires you to sign in through your company's identity provider.</div>
           <button class="btn btn-primary btn-block" type="button" id="ssoGo">Continue with SSO</button>
+          <button class="btn btn-ghost btn-block" type="button" id="ssoOther" hidden>Use my password instead</button>
           <p class="small"><a href="#signin" data-back>Use a different email</a></p>
         </div>
 
@@ -2340,24 +2341,33 @@ curl -X POST https://<span class="k">your-huddle</span>/api/v1/chat.postMessage 
     var settings = {}, welcome = $('su-welcome').value.trim(), dom = $('domainLbl').textContent.slice(1);
     if (welcome) settings.welcomeMessage = welcome;
     if ($('su-domain').checked) { settings.allowedEmailDomains = [dom]; settings.autoJoinAllowedDomains = true; }
-    if (Object.keys(settings).length) jobs.push(call('PATCH', base + '/', { settings: settings }, suToken).catch(function () { return null; }));
-    var emails = $('su-invites').value.split(/[\s,;]+/).filter(emailOk);
+    // Settings go first: an allowed-domain list changes which invites the server accepts.
+    var ready = Object.keys(settings).length ? call('PATCH', base + '/', { settings: settings }, suToken).catch(function () { return null; }) : Promise.resolve();
+    var emails = $('su-invites').value.split(/[\s,;]+/).filter(emailOk), failed = [];
     // Invites are emailed by the server through Brevo (Platform → Integrations → Email).
-    emails.forEach(function (em) { jobs.push(call('POST', base + '/invites', { email: em.toLowerCase() }, suToken).catch(function () { return null; })); });
+    var invited = ready.then(function () {
+      return Promise.all(emails.map(function (em) {
+        return call('POST', base + '/invites', { email: em.toLowerCase() }, suToken).then(function () { return 1; }, function () { failed.push(em); return 0; });
+      }));
+    }).then(function (ok) { return ok.reduce(function (a, b) { return a + b; }, 0); });
+    var sent = 0;
+    jobs.push(invited.then(function (n) { sent = n; }));
     return Promise.all(jobs).then(function () {
       if (plan !== 'pro' && plan !== 'business') return null;
       // Stripe Checkout session from the billing API, once it exists. Until then the workspace starts on the trial.
       return call('POST', base + '/billing/checkout', { plan: plan, interval: annual ? 'year' : 'month' }, suToken).then(function (r) { return r && r.url; }).catch(function () { return null; });
-    }).then(function (checkoutUrl) { return { invites: emails.length, checkoutUrl: checkoutUrl, open: APP + base }; });
+    }).then(function (checkoutUrl) { return { invites: sent, failed: failed, checkoutUrl: checkoutUrl, open: APP + base }; });
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var ws = $('su-ws').value.trim() || 'Your workspace', submitBtn = e.submitter || form.querySelector('[data-pane="4"] [type=submit]');
     var skip = submitBtn && submitBtn.textContent.indexOf('Skip') === 0;
     if (skip) $('su-invites').value = '';
-    var done = function (invites, openUrl) {
+    var done = function (invites, openUrl, failed) {
       $('doneTitle').textContent = ws + ' is ready';
-      $('doneText').textContent = invites ? 'Your channels are set up and ' + invites + (invites === 1 ? ' invite is' : ' invites are') + ' on the way.' : 'Your channels are set up. Invite people any time from the sidebar.';
+      var t = invites ? 'Your channels are set up and ' + invites + (invites === 1 ? ' invite is' : ' invites are') + ' on the way.' : 'Your channels are set up. Invite people any time from the sidebar.';
+      if (failed && failed.length) t += ' We couldn’t invite ' + failed.join(', ') + '. You can try again from the sidebar once you’re in.';
+      $('doneText').textContent = t;
       $('openWs').href = openUrl || '#home';
       showStep(5);
     };
@@ -2367,7 +2377,7 @@ curl -X POST https://<span class="k">your-huddle</span>/api/v1/chat.postMessage 
       busy(submitBtn, false);
       store('huddle.lastWorkspace', suWs.id);
       if (r.checkoutUrl) { location.href = r.checkoutUrl; return; }
-      done(r.invites, r.open);
+      done(r.invites, r.open, r.failed);
     }).catch(function (err) { busy(submitBtn, false); suErr(esc(err.message)); });
   });
 
@@ -2384,7 +2394,7 @@ curl -X POST https://<span class="k">your-huddle</span>/api/v1/chat.postMessage 
     var v = $('si-email').value.trim(); if (!check('si-email', emailOk(v))) return;
     siEmail = v; $('siWho').textContent = v; $('siWho2').textContent = v;
     if (!LIVE) {
-      if (/@acme\.test$/i.test(v)) { showSi('si-sso'); return; }
+      if (/@acme\.test$/i.test(v)) { $('ssoOther').hidden = true; showSi('si-sso'); return; }
       showSi('si-pass'); $('si-password').focus(); return;
     }
     var btn = sf.querySelector('[type=submit]'); busy(btn, true, 'Checking…');
@@ -2393,7 +2403,11 @@ curl -X POST https://<span class="k">your-huddle</span>/api/v1/chat.postMessage 
       if (r.sso) {
         ssoUrl = API + '/auth/sso/start?platform=web&email=' + encodeURIComponent(v);
         $('ssoMsg').innerHTML = '<b>' + esc(r.sso.workspaceName) + ' uses single sign-on.</b> ' + (r.sso.enforcement === 'optional' ? 'You can continue with SSO or use your password.' : 'Your admin requires you to sign in through your company’s identity provider.');
-        showSi(r.sso.enforcement === 'optional' ? 'si-sso' : 'si-sso');
+        // Optional SSO lets anyone use a password or code; "members" enforcement still lets owners in that way.
+        var other = r.sso.enforcement === 'optional' || r.sso.enforcement === 'members';
+        $('ssoOther').hidden = !other;
+        $('ssoOther').textContent = r.sso.enforcement === 'members' ? 'Workspace owner? Sign in another way' : 'Use my password instead';
+        showSi('si-sso');
         return;
       }
       showSi('si-pass'); $('si-password').focus();
@@ -2401,6 +2415,7 @@ curl -X POST https://<span class="k">your-huddle</span>/api/v1/chat.postMessage 
   });
   $('ssoHint').addEventListener('click', function () { $('si-email').value = 'ada@acme.test'; });
   if (LIVE) $('ssoHintWrap').hidden = true; // the acme.test example only exists in the demo
+  $('ssoOther').addEventListener('click', function () { showSi('si-pass'); $('si-password').focus(); });
   $('ssoGo').addEventListener('click', function () { if (LIVE && ssoUrl) location.href = ssoUrl; else showSi('si-done'); });
   $('siPassGo').addEventListener('click', function () {
     if (!LIVE) { showSi('si-done'); return; }
