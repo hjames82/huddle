@@ -12,3 +12,12 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 
 # Add any project specific keep options here:
+
+# Huddle: LiveKit / WebRTC
+-keep class io.livekit.** { *; }
+-keep class livekit.org.webrtc.** { *; }
+-keep class livekit.org.jni_zero.** { *; }
+-dontwarn livekit.org.jni_zero.**
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
+-keep class com.oney.WebRTCModule.** { *; }

@@ -34,7 +34,7 @@ import { EditedLabel } from './chan/ChanBits';
 import { useRetagItems } from './chan/Retag';
 import { PendingStatus } from './polish/PendingStatus';
 import { useFileKey } from '../lib/useFileKey';
-import { ClientTag } from './clients/ClientBits';
+import { ClientTag } from './clients/ClientTags';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 

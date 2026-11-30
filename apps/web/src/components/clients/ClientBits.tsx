@@ -29,26 +29,8 @@ import { useToast } from '../ui/Toast';
  * form/tag/btn classes so the v2 redesign can re-skin it in one place (`.client-*` hooks).
  */
 
-/** "Client · Globex" tag next to a name. */
-export function ClientTag({ member }: { member: Member | undefined | null }) {
-  const label = clientBadge(member);
-  if (!label) return null;
-  return (
-    <span className="tag accent client-tag" title="Client: sees only staff and their own company">
-      {label}
-    </span>
-  );
-}
-
-/** "Client channel" tag for channel headers and lists. */
-export function ClientChannelTag({ channel }: { channel: Pick<Channel, 'clientChannel'> }) {
-  if (!channel.clientChannel) return null;
-  return (
-    <span className="tag client-channel-tag" title="Clients can be in this channel. Each client sees only staff and their own company.">
-      <Icon name="briefcase" size={12} /> Client channel
-    </span>
-  );
-}
+import { ClientTag } from './ClientTags';
+export { ClientTag, ClientChannelTag } from './ClientTags';
 
 function emailsOf(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];

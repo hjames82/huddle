@@ -132,6 +132,19 @@ function patchManifest(text) {
   return text;
 }
 
+// R8 keep rules for LiveKit's bundled WebRTC (huddles). Without them release minification fails with
+// "Missing class livekit.org.jni_zero.JniZeroJni" and calls would break at runtime (JNI lookups by name).
+const PROGUARD_MARK = '# Huddle: LiveKit / WebRTC';
+const PROGUARD_RULES = `${PROGUARD_MARK}
+-keep class io.livekit.** { *; }
+-keep class livekit.org.webrtc.** { *; }
+-keep class livekit.org.jni_zero.** { *; }
+-dontwarn livekit.org.jni_zero.**
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
+-keep class com.oney.WebRTCModule.** { *; }
+`;
+
 function write(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
@@ -168,7 +181,12 @@ module.exports = function withHuddleAndroid(config) {
         nsc(true, 'Used by release builds only with HUDDLE_ANDROID_ALLOW_CLEARTEXT=true (testing against an http:// server).'),
       );
 
-      // 3. .gitignore: keystores and signing secrets.
+      // 3. ProGuard/R8 rules for release builds.
+      const pro = path.join(app, 'proguard-rules.pro');
+      const proText = fs.existsSync(pro) ? fs.readFileSync(pro, 'utf8') : '';
+      if (!proText.includes(PROGUARD_MARK)) fs.writeFileSync(pro, `${proText.trimEnd()}\n\n${PROGUARD_RULES}`);
+
+      // 4. .gitignore: keystores and signing secrets.
       const gi = path.join(root, '.gitignore');
       let text = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
       const extra = ['*.keystore', '*.jks', '!app/debug.keystore', 'keystore.properties'].filter((l) => !text.split('\n').includes(l));

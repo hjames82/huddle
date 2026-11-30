@@ -33,7 +33,7 @@ import { BookmarksBar } from '../components/collab/BookmarksBar';
 import { ChannelCanvasTab } from '../components/collab/CanvasPane';
 import { useConversationPath, useSplitListPath, useSplitPage } from '../components/shell/SplitView';
 import { useShell } from '../state/shell';
-import { ClientChannelTag } from '../components/clients/ClientBits';
+import { ClientChannelTag } from '../components/clients/ClientTags';
 
 // polish: channel details, files and pins load when first opened.
 const ChannelDetails = lazyPage<ComponentProps<typeof import('../components/ChannelDetails').ChannelDetails>>(() => import('../components/ChannelDetails'), 'ChannelDetails');

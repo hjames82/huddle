@@ -22,7 +22,7 @@ import { ConfirmDialog, Modal } from '../Modal';
 import { Icon } from '../ui/Icon';
 import { Menu, type MenuEntry } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
-import { ClientTag } from '../clients/ClientBits';
+import { ClientTag } from '../clients/ClientTags';
 
 /**
  * chan: channel managers, converting channels, guest types and the edit-history dialog (web).

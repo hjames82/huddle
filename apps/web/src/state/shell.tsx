@@ -2,7 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useLocation } from 'react-router-dom';
 import { NewChannelModal, NewDmModal, InviteModal } from '../components/Dialogs';
 import { ProfileModal } from '../components/ProfileModal';
-import { InviteClientModal, NewClientChannelModal } from '../components/clients/ClientBits';
+import { lazyPage } from '../lib/lazyPage';
+const InviteClientModal = lazyPage<{ onClose: () => void }>(() => import('../components/clients/ClientBits'), 'InviteClientModal');
+const NewClientChannelModal = lazyPage<{ onClose: () => void }>(() => import('../components/clients/ClientBits'), 'NewClientChannelModal');
 
 type Dialog = 'channel' | 'dm' | 'invite' | 'profile' | 'client' | 'clientChannel' | null;
 
