@@ -22,6 +22,10 @@ export const getToken = () => token;
 export const api = new ApiClient({ baseUrl: apiUrl(), getToken: async () => token });
 
 export function errorMessage(e: unknown): string {
+  const raw = e && typeof e === 'object' && 'message' in e ? String((e as Error).message) : '';
+  // Network failures (no route, unknown host, refused): say which server we tried, not a Java stack.
+  if (/UnknownHost|Unable to resolve host|Network request failed|fetch failed|ECONNREFUSED|Failed to connect|timed? ?out/i.test(raw))
+    return `Can’t reach the Huddle server at ${api.baseUrl.replace(/^https?:\/\//, '')}. Check the server address below and that your phone is on the same network.`;
   if (e && typeof e === 'object' && 'message' in e) return String((e as Error).message);
   return 'Something went wrong';
 }

@@ -186,10 +186,12 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
         }}
       />
     );
+  else if (step === 'email' && serverMissing())
+    // No server yet: only the server box, so nothing is sent to the placeholder address.
+    body = <ServerAddress onChanged={onServerChanged} />;
   else if (step === 'email')
     body = (
       <>
-        {serverMissing() ? <ServerAddress onChanged={onServerChanged} /> : null}
         <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
           Sign in
         </Text>
@@ -210,7 +212,7 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
         {Providers('signin')}
         <View style={{ height: 12 }} />
         <Button kind="ghost" title="New here? Create an account" onPress={() => back('signup')} />
-        {serverMissing() ? null : <ServerAddress onChanged={onServerChanged} />}
+        <ServerAddress onChanged={onServerChanged} />
       </>
     );
   else if (step === 'sso' && sso)
