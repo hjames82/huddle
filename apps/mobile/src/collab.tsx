@@ -383,9 +383,9 @@ export function CanvasDocView({ doc, members, onToggleTask }: { doc: CanvasNode;
 }
 
 const s = StyleSheet.create({
-  card: { marginTop: 6, borderWidth: 1, borderRadius: 10, padding: 12 },
+  card: { marginTop: 6, borderWidth: 1, borderRadius: 16, padding: 12 },
   pollIcon: { width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   check: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1 },
   task: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 2 },

@@ -47,6 +47,6 @@ export function FormatBar({ onPress }: { onPress: (kind: FormatKind) => void }) 
 }
 
 const s = StyleSheet.create({
-  bar: { flexGrow: 0, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, marginBottom: 6 },
-  btn: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexGrow: 0, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, marginBottom: 6 },
+  btn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

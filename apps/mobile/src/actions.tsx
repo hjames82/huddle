@@ -398,7 +398,7 @@ export function useComposerActions({ channel, body, enabled }: { channel: Channe
       accessibilityLabel="Tag message"
       style={({ pressed }) => [s.tool, pressed && { backgroundColor: t.chip }]}
     >
-      <Icon name="flag" size={19} color={kind || receipts ? t.accentInk : t.muted} />
+      <Icon name="check-square" size={19} color={kind || receipts ? t.accentInk : t.muted} />
     </Pressable>
   ) : null;
 
@@ -466,7 +466,7 @@ export function useComposerActions({ channel, body, enabled }: { channel: Channe
         actions={[
           ...INTENT_KINDS.map((k) => ({
             label: `${INTENT_INFO[k].label} — ${INTENT_INFO[k].hint}`,
-            icon: (k === 'action' ? 'flag' : k === 'reply' ? 'message-circle' : 'info') as 'flag',
+            icon: (k === 'action' ? 'check-square' : k === 'reply' ? 'corner-down-right' : 'info') as 'info',
             checked: kind === k,
             onPress: () => (setMenu(false), setIntent(kind === k ? null : k)),
           })),
@@ -592,11 +592,11 @@ const s = StyleSheet.create({
   receipt: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'flex-start' },
   receiptInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 48 },
-  tool: { minWidth: 36, height: 36, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  tool: { minWidth: 36, height: 36, borderRadius: 17, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 24, borderRadius: 12, paddingHorizontal: 8 },
-  prompt: { borderRadius: 10, padding: 10, marginBottom: 8 },
-  quiet: { flexDirection: 'row', gap: 8, borderRadius: 10, padding: 12, marginHorizontal: 16, marginVertical: 8 },
+  prompt: { borderRadius: 14, padding: 10, marginBottom: 8 },
+  quiet: { flexDirection: 'row', gap: 8, borderRadius: 14, padding: 12, marginHorizontal: 16, marginVertical: 8 },
 });
 
 /** Open items assigned to me (Home card / You row); refreshes when a tagged message involving me changes. */

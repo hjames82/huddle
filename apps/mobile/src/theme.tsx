@@ -114,7 +114,7 @@ function buildTokens(prefs: UiPrefs, dark: boolean) {
     ownReactionBg: P.accentSoft,
     ownReactionText: P.accentText,
     code: P.chip,
-    codeText: P.hotText,
+    codeText: P.text,
     warningBg: dark ? '#3A3018' : '#FFF4D6',
     backdrop: dark ? 'rgba(0,0,0,0.6)' : 'rgba(20,22,26,0.36)',
     shadow: dark ? '#000000' : '#0F1419',

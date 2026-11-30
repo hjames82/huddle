@@ -113,6 +113,6 @@ export function NameStep({ onDone }: { onDone: () => void }) {
 }
 
 const s = StyleSheet.create({
-  provider: { height: 48, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 },
+  provider: { height: 48, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 },
   providerText: { fontSize: 17, fontWeight: '600' },
 });

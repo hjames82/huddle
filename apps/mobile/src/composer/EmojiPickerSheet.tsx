@@ -151,7 +151,7 @@ const s = StyleSheet.create({
   sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8 },
   grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 8 },
   top: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4 },
-  search: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
+  search: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
   close: { paddingHorizontal: 4, paddingVertical: 8 },
   cats: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   cat: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },

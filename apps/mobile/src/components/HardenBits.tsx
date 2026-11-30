@@ -139,7 +139,7 @@ export function DeletedMessageRow({ replyCount, onOpenThread }: { replyCount: nu
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8, gap: 10 }}>
-      <View style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="trash-2" size={16} color={t.faint} />
       </View>
       <View style={{ flex: 1, justifyContent: 'center' }}>

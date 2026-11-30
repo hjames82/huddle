@@ -122,7 +122,7 @@ export function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: 
       <Text style={{ color: t.text, fontSize: 15, marginBottom: 10 }}>
         Save these recovery codes somewhere safe. Each one signs you in once if you lose your phone.
       </Text>
-      <View style={{ backgroundColor: t.surface, borderRadius: 10, padding: 14, flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
+      <View style={{ backgroundColor: t.surface, borderRadius: 14, padding: 14, flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
         {codes.map((c) => (
           <Text key={c} selectable style={{ width: '50%', color: t.text, fontFamily: fonts.mono, fontSize: 15, paddingVertical: 3 }}>
             {c}

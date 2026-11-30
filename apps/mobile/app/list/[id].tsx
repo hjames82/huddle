@@ -245,5 +245,5 @@ function ItemEditor({ wid, list, item, canEdit, onChange, onDelete }: { wid: str
 }
 
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 10, padding: 12 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 12 },
 });

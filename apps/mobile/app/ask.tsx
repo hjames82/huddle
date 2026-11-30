@@ -127,7 +127,7 @@ export default function AskScreen() {
             accessibilityLabel="Question for Huddle AI"
             multiline
             maxLength={ASK_MAX_QUESTION}
-            style={{ minHeight: 44, maxHeight: 140, borderWidth: 1, borderColor: t.inputBorder, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: t.text, fontSize: 16 }}
+            style={{ minHeight: 44, maxHeight: 140, borderWidth: 1, borderColor: t.inputBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: t.text, fontSize: 16 }}
           />
         </View>
         <Button title="Ask" icon="send" onPress={submit} disabled={!q.trim() || busy || !!running} loading={busy} />

@@ -82,7 +82,7 @@ export default function Directory() {
           renderItem={({ item: g }) => (
             <Row
               left={
-                <View style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="at-sign" size={18} color={t.accentInk} />
                 </View>
               }

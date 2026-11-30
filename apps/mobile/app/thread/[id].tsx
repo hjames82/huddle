@@ -13,7 +13,7 @@ import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { NewLine, useFocusScroll } from '../../src/components/UnreadBits';
-import { AppHeader, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
+import { AppHeader, ChannelIcon, Empty, Icon, IconButton, Loading, Tile } from '../../src/components/ui';
 import { SummarizeAction } from '../../src/components/AiSummary';
 import { EphemeralNotes } from '../../src/components/CommandBits';
 
@@ -93,7 +93,8 @@ export default function ThreadScreen() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <AppHeader
         title="Thread"
-        subtitle={isRoom ? `#${channel!.name}` : channel ? channelLabel(channel, state.members, meId) : null}
+        titleLeft={channel ? isRoom ? <ChannelIcon channel={channel} size={36} /> : <Tile size={36} icon="message-square" /> : undefined}
+        subtitle={isRoom ? `in ${channel!.name}` : channel ? `with ${channelLabel(channel, state.members, meId)}` : null}
         onTitlePress={channel ? () => router.push(`/channel/${channel.id}`) : undefined}
         titleA11y={`Thread in ${isRoom ? `#${channel!.name}` : 'a conversation'}. Open conversation`}
         right={
@@ -141,7 +142,7 @@ export default function ThreadScreen() {
                   <Text style={{ color: t.muted, fontSize: 13 }}>
                     {thread.replies.length} {thread.replies.length === 1 ? 'reply' : 'replies'}
                   </Text>
-                  <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
+                  <View style={{ flex: 1, height: 1, backgroundColor: t.line }} />
                 </View>
               ) : null}
             </View>
@@ -157,7 +158,7 @@ export default function ThreadScreen() {
                   onPress={() => setAlsoSend((v) => !v)}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: alsoSend }}
-                  style={[s.also, { borderTopColor: t.border }]}
+                  style={s.also}
                 >
                   <View style={[s.box, { borderColor: alsoSend ? t.accent : t.inputBorder, backgroundColor: alsoSend ? t.accent : 'transparent' }]}>
                     {alsoSend ? <Icon name="check" size={13} color={t.onAccent} /> : null}
@@ -191,6 +192,6 @@ export default function ThreadScreen() {
 
 const s = StyleSheet.create({
   count: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8 },
-  also: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 40, borderTopWidth: StyleSheet.hairlineWidth },
+  also: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, minHeight: 36 },
   box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

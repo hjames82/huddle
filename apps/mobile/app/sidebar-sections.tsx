@@ -46,7 +46,7 @@ export default function SidebarSectionsScreen() {
               if (v && v !== s.name) p.renameSection(s.id, v).catch(fail);
             }}
             accessibilityLabel={`Rename ${s.name}`}
-            style={{ flex: 1, backgroundColor: t.card, borderWidth: 1, borderColor: t.borderStrong, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 }}
+            style={{ flex: 1, backgroundColor: t.card, borderWidth: 1, borderColor: t.borderStrong, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 }}
           />
           <IconButton icon="arrow-up" disabled={i === 0} onPress={() => p.moveSection(s.id, -1).catch(fail)} accessibilityLabel={`Move ${s.name} up`} />
           <IconButton icon="arrow-down" disabled={i === sections.length - 1} onPress={() => p.moveSection(s.id, 1).catch(fail)} accessibilityLabel={`Move ${s.name} down`} />

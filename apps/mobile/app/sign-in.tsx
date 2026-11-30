@@ -146,7 +146,7 @@ export default function SignIn() {
       accessibilityRole="button"
       accessibilityLabel={`${email}, change email`}
       onPress={() => back('email')}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, marginBottom: 16 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, marginBottom: 16 }}
     >
       <Icon name="mail" size={16} />
       <Text style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
@@ -210,7 +210,7 @@ export default function SignIn() {
           Sign in with SSO
         </Text>
         {EmailChip}
-        <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.accentSoft, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 14, backgroundColor: t.accentSoft, marginBottom: 16 }}>
           <Icon name="shield" size={16} color={t.accentInk} />
           <Text style={{ flex: 1, lineHeight: 20 }}>
             <Text style={{ fontWeight: '700' }}>{sso.workspaceName}</Text> signs in with your company’s identity provider.
