@@ -23,6 +23,7 @@ import { HuddleCard } from '../huddles/ui';
 import { MediaAttachment } from '../huddles/clips';
 import { AppAvatar, AppBlocks } from './AppBlocks';
 import { CollabEmbeds } from '../collab';
+import { PendingStatus } from '../polish/outbox';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -162,14 +163,15 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
   if (m.deleted) return <DeletedMessageRow replyCount={m.replyCount} onOpenThread={p.onOpenThread ? () => p.onOpenThread!(m) : undefined} />;
   return (
     <Pressable
-      onLongPress={() => p.onLongPress(m)}
+      onLongPress={m.pending ? undefined : () => p.onLongPress(m)}
       delayLongPress={300}
-      accessibilityHint="Long-press for actions"
+      accessibilityHint={m.pending ? undefined : 'Long-press for actions'}
       style={({ pressed }) => [
         s.row,
         { paddingTop: p.compact ? 2 : t.msgPad, paddingBottom: p.compact ? 2 : t.msgPad, gap: 10 },
         m.pinned && { backgroundColor: t.warningBg },
         pressed && { backgroundColor: t.surface },
+        m.pending === 'sending' && { opacity: 0.6 },
       ]}
     >
       <View style={{ width: avatar }}>
@@ -209,6 +211,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
           <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} />
         ) : null}
         {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
+        <PendingStatus m={m} />
         {m.gif ? <GifView gif={m.gif} /> : null}
         <MessageRefs message={m} members={p.members} />
         <CollabEmbeds m={m} />

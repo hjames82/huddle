@@ -16,6 +16,7 @@ import { ToastProvider } from '../src/ui/Toast';
 import { InboxProvider } from '../src/inbox';
 import { HuddleProvider } from '../src/huddles/state';
 import { HuddleFrame } from '../src/huddles/ui';
+import { OutboxHost } from '../src/polish/outbox';
 
 function ThemedApp() {
   const t = useTheme();
@@ -44,6 +45,7 @@ function StoreBound() {
             <HuddleProvider>
             <HuddleFrame>
             <StatusBar style="light" />
+            <OutboxHost />
             <Stack
               screenOptions={{
                 headerBackTitle: 'Back',

@@ -23,6 +23,7 @@ import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { activeMentionQuery, fromEditable, toEditable } from '../mentions';
 import { ActionSheet } from './ActionSheet';
+import { sendQueued } from '../polish/outbox';
 import { usePeople } from '../people';
 import { Avatar } from './ui';
 import { CommandMenu, ScheduleSheet, scheduledNotice, useComposerExtras } from './composerExtras';
@@ -252,13 +253,12 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
       } else {
         if (!(await confirmBroadcast(body, state.channels.find((c) => c.id === channel.id) ?? channel, ws.role, ws.settings))) return;
         const attachmentIds = files.map((f) => f.id);
-        const { message } =
-          parentId && alsoInChannel
-            ? await api.postReply(ws.id, channel.id, { body, parentId, attachmentIds, alsoInChannel, ...meta })
-            : await api.postMessage(ws.id, channel.id, { body, parentId, attachmentIds, ...meta });
-        actions.dispatch({ type: 'message', message });
-        if (!channel.isMember) actions.refreshChannels().catch(() => {});
-        onSent?.(message);
+        // polish: shows at once as "Sending…", posts in the background, "Not sent · Retry" on failure.
+        const joining = !channel.isMember;
+        sendQueued(actions.dispatch, ws.id, state.user!.id, { channelId: channel.id, body, parentId, attachmentIds, alsoInChannel: !!(parentId && alsoInChannel), meta }, (message) => {
+          if (joining) actions.refreshChannels().catch(() => {});
+          onSent?.(message);
+        });
         act.reset();
       }
       setText('');
