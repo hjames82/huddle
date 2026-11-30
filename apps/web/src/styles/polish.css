@@ -157,9 +157,17 @@
     padding: 4px 0;
     text-align: left;
   }
+  .table.reflow td[data-label] {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .table.reflow td.reflow-hide {
+    display: none;
+  }
   .table.reflow td[data-label]::before {
     content: attr(data-label);
-    display: block;
     font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-soft);
@@ -168,5 +176,40 @@
   }
   .table.reflow td.right {
     text-align: left;
+  }
+}
+
+/* Developer docs tables scroll sideways on phones instead of widening the page. */
+@media (max-width: 600px) {
+  .doc-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .doc-table code,
+  .dev-layout p code,
+  .dev-layout li code {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Channel details → Settings → Keep messages: text takes the room, the select keeps its size. */
+.retention-row .retention-text {
+  flex: 1;
+  min-width: 0;
+}
+.retention-row select {
+  flex: none;
+  width: 240px;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .retention-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .retention-row select {
+    width: 100%;
   }
 }

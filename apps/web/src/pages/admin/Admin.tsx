@@ -221,7 +221,7 @@ function Members() {
       </div>
       {err && <div className="error-box">{err}</div>}
       <div className="table-wrap">
-        <table className="table">
+        <table className="table reflow">
           <thead>
             <tr>
               <th>Person</th>
@@ -247,7 +247,7 @@ function Members() {
                       </div>
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Role">
                     {m.isBot ? (
                       <span className="tag">{filter === 'bots' ? 'bot' : m.role}</span>
                     ) : editable && !m.deactivated ? (
@@ -271,8 +271,8 @@ function Members() {
                       <span className="tag">{m.role}</span>
                     )}
                   </td>
-                  <td className="muted small">{new Date(m.joinedAt).toLocaleDateString()}</td>
-                  <td>
+                  <td className="muted small" data-label="Joined">{new Date(m.joinedAt).toLocaleDateString()}</td>
+                  <td data-label={m.role === 'guest' ? 'Access' : undefined} className={m.role === 'guest' ? undefined : 'reflow-hide'}>
                     <GuestExpiryCell member={m} onChanged={() => refreshMembers()} onError={setErr} />
                   </td>
                   <td className="right">

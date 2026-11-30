@@ -54,7 +54,7 @@ export function PlatformUsers() {
       ) : (
         <>
           <div className="table-wrap">
-            <table className="table platform-table">
+            <table className="table platform-table reflow">
               <thead>
                 <tr>
                   <th>Person</th>
@@ -76,12 +76,12 @@ export function PlatformUsers() {
                         </div>
                       </div>
                     </td>
-                    <td className="right">{u.workspaces}</td>
-                    <td className="muted small">{new Date(u.createdAt).toLocaleDateString()}</td>
-                    <td className="small">
+                    <td className="right" data-label="Workspaces">{u.workspaces}</td>
+                    <td className="muted small" data-label="Joined">{new Date(u.createdAt).toLocaleDateString()}</td>
+                    <td className="small" data-label="Last seen">
                       <When iso={u.lastSeenAt} />
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className="tags">
                         {u.isPlatformAdmin && <Tag tone="accent">Platform admin</Tag>}
                         {u.disabled && <Tag tone="danger">Disabled</Tag>}
