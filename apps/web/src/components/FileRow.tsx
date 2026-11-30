@@ -10,6 +10,7 @@ import { Modal } from './Modal';
 import { useConfirm } from './ui/Confirm';
 import { useToast } from './ui/Toast';
 import { fileBadge } from '../lib/files';
+import { useFileKey } from '../lib/useFileKey';
 
 
 /** Download through fetch so the bearer token isn't needed in the URL and the file is saved, not opened. */
@@ -28,6 +29,7 @@ async function download(f: FileItem) {
 
 export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; terms?: string[]; onDeleted: (id: string) => void }) {
   const { wid, me, memberMap, channelLabel, channels } = useWorkspace();
+  useFileKey(); // scale
   const { openProfile } = usePeople();
   const nav = useNavigate();
   const [preview, setPreview] = useState(false);
@@ -74,6 +76,11 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
         <div className="file-name">
           <Highlight text={a.filename} terms={terms} />
         </div>
+        {(f as { textMatch?: { snippet: string } | null }).textMatch?.snippet && (
+          <span className="file-text-match" title="Found inside the file">
+            <Highlight text={(f as { textMatch?: { snippet: string } | null }).textMatch!.snippet} terms={terms} />
+          </span>
+        )}
         <div className="muted small">
           {uploader ? (
             <button type="button" className="link" onClick={() => openProfile(uploader.userId)}>

@@ -30,9 +30,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     let live = true;
-    api
-      .me()
-      .then((r) => live && setUser(r.user))
+    // scale: the file key (signed file URLs) arrives with the user, so images load on first paint.
+    Promise.all([api.me(), api.startFileKeys()])
+      .then(([r]) => live && setUser(r.user))
       .catch(() => {
         if (!live) return;
         tokenStore.set(null);
@@ -69,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const session = apiWithToken(tokenStore.get());
     void forgetWebPush().finally(() => session.signOut().catch(() => {}));
     tokenStore.set(null);
+    api.stopFileKeys(); // scale
     setToken(null);
     setUser(null);
   }, []);

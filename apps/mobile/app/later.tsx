@@ -21,11 +21,26 @@ export default function Later() {
   const [items, setItems] = useState<SearchResult[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  // scale: cursor pages; more load as you scroll
+  const [cursor, setCursor] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!wid) return;
-    const r = await api.listSaved(wid).catch(() => null);
-    if (r) setItems(r.items);
+    const r = await api.savedPage(wid, { limit: 30 }).catch(() => null);
+    if (r) {
+      setItems(r.items);
+      setCursor(r.nextCursor);
+    }
   }, [wid]);
+  const loadMore = async () => {
+    if (!wid || !cursor) return;
+    const c = cursor;
+    setCursor(null);
+    const r = await api.savedPage(wid, { limit: 30, cursor: c }).catch(() => null);
+    if (r) {
+      setItems((l) => [...(l ?? []), ...r.items.filter((x) => !(l ?? []).some((y) => y.message.id === x.message.id))]);
+      setCursor(r.nextCursor);
+    } else setCursor(c);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -51,6 +66,8 @@ export default function Later() {
       <FlatList
         data={items ?? []}
         keyExtractor={(i) => i.message.id}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

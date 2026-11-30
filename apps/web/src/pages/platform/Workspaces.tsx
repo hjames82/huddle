@@ -10,6 +10,7 @@ import { useConfirm } from '../../components/ui/Confirm';
 import { useToast } from '../../components/ui/Toast';
 import { Empty } from '../../components/Empty';
 import { Drawer, Pager, useLoad, When } from './bits';
+import { WorkspaceStorage } from './WorkspaceStorage';
 
 export function PlatformWorkspaces() {
   const [q, setQ] = useState('');
@@ -156,6 +157,8 @@ function WorkspaceDrawer({ id, onClose, onChanged, onDeleted }: { id: string; on
               </dd>
             </dl>
           </section>
+
+          <WorkspaceStorage id={w.id} name={w.name} />
 
           <section className="drawer-section">
             <h3>Settings (read-only)</h3>

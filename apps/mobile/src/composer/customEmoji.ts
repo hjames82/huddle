@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { pushRecentEmoji, type CustomEmoji } from '@huddle/shared';
-import { api, getToken } from '../api';
+import { api } from '../api';
 import { kv } from '../storage';
 import { subscribe as onSocket } from '../bus';
 
@@ -55,7 +55,7 @@ export function useCustomEmoji(wid: string | undefined) {
   return useMemo(() => ({ list, byName: new Map(list.map((e) => [e.name, e])) }), [list]);
 }
 
-export const customEmojiUri = (e: CustomEmoji) => api.customEmojiUrl(e, getToken());
+export const customEmojiUri = (e: CustomEmoji) => api.customEmojiUrl(e); // scale: signed (see useFileKey)
 
 // ---- recently used
 const RECENT_KEY = 'huddle.emoji.recent';

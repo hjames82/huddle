@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   detectTimeZone,
+  SEARCH_SORTS,
+  type SearchSort,
   parseSearchQuery,
   permalinkPath,
   removeSearchToken,
@@ -45,17 +47,31 @@ const QUICK = ['has:link', 'has:file', 'has:image', 'has:reaction', 'is:thread',
 /** A name usable in from:/in: modifiers ("from:@ada"). */
 const handleOf = (m: Member) => (m.displayName.split(/\s+/)[0] || m.email.split('@')[0]).toLowerCase();
 
-type Results =
+// scale: every tab pages with a cursor (nextCursor) and messages/files can sort by relevance or date.
+type Results = (
   | { tab: 'messages'; results: SearchResult[]; terms: string[]; invalid: string[] }
   | { tab: 'files'; files: FileItem[]; terms: string[]; invalid: string[] }
   | { tab: 'channels'; channels: Channel[] }
-  | { tab: 'people'; members: Member[] };
+  | { tab: 'people'; members: Member[] }
+) & { nextCursor?: string | null };
+const PAGE = 30;
+
+/** Append the next page to what's on screen (same tab). */
+function mergePage(a: Results, b: Results): Results {
+  if (a.tab === 'messages' && b.tab === 'messages') return { ...a, results: [...a.results, ...b.results], nextCursor: b.nextCursor };
+  if (a.tab === 'files' && b.tab === 'files') return { ...a, files: [...a.files, ...b.files], nextCursor: b.nextCursor };
+  if (a.tab === 'channels' && b.tab === 'channels') return { ...a, channels: [...a.channels, ...b.channels], nextCursor: b.nextCursor };
+  if (a.tab === 'people' && b.tab === 'people') return { ...a, members: [...a.members, ...b.members], nextCursor: b.nextCursor };
+  return b;
+}
 
 export function SearchPage() {
   const { wid, channels, members, me } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const term = params.get('q') ?? '';
   const tab = (TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'messages') as Tab;
+  const sort = (SEARCH_SORTS.some((x) => x.id === params.get('sort')) ? params.get('sort') : 'relevance') as SearchSort;
+  const [more, setMore] = useState(false);
   const [q, setQ] = useState(term);
   const [data, setData] = useState<Results | null>(null);
   const [loading, setLoading] = useState(false);
@@ -73,14 +89,27 @@ export function SearchPage() {
     setErr(null);
     setLoading(true);
     api
-      .searchAll(wid, tab as SearchTab, term, { tz: detectTimeZone() ?? undefined })
+      .searchPage(wid, tab as SearchTab, term, { tz: detectTimeZone() ?? undefined, sort, limit: PAGE })
       .then((r) => live && setData({ tab, ...(r as any) }))
       .catch((e) => live && setErr(errMsg(e)))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [wid, term, tab]);
+  }, [wid, term, tab, sort]);
+
+  async function loadMore() {
+    if (!data?.nextCursor || more) return;
+    setMore(true);
+    try {
+      const r = await api.searchPage(wid, tab as SearchTab, term, { tz: detectTimeZone() ?? undefined, sort, limit: PAGE, cursor: data.nextCursor });
+      setData((d) => (d ? mergePage(d, { tab, ...(r as any) }) : d));
+    } catch (e) {
+      setErr(errMsg(e));
+    } finally {
+      setMore(false);
+    }
+  }
 
   function run(next: string, nextTab: Tab = tab) {
     const v = next.trim();
@@ -88,7 +117,7 @@ export function SearchPage() {
       setParams({});
       return;
     }
-    setParams({ q: v, tab: nextTab });
+    setParams({ q: v, tab: nextTab, ...(sort !== 'relevance' ? { sort } : {}) });
     setRecent(pushRecent(wid, v));
   }
   const addModifier = (mod: string) => run(`${term || q} ${mod}`.trim());
@@ -168,7 +197,21 @@ export function SearchPage() {
       </div>
 
       {term && (
-        <Tabs<Tab> label="Result types" className="search-tabs" value={tab} onChange={(k) => setParams({ q: term, tab: k })} items={TABS.map(([id, label]) => ({ id, label, icon: TAB_ICONS[id] }))} />
+        <div className="spread-row">
+          <Tabs<Tab> label="Result types" className="search-tabs" value={tab} onChange={(k) => setParams({ q: term, tab: k, ...(sort !== 'relevance' ? { sort } : {}) })} items={TABS.map(([id, label]) => ({ id, label, icon: TAB_ICONS[id] }))} />
+          {(tab === 'messages' || tab === 'files') && (
+            <label className="search-sort muted small">
+              Sort
+              <select aria-label="Sort results" value={sort} onChange={(e) => setParams({ q: term, tab, ...(e.target.value !== 'relevance' ? { sort: e.target.value } : {}) })}>
+                {SEARCH_SORTS.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
       )}
       {err && <div className="error-box">{err}</div>}
       {parsed.invalid.length > 0 && (
@@ -185,7 +228,16 @@ export function SearchPage() {
         ) : loading && !data ? (
           <p className="muted">Searching…</p>
         ) : data && data.tab === tab ? (
-          <TabResults data={data} onChange={setData} />
+          <>
+            <TabResults data={data} onChange={setData} />
+            {data.nextCursor && (
+              <div className="load-more">
+                <button className="btn" onClick={loadMore} disabled={more}>
+                  {more ? 'Loading…' : 'Show more results'}
+                </button>
+              </div>
+            )}
+          </>
         ) : null}
       </div>
     </div>
@@ -246,7 +298,7 @@ function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) 
       <>
         <p className="muted small search-count">
           {data.results.length}
-          {data.results.length === 50 ? '+' : ''} {data.results.length === 1 ? 'result' : 'results'}
+          {data.nextCursor ? '+' : ''} {data.results.length === 1 ? 'result' : 'results'}
         </p>
         <ul className="search-results">
           {data.results.map((r) => (
@@ -257,7 +309,7 @@ function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) 
     );
   }
   if (data.tab === 'files') {
-    if (!data.files.length) return <Empty icon="folder" title="No files found">Search matches file names and the message they were shared with.</Empty>;
+    if (!data.files.length) return <Empty icon="folder" title="No files found">Search matches file names, the message they were shared with, and the text inside PDF, Word, text and Markdown files.</Empty>;
     return (
       <ul className="file-list">
         {data.files.map((f) => (

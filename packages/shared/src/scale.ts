@@ -252,23 +252,6 @@ export const SEARCH_SORTS: { id: SearchSort; label: string }[] = [
   { id: 'oldest', label: 'Oldest' },
 ];
 
-/** Split text into plain and highlighted parts for the search terms (case-insensitive, partial words). */
-export function highlightParts(text: string, terms: string[]): { text: string; hit: boolean }[] {
-  const words = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 2))].sort((a, b) => b.length - a.length);
-  if (!words.length || !text) return [{ text, hit: false }];
-  const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
-  const out: { text: string; hit: boolean }[] = [];
-  let last = 0;
-  for (let m = re.exec(text); m; m = re.exec(text)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index), hit: false });
-    out.push({ text: m[0], hit: true });
-    last = m.index + m[0].length;
-    if (m[0].length === 0) re.lastIndex++;
-  }
-  if (last < text.length) out.push({ text: text.slice(last), hit: false });
-  return out;
-}
-
 /** A file-content match shown under a file search result. */
 export interface FileTextMatch {
   /** ~200 characters around the first match. */

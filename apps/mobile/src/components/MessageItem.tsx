@@ -3,7 +3,7 @@ import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { DELETED_USER_NAME, fileKind, mediaKind, type Attachment, type Member, type Message } from '@huddle/shared';
 import { DeletedMessageRow } from './HardenBits';
-import { api, getToken } from '../api';
+import { api } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { relative, timeOf } from '../time';
@@ -23,6 +23,7 @@ import { HuddleCard } from '../huddles/ui';
 import { MediaAttachment } from '../huddles/clips';
 import { AppAvatar, AppBlocks } from './AppBlocks';
 import { CollabEmbeds } from '../collab';
+import { useFileKey } from '../useFileKey';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -60,7 +61,8 @@ export function FileTile({ filename, mimeType, size = 40 }: { filename: string; 
 
 function AttachmentView({ a, onOpenImage }: { a: Attachment; onOpenImage: () => void }) {
   const t = useTheme();
-  const url = api.fileUrl(a, getToken());
+  useFileKey(); // scale: re-signed when the file key rotates
+  const url = api.fileUrl(a);
   if (IMAGE_RE.test(a.mimeType)) {
     return (
       <Pressable onPress={onOpenImage} accessibilityRole="imagebutton" accessibilityLabel={`View ${a.filename}`}>

@@ -32,11 +32,12 @@ const TABS: { value: SearchTab; label: string }[] = [
   { value: 'people', label: 'People' },
 ];
 
-type Results =
+type Results = (
   | { tab: 'messages'; results: SearchResult[]; terms: string[]; invalid: string[] }
   | { tab: 'files'; files: FileItem[]; terms: string[]; invalid: string[] }
   | { tab: 'channels'; channels: Channel[] }
-  | { tab: 'people'; members: Member[] };
+  | { tab: 'people'; members: Member[] }
+) & { nextCursor?: string | null }; // scale: cursor pages
 
 /** "Jump to or search…": jump to a conversation or person as you type, or search everything. */
 export default function Search() {
@@ -70,7 +71,7 @@ export default function Search() {
     setLoading(true);
     setError(null);
     api
-      .searchAll(wid, tab, term, { tz: detectTimeZone() ?? undefined })
+      .searchPage(wid, tab, term, { tz: detectTimeZone() ?? undefined, limit: 30 })
       .then((r) => live && setData({ tab, ...(r as any) }))
       .catch((e) => live && setError(errorMessage(e)))
       .finally(() => live && setLoading(false));
@@ -78,6 +79,26 @@ export default function Search() {
       live = false;
     };
   }, [wid, term, tab]);
+
+  const [moreBusy, setMoreBusy] = useState(false);
+  async function loadMore() {
+    if (!wid || !data?.nextCursor || moreBusy) return;
+    setMoreBusy(true);
+    try {
+      const r: any = await api.searchPage(wid, tab, term, { tz: detectTimeZone() ?? undefined, limit: 30, cursor: data.nextCursor });
+      setData((d) => {
+        if (!d || d.tab !== tab) return d;
+        if (d.tab === 'messages') return { ...d, results: [...d.results, ...r.results], nextCursor: r.nextCursor };
+        if (d.tab === 'files') return { ...d, files: [...d.files, ...r.files], nextCursor: r.nextCursor };
+        if (d.tab === 'channels') return { ...d, channels: [...d.channels, ...r.channels], nextCursor: r.nextCursor };
+        return { ...d, members: [...d.members, ...r.members], nextCursor: r.nextCursor };
+      });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setMoreBusy(false);
+    }
+  }
 
   function run(next: string) {
     const v = next.trim();
@@ -167,6 +188,8 @@ export default function Search() {
       <FlatList
         {...listProps}
         data={data.results}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         keyExtractor={(r) => r.message.id}
         ListEmptyComponent={<EmptyState icon="message-square" title="No messages found" body="Try fewer words, or remove a filter." />}
         renderItem={({ item }) => {
@@ -214,8 +237,10 @@ export default function Search() {
       <FlatList
         {...listProps}
         data={data.files}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         keyExtractor={(f) => f.attachment.id}
-        ListEmptyComponent={<EmptyState icon="file" title="No files found" body="Search matches file names and the message they were shared with." />}
+        ListEmptyComponent={<EmptyState icon="file" title="No files found" body="Search matches file names, the message they were shared with, and text inside PDF, Word, text and Markdown files." />}
         renderItem={({ item }) => <FileRow file={item} terms={data.terms} onDeleted={(id) => setData({ ...data, files: data.files.filter((f) => f.attachment.id !== id) })} />}
       />
     );
@@ -224,6 +249,8 @@ export default function Search() {
       <FlatList
         {...listProps}
         data={data.channels}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         keyExtractor={(c) => c.id}
         ListEmptyComponent={<EmptyState icon="hash" title="No channels match" />}
         renderItem={({ item: c }) => (
@@ -241,6 +268,8 @@ export default function Search() {
       <FlatList
         {...listProps}
         data={data.members}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         keyExtractor={(m) => m.userId}
         ListEmptyComponent={<EmptyState icon="users" title="No one matches" />}
         renderItem={({ item: m }) => (

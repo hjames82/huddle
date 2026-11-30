@@ -9,6 +9,7 @@ import { Segmented } from '../../components/ui/Tabs';
 import { useToast } from '../../components/ui/Toast';
 import { SecretField, SourceTag, StatusDot, useLoad } from './bits';
 import { LiveKitCard } from './LiveKitCard';
+import { StorageCard } from './StorageCard';
 
 const ACTIVE_LABEL = { brevo: 'Sending with Brevo', smtp: 'Sending with SMTP', console: 'Not sending — emails go to the server log' } as const;
 
@@ -29,6 +30,7 @@ export function PlatformIntegrations() {
       <AppleCard i={data} save={save} />
       <AiCard i={data} save={save} />
       <LiveKitCard />
+      <StorageCard />
     </>
   );
 }

@@ -129,7 +129,7 @@ export class LocalDriver implements StorageDriver {
       await rename(tmp, p);
     } catch (e) {
       // The file may still be opening when the source fails: wait for it to close, then remove it.
-      if (!out.closed) await new Promise((r) => out.once('close', r));
+      if (!out.closed) await new Promise<void>((r) => out.once('close', () => r()));
       await rm(tmp, { force: true }).catch(() => {});
       throw e;
     }

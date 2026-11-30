@@ -1,0 +1,274 @@
+/* scale: upload progress, storage meter, File storage card, audit export, legal holds, load more. */
+
+/* ---- composer upload progress */
+.upload-progress {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 180px;
+}
+.upload-progress-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upload-progress-bar {
+  position: relative;
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-chip);
+  overflow: hidden;
+}
+.upload-progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pct, 0%);
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.2s ease;
+}
+
+/* ---- storage meter */
+.storage-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+.storage-meter-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.storage-meter-pct {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+}
+.storage-meter-pct.warn {
+  color: var(--warn);
+}
+.storage-meter-pct.bad {
+  color: var(--danger-text);
+}
+.storage-meter-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-chip);
+  overflow: hidden;
+}
+.storage-meter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+.storage-meter-bar.warn > span {
+  background: var(--warn);
+}
+.storage-meter-bar.bad > span {
+  background: var(--danger);
+}
+.quota-input {
+  width: 96px;
+}
+.quota-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.storage-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+/* ---- audit export */
+.audit-export {
+  margin: 12px 0 16px;
+}
+.audit-export-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.date-field input {
+  height: 30px;
+}
+
+/* ---- legal holds */
+.row-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+.hold-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hold-list.released .hold-row {
+  opacity: 0.75;
+}
+.hold-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hold-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hold-desc {
+  margin: 0;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.hold-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hold-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-chip);
+  color: var(--text-2);
+  font-size: 12px;
+}
+.hold-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.hold-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hold-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hold-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hold-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.hold-pickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.hold-pickers fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 6px 8px;
+  min-width: 0;
+}
+.hold-pickers legend {
+  padding: 0 4px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow: auto;
+}
+.pick-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.pick-list label:hover {
+  background: var(--bg-hover);
+}
+.pick-list .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}
+.hold-items {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hold-items > li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+}
+.hold-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.hold-body {
+  margin: 6px 0 2px;
+  font: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- infinite lists */
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 20px;
+}
+.search-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.file-text-match {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .hold-pickers,
+  .hold-dates {
+    grid-template-columns: 1fr;
+  }
+}

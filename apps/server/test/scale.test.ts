@@ -9,7 +9,7 @@ import os from 'node:os';
 import { Readable } from 'node:stream';
 import { createHash, createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { hmacSha256, sha256, signFileUrl, utf8, base64url, highlightParts } from '@huddle/shared';
+import { hmacSha256, sha256, signFileUrl, utf8, base64url, highlightRuns } from '@huddle/shared';
 import { one, pool, q } from '../src/db';
 import { config } from '../src/config';
 import { setup, signup, workspaceWith, type Client } from './helpers';
@@ -313,7 +313,7 @@ describe('scale: signed file URLs', () => {
       expect(Buffer.from(sha256(utf8(s))).toString('hex')).toBe(createHash('sha256').update(s).digest('hex'));
       expect(base64url(hmacSha256(utf8('k3y'), utf8(s)))).toBe(createHmac('sha256', 'k3y').update(s).digest('base64url'));
     }
-    expect(highlightParts('Deployment done', ['deplo'])).toEqual([
+    expect(highlightRuns('Deployment done', ['deplo'])).toEqual([
       { text: 'Deplo', hit: true },
       { text: 'yment done', hit: false },
     ]);

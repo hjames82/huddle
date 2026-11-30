@@ -1,6 +1,7 @@
 import { CHANNEL_COLORS } from '@huddle/shared';
 import { useOptionalCommands } from '../state/commands';
-import { api, tokenStore } from '../lib/api';
+import { api } from '../lib/api';
+import { useFileKey } from '../lib/useFileKey';
 
 function hash(s: string) {
   let h = 0;
@@ -46,8 +47,9 @@ export function Avatar({
   // Manual away and Do Not Disturb come from the commands feature.
   const p = useOptionalCommands()?.presence(id ?? '', !!online);
   const active = p ? p.active : !!online;
-  // Uploaded photos live behind auth; external URLs pass through unchanged.
-  const src = api.avatarSrc(url, tokenStore.get());
+  // Uploaded photos live behind auth (signed URLs, scale); external URLs pass through unchanged.
+  useFileKey();
+  const src = api.avatarSrc(url);
   const radius = size >= 72 ? 12 : size >= 32 ? 8 : size >= 24 ? 6 : 5;
   const dot = size >= 32 ? 12 : size >= 24 ? 10 : 8;
   return (

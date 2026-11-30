@@ -13,7 +13,7 @@ import Mention from '@tiptap/extension-mention';
 import { Placeholder } from '@tiptap/extensions';
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import { CANVAS_FRAGMENT, cursorColor } from '@huddle/shared';
-import { api, errMsg, tokenStore } from '../../lib/api';
+import { api, errMsg } from '../../lib/api';
 import { SocketYProvider, type SyncStatus } from '../../lib/yjsSocket';
 import { useSocket } from '../../state/socket';
 import { useWorkspace } from '../../state/workspace';
@@ -48,7 +48,7 @@ const CanvasImage = Image.extend({
   },
   renderHTML({ HTMLAttributes }) {
     const { 'data-file-id': fid, 'data-canvas-id': cid, 'data-workspace-id': wid, ...rest } = HTMLAttributes as Record<string, string>;
-    const src = fid && cid && wid ? api.canvasFileUrl(wid, cid, fid, tokenStore.get()) : '';
+    const src = fid && cid && wid ? api.canvasFileUrl(wid, cid, fid) : '';
     return ['img', { ...rest, src, 'data-file-id': fid, 'data-canvas-id': cid, 'data-workspace-id': wid, loading: 'lazy' }];
   },
 });

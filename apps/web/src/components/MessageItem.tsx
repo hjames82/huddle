@@ -30,6 +30,7 @@ import { useToast } from './ui/Toast';
 import { IntentLabel, IntentPanel, ReceiptsLine } from './actions/MessageActions';
 import { AppIcon, MessageBlocks } from './apps/Blocks';
 import { CollabEmbeds } from './collab/CollabEmbeds';
+import { useFileKey } from '../lib/useFileKey';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -53,6 +54,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   const { wid, workspace, me, memberMap } = useWorkspace();
   const { groupMap, openProfile } = usePeople();
   const { recent } = useEmoji();
+  useFileKey(); // scale: re-sign attachment URLs when the file key rotates
   const toast = useToast();
   const links = useMessageLinkActions();
   const remind = useRemindItems(m);

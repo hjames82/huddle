@@ -13,7 +13,7 @@ import {
   type Member,
   type MemberProfile,
 } from '@huddle/shared';
-import { api, getToken } from '../api';
+import { api } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { useGiphy } from '../giphy';
@@ -22,11 +22,13 @@ import { Icon } from '../ui/Icon';
 import { avatarColor, Avatar, Chip, ListRow, SectionHeader } from '../ui/primitives';
 import { MessageBody } from './MessageBody';
 import { useNow } from './PeopleUI';
+import { useFileKey } from '../useFileKey';
 
 /** Cover strip: uploaded image, chosen colour, or a soft colour derived from the person. */
 export function ProfileBannerView({ profile, userId, height = 110 }: { profile?: MemberProfile | null; userId: string; height?: number }) {
   const t = useTheme();
-  const src = profile?.bannerUrl ? api.avatarSrc(profile.bannerUrl, getToken()) : null;
+  useFileKey(); // scale
+  const src = profile?.bannerUrl ? api.avatarSrc(profile.bannerUrl) : null;
   const color = profile?.bannerColor ?? avatarColor(userId);
   return (
     <View style={{ height, backgroundColor: profile?.bannerColor || src ? color : t.accentSoft, overflow: 'hidden' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

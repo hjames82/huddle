@@ -9,6 +9,7 @@ import { usePeople } from '../people';
 import { customEmojiUri, useCustomEmoji } from '../composer/customEmoji';
 import { useChannelDirectory } from '../composer/channelDirectory';
 import { KeywordText } from '../KeywordText';
+import { useFileKey } from '../useFileKey';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -22,6 +23,7 @@ export function MessageBody({ body, members, meId, workspaceId }: { body: string
   const blocks = useMemo(() => parseMessage(body), [body]);
   // External stores only (no app-store subscription), so memoised message rows stay cheap.
   const custom = useCustomEmoji(workspaceId);
+  useFileKey(); // scale: custom emoji images are signed URLs
   const { groupMap } = usePeople();
   const base = { color: t.text, fontSize: 16, lineHeight: 23 };
 

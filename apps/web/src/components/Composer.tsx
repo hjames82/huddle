@@ -111,6 +111,7 @@ export function Composer({
   const picked = useRef(new Map<string, string>(initial?.picked ?? []));
   const [files, setFiles] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
+  const [progress, setProgress] = useState<{ name: string; pct: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [mention, setMention] = useState<{ query: string; start: number } | null>(null);
@@ -305,12 +306,15 @@ export function Composer({
       try {
         const form = new FormData();
         form.append('file', f, f.name);
-        const r = await api.uploadFile(wid, form);
+        // scale: streamed upload with progress (large files no longer look stuck).
+        setProgress({ name: f.name, pct: 0 });
+        const r = await api.uploadFileProgress(wid, form, (sent, total) => total && setProgress({ name: f.name, pct: Math.min(100, Math.round((sent / total) * 100)) }));
         setFiles((l) => [...l, r.attachment]);
       } catch (e) {
         setError(errMsg(e));
       } finally {
         setUploading((n) => n - 1);
+        setProgress(null);
       }
     }
   }
@@ -524,7 +528,14 @@ export function Composer({
                 </span>
               );
             })}
-            {uploading > 0 && <span className="composer-file uploading">Uploading…</span>}
+            {uploading > 0 && (
+              <span className="composer-file uploading upload-progress" role="progressbar" aria-label={`Uploading ${progress?.name ?? 'file'}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress?.pct ?? 0}>
+                <span className="upload-progress-label">
+                  Uploading{progress ? ` ${progress.name}` : '…'} {progress ? `${progress.pct}%` : ''}
+                </span>
+                <span className="upload-progress-bar" style={{ ['--pct' as string]: `${progress?.pct ?? 0}%` }} />
+              </span>
+            )}
           </div>
         )}
         <textarea

@@ -33,11 +33,24 @@ export default function Activity() {
   const wid = state.workspace?.id;
   const meId = state.user?.id;
 
+  // scale: cursor pages; more load as you scroll
+  const [cursor, setCursor] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!wid) return;
-    const r = await api.activity(wid).catch(() => ({ items: [] as ActivityItem[] }));
+    const r = await api.activityPage(wid, { limit: 30 }).catch(() => ({ items: [] as ActivityItem[], nextCursor: null }));
     setItems(r.items);
+    setCursor(r.nextCursor);
   }, [wid]);
+  const loadMore = async () => {
+    if (!wid || !cursor) return;
+    const c = cursor;
+    setCursor(null);
+    const r = await api.activityPage(wid, { limit: 30, cursor: c }).catch(() => null);
+    if (r) {
+      setItems((l) => [...(l ?? []), ...r.items.filter((x) => !(l ?? []).some((y) => y.message.id === x.message.id))]);
+      setCursor(r.nextCursor);
+    } else setCursor(c);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -73,6 +86,8 @@ export default function Activity() {
       <FlatList
         data={entries}
         keyExtractor={(e) => e.key}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

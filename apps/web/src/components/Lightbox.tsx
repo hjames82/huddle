@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Attachment, Message } from '@huddle/shared';
-import { api, tokenStore } from '../lib/api';
+import { api } from '../lib/api';
 import { fullLabel } from '../lib/time';
 import { useWorkspace } from '../state/workspace';
 import { Icon } from './ui/Icon';
+import { useFileKey } from '../lib/useFileKey';
 
 export const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -60,7 +61,8 @@ export function Lightbox({ images, index, onIndex, onClose }: { images: Lightbox
   const { memberMap } = useWorkspace();
   const closeBtn = useRef<HTMLButtonElement>(null);
   const cur = images[index];
-  const url = api.fileUrl(cur.attachment, tokenStore.get());
+  useFileKey(); // scale
+  const url = api.fileUrl(cur.attachment);
   const hasPrev = index > 0;
   const hasNext = index < images.length - 1;
   const prev = useCallback(() => hasPrev && onIndex(index - 1), [hasPrev, index, onIndex]);

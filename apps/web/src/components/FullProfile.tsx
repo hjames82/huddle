@@ -13,7 +13,7 @@ import {
   type Member,
   type MemberProfile,
 } from '@huddle/shared';
-import { api, errMsg, tokenStore } from '../lib/api';
+import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { useGiphy } from '../state/giphy';
 import { Modal } from './Modal';
@@ -23,12 +23,14 @@ import { useNow } from './LocalTime';
 import { Icon } from './ui/Icon';
 import { Button } from './ui/Button';
 import { MenuPopup, type MenuEntry } from './ui/Menu';
+import { useFileKey } from '../lib/useFileKey';
 
 const ROLE_LABEL = { owner: 'Workspace owner', admin: 'Workspace admin', member: 'Member', guest: 'Guest' } as const;
 
 /** Cover strip: uploaded image, chosen colour, or a soft colour derived from the person. */
 export function ProfileBanner({ profile, userId, className = '' }: { profile?: MemberProfile | null; userId: string; className?: string }) {
-  const src = profile?.bannerUrl ? api.avatarSrc(profile.bannerUrl, tokenStore.get()) : null;
+  useFileKey(); // scale
+  const src = profile?.bannerUrl ? api.avatarSrc(profile.bannerUrl) : null;
   const color = profile?.bannerColor ?? avatarColor(userId);
   return (
     <div className={`profile-banner ${profile?.bannerColor || src ? '' : 'soft'} ${className}`} style={{ ['--banner' as string]: color }} aria-hidden>
