@@ -298,3 +298,15 @@
     opacity: 1;
   }
 }
+.today-row:hover .today-time,
+.today-row:hover .badge,
+.today-row:focus-within .today-time,
+.today-row:focus-within .badge {
+  visibility: hidden;
+}
+@media (hover: none), (max-width: 768px) {
+  .today-row .today-time,
+  .today-row .badge {
+    visibility: visible !important;
+  }
+}

@@ -124,7 +124,11 @@ export function TodayPage() {
   }, [list, selected]);
   const current = list.find((i) => i.key === selected) ?? null;
 
+  /** The row you opened (several items can share a conversation). */
+  const [openedKey, setOpenedKey] = useState<string | null>(null);
+  const isOpen = (i: InboxItem) => !!openId && i.channelId === openId && (openedKey ? openedKey === i.key : list.find((x) => x.channelId === openId)?.key === i.key);
   const open = (i: InboxItem) => {
+    setOpenedKey(i.key);
     const rel = conversationRel(i.target);
     nav(rel ? convoPath(rel) : targetPath(wid, i.target));
   };
@@ -264,8 +268,8 @@ export function TodayPage() {
                   }}
                   role="option"
                   aria-selected={on}
-                  className={`today-row ${on ? 'on' : ''} ${i.channelId && i.channelId === openId ? 'open' : ''} kind-${inboxFilterOf(i)}`}
-                  aria-current={i.channelId && i.channelId === openId ? 'true' : undefined}
+                  className={`today-row ${on ? 'on' : ''} ${isOpen(i) ? 'open' : ''} kind-${inboxFilterOf(i)}`}
+                  aria-current={isOpen(i) ? 'true' : undefined}
                   onClick={() => (setSelected(i.key), open(i))}
                   onMouseEnter={() => setSelected(i.key)}
                 >
