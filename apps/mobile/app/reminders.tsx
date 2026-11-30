@@ -116,14 +116,14 @@ export default function RemindersScreen() {
             onChangeText={setText}
             placeholder="Remind me to…"
             accessibilityLabel="Remind me to"
-            style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
+            style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
           />
           <TextInput
             value={when}
             onChangeText={setWhen}
             placeholder="tomorrow at 9am"
             accessibilityLabel="When"
-            style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
+            style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
           />
           <Text style={{ color: parsed || !when.trim() ? t.muted : t.danger, fontSize: 13 }}>
             {parsed ? `→ ${parsed.recurrence ? describeRecurrence(parsed.recurrence) : formatWhen(parsed.at, cx.now)}` : 'Try “in 20 minutes”, “tomorrow at 9am” or “every weekday at 9am”'}

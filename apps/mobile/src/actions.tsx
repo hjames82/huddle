@@ -29,6 +29,7 @@ import {
   type DndSchedule,
   type IntentKind,
   type Message,
+  type MessageIntent,
   type MessageMetaInput,
   type ReceiptDetail,
   type ReceiptSummary,
@@ -37,28 +38,81 @@ import { api, errorMessage } from './api';
 import { useStore } from './store';
 import { useTheme, type Theme } from './theme';
 import { subscribe } from './bus';
+import { timeOf } from './time';
 import { ActionSheet, Avatar, Button, Icon, SegmentedControl, Sheet, Text, useToast } from './components/ui';
 
 function tone(t: Theme, kind: IntentKind) {
-  if (kind === 'action') return { fg: t.danger, bg: t.dark ? '#3D1F22' : '#FDECEC' };
-  if (kind === 'reply') return { fg: t.dark ? '#F2C744' : '#9A6700', bg: t.warningBg };
-  return { fg: t.accentInk, bg: t.accentSoft };
+  if (kind === 'action') return { fg: t.hotText, bg: t.hotSoft };
+  if (kind === 'reply') return { fg: t.accentText, bg: t.accentSoft };
+  return { fg: t.muted, bg: t.chip };
 }
 
-/** Small coloured tag label. */
+function intentIcon(kind: IntentKind) {
+  return kind === 'action' ? ('check-square' as const) : kind === 'reply' ? ('corner-down-right' as const) : ('info' as const);
+}
+
+/** "today", "tomorrow", "Friday" (this week), otherwise "Dec 4". */
+export function dueText(iso: string | Date, now = new Date(), short = false): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso;
+  const day = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const diff = Math.round((day(d) - day(now)) / 86_400_000);
+  if (diff === 0) return 'today';
+  if (diff === 1) return 'tomorrow';
+  if (diff === -1) return 'yesterday';
+  if (diff > 1 && diff < 7) return d.toLocaleDateString('en-US', { weekday: short ? 'short' : 'long' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/** Headline for a tagged message: "Action needed · due Friday", "Overdue · was due Mon", "Needs reply". */
+export function intentHeadline(intent: Pick<MessageIntent, 'kind' | 'dueAt' | 'closedAt' | 'targets'>, now = new Date()): string {
+  const base = INTENT_INFO[intent.kind].label;
+  if (intent.closedAt) return `${base} · closed`;
+  if (intent.kind === 'fyi') return `${base} · no response needed`;
+  if (intent.kind === 'action' && intent.dueAt) {
+    const p = intentProgress(intent);
+    const overdue = !p.complete && new Date(intent.dueAt) < now;
+    return overdue ? `Overdue · was due ${dueText(intent.dueAt, now)}` : `${base} · due ${dueText(intent.dueAt, now)}`;
+  }
+  return base;
+}
+
+/** Small filled tag pill: Action needed (hot), Needs reply (accent), FYI (neutral). */
 export function IntentLabel({ kind, closed }: { kind: IntentKind; closed?: boolean }) {
   const t = useTheme();
   const c = tone(t, kind);
   return (
     <View style={[s.label, { backgroundColor: closed ? t.chip : c.bg }]} accessibilityLabel={`${INTENT_INFO[kind].label}${closed ? ', closed' : ''}`}>
-      <Icon name={kind === 'action' ? 'flag' : kind === 'reply' ? 'message-circle' : 'info'} size={10} color={closed ? t.faint : c.fg} />
-      <Text style={{ fontSize: 11, fontWeight: '900', color: closed ? t.faint : c.fg, textDecorationLine: closed ? 'line-through' : 'none' }}>{INTENT_INFO[kind].label}</Text>
+      <Icon name={intentIcon(kind)} size={10} color={closed ? t.faint : c.fg} />
+      <Text style={{ fontSize: 11, fontWeight: '800', color: closed ? t.faint : c.fg, textDecorationLine: closed ? 'line-through' : 'none' }}>{INTENT_INFO[kind].label}</Text>
     </View>
   );
 }
 
-/** Progress, your Done toggle, due date, Close / Reopen — under a tagged message. */
-export function IntentPanel({ m }: { m: Message }) {
+/**
+ * v2 action / FYI card around a tagged message (as in the approved mockup): a coloured header
+ * strip with the tag and due date, the message, the assignee checklist and a footer.
+ */
+export function IntentCard({ m, children, footerRight }: { m: Message; children: React.ReactNode; footerRight?: React.ReactNode }) {
+  const t = useTheme();
+  const intent = m.intent!;
+  const c = tone(t, intent.kind);
+  const closed = !!intent.closedAt;
+  return (
+    <View style={[s.card, { borderColor: t.line, backgroundColor: t.card }]}>
+      <View style={[s.cardHead, { backgroundColor: closed ? t.chip : c.bg }]} accessibilityRole="header">
+        <Icon name={intentIcon(intent.kind)} size={14} color={closed ? t.muted : c.fg} />
+        <Text style={{ flex: 1, fontSize: 12, fontWeight: '800', color: closed ? t.muted : c.fg }} numberOfLines={1}>
+          {intentHeadline(intent)}
+        </Text>
+      </View>
+      <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 }}>{children}</View>
+      <IntentPanel m={m} inCard footerRight={footerRight} />
+    </View>
+  );
+}
+
+/** Assignee checklist, your Done toggle, progress, Close / Reopen — inside an action card. */
+export function IntentPanel({ m, inCard, footerRight }: { m: Message; inCard?: boolean; footerRight?: React.ReactNode }) {
   const t = useTheme();
   const { state, actions } = useStore();
   const toast = useToast();
@@ -66,15 +120,27 @@ export function IntentPanel({ m }: { m: Message }) {
   const ws = state.workspace!;
   const meId = state.user?.id ?? '';
   const intent = m.intent;
-  if (!intent || intent.kind === 'fyi') return null;
+  if (!intent) return null;
+  const fyi = intent.kind === 'fyi';
   const p = intentProgress(intent);
   const mine = intent.targets.find((x) => x.userId === meId);
   const closed = !!intent.closedAt;
   const canClose = canCloseIntent(ws.role, meId, m);
-  if (!intent.targets.length && !intent.dueAt && !canClose) return null;
-  const overdue = !!intent.dueAt && !closed && !p.complete && new Date(intent.dueAt) < new Date();
-  const name = (id: string) => (id === meId ? 'you' : state.members[id]?.displayName ?? 'someone');
-  const c = tone(t, intent.kind);
+  const receipts = <ReceiptsLine m={m} inline />;
+  if (fyi || (!intent.targets.length && !intent.dueAt && !canClose)) {
+    if (!inCard) return null;
+    return footerRight ? (
+      <View style={[s.footer, { borderTopColor: t.line }]}>
+        {receipts}
+        <View style={{ flex: 1 }} />
+        {footerRight}
+      </View>
+    ) : (
+      <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>{receipts}</View>
+    );
+  }
+  const name = (id: string) => (id === meId ? 'You' : state.members[id]?.displayName ?? 'Someone');
+  const shown = intent.targets.slice(0, 6);
 
   async function run(fn: () => Promise<{ message: Message }>) {
     setBusy(true);
@@ -87,40 +153,68 @@ export function IntentPanel({ m }: { m: Message }) {
     }
   }
 
+  const doneAllowed = !!mine && intent.kind === 'action' && canMarkDone(meId, intent);
   return (
-    <View style={[s.panel, { borderColor: t.border, borderLeftColor: closed ? t.borderStrong : c.fg, backgroundColor: t.card }]}>
-      <View style={{ flex: 1, minWidth: 160 }}>
+    <View style={!inCard ? [s.card, { borderColor: t.line, backgroundColor: t.card, marginTop: 8 }] : undefined}>
+      {shown.length ? (
+        <View style={s.checklist}>
+          {shown.map((x) => {
+            const done = !!x.doneAt;
+            const me = x.userId === meId;
+            return (
+              <View key={x.userId} style={s.check} accessibilityLabel={`${name(x.userId)}, ${done ? (intent.kind === 'reply' ? 'replied' : 'done') : 'not yet'}`}>
+                <Icon
+                  name={done ? (intent.kind === 'reply' ? 'check-circle' : 'check-square') : intent.kind === 'reply' ? 'circle' : 'square'}
+                  size={15}
+                  color={done ? t.success : t.faint}
+                />
+                <Text style={{ fontSize: 13, fontWeight: me ? '700' : '500', color: t.text }} numberOfLines={1}>
+                  {name(x.userId)}
+                </Text>
+                {done ? (
+                  <Text style={{ fontSize: 12, color: t.muted }} numberOfLines={1}>
+                    · {intent.kind === 'reply' ? 'replied' : 'done'} {timeOf(x.doneAt!)}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
+          {intent.targets.length > shown.length ? <Text style={{ fontSize: 12, color: t.muted }}>+{intent.targets.length - shown.length} more</Text> : null}
+        </View>
+      ) : null}
+      <View style={[s.footer, { borderTopColor: t.line }]}>
         {intent.targets.length ? (
-          <Text style={{ fontSize: 13, color: t.muted }} numberOfLines={2}>
-            <Text style={{ fontWeight: '900', color: t.text }}>{progressLabel(intent)}</Text>
-            {closed ? ' · closed' : p.complete ? ' · all done' : ` · waiting on ${p.outstanding.slice(0, 3).map(name).join(', ')}${p.outstanding.length > 3 ? '…' : ''}`}
+          <Text style={{ fontSize: 12, fontWeight: '700', color: t.text }}>
+            {progressLabel(intent)}
+            {closed ? <Text style={{ color: t.muted, fontWeight: '500' }}> · closed</Text> : p.complete ? <Text style={{ color: t.success }}> · all done</Text> : null}
           </Text>
         ) : null}
-        {intent.dueAt ? (
-          <Text style={{ fontSize: 12, color: overdue ? t.danger : t.muted, fontWeight: overdue ? '900' : '400', marginTop: 2 }}>
-            {overdue ? 'Overdue · ' : 'Due '}
-            {formatWhen(intent.dueAt).replace(/ at .*$/, '')}
-          </Text>
+        {receipts}
+        <View style={{ flex: 1 }} />
+        {footerRight}
+        {mine && intent.kind === 'action' ? (
+          <Pressable
+            disabled={busy || !doneAllowed}
+            onPress={() => run(() => api.markActionDone(ws.id, m.id, !mine.doneAt))}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!mine.doneAt, disabled: busy || !doneAllowed }}
+            accessibilityLabel="Done"
+            style={[
+              s.done,
+              mine.doneAt ? { borderColor: t.success, backgroundColor: t.dark ? '#16352A' : '#E7F6EF' } : { borderColor: t.accent, backgroundColor: t.accent },
+              !doneAllowed && !mine.doneAt && { opacity: 0.5 },
+            ]}
+          >
+            <Icon name={mine.doneAt ? 'check' : 'square'} size={14} color={mine.doneAt ? t.success : t.onAccent} />
+            <Text style={{ fontWeight: '800', fontSize: 13, color: mine.doneAt ? t.success : t.onAccent }}>Done</Text>
+          </Pressable>
+        ) : null}
+        {canClose ? (
+          <Pressable onPress={() => run(() => api.closeIntent(ws.id, m.id, !closed))} disabled={busy} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: 4, paddingVertical: 4 }}>
+            <Text style={{ color: t.link, fontWeight: '700', fontSize: 13 }}>{closed ? 'Reopen' : 'Close'}</Text>
+          </Pressable>
         ) : null}
       </View>
-      {mine && intent.kind === 'action' ? (
-        <Pressable
-          disabled={busy || !canMarkDone(meId, intent)}
-          onPress={() => run(() => api.markActionDone(ws.id, m.id, !mine.doneAt))}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: !!mine.doneAt, disabled: busy || !canMarkDone(meId, intent) }}
-          accessibilityLabel="Done"
-          style={[s.done, { borderColor: mine.doneAt ? t.success : t.borderStrong, backgroundColor: mine.doneAt ? (t.dark ? '#16352A' : '#E7F6EF') : 'transparent' }]}
-        >
-          <Icon name={mine.doneAt ? 'check-square' : 'square'} size={16} color={mine.doneAt ? t.success : t.muted} />
-          <Text style={{ fontWeight: '900', fontSize: 14, color: mine.doneAt ? t.success : t.text }}>Done</Text>
-        </Pressable>
-      ) : null}
-      {canClose ? (
-        <Pressable onPress={() => run(() => api.closeIntent(ws.id, m.id, !closed))} disabled={busy} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: 6, paddingVertical: 6 }}>
-          <Text style={{ color: t.link, fontWeight: '700', fontSize: 14 }}>{closed ? 'Reopen' : 'Close'}</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -148,7 +242,7 @@ function reportSeen(wid: string, id: string) {
  * Recipients report "seen" when the message is rendered on screen with the app in the foreground
  * (lists only render rows near the viewport). The sender and admins see "Seen by N of M".
  */
-export function ReceiptsLine({ m }: { m: Message }) {
+export function ReceiptsLine({ m, inline }: { m: Message; inline?: boolean }) {
   const t = useTheme();
   const { state } = useStore();
   const ws = state.workspace!;
@@ -178,7 +272,7 @@ export function ReceiptsLine({ m }: { m: Message }) {
   if (!on) return null;
   if (!viewer)
     return (
-      <View style={s.receipt}>
+      <View style={inline ? s.receiptInline : s.receipt}>
         <Icon name="eye" size={12} color={t.faint} />
         <Text style={{ fontSize: 12, color: t.faint }}>Read receipt requested</Text>
       </View>
@@ -186,7 +280,7 @@ export function ReceiptsLine({ m }: { m: Message }) {
   if (!sum) return null;
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${receiptLabel(sum)}. Show who`} style={s.receipt} hitSlop={6}>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${receiptLabel(sum)}. Show who`} style={inline ? s.receiptInline : s.receipt} hitSlop={6}>
         <Icon name="eye" size={12} color={t.muted} />
         <Text style={{ fontSize: 12, color: t.muted, fontWeight: '700' }}>{receiptLabel(sum)}</Text>
       </Pressable>
@@ -304,7 +398,7 @@ export function useComposerActions({ channel, body, enabled }: { channel: Channe
       accessibilityLabel="Tag message"
       style={({ pressed }) => [s.tool, pressed && { backgroundColor: t.chip }]}
     >
-      <Icon name="flag" size={19} color={kind || receipts ? t.accentInk : t.muted} />
+      <Icon name="check-square" size={19} color={kind || receipts ? t.accentInk : t.muted} />
     </Pressable>
   ) : null;
 
@@ -372,7 +466,7 @@ export function useComposerActions({ channel, body, enabled }: { channel: Channe
         actions={[
           ...INTENT_KINDS.map((k) => ({
             label: `${INTENT_INFO[k].label} — ${INTENT_INFO[k].hint}`,
-            icon: (k === 'action' ? 'flag' : k === 'reply' ? 'message-circle' : 'info') as 'flag',
+            icon: (k === 'action' ? 'check-square' : k === 'reply' ? 'corner-down-right' : 'info') as 'info',
             checked: kind === k,
             onPress: () => (setMenu(false), setIntent(kind === k ? null : k)),
           })),
@@ -488,16 +582,21 @@ export function QuietHoursNotice() {
 }
 
 const s = StyleSheet.create({
-  label: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', borderRadius: 9, paddingHorizontal: 6, height: 18 },
-  panel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderLeftWidth: 3, borderRadius: 8, maxWidth: 520 },
-  done: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 16, paddingHorizontal: 10, height: 32 },
+  label: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, height: 20 },
+  card: { borderWidth: 1, borderRadius: 16, overflow: 'hidden', marginTop: 6, maxWidth: 560 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9 },
+  checklist: { paddingHorizontal: 14, paddingTop: 2, paddingBottom: 10, gap: 6 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth, minHeight: 44 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, height: 30 },
   receipt: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'flex-start' },
+  receiptInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 48 },
-  tool: { minWidth: 36, height: 36, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  tool: { minWidth: 36, height: 36, borderRadius: 17, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 24, borderRadius: 12, paddingHorizontal: 8 },
-  prompt: { borderRadius: 10, padding: 10, marginBottom: 8 },
-  quiet: { flexDirection: 'row', gap: 8, borderRadius: 10, padding: 12, marginHorizontal: 16, marginVertical: 8 },
+  prompt: { borderRadius: 14, padding: 10, marginBottom: 8 },
+  quiet: { flexDirection: 'row', gap: 8, borderRadius: 14, padding: 12, marginHorizontal: 16, marginVertical: 8 },
 });
 
 /** Open items assigned to me (Home card / You row); refreshes when a tagged message involving me changes. */

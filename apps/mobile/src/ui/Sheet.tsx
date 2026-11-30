@@ -170,8 +170,12 @@ export function ActionSheet({
           accessibilityState={a.checked !== undefined ? { checked: a.checked } : undefined}
           style={({ pressed }) => [s.action, pressed && { backgroundColor: t.surface }]}
         >
-          {a.icon ? <Icon name={a.icon} size={20} color={a.destructive ? t.danger : t.muted} /> : null}
-          <Text style={{ fontSize: 16, color: a.destructive ? t.danger : t.text, flex: 1 }}>{a.label}</Text>
+          {a.icon ? (
+            <View style={[s.actionIcon, { backgroundColor: a.destructive ? t.hotSoft : t.chip }]}>
+              <Icon name={a.icon} size={17} color={a.destructive ? t.danger : t.text} />
+            </View>
+          ) : null}
+          <Text style={{ fontSize: 16, fontWeight: '500', color: a.destructive ? t.danger : t.text, flex: 1 }}>{a.label}</Text>
           {a.checked ? <Icon name="check" size={20} color={t.accentInk} /> : null}
         </Pressable>
       ))}
@@ -181,11 +185,12 @@ export function ActionSheet({
 
 const s = StyleSheet.create({
   dock: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, elevation: 16 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, elevation: 16 },
   grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 8 },
-  title: { fontSize: 17, fontWeight: '900', paddingHorizontal: 20, paddingTop: 4, paddingBottom: 10 },
+  title: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
   emojis: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
   emoji: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   plus: { position: 'absolute', right: 6, bottom: 6, width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 50, paddingHorizontal: 20 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 20 },
+  actionIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

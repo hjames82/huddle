@@ -13,7 +13,7 @@ import { Composer } from '../../src/components/Composer';
 import { TypingIndicator } from '../../src/components/TypingIndicator';
 import { useMessageActions } from '../../src/components/useMessageActions';
 import { WorkflowShortcutsAction } from '../../src/workflows';
-import { AppHeader, Avatar, Button, ChannelIcon, Empty, Icon, IconButton, Loading } from '../../src/components/ui';
+import { AppHeader, Button, ChannelIcon, Icon, Loading, PillButton } from '../../src/components/ui';
 import { SummarizeAction } from '../../src/components/AiSummary';
 import { DmAvatar } from '../../src/components/ConversationRow';
 import { useCommands } from '../../src/commands';
@@ -121,7 +121,7 @@ export default function ChannelScreen() {
         <View>
           {newDay ? <DayDivider label={dayOf(item.createdAt)} /> : null}
           {item.id === dividerId ? <NewLine /> : null}
-          <View style={highlight === item.id ? { backgroundColor: t.mention } : undefined}>
+          <View style={highlight === item.id ? { backgroundColor: t.accentSoft } : undefined}>
             <MessageItem
             message={item}
             members={state.members}
@@ -138,7 +138,7 @@ export default function ChannelScreen() {
         </View>
       );
     },
-    [data, state.members, meId, t.mention, ma.reactionsEnabled, ma.open, ma.react, ma.toggleReaction, dividerId, highlight],
+    [data, state.members, meId, t.accentSoft, ma.reactionsEnabled, ma.open, ma.react, ma.toggleReaction, dividerId, highlight],
   );
 
   if (!ws) return null;
@@ -156,9 +156,7 @@ export default function ChannelScreen() {
     ? [presence?.bot ? 'App' : presence?.dnd ? 'Notifications paused' : presence?.active ? 'Active' : 'Away', localTime].filter(Boolean).join(' · ')
     : channel.kind === 'group_dm'
       ? `${(channel.memberIds ?? []).length} people`
-      : members !== undefined
-        ? `${members} ${members === 1 ? 'member' : 'members'}`
-        : null;
+      : [channel.topic || null, members !== undefined ? `${members} ${members === 1 ? 'person' : 'people'}` : null].filter(Boolean).join(' · ') || null;
 
   async function join() {
     try {
@@ -179,8 +177,8 @@ export default function ChannelScreen() {
 
   const intro = (
     <View style={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12, gap: 8 }}>
-      {isDm ? <DmAvatar channel={channel} size={64} /> : <ChannelIcon channel={channel} size={56} strong />}
-      <Text style={{ fontSize: 22, fontWeight: '900', marginTop: 4 }}>{isDm ? label : `${channel.kind === 'private' ? '' : '#'}${channel.name}`}</Text>
+      {isDm ? <DmAvatar channel={channel} size={64} /> : <ChannelIcon channel={channel} size={60} />}
+      <Text style={{ fontSize: 24, fontWeight: '800', marginTop: 6, letterSpacing: -0.4 }}>{isDm ? label : channel.name}</Text>
       <Text style={{ fontSize: 15, lineHeight: 22, color: t.muted }}>
         {isDm
           ? `This is the very beginning of your conversation with ${label}. Messages here are only visible to the people in it.`
@@ -198,27 +196,23 @@ export default function ChannelScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <AppHeader
-        title={isDm ? label : channel.kind === 'public' && !channel.iconEmoji ? `# ${channel.name}` : channel.name}
-        titleLeft={
-          isDm ? (
-            <DmAvatar channel={channel} size={24} ring={t.frame} />
-          ) : channel.kind === 'private' || channel.iconEmoji ? (
-            <ChannelIcon channel={channel} size={20} color={t.onFrame} strong />
-          ) : undefined
-        }
+        title={isDm ? label : channel.name}
+        titleLeft={isDm ? <DmAvatar channel={channel} size={36} /> : <ChannelIcon channel={channel} size={36} />}
         subtitle={subtitle}
         onTitlePress={() => (partner ? router.push(`/profile/${partner}`) : router.push(`/channel-info/${id}`))}
         titleA11y={`${isDm ? label : `${channel.kind === 'private' ? 'Private channel' : 'Channel'} ${channel.name}`}${subtitle ? `, ${subtitle}` : ''}. Show details`}
-        right={
+        right={<PillButton icon="info" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />}
+      />
+      <BookmarksRow
+        channel={channel}
+        leading={
           <>
-            <HuddleHeaderAction channel={channel} />
-            {!isDm && state.workspace ? <WorkflowShortcutsAction workspaceId={state.workspace.id} channelId={id} /> : null}
-            <SummarizeAction scope={{ scope: 'channel', channelId: id }} title={`Summary of ${isDm ? label : `#${channel.name}`}`} />
-            <IconButton icon="info" tone="frame" accessibilityLabel={isDm ? 'Conversation details' : 'Channel details'} onPress={() => router.push(`/channel-info/${id}`)} />
+            <HuddleHeaderAction channel={channel} variant="pill" />
+            <SummarizeAction variant="pill" scope={{ scope: 'channel', channelId: id }} title={`Summary of ${isDm ? label : `#${channel.name}`}`} />
+            {!isDm && state.workspace ? <WorkflowShortcutsAction variant="pill" workspaceId={state.workspace.id} channelId={id} /> : null}
           </>
         }
       />
-      <BookmarksRow channel={channel} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {missing ? (
           <Text style={{ color: t.muted, fontSize: 13, padding: 10, textAlign: 'center' }}>That message isn’t available. It may have been deleted.</Text>
@@ -270,25 +264,25 @@ export default function ChannelScreen() {
         <TypingIndicator channelId={id} />
         <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
           {channel.isArchived ? (
-            <View style={[s.banner, { borderTopColor: t.border }]}>
+            <View style={[s.banner, { borderColor: t.line, backgroundColor: t.surface }]}>
               <Icon name="archive" size={16} color={t.muted} />
               <Text style={{ color: t.muted, fontSize: 14, flex: 1 }}>This channel is archived. You can read it, but not post.</Text>
             </View>
           ) : joinable ? (
-            <View style={[s.join, { borderTopColor: t.border, backgroundColor: t.surface }]}>
-              <Text style={{ fontSize: 16, fontWeight: '900', textAlign: 'center' }}>#{channel.name}</Text>
+            <View style={[s.join, { borderColor: t.line, backgroundColor: t.surface }]}>
+              <Text style={{ fontSize: 16, fontWeight: '800', textAlign: 'center' }}>{channel.name}</Text>
               <Text style={{ color: t.muted, textAlign: 'center', fontSize: 14, marginBottom: 4 }}>You’re previewing this channel</Text>
               <Button title="Join channel" onPress={join} />
             </View>
           ) : !canPost ? (
-            <View style={[s.banner, { borderTopColor: t.border }]}>
+            <View style={[s.banner, { borderColor: t.line, backgroundColor: t.surface }]}>
               <Icon name="volume-2" size={16} color={t.muted} />
               <Text style={{ color: t.muted, fontSize: 14, flex: 1 }}>Only admins can post in this channel.</Text>
             </View>
           ) : (
             <Composer
               channel={channel}
-              placeholder={isDm ? `Message ${label}` : `Message #${channel.name}`}
+              placeholder={isDm ? `Write to ${label}…` : `Write to ${channel.name}…`}
               editing={ma.editing && !ma.editing.parentId ? ma.editing : null}
               onDoneEditing={() => ma.setEditing(null)}
               onLeft={() => {
@@ -305,6 +299,6 @@ export default function ChannelScreen() {
 }
 
 const s = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderTopWidth: StyleSheet.hairlineWidth },
-  join: { padding: 16, gap: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, margin: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
+  join: { padding: 16, gap: 6, margin: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
 });

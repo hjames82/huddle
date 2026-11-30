@@ -5,29 +5,27 @@ import { useTheme } from '../theme';
 import { Icon } from '../ui/Icon';
 import { timeOf } from '../time';
 
-/** The red "New" line above the first unread message. */
+/** The "New" line above the first unread message (the look's hot colour). */
 export function NewLine() {
   const t = useTheme();
   return (
     <View style={s.line} accessibilityRole="text" accessibilityLabel="New messages">
       <View style={[s.rule, { backgroundColor: t.badge }]} />
       <View style={[s.newTag, { backgroundColor: t.badge }]}>
-        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>New</Text>
+        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>New</Text>
       </View>
     </View>
   );
 }
 
-/** "Today" / "Monday, Mar 3" pill between two hairlines. */
+/** "Today" / "Monday, Mar 3" between two hairlines (v2: quiet muted label). */
 export function DayDivider({ label }: { label: string }) {
   const t = useTheme();
   return (
     <View style={s.day} accessibilityRole="header">
-      <View style={[s.dayRule, { backgroundColor: t.border }]} />
-      <View style={[s.dayPill, { borderColor: t.borderStrong, backgroundColor: t.bg }]}>
-        <Text style={{ fontSize: 12, fontWeight: '900' }}>{label}</Text>
-      </View>
-      <View style={[s.dayRule, { backgroundColor: t.border }]} />
+      <View style={[s.dayRule, { backgroundColor: t.line }]} />
+      <Text style={{ fontSize: 12, fontWeight: '700', color: t.muted, paddingHorizontal: 12 }}>{label}</Text>
+      <View style={[s.dayRule, { backgroundColor: t.line }]} />
     </View>
   );
 }
@@ -37,15 +35,15 @@ export function UnreadBar({ count, since, onJump, onDismiss }: { count: number; 
   const t = useTheme();
   if (count <= 0) return null;
   return (
-    <View style={[s.bar, { backgroundColor: t.accent }]}>
+    <View style={[s.bar, { backgroundColor: t.accentSoft }]}>
       <Pressable onPress={onJump} disabled={!onJump} accessibilityRole="button" style={s.barMain}>
-        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
+        <Text style={{ color: t.accentText, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
           {count} new {count === 1 ? 'message' : 'messages'} since {timeOf(since)}
         </Text>
-        {onJump ? <Icon name="arrow-up" size={16} color="#FFFFFF" /> : null}
+        {onJump ? <Icon name="arrow-up" size={16} color={t.accentText} /> : null}
       </Pressable>
       <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Mark as read and dismiss" style={s.barBtn} hitSlop={6}>
-        <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>Dismiss</Text>
+        <Text style={{ color: t.accentText, fontSize: 14, fontWeight: '800' }}>Dismiss</Text>
       </Pressable>
     </View>
   );
@@ -56,7 +54,7 @@ export function JumpPill({ label, onPress }: { label: string; onPress: () => voi
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={[s.pill, { backgroundColor: t.card, borderColor: t.borderStrong }]}>
-      <Text style={{ fontWeight: '900', fontSize: 14 }}>{label}</Text>
+      <Text style={{ fontWeight: '800', fontSize: 14 }}>{label}</Text>
       <Icon name="arrow-down" size={16} color={t.text} />
     </Pressable>
   );
@@ -84,8 +82,8 @@ export function useFocusScroll<T extends { id: string }>(listRef: RefObject<Flat
 const s = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, marginTop: 8, marginBottom: 2 },
   rule: { flex: 1, height: 1 },
-  newTag: { borderTopLeftRadius: 4, borderBottomLeftRadius: 4, paddingHorizontal: 8, paddingVertical: 1 },
-  day: { flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
+  newTag: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1, marginRight: 12 },
+  day: { flexDirection: 'row', alignItems: 'center', marginVertical: 10, paddingHorizontal: 16 },
   dayRule: { flex: 1, height: 1 },
   dayPill: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3 },
   bar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 12, marginTop: 8, borderRadius: 18, minHeight: 36, overflow: 'hidden' },

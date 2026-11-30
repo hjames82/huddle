@@ -50,7 +50,7 @@ export default function GroupEdit() {
 
   const check = (on: boolean) => (
     <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? t.accent : t.inputBorder, backgroundColor: on ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-      {on ? <Icon name="check" size={14} color="#FFFFFF" /> : null}
+      {on ? <Icon name="check" size={14} color={t.onAccent} /> : null}
     </View>
   );
 

@@ -70,7 +70,7 @@ export default function ShareScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, padding: 16 }}>
-      <View style={{ marginBottom: 14, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border }}>
+      <View style={{ marginBottom: 14, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: t.border }}>
         <MessageRefs message={preview} members={state.members} />
       </View>
       <SearchField placeholder="Find a channel or conversation" value={q} onChangeText={setQ} accessibilityLabel="Find a channel or conversation" style={{ marginBottom: 6 }} />
@@ -86,7 +86,7 @@ export default function ShareScreen() {
               onPress={() => setTarget(item.c.id)}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              style={{ paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, backgroundColor: on ? t.accentSoft : 'transparent' }}
+              style={{ paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? t.accentSoft : 'transparent' }}
             >
               <Text style={{ color: on ? t.accent : t.text, fontSize: 16, fontWeight: on ? '600' : '400' }}>{item.label}</Text>
             </Pressable>

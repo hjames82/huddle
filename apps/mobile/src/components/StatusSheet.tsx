@@ -127,7 +127,7 @@ export function StatusSheet({ visible, onClose }: { visible: boolean; onClose: (
 }
 
 const s = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 8, paddingRight: 6, marginBottom: 8 },
+  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingRight: 6, marginBottom: 8 },
   emojiBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   preset: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
 });

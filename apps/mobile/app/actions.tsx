@@ -1,20 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { formatWhen, mergeMessage, type ActionListItem, type Message } from '@huddle/shared';
+import { mergeMessage, type ActionListItem, type Message } from '@huddle/shared';
 import { api } from '../src/api';
 import { channelLabel, useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { plainText } from '../src/notifications';
 import { relative } from '../src/time';
 import { subscribe } from '../src/bus';
-import { IntentLabel, IntentPanel } from '../src/actions';
+import { IntentCard } from '../src/actions';
 import { Avatar, EmptyState, SegmentedControl, Text } from '../src/components/ui';
 
 type Tab = 'assigned' | 'waiting';
 
-/** "Assigned to me" and "Waiting on others": action items and replies across every conversation. */
+/** "Assigned to me" and "Waiting on others" (stack screen; the Actions tab uses ActionItemsView). */
 export default function ActionItems() {
+  return <ActionItemsView />;
+}
+
+/** "Assigned to me" and "Waiting on others": action items and replies across every conversation, as v2 action cards. */
+export function ActionItemsView({ header }: { header?: (counts: { assigned: number | null; waiting: number | null }) => React.ReactNode }) {
   const t = useTheme();
   const { state } = useStore();
   const wid = state.workspace?.id;
@@ -50,7 +55,8 @@ export default function ActionItems() {
   const items = lists[tab];
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ padding: 12 }}>
+      {header?.({ assigned: lists.assigned?.length ?? null, waiting: lists.waiting?.length ?? null })}
+      <View style={{ paddingHorizontal: 16, paddingBottom: 10, paddingTop: header ? 0 : 12 }}>
         <SegmentedControl<Tab>
           options={[
             { label: `Assigned to me${lists.assigned?.length ? ` (${lists.assigned.length})` : ''}`, value: 'assigned' },
@@ -83,37 +89,24 @@ export default function ActionItems() {
             )
           ) : undefined
         }
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 12 }}
         renderItem={({ item }) => {
           const m = live(item.message);
           const author = state.members[m.userId];
           const ch = state.channels.find((c) => c.id === m.channelId);
-          const where = ch ? (ch.kind === 'public' || ch.kind === 'private' ? `#${ch.name}` : channelLabel(ch, state.members, meId)) : `#${item.channelName}`;
-          const due = item.dueAt ? ` · ${item.overdue ? 'Overdue' : 'Due'} ${formatWhen(item.dueAt).replace(/ at .*$/, '')}` : '';
+          const where = ch ? (ch.kind === 'public' || ch.kind === 'private' ? ch.name : ch.kind === 'dm' ? 'a direct message' : channelLabel(ch, state.members, meId)) : item.channelName;
+          const open = () => router.push(m.parentId ? `/thread/${m.parentId}?focus=${m.id}` : `/channel/${m.channelId}?focus=${m.id}`);
+          const body = plainText(m.body, state.members) || m.attachments.map((a) => a.filename).join(', ');
           return (
-            <Pressable
-              onPress={() => router.push(m.parentId ? `/thread/${m.parentId}?focus=${m.id}` : `/channel/${m.channelId}?focus=${m.id}`)}
-              accessibilityRole="button"
-              style={({ pressed }) => [s.row, { borderBottomColor: t.border }, pressed && { backgroundColor: t.surface }]}
-            >
-              <Avatar name={author?.displayName ?? '?'} url={author?.avatarUrl} size={36} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, color: item.overdue ? t.danger : t.muted, fontWeight: '700' }} numberOfLines={1}>
-                  {where}
-                  {m.parentId ? ' · thread' : ''}
-                  {due}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '900' }} numberOfLines={1}>
-                    {author?.displayName ?? 'Someone'}
+            <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${author?.displayName ?? 'Someone'} in ${where}: ${body}`} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+              {m.intent ? (
+                <IntentCard m={m}>
+                  <ItemHead name={author?.displayName ?? 'Someone'} url={author?.avatarUrl} where={`${where}${m.parentId ? ' · thread' : ''}`} when={relative(m.createdAt)} />
+                  <Text style={{ fontSize: 15, lineHeight: 21, marginTop: 6 }} numberOfLines={3}>
+                    {body}
                   </Text>
-                  <Text style={{ fontSize: 12, color: t.muted }}>{relative(m.createdAt)}</Text>
-                  {m.intent ? <IntentLabel kind={m.intent.kind} closed={!!m.intent.closedAt} /> : null}
-                </View>
-                <Text style={{ fontSize: 15, lineHeight: 21 }} numberOfLines={3}>
-                  {plainText(m.body, state.members) || m.attachments.map((a) => a.filename).join(', ')}
-                </Text>
-                <IntentPanel m={m} />
-              </View>
+                </IntentCard>
+              ) : null}
             </Pressable>
           );
         }}
@@ -122,6 +115,17 @@ export default function ActionItems() {
   );
 }
 
-const s = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-});
+function ItemHead({ name, url, where, when }: { name: string; url?: string | null; where: string; when: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Avatar name={name} url={url} size={26} />
+      <Text style={{ fontSize: 14, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
+        {name}
+      </Text>
+      <Text style={{ fontSize: 12, color: t.muted, flexShrink: 1 }} numberOfLines={1}>
+        in {where} · {when}
+      </Text>
+    </View>
+  );
+}

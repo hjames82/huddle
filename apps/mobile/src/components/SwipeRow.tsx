@@ -23,12 +23,17 @@ export function SwipeRow({
   onSwipeLeft,
   right = { label: 'Done', icon: 'check' },
   left = { label: 'Snooze', icon: 'clock' },
+  radius = 0,
+  inset = 0,
 }: {
   children: React.ReactNode;
   onSwipeRight?: () => void;
   onSwipeLeft?: () => void;
   right?: { label: string; icon: IconName };
   left?: { label: string; icon: IconName };
+  /** v2 rounded rows: corner radius and horizontal inset of the swipe surface. */
+  radius?: number;
+  inset?: number;
 }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
@@ -76,7 +81,7 @@ export function SwipeRow({
 
   return (
     <View
-      style={{ overflow: 'hidden' }}
+      style={{ overflow: 'hidden', borderRadius: radius, marginHorizontal: inset }}
       accessibilityActions={actions}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'done' ? onSwipeRight?.() : e.nativeEvent.actionName === 'snooze' ? onSwipeLeft?.() : undefined)}
     >
@@ -84,11 +89,11 @@ export function SwipeRow({
         <Icon name={right.icon} size={20} color="#FFFFFF" />
         <Text style={s.label}>{right.label}</Text>
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, s.under, { backgroundColor: t.accent, opacity: snoozeOpacity, justifyContent: 'flex-end' }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, s.under, { backgroundColor: '#B45309', opacity: snoozeOpacity, justifyContent: 'flex-end' }]}>
         <Text style={s.label}>{left.label}</Text>
         <Icon name={left.icon} size={20} color="#FFFFFF" />
       </Animated.View>
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: t.bg }}>
+      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }], backgroundColor: t.bg, borderRadius: radius }}>
         <Guard.Provider value={wasSwiped}>{children}</Guard.Provider>
       </Animated.View>
     </View>
@@ -97,5 +102,5 @@ export function SwipeRow({
 
 const s = StyleSheet.create({
   under: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 24 },
-  label: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  label: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
 });

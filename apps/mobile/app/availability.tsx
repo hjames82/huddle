@@ -106,7 +106,7 @@ export default function AvailabilityScreen() {
                 keyboardType="numbers-and-punctuation"
                 maxLength={5}
                 accessibilityLabel={`${label} time`}
-                style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
+                style={{ backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
               />
             </View>
           ))}

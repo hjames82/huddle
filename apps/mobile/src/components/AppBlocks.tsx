@@ -68,7 +68,7 @@ export function AppBlocks({
           { borderColor: primary ? t.accent : danger ? t.danger : t.borderStrong, backgroundColor: primary ? t.accent : 'transparent', opacity: pressed || busy === b.actionId ? 0.6 : 1 },
         ]}
       >
-        <Text style={{ fontWeight: '700', fontSize: 14, color: primary ? t.accentText : danger ? t.danger : t.text }}>{b.text}</Text>
+        <Text style={{ fontWeight: '700', fontSize: 14, color: primary ? t.onAccent : danger ? t.danger : t.text }}>{b.text}</Text>
       </Pressable>
     );
   };
@@ -159,5 +159,5 @@ export function AppAvatar({ emoji, color, size = 36 }: { emoji?: string | null; 
 
 const s = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  btn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
+  btn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
 });

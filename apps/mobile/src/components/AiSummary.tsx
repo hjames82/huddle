@@ -7,7 +7,7 @@ import { useInbox } from '../inbox';
 import { useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import { Sheet } from '../ui/Sheet';
-import { IconButton } from '../ui/primitives';
+import { IconButton, PillButton } from '../ui/primitives';
 import { MessageBody } from './MessageBody';
 
 /** Loads and shows one AI summary, rendered with the regular message formatter (plain markup). */
@@ -67,13 +67,17 @@ export function SummarySheet({ visible, onClose, scope, title }: { visible: bool
 }
 
 /** Header action for channel / thread screens. Renders nothing when AI summaries aren't available. */
-export function SummarizeAction({ scope, title }: { scope: SummaryScope; title: string }) {
+export function SummarizeAction({ scope, title, variant }: { scope: SummaryScope; title: string; variant?: 'pill' }) {
   const { ai } = useInbox();
   const [open, setOpen] = useState(false);
   if (!ai.enabled) return null;
   return (
     <>
-      <IconButton icon="zap" tone="frame" accessibilityLabel={scope.scope === 'thread' ? 'Summarize this thread' : 'Summarize unread messages'} onPress={() => setOpen(true)} />
+      {variant === 'pill' ? (
+        <PillButton icon="zap" label="Summarize" accessibilityLabel={scope.scope === 'thread' ? 'Summarize this thread' : 'Summarize unread messages'} onPress={() => setOpen(true)} />
+      ) : (
+        <IconButton icon="zap" tone="frame" accessibilityLabel={scope.scope === 'thread' ? 'Summarize this thread' : 'Summarize unread messages'} onPress={() => setOpen(true)} />
+      )}
       <SummarySheet visible={open} onClose={() => setOpen(false)} scope={scope} title={title} />
     </>
   );

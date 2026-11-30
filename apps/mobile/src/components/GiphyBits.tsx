@@ -259,11 +259,11 @@ export function AutoplayGifsRow() {
 }
 
 const s = StyleSheet.create({
-  frame: { borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  frame: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   play: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.66)' },
   cell: { borderRadius: 8, overflow: 'hidden' },
   sending: { backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, marginTop: 8 },
-  tool: { minWidth: 36, height: 36, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  tool: { minWidth: 36, height: 36, borderRadius: 17, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   gifGlyph: { borderWidth: 1.6, borderRadius: 4, paddingHorizontal: 3, paddingVertical: 1 },
 });

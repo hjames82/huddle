@@ -12,21 +12,21 @@ export function workspaceInitials(name: string) {
   return name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
 }
 
-/** White rounded square with the workspace's initials, as in the Home header. */
-export function WorkspaceIcon({ name, size = 36, inverted }: { name: string; size?: number; inverted?: boolean }) {
+/** Accent rounded square with the workspace's initials (v2 navigation header). */
+export function WorkspaceIcon({ name, size = 36 }: { name: string; size?: number; /** @deprecated v1 (white tile on the dark header). */ inverted?: boolean }) {
   const t = useTheme();
   return (
     <View
       style={{
         width: size,
         height: size,
-        borderRadius: Math.round(size / 4),
-        backgroundColor: inverted ? t.frame : '#FFFFFF',
+        borderRadius: Math.round(size * 0.3),
+        backgroundColor: t.accent,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ color: inverted ? '#FFFFFF' : t.frame, fontWeight: '900', fontSize: Math.round(size * 0.42) }}>{workspaceInitials(name)}</Text>
+      <Text style={{ color: t.onAccent, fontWeight: '800', fontSize: Math.round(size * 0.4) }}>{workspaceInitials(name)}</Text>
     </View>
   );
 }
@@ -59,7 +59,7 @@ export function WorkspaceSwitcher({ visible, onClose }: { visible: boolean; onCl
             style={({ pressed }) => [s.row, pressed && { backgroundColor: t.surface }]}
           >
             <View style={[s.ring, { borderColor: current ? t.accent : 'transparent' }]}>
-              <WorkspaceIcon name={w.name} size={36} inverted />
+              <WorkspaceIcon name={w.name} size={36} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
@@ -90,6 +90,6 @@ export function WorkspaceSwitcher({ visible, onClose }: { visible: boolean; onCl
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16 },
-  ring: { borderWidth: 2, borderRadius: 12, padding: 2 },
-  add: { width: 44, height: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  ring: { borderWidth: 2, borderRadius: 15, padding: 2 },
+  add: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

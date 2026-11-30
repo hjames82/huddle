@@ -167,10 +167,10 @@ export function CompletenessCard() {
   if (c.done >= c.total) return null;
   const go = (key: string) => (key === 'photo' || key === 'title' ? router.push('/edit-profile') : router.push({ pathname: '/profile-details', params: { section: key } }));
   return (
-    <View style={[s.card, { borderColor: t.border, backgroundColor: t.accentSoft }]}>
+    <View style={[s.card, { borderColor: t.line, backgroundColor: t.card }]}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '900', fontSize: 16 }}>
+          <Text style={{ fontWeight: '800', fontSize: 16 }}>
             Complete your profile ({c.done} of {c.total})
           </Text>
           <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>Help people know who you are and when to reach you.</Text>
@@ -190,13 +190,18 @@ export function CompletenessCard() {
       <View style={[s.bar, { backgroundColor: t.chip }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: c.total, now: c.done }}>
         <View style={{ width: `${(c.done / c.total) * 100}%`, height: '100%', backgroundColor: t.accent, borderRadius: 3 }} />
       </View>
-      <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {c.items
           .filter((i) => !i.done)
           .map((i) => (
-            <Pressable key={i.key} onPress={() => go(i.key)} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}>
-              <Icon name="plus-circle" size={16} color={t.link} />
-              <Text style={{ color: t.link, fontSize: 15, fontWeight: '700' }}>{i.label}</Text>
+            <Pressable
+              key={i.key}
+              onPress={() => go(i.key)}
+              accessibilityRole="link"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: t.accentSoft, opacity: pressed ? 0.8 : 1 })}
+            >
+              <Icon name="plus" size={14} color={t.accentText} />
+              <Text style={{ color: t.accentText, fontSize: 13, fontWeight: '700' }}>{i.label}</Text>
             </Pressable>
           ))}
       </View>
@@ -212,7 +217,7 @@ export function canEditProfileOf(role: Parameters<typeof isAdmin>[0], meId: stri
 const s = {
   dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5 },
   chips: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, paddingHorizontal: 16 },
-  card: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 },
+  card: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' as const },
   caption: (c: string) => ({ color: c, fontSize: 13, paddingHorizontal: 16, marginTop: 4 }),
 };

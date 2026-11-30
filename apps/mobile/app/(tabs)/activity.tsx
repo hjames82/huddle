@@ -8,7 +8,7 @@ import { useCommands } from '../../src/commands';
 import { useTheme } from '../../src/theme';
 import { plainText } from '../../src/notifications';
 import { shortWhen } from '../../src/time';
-import { Avatar, Chip, EmptyState, Icon, TabHeader, Text, type IconName } from '../../src/components/ui';
+import { Avatar, BackLink, Chip, EmptyState, Icon, TabHeader, Text, type IconName } from '../../src/components/ui';
 import { previewBody } from '../../src/chan';
 
 type Filter = 'all' | 'mention' | 'thread_reply' | 'reminder';
@@ -76,7 +76,7 @@ export default function Activity() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <TabHeader title="Activity" />
+      <TabHeader title="Activity" eyebrow={<BackLink label="Today" to="/today" />} />
       <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters} accessibilityRole="tablist">
           {FILTERS.map((f) => (
@@ -186,5 +186,5 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kind: { position: 'absolute', right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  iconTile: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  iconTile: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });

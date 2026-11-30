@@ -72,7 +72,7 @@ export function EditHistorySheet({ messageId, onClose }: { messageId: string | n
         {versions.map((v, i) => (
           <View
             key={`${v.versionAt}-${i}`}
-            style={{ borderWidth: 1, borderColor: i === 0 ? t.accent : t.border, borderRadius: 10, padding: 12, backgroundColor: i === 0 ? t.surface : t.bg }}
+            style={{ borderWidth: 1, borderColor: i === 0 ? t.accent : t.border, borderRadius: 16, padding: 12, backgroundColor: i === 0 ? t.surface : t.bg }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <Avatar name={author?.displayName ?? '?'} url={author?.avatarUrl} size={20} />

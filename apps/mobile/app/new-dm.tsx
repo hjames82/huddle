@@ -71,7 +71,7 @@ export default function NewDm() {
               title={m.displayName}
               subtitle={m.role === 'guest' ? 'Guest' : m.title || m.email}
               left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={!!state.online[m.userId]} />}
-              right={<View accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? t.accent : t.inputBorder, backgroundColor: on ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={14} color="#FFFFFF" /> : null}</View>}
+              right={<View accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? t.accent : t.inputBorder, backgroundColor: on ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={14} color={t.onAccent} /> : null}</View>}
               onPress={() => setPicked((p) => (on ? p.filter((x) => x !== m.userId) : p.length < max ? [...p, m.userId] : p))}
             />
           );

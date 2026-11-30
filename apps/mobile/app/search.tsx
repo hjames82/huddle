@@ -310,15 +310,15 @@ export default function Search() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={[s.header, { backgroundColor: t.frame, paddingTop: insets.top + 8 }]}>
+      <View style={[s.header, { backgroundColor: t.bg, paddingTop: insets.top + 8 }]}>
         <IconButton icon="chevron-left" size={24} tone="frame" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
-        <View style={[s.field, { backgroundColor: t.frameField }]}>
+        <View style={[s.field, { backgroundColor: t.chip, borderColor: t.line }]}>
           <Icon name="search" size={16} color={t.onFrameMuted} />
           <TextInput
             value={q}
             onChangeText={setQ}
             autoFocus
-            placeholder="Jump to or search…"
+            placeholder="Jump to anything"
             placeholderTextColor={t.onFrameMuted}
             returnKeyType="search"
             onSubmitEditing={() => run(q)}
@@ -341,8 +341,8 @@ export default function Search() {
               const on = tab === x.value;
               return (
                 <Pressable key={x.value} onPress={() => setTab(x.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={s.tab}>
-                  <Text style={{ fontSize: 15, fontWeight: on ? '900' : '700', color: on ? t.text : t.muted }}>{x.label}</Text>
-                  <View style={[s.underline, { backgroundColor: on ? t.accent : 'transparent' }]} />
+                  <Text style={{ fontSize: 15, fontWeight: on ? '800' : '600', color: on ? t.text : t.muted }}>{x.label}</Text>
+                  <View style={[s.underline, { backgroundColor: on ? t.text : 'transparent' }]} />
                 </Pressable>
               );
             })}
@@ -370,7 +370,7 @@ export default function Search() {
 
 const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingRight: 16, paddingBottom: 10, gap: 4 },
-  field: { flex: 1, height: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
+  field: { flex: 1, height: 42, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
   tab: { paddingHorizontal: 10, paddingTop: 12, alignItems: 'center', minHeight: 44 },
   underline: { height: 3, borderRadius: 2, alignSelf: 'stretch', marginTop: 9 },

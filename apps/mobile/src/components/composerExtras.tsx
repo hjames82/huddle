@@ -132,6 +132,6 @@ export function ScheduleSheet({ visible, onClose, tz, onSchedule }: { visible: b
 export const scheduledNotice = (at: Date) => `Scheduled for ${formatWhen(at)}`;
 
 const s = StyleSheet.create({
-  menu: { borderWidth: 1, borderRadius: 10, marginBottom: 8, overflow: 'hidden' },
+  menu: { borderWidth: 1, borderRadius: 16, marginBottom: 8, overflow: 'hidden' },
   row: { paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
 });

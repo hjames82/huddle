@@ -9,7 +9,7 @@ import { plainText } from '../../src/notifications';
 import { shortWhen } from '../../src/time';
 import { useDmPreviews } from '../../src/dmPreviews';
 import { DmAvatar, isDmChannel } from '../../src/components/ConversationRow';
-import { Badge, EmptyState, Icon, IconButton, TabHeader, Text, TextInput } from '../../src/components/ui';
+import { BackLink, Badge, EmptyState, Icon, IconButton, TabHeader, Text, TextInput } from '../../src/components/ui';
 
 /** Direct messages, newest first, with the last message and when it was sent. */
 export default function DirectMessages() {
@@ -38,19 +38,20 @@ export default function DirectMessages() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <TabHeader
         title="Direct messages"
+        eyebrow={<BackLink label="Conversations" to="/home" />}
         right={canStart ? <IconButton icon="edit" tone="frame" accessibilityLabel="New message" onPress={() => router.push('/new-dm')} /> : null}
       >
-        <View style={[s.find, { backgroundColor: t.frameField }]}>
-          <Icon name="search" size={16} color={t.onFrameMuted} />
+        <View style={[s.find, { backgroundColor: t.chip, borderColor: t.line }]}>
+          <Icon name="search" size={16} color={t.muted} />
           <TextInput
             value={q}
             onChangeText={setQ}
             placeholder="Find a DM"
-            placeholderTextColor={t.onFrameMuted}
+            placeholderTextColor={t.muted}
             autoCorrect={false}
             autoCapitalize="none"
             accessibilityLabel="Find a direct message"
-            style={{ flex: 1, color: t.onFrame, fontSize: 15, paddingVertical: 8 }}
+            style={{ flex: 1, color: t.text, fontSize: 15, paddingVertical: 8 }}
           />
         </View>
       </TabHeader>
@@ -95,7 +96,7 @@ export default function DirectMessages() {
               <DmAvatar channel={c} size={40} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={s.top}>
-                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: unread ? '900' : '700', color: c.muted ? t.faint : t.text }}>
+                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: unread ? '800' : '600', color: c.muted ? t.faint : t.text }}>
                     {label}
                   </Text>
                   {m ? <Text style={{ fontSize: 12, color: unread ? t.text : t.muted, fontWeight: unread ? '700' : '400' }}>{shortWhen(m.createdAt)}</Text> : null}
@@ -116,7 +117,7 @@ export default function DirectMessages() {
 }
 
 const s = StyleSheet.create({
-  find: { height: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
+  find: { height: 42, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 64 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });
