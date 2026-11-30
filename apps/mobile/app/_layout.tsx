@@ -138,7 +138,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
         <StoreProvider>
-          <ThemeProvider>{fontsReady ? <ThemedApp /> : <View style={{ flex: 1, backgroundColor: THEMES.indigo.frame }} />}</ThemeProvider>
+          <ThemeProvider>{fontsReady ? <ThemedApp /> : <View style={{ flex: 1, backgroundColor: THEMES.calm.light.bg }} />}</ThemeProvider>
         </StoreProvider>
     </SafeAreaProvider>
   );

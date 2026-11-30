@@ -38,7 +38,7 @@ export async function accountRoutes(app: FastifyInstance) {
         avatarUrl: z.string().url().max(500).nullable().optional(),
         uiPrefs: z
           .object({
-            theme: z.enum(['indigo', 'ocean', 'forest', 'graphite']),
+            theme: z.enum(['calm', 'sand', 'ocean', 'mono', 'indigo', 'forest', 'graphite']),
             colorMode: z.enum(['system', 'light', 'dark']),
             density: z.enum(['comfortable', 'compact']),
           })
