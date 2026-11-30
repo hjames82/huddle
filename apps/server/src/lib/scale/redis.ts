@@ -28,7 +28,10 @@ export async function redis(): Promise<Client | null> {
   connecting = (async () => {
     let c: Client | null = null;
     try {
-      c = createClient({ url: url()!, socket: { connectTimeout: 2000, reconnectStrategy: (n) => Math.min(n * 200, 5000) } });
+      let ready = false;
+      // Before the first connection: give up at once (callers fall back to memory); after: keep reconnecting.
+      c = createClient({ url: url()!, socket: { connectTimeout: 2000, reconnectStrategy: (n) => (ready ? Math.min(n * 200, 5000) : new Error('Redis unreachable')) } });
+      c.on('ready', () => (ready = true));
       c.on('error', (e) => {
         if (Date.now() - warned > 60_000) {
           warned = Date.now();
@@ -60,6 +63,7 @@ export const redisNow = (): Client | null => (client?.isReady ? client : null);
 export async function setRedisUrlForTests(u: string | null | undefined) {
   urlOverride = u;
   nextTry = 0;
+  connecting = null;
   const c = client;
   client = null;
   await c?.quit().catch(() => {});

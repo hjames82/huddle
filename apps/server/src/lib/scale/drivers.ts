@@ -123,10 +123,13 @@ export class LocalDriver implements StorageDriver {
     await mkdir(path.dirname(p), { recursive: true });
     const tmp = `${p}.${randomUUID()}.part`;
     const meter = new Meter(opts);
+    const out = createWriteStream(tmp);
     try {
-      await pipeline(asStream(body), meter, createWriteStream(tmp));
+      await pipeline(asStream(body), meter, out);
       await rename(tmp, p);
     } catch (e) {
+      // The file may still be opening when the source fails: wait for it to close, then remove it.
+      if (!out.closed) await new Promise((r) => out.once('close', r));
       await rm(tmp, { force: true }).catch(() => {});
       throw e;
     }

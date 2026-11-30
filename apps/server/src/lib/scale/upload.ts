@@ -30,6 +30,12 @@ export async function streamUpload(req: FastifyRequest, t: Tenant, maxMb: number
   const filename = (file.filename || 'file').slice(0, 255);
   let head: Buffer = Buffer.alloc(0);
   let stored: { key: string; size: number };
+  // A client that goes away mid-upload: fail the stream so the partial bytes are cleaned up.
+  const onGone = () => {
+    if (!req.raw.complete) file.file.destroy(new Error('upload aborted'));
+  };
+  req.raw.once('aborted', onGone);
+  req.raw.socket?.once('close', onGone);
   try {
     stored = await storage.putStream(t.workspace.id, file.file, {
       maxBytes: budget.maxBytes,
@@ -42,8 +48,11 @@ export async function streamUpload(req: FastifyRequest, t: Tenant, maxMb: number
       if (budget.quotaLimited && budget.quotaBytes) throw quotaExceeded(budget.quotaBytes);
       throw badRequest(`Files must be smaller than ${maxMb} MB`, 'file_too_large');
     }
-    if (req.raw.destroyed || req.raw.aborted) throw new HttpError(400, 'upload_aborted', 'The upload was interrupted');
+    if (req.raw.destroyed || req.raw.aborted || !req.raw.complete) throw new HttpError(400, 'upload_aborted', 'The upload was interrupted');
     throw e;
+  } finally {
+    req.raw.off('aborted', onGone);
+    req.raw.socket?.off('close', onGone);
   }
   const mime = effectiveMime(file.mimetype, filename, head);
   try {
