@@ -10,11 +10,13 @@ afterAll(async () => { await app.close(); await pool.end(); });
 describe('design foundations', () => {
   it('stores appearance preferences per user and merges partial updates', async () => {
     const a = await signup(app, 'a@design.test');
-    expect((await a.ok('GET', '/me')).user.uiPrefs).toEqual({ theme: 'indigo', colorMode: 'system', density: 'comfortable' });
-    await a.ok('PATCH', '/me', { uiPrefs: { theme: 'forest' } });
+    expect((await a.ok('GET', '/me')).user.uiPrefs).toEqual({ theme: 'calm', colorMode: 'system', density: 'comfortable' });
+    await a.ok('PATCH', '/me', { uiPrefs: { theme: 'sand' } });
     const r = await a.ok('PATCH', '/me', { uiPrefs: { colorMode: 'dark' } });
-    expect(r.user.uiPrefs).toEqual({ theme: 'forest', colorMode: 'dark', density: 'comfortable' });
+    expect(r.user.uiPrefs).toEqual({ theme: 'sand', colorMode: 'dark', density: 'comfortable' });
     expect((await a.req('PATCH', '/me', { uiPrefs: { theme: 'neon' } })).status).toBe(400);
+    // v1 look names still accepted and migrated to v2 looks
+    expect((await a.ok('PATCH', '/me', { uiPrefs: { theme: 'indigo' } })).user.uiPrefs.theme).toBe('calm');
   });
 
   it('channel icons: set on create, members can change, values are validated', async () => {
