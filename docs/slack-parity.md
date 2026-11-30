@@ -191,8 +191,8 @@ Slack's own direction changed what parity means:
 | Modifiers `from: in: to: with: has: is: before: after: on: during:` | Done | `has:link/file/image/reaction/pin`, `is:thread/saved` (`packages/shared/src/people.ts:277-281`). |
 | Search within a conversation (Cmd/Ctrl+F) | Partial | `in:` works. Not bound to Cmd/Ctrl+F. |
 | Exclude terms, quoted phrases | Partial | Postgres `websearch_to_tsquery` handles quotes and `-term`. The ILIKE fallback ignores them. |
-| Sort by relevance or date, filters UI, pagination | Partial | Hard `LIMIT 50`, no pagination or cursor (`people.ts` search, `messages.ts:282`). |
-| Search inside file contents (PDF/doc text) | Missing | |
+| Sort by relevance or date, filters UI, pagination | Done | scale: sort by relevance / newest / oldest, keyset cursors on every tab (web “Show more”, mobile infinite scroll), `pg_trgm` partial-word and typo matches, highlighted terms. The legacy `GET /search` is a shim over the same engine. |
+| Search inside file contents (PDF/doc text) | Done | scale: PDF (unpdf), DOCX (mammoth), TXT and MD text extracted by a background job (size/time limits) and searched with the message's visibility; results show a snippet. |
 | AI search answers / enterprise search across connected apps | Missing | |
 | Recent searches | Done | Web. |
 | Real-time Search API for agents | In progress | Through the API/MCP work. |
@@ -206,10 +206,10 @@ Slack's own direction changed what parity means:
 | Files browser with filters | Done | `GET /files` is paginated (`before` cursor). |
 | Delete files (uploader / admin) | Done | |
 | Previews for PDFs, video, audio | Partial | Served inline for safe MIME types. No thumbnails or transcodes. |
-| External storage (S3/GCS) | Missing | Local disk only (`lib/storage.ts`). |
-| Storage quotas / usage per workspace | Missing | |
+| External storage (S3/GCS) | Done | scale: local disk or any S3-compatible bucket (Spaces, AWS S3, MinIO) via the AWS SDK v3, set in Platform → Integrations → File storage (test button), `scripts/migrate-storage.sh` to move files; optional presigned downloads. |
+| Storage quotas / usage per workspace | Done | scale: usage tracked by triggers; platform default + per-workspace quota; Admin → Overview shows usage. |
 | Malware scanning | Missing | |
-| Orphaned upload cleanup | Missing | See loopholes. |
+| Orphaned upload cleanup | Done | harden: 24-hour sweeper; scale: aborted / over-limit uploads leave nothing behind. |
 | File comments, file sharing across channels | Partial | Forwarding the message works. A file can't be re-shared on its own. |
 | Canvases and Lists under Files | In progress (canvases) / Missing (lists) | |
 
@@ -321,9 +321,9 @@ Slack's own direction changed what parity means:
 | Sign a user out on every device | Done | Workspace-scoped for workspace admins; account-wide only from the platform console (P0-6). |
 | Deactivate / reactivate | Done | |
 | Retention policies (workspace and channel) | Done | Files are deleted with their messages (P0-8). Owner-only (P0-15). |
-| Legal holds | Missing | |
+| Legal holds | Done | scale (P1-10): owners hold people/channels (+ date window); immutable copies of edits/deletes with pinned files, retention skips held content, JSON export, release. |
 | DLP, EKM, data residency, information barriers | Missing | |
-| Audit log | Done | UI only. Not exportable. |
+| Audit log | Done | scale (P1-9): cursor pages, CSV/JSON export (owners, platform admins), Audit Logs API (`audit.logs`, `auditlogs:read`, owner-approved). |
 | Analytics (members, messages, channels) | Partial | A 14-day chart. No per-member or per-channel analytics, no CSV. |
 | Data export | Done | Owner-only (P0-15): Slack-layout ZIP as a background job (files, reactions, pins, threads, edits, membership, CSV; DMs optional), expiring download deleted from disk; legacy JSON export. Channel CSV (public: admins; private/DMs: owners). "Download my data" for everyone. Not yet: emoji and audit log in the archive. |
 | Import from Slack | Done | Admins. Preview, resumable/idempotent jobs, placeholders on the reserved domain claimed by verified email or admin merge; tombstones stay placeholders. |
@@ -464,13 +464,13 @@ Ordered by severity. Line numbers are against `f28b9d8`.
    **Fix:** collect `storage_key`s with `RETURNING` (or use a `deleted_blobs` outbox table filled by a trigger) and delete them
    in the job. Remove `uploads/<wid>` on workspace delete.
 
-9. **[Partly done — the 24-hour sweeper; quota and rate limit still open]** **Uploads that are never attached are never cleaned up, and there is no storage quota.**
+9. **[Done — harden sweeper; scale quota + per-user upload rate limit]** **Uploads that are never attached are never cleaned up, and there is no storage quota.**
    `POST /files` (`routes/messages.ts:311-327`) stores the bytes immediately. Unattached rows (`message_id IS NULL`) are never
    swept. Any member can fill the disk with files up to `maxFileSizeMb` (25 MB by default, admin-configurable to 1 GB).
    **Fix:** a sweeper that removes unattached uploads after 24 hours, a per-workspace byte quota, and a per-user upload rate
    limit.
 
-10. **Uploads are buffered entirely in memory.**
+10. **[Done — P0-13 (scale)]** **Uploads are buffered entirely in memory.**
     `file.toBuffer()` (`routes/messages.ts:317`), with the global multipart limit at 1 GB (`apps/server/src/app.ts:29`).
     A few concurrent 1 GB uploads can exhaust the Node heap.
     **Fix:** stream to storage (`pipeline(file.file, createWriteStream)`), counting bytes as they arrive. Lower the global cap.
@@ -532,7 +532,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     (`:207-216`). Leaving a private channel as its last member leaves an orphan that only admins can find.
     **Decide:** either allow both or block both. Warn the last member before they leave.
 
-18. **Rate limiting covers sign-in only, and it is per instance.**
+18. **[Partly done — scale: shared through Redis across instances; uploads limited per user. Still open: posting, reactions, search, invites, register, typing]** **Rate limiting covers sign-in only, and it is per instance.**
     `lib/ratelimit.ts` keeps counters in memory (documented at `:3-6`). Nothing limits message posting, reactions, search
     (an ILIKE full scan, `routes/messages.ts:280`), uploads, invites (which send email: `routes/workspace.ts:170-195`),
     `POST /auth/register` (`routes/auth.ts:257`), channel creation or socket `typing` events (`realtime.ts:393`).
@@ -560,7 +560,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     (`routes/workspace.ts:63`) let members embed tracking pixels that leak viewers' IPs. They also accept non-http schemes.
     **Fix:** allow only server-hosted avatar paths, or proxy external images through the unfurl image proxy.
 
-23. **Lists without pagination, and a weak search index.**
+23. **[Done — P1-2, P1-3 (scale)]** **Lists without pagination, and a weak search index.**
     These return everything or a hard cap:
     - `GET /members` (`routes/workspace.ts:93`)
     - `GET /profiles` (`routes/giphy-profiles.ts:173`)
@@ -608,10 +608,10 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | P0-7 | **Done** — Reserve bot identities | Done (harden): `*.huddle.invalid` rejected at register, email change/confirm, email-link and OAuth; migration 008 creates Huddlebot, revokes bot sessions, clears bot passwords; `botUserId` uses `ON CONFLICT DO NOTHING` and throws rather than claim a human; sessions are refused for `is_bot`. Tests: P0-7 (2). |
 | P0-8 | **Done** — Blob deletion for retention, message, user and workspace delete | Done (harden): `storage_gc` outbox filled by `AFTER DELETE` triggers on attachments, custom emoji, avatars and banners; drained in batches every 15 s (skips keys still referenced, retries, logs); `uploads/<wid>` removed on workspace delete; unattached uploads swept after 24 h. Tests: P0-8. |
 | P0-9 | **Done** — Soft-delete messages with tombstones, and keep content when a user is deleted | Done (harden): `messages.deleted_at`; a root with replies becomes "This message was deleted." (content, files, reactions, pins removed) and goes when its last reply does; `messages.user_id` is `ON DELETE SET NULL`, serialized as `DELETED_USER_ID` + `authorDeleted` ("Deleted user" on web and mobile). Tests: P0-9. |
-| P0-10 | Central rate limiter (Redis), required before the public API | A Fastify `onRequest` hook keyed by `(token or user, route tier)`, with tiers modelled on Slack Tier 1–4. Return `429` with `Retry-After`. Cover posting, search, uploads, invites, register and socket events. |
+| P0-10 | Central rate limiter (Redis), required before the public API — partly done (scale: the existing limiters, lockouts, API tiers and presence are shared through Redis when `REDIS_URL` is set) | A Fastify `onRequest` hook keyed by `(token or user, route tier)`, with tiers modelled on Slack Tier 1–4. Return `429` with `Retry-After`. Cover posting, search, uploads, invites, register and socket events. |
 | P0-11 | **Done** — Brute-force limits keyed by account | Done (harden): IP-free per-account buckets for password login, 2FA (verify, disable, recovery codes), email codes and password reset, with a temporary lockout (`account_locked`) and one security email per lockout. In memory per instance, like the existing limiter. Tests: P0-11, `auth.test.ts` rate limits. |
 | P0-12 | **Done** — Edits and archived channels follow the same rules as posting | Done (harden): `assertWritable` on edit, react, pin/unpin, channel edits/topic and (non-admin) delete; edits run `checkBroadcast` when they add @channel/@here and never set `broadcast` in DMs or group DMs. Tests: P0-12. |
-| P0-13 | Streaming uploads, an unattached-upload sweeper and storage quotas | Partly done (harden): the 24-hour unattached-upload sweeper. Still open: streaming uploads and storage quotas. Stream into `storage.put`. A `workspaces.storage_bytes` counter with an admin-set quota. A job deletes `message_id IS NULL` uploads older than 24 hours. |
+| P0-13 | **Done** — Streaming uploads, an unattached-upload sweeper and storage quotas | Done (harden + scale): 24-hour unattached-upload sweeper; uploads stream to disk/S3 with the size limit and quota enforced mid-stream (aborted/over-limit uploads are cleaned up), types sniffed from the first bytes, a per-user upload rate limit; `workspaces.storage_bytes` kept by triggers, platform default + per-workspace quota (platform console), usage in Admin. Tests: `scale.test.ts`. |
 | P0-14 | **Done** — SAML 2.0 / OIDC SSO, plus SCIM 2.0 provisioning | Done (sso): `sso` sign-in method (platform policy; sessions record the workspace whose IdP signed them in), per-workspace SAML (`@node-saml/node-saml`, signed assertions, audience/Recipient/time/InResponseTo/replay checks, metadata upload) and OIDC (discovery, PKCE + state + nonce, JWKS) connections, DNS-verified domains, enforcement (optional / members with owner break-glass / everyone), JIT provisioning, IdP-MFA trust, test sign-in; SCIM 2.0 `/scim/v2/<wid>` Users + Groups with hashed tokens. Still open: encrypted assertions, single logout, SCIM Bulk, SSO for API tokens. Tests: `sso.test.ts`. |
 | P0-15 | **Done** — Owner-only policy keys | Done (harden): `OWNER_ONLY_SETTING_KEYS` (sign-in methods, 2FA, verified email, email domains, auto-join, `showEmailTo`, guest messaging, retention) checked on `PATCH /w/:wid` and presets (only changed values count); export, AI key, channel retention and deletion are owner-only. Web and mobile show them read-only for admins with an "Owners only" mark. Tests: P0-15. |
 | P0-16 | **Done** — Public API, apps, webhooks, Events, slash commands and blocks | Done (apps, reconciled with harden in wave4): every `/api/v1` method runs through the real routes, so `loadChannel` (bots see only their conversations, like guests), `canPostInChannel`, guest visibility and `showEmailTo` redaction apply to tokens; app bot users are reserved-domain, password-less and can't hold sessions; per-token tiered limits are separate from per-account lockouts. Tests: `apps.test.ts`, `wave4.test.ts`. |
@@ -623,15 +623,15 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | # | Item | Implementation sketch |
 | --- | --- | --- |
 | P1-1 | **Done** — Configurable `trustProxy` | Done (harden): `TRUST_PROXY` (false by default; `true`, a hop count, or addresses/CIDRs). docker-compose sets `1` for Caddy; DEPLOY.md covers load balancers. |
-| P1-2 | Cursor pagination for members, profiles, browse, channel members, saved, activity and search | A shared `(created_at, id)` keyset helper. Add `nextCursor` to the shared API client. |
-| P1-3 | Better search | A `pg_trgm` index on `messages.body` and `attachments.filename`. Remove the legacy `/search`. Sort by relevance or date. Extract text from PDF/DOCX on upload. Optionally a Meilisearch adapter. |
+| P1-2 | **Done** — Cursor pagination for members, profiles, browse, channel members, saved, activity and search | Done (scale): keyset helper (`lib/scale/paginate.ts`), `?limit=&cursor=` → `nextCursor` on members, profiles, browse, channel members, saved, activity, search tabs, files and the audit log (old callers without `limit` get the old answer); ApiClient `*Page` methods; web load-more / infinite scroll, mobile `onEndReached`. Tests: `scale.test.ts`. |
+| P1-3 | **Done** — Better search | Done (scale): `pg_trgm` GIN indexes on message bodies, file names and extracted file text; relevance/newest/oldest sort; legacy `/search` is a shim over the new engine; PDF/DOCX/TXT/MD text extraction in a background job. Not done: a Meilisearch adapter. Tests: `scale.test.ts`. |
 | P1-4 | Edit history (compliance) | A `message_edits(message_id, body, edited_at)` table, visible to admins and in exports. Optionally show the edit history to everyone. |
 | P1-5 | Channel managers | A `channel_members.role ('member','manager')`. `canManageChannel` checks for manager. Assign managers from channel details. Transfer on creator deactivation. |
 | P1-6 | Convert public and private channels, and group DM to private channel | `POST /channels/:cid/convert`, admin-only for private→public. Group DM → private channel creates a new channel and copies history (as Slack does). |
 | P1-7 | Restrict who can add guests to channels | `POST /channels/:cid/members` requires an admin when a target is a guest. Otherwise route it through an approval request. |
 | P1-8 | Single-channel guests | Add a `guest_kind ('multi','single')` with a one-channel limit enforced in `addChannelMembers`. Billing parity isn't needed. |
-| P1-9 | Audit Logs API, audit export and anomaly events | A token-scoped `GET /api/audit` with cursor and filters, and CSV export. Emit anomaly events (new country, mass download, export). Extend audit coverage to exports, sign-ins and file downloads by admins. |
-| P1-10 | Legal holds | A `legal_holds(user_ids, channel_ids, from, to)` table. Retention, soft delete and user delete skip held rows. Hold-aware export. |
+| P1-9 | Audit Logs API, audit export and anomaly events | Mostly done (scale): `GET /api/v1/audit.logs` for tokens with the owner-granted `auditlogs:read` scope (cursor, action, date filters), CSV/JSON export for owners and platform admins (exports are audited). Still open: anomaly events (new country, mass download) and audit entries for admin file downloads. |
+| P1-10 | **Done** — Legal holds | Done (scale): `legal_holds` (people, channels, date window); DB triggers keep immutable copies of edits, deletions (incl. retention of other rows, channel/user deletion) with pinned file bytes; retention skips held rows; workspace deletion blocked; owner UI (Admin → Legal holds), JSON export, release; audited. Tests: `scale.test.ts`. |
 | P1-11 | Channel bookmarks / tabs | A `channel_bookmarks(channel_id, title, url, emoji, position)` table, shown on the channel header bar on web and mobile. It's a natural place for canvases and lists later. |
 | P1-12 | Mobile admin parity and export | Port the Emoji, Profile fields, Channels and Notifications admin pages. Add export download through a signed URL. |
 | P1-13 | Keyboard shortcut parity | Add Cmd/Ctrl+Shift+A/T/M/K, Alt+Up/Down (and Alt+Shift+Up/Down for unread), Cmd/Ctrl+[ ], Cmd/Ctrl+N, Cmd/Ctrl+Shift+L, Cmd/Ctrl+F in conversation, and focused-message keys (E/R/T/P/A/M/Del). Move them into a single registry that the help modal also uses. |
