@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { clientsRoutes } from './routes/clients';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import { config } from './config';
@@ -100,6 +101,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(workflowTenantRoutes); // workflows: Workflow Builder
           await w.register(ssoTenantRoutes); // sso: Admin → Security → Single sign-on, domains, SCIM tokens
           await w.register(chanRoutes); // chan: channel managers, convert channels, guest types, edit history, all unreads
+          await w.register(clientsRoutes); // clients: client guests, client channels, client view preview
           await w.register(polishRoutes); // polish: first-run checklist
           await w.register(scaleTenantRoutes); // scale: storage usage, audit log export, legal holds
         },

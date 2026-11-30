@@ -10,12 +10,16 @@ import { SESSION_ENDED_MESSAGE, sessionEnded } from './harden/sessions';
 import { autoClaim } from './dataio/claim';
 import { workspaceAccessFor } from './sso/access';
 import { assertGuestChannelSlots, MANAGER_IDS_SQL } from './chan';
+import { assertClientChannels, messageVisible } from './clients/rules';
 
 export interface Tenant {
   userId: string;
   workspace: Workspace;
   settings: WorkspaceSettings;
   role: Role;
+  /** clients: this guest is a client (and their company). */
+  isClient?: boolean;
+  clientCompany?: string;
   /** apps: the API token behind this call (bot or personal), when there is one. */
   app?: import('./auth').AppActor | null;
 }
@@ -35,7 +39,7 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
   const { wid } = req.params as { wid: string };
   if (!/^[0-9a-f-]{36}$/.test(wid)) throw notFound('Workspace not found');
   const row = await one(
-    `SELECT w.*, wm.role, wm.sessions_valid_after FROM workspaces w
+    `SELECT w.*, wm.role, wm.sessions_valid_after, wm.is_client, wm.client_company FROM workspaces w
      JOIN workspace_members wm ON wm.workspace_id = w.id
      WHERE w.id = $1 AND wm.user_id = $2 AND wm.deactivated_at IS NULL`,
     [wid, userId],
@@ -49,7 +53,7 @@ export async function resolveTenant(req: FastifyRequest): Promise<void> {
   if (problem) throw new HttpError(403, problem.code, problem.message);
   // harden: an admin signed this person out of this workspace (their other workspaces are unaffected).
   if (sessionEnded(row.sessions_valid_after, req.auth)) throw new HttpError(403, 'session_ended', SESSION_ENDED_MESSAGE);
-  req.tenant = { userId, workspace, settings: workspace.settings, role: row.role, app: req.auth!.app ?? null };
+  req.tenant = { userId, workspace, settings: workspace.settings, role: row.role, app: req.auth!.app ?? null, ...(row.role === 'guest' && row.is_client ? { isClient: true, clientCompany: row.client_company ?? '' } : {}) };
 }
 
 export function requireAdmin(t: Tenant) {
@@ -83,6 +87,8 @@ export async function loadMessage(t: Tenant, messageId: string) {
   const msg = await one(`SELECT * FROM messages WHERE id=$1 AND workspace_id=$2`, [messageId, t.workspace.id]);
   if (!msg) throw notFound('Message not found');
   const { row: ch, channel } = await loadChannel(t, msg.channel_id);
+  // clients: content by people the caller may not see (or in their threads) doesn't exist for them.
+  if (t.role === 'guest' && !(await messageVisible(t.workspace.id, t.userId, msg))) throw notFound('Message not found');
   return { msg, ch, channel };
 }
 
@@ -125,6 +131,7 @@ export async function addChannelMembers(db: Queryable, workspaceId: string, chan
   );
   const ids = valid.map((v) => v.user_id);
   await assertGuestChannelSlots(db, workspaceId, channelId, ids); // chan (P1-8): single-channel guests
+  await assertClientChannels(db, workspaceId, channelId, ids); // clients: clients only join client channels
   for (const u of ids) {
     await q(
       `INSERT INTO channel_members (channel_id, user_id, workspace_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,

@@ -313,6 +313,7 @@ Slack's own direction changed what parity means:
 | Roles: owner, admin, member, guest | Done | |
 | Primary owner, channel managers, custom roles / admin-role delegation | Missing | |
 | Multi-channel and single-channel guests, guest expiry | Done | chan (P1-8): `guest_kind` on the membership and invite; single-channel guests are refused a second public/private channel by every route (`addChannelMembers`); admins switch the type. Expiry works. |
+| Slack Connect-style client access (external people in shared channels who can't see each other) | Done (clients) | Client guests (`workspace_members.is_client`, company label) in client channels (`channels.client_channel`). One SQL rule, `huddle_client_sees()` (migration 014), decides what a viewer may see; every surface uses it (history, threads, search, files, unreads, Today, activity, notifications, email digests, realtime fan-out per recipient, receipts, polls, reactions, huddles, canvases/lists, groups, API v1, MCP). Staff preview a channel as a client. Different from Slack Connect: one workspace, no org-to-org trust. |
 | Invite controls, domain allowlist, auto-join by domain | Partial | Auto-join doesn't require a verified email by default. |
 | Approval requests for channels and invites | Done (beyond Slack) | |
 | Sign-in method policy, required 2FA | Done | |

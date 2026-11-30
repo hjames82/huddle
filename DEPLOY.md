@@ -887,6 +887,26 @@ reconnects on its own. To try it locally: `docker compose --profile redis up -d`
   removes the copies no other hold covers. Placing, widening, exporting and releasing are all in the
   audit log.
 
+## 6h. Clients and client channels
+
+Nothing to configure on the server: migration `014_clients.sql` adds everything. For admins:
+
+- **Make a client channel.** Workspace menu → *New client channel* (a private channel, optionally inviting the
+  client in the same step), or turn on *Client channel* in an existing channel's Settings (admins and the
+  channel's managers). A channel with clients in it can't be switched back until the clients are removed.
+- **Invite a client.** Workspace menu → *Invite a client* (or Admin → Clients): email addresses, the client's
+  company (shown as "Client · Company"), the client channels they get, and when access ends. Clients can only
+  ever be added to client channels. Guests must be allowed in the workspace (Policies).
+- **What clients see.** Only their client channels, and in them only messages, files, reactions, poll votes,
+  read receipts, typing and presence of your team (non-guests), themselves and — by default — people from the
+  same company (*Clients from the same company can see each other* in Admin → Clients, setting `clientsSeeSameCompany`).
+  Staff mentions of other clients read "@a guest" for them; quotes and links to anything they can't see show as
+  unavailable. They can only DM staff they share a channel with.
+- **Check it.** In the channel's Settings, *See as* next to a client shows exactly what they see (audited as
+  `client.view_previewed`). Admin → Clients lists every client by company with their channels.
+- **Audit log.** `client.invited`, `client.joined`, `client.added`, `client.removed`, `client.updated` and
+  `channel.client_channel_changed`.
+
 ## 7. Platform admin console
 
 Workspace admins run *their* workspace (Admin in the app). **Platform admins** run the whole install:

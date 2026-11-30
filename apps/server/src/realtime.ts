@@ -9,6 +9,7 @@ import { emitPresence, roleRooms, sharedPeople } from './lib/harden/people';
 import { sessionEnded } from './lib/harden/sessions';
 import { dropCollabRooms, recheckCollabRooms, registerCollabSocket } from './lib/collab/socket';
 import { workspaceAccessFor } from './lib/sso/access';
+import { relay, RESTRICTED_ROOM } from './lib/clients/fanout';
 import { dropWorkspacePresence, remoteOnline, sharedPresenceChange, startPresenceSync, stopPresenceSync } from './lib/scale/presence';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -112,6 +113,7 @@ export async function attachRealtime(server: HttpServer) {
           [workspaceId, uid],
         );
         socket.join([rooms.ws(workspaceId), rooms.member(workspaceId, uid), ...roleRooms(workspaceId, m.role), ...chans.map((c) => rooms.ch(c.channel_id))]);
+        if (m.role === 'guest') socket.join(RESTRICTED_ROOM); // clients: channel events reach guests per recipient
         if (!socket.data.workspaces.has(workspaceId)) {
           socket.data.workspaces.add(workspaceId);
           if (bump(workspaceId, uid, 1)) presenceChanged(workspaceId, uid, true);
@@ -131,7 +133,9 @@ export async function attachRealtime(server: HttpServer) {
 
     socket.on('typing', ({ workspaceId, channelId, parentId }) => {
       if (!socket.rooms.has(rooms.ch(channelId))) return;
-      socket.to(rooms.ch(channelId)).emit('typing', { workspaceId, channelId, userId: uid, parentId: parentId ?? null });
+      const payload = { workspaceId, channelId, userId: uid, parentId: parentId ?? null };
+      socket.to(rooms.ch(channelId)).except(RESTRICTED_ROOM).emit('typing', payload);
+      if (io) relay((r) => io!.in(r).fetchSockets() as any, [rooms.ch(channelId)], [], 'typing', payload, { exceptSocketId: socket.id }); // clients
     });
 
     socket.on('disconnect', () => {
@@ -143,9 +147,43 @@ export async function attachRealtime(server: HttpServer) {
   return io;
 }
 
-/** Emit helper that is a no-op when realtime isn't attached (e.g. in unit tests). */
-export function emit() {
-  return io;
+/**
+ * Emit helper that is a no-op when realtime isn't attached (e.g. in unit tests).
+ * clients: broadcasts to channel rooms skip guests' sockets, which get their own view (lib/clients/fanout.ts).
+ */
+export function emit(): IO | null {
+  return io ? filtered(io) : null;
+}
+
+let wrapped: { raw: IO; proxy: IO } | null = null;
+function filtered(raw: IO): IO {
+  if (wrapped?.raw === raw) return wrapped.proxy;
+  const fetch = (r: string[]) => raw.in(r).fetchSockets() as any;
+  const op = (target: any, targets: string[], excepts: string[]): any =>
+    new Proxy(target, {
+      get(t, prop) {
+        if (prop === 'to' || prop === 'in') return (r: string | string[]) => op(t[prop](r), [...targets, ...([] as string[]).concat(r)], excepts);
+        if (prop === 'except') return (r: string | string[]) => op(t.except(r), targets, [...excepts, ...([] as string[]).concat(r)]);
+        if (prop === 'emit')
+          return (ev: string, ...args: any[]) => {
+            if (!targets.some((r) => r.startsWith('ch:'))) return t.emit(ev, ...args);
+            const ok = t.except(RESTRICTED_ROOM).emit(ev, ...args);
+            relay(fetch, targets, excepts, ev, args[0]);
+            return ok;
+          };
+        const v = t[prop];
+        return typeof v === 'function' ? v.bind(t) : v;
+      },
+    });
+  const proxy = new Proxy(raw, {
+    get(t: any, prop) {
+      if (prop === 'to' || prop === 'in') return (r: string | string[]) => op(t[prop](r), ([] as string[]).concat(r), []);
+      const v = t[prop];
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  }) as IO;
+  wrapped = { raw, proxy };
+  return proxy;
 }
 
 export function joinChannelRoom(userIds: string[], channelId: string) {

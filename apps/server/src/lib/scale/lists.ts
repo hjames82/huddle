@@ -6,6 +6,7 @@ import type { Tenant } from '../tenant';
 import { visibleMembers } from '../harden';
 import { parse, z } from '../validate';
 import { exactTs, pageOf, type PageReq } from './paginate';
+import { messageSeesSql } from '../clients/scope';
 
 /**
  * scale (P1-2): the paginated versions of list endpoints. Each orders by a unique key (a sort
@@ -105,7 +106,7 @@ export async function savedPage(t: Tenant, pg: PageReq): Promise<{ items: Search
   const rows = await q(
     `SELECT m.*, c.name AS channel_name, ${exactTs('s.created_at')} AS cur_at FROM saved_items s
      JOIN messages m ON m.id=s.message_id JOIN channels c ON c.id=m.channel_id
-     WHERE s.user_id=$2 AND s.workspace_id=$1 AND ${VISIBLE}
+     WHERE s.user_id=$2 AND s.workspace_id=$1 AND ${VISIBLE} AND ${messageSeesSql('m', '$1', '$2')}
        AND ($4::timestamptz IS NULL OR (s.created_at, s.message_id) < ($4::timestamptz, $5::uuid))
      ORDER BY s.created_at DESC, s.message_id DESC LIMIT $6`,
     [t.workspace.id, t.userId, t.role, at, id, pg.limit! + 1],
@@ -127,7 +128,7 @@ export async function activityPage(t: Tenant, pg: PageReq): Promise<{ items: Act
        (m.parent_id IS NOT NULL AND EXISTS (
          SELECT 1 FROM messages p WHERE (p.id = m.parent_id AND p.user_id=$2)
             OR (p.parent_id = m.parent_id AND p.user_id=$2)))
-     )
+     ) AND ${messageSeesSql('m', '$1', '$2')}
        AND ($3::timestamptz IS NULL OR (m.created_at, m.id) < ($3::timestamptz, $4::uuid))
      ORDER BY m.created_at DESC, m.id DESC LIMIT $5`,
     [t.workspace.id, t.userId, at, id, pg.limit! + 1],

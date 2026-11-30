@@ -6,7 +6,7 @@ import { q, type Queryable } from '../../db';
  * every viewer, so they're safe in channel broadcasts. `myVotes` is per viewer and only added
  * when `viewerId` is given by a per-viewer response (see pollsFor).
  */
-export async function pollsFor(messageIds: string[], viewerId: string | null, db?: Queryable): Promise<Map<string, Poll>> {
+export async function pollsFor(messageIds: string[], viewerId: string | null, db?: Queryable, excludeUserIds: string[] = []): Promise<Map<string, Poll>> {
   const out = new Map<string, Poll>();
   if (!messageIds.length) return out;
   const polls = await q(`SELECT * FROM polls WHERE message_id = ANY($1)`, [messageIds], db);
@@ -19,8 +19,12 @@ export async function pollsFor(messageIds: string[], viewerId: string | null, db
       `SELECT v.option_id, v.message_id, CASE WHEN u.id IS NULL THEN $2::uuid ELSE v.user_id END AS user_id, v.user_id AS raw_id,
          (u.id IS NULL OR EXISTS (SELECT 1 FROM polls p JOIN channel_members cm ON cm.channel_id = p.channel_id
                                   WHERE p.message_id = v.message_id AND cm.user_id = v.user_id)) AS listed
-       FROM poll_votes v LEFT JOIN users u ON u.id = v.user_id WHERE v.message_id = ANY($1) ORDER BY v.created_at`,
-      [ids, DELETED_USER_ID],
+       FROM poll_votes v LEFT JOIN users u ON u.id = v.user_id WHERE v.message_id = ANY($1)
+         -- clients: votes of people the viewer may not see neither count nor show (lib/clients/scope.ts)
+         AND (v.user_id IS NULL OR v.user_id <> ALL($4::uuid[]))
+         AND ($3::uuid IS NULL OR huddle_client_sees((SELECT mm.workspace_id FROM messages mm WHERE mm.id = v.message_id), $3::uuid, v.user_id))
+       ORDER BY v.created_at`,
+      [ids, DELETED_USER_ID, viewerId, excludeUserIds],
       db,
     ),
   ]);

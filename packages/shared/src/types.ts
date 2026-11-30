@@ -12,6 +12,7 @@ import { DEFAULT_APPS_SETTINGS } from './apps';
 import { DEFAULT_DATAIO_SETTINGS } from './dataio';
 import { DEFAULT_WORKFLOWS_SETTINGS } from './workflows';
 import { DEFAULT_CHAN_SETTINGS } from './chan';
+import { DEFAULT_CLIENTS_SETTINGS } from './clients';
 
 export type Role = 'owner' | 'admin' | 'member' | 'guest';
 export const ROLES: Role[] = ['owner', 'admin', 'member', 'guest'];
@@ -87,6 +88,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   ...DEFAULT_DATAIO_SETTINGS,
   ...DEFAULT_WORKFLOWS_SETTINGS, // workflows
   ...DEFAULT_CHAN_SETTINGS, // chan
+  ...DEFAULT_CLIENTS_SETTINGS, // clients
 };
 
 /** Deep-merge partial settings onto defaults (used for storage and for PATCH). */

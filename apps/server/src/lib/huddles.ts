@@ -1,4 +1,5 @@
 import { AccessToken, RoomConfiguration, RoomServiceClient, TrackSource, WebhookReceiver } from 'livekit-server-sdk';
+import { scopeHuddles } from './clients/huddles';
 import {
   HUDDLE_RING_MS,
   HUDDLE_STARTED_TEXT,
@@ -138,7 +139,7 @@ async function emitMessage(messageId: string | null, viewerId: string, event: 'm
   if (!messageId) return;
   const row = await one(`SELECT * FROM messages WHERE id=$1`, [messageId]);
   if (!row) return;
-  const [m] = await hydrateMessages([row], viewerId);
+  const [m] = await hydrateMessages([row], viewerId, undefined, { raw: true });
   emit()?.to(rooms.ch(row.channel_id)).emit(event, { message: { ...m, saved: event === 'message.created' ? false : undefined } });
 }
 
@@ -248,11 +249,17 @@ async function joinRow(t: Tenant, row: any): Promise<HuddleJoin> {
     [row.id, t.userId],
   );
   if (others.n >= cap.maxParticipants) throw new HttpError(409, 'huddle_full', `This huddle is full (${cap.maxParticipants} people)`);
+  // clients: nobody shares a call with someone they may not see (a client and another company's client).
+  const hiddenIn = await one(
+    `SELECT 1 FROM huddle_participants WHERE huddle_id=$1 AND left_at IS NULL AND user_id <> $2 AND NOT huddle_client_sees($3, $2, user_id) LIMIT 1`,
+    [row.id, t.userId, t.workspace.id],
+  );
+  if (hiddenIn) throw new HttpError(409, 'huddle_unavailable', 'You can’t join this huddle right now. Ask a teammate to start a new one with you.');
   const tok = await issueToken(t, row.id, cap.maxParticipants);
   // Counted as "in" right away (reconcile drops them if they never connect); a new token
   // means a new connection, so forget the old LiveKit sid.
   const huddle = (await markJoined(row.id, t.userId, { resetSid: true })) ?? (await toHuddle(row));
-  return { huddle, identity: t.userId, ...tok };
+  return { huddle: (await scopeHuddles(t, [huddle]))[0], identity: t.userId, ...tok };
 }
 
 /** Start a huddle in a conversation, or join the one that's live there. */

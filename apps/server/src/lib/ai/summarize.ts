@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hiddenFor, messageSeesRowSql, messageSeesSql } from '../clients/scope';
 import { aiPerHour, aiSummariesAllowed, messageToPlain, safeTz, type AiCapability, type SummaryResult, type SummaryScope } from '@huddle/shared';
 import { one, q } from '../../db';
 import { config } from '../../config';
@@ -106,23 +107,23 @@ async function gatherChannel(t: Tenant, channelId: string): Promise<Gathered> {
   let rows: Row[] = [];
   if (row.is_member) {
     const unreadFromOthers = await one(
-      `SELECT 1 FROM messages m WHERE m.channel_id=$1 AND ${top} AND m.created_at > $2 AND m.user_id <> $3 LIMIT 1`,
+      `SELECT 1 FROM messages m WHERE m.channel_id=$1 AND ${top} AND m.created_at > $2 AND m.user_id <> $3 AND ${messageSeesRowSql('m', '$3')} LIMIT 1`,
       [channelId, row.last_read_at, t.userId],
     );
     if (unreadFromOthers) {
       window = 'unread';
       rows = await q<Row>(
-        `SELECT ${MSG_COLS} FROM messages m WHERE m.workspace_id=$1 AND m.channel_id=$2 AND ${top} AND m.created_at > $3
+        `SELECT ${MSG_COLS} FROM messages m WHERE m.workspace_id=$1 AND m.channel_id=$2 AND ${top} AND m.created_at > $3 AND ${messageSeesSql('m', '$1', '$4')}
          ORDER BY m.created_at DESC LIMIT ${MAX_MESSAGES + 1}`,
-        [t.workspace.id, channelId, row.last_read_at],
+        [t.workspace.id, channelId, row.last_read_at, t.userId],
       );
     }
   }
   if (window === 'recent') {
     rows = await q<Row>(
-      `SELECT ${MSG_COLS} FROM messages m WHERE m.workspace_id=$1 AND m.channel_id=$2 AND ${top} AND m.created_at > now() - interval '${RECENT_HOURS} hours'
+      `SELECT ${MSG_COLS} FROM messages m WHERE m.workspace_id=$1 AND m.channel_id=$2 AND ${top} AND m.created_at > now() - interval '${RECENT_HOURS} hours' AND ${messageSeesSql('m', '$1', '$3')}
        ORDER BY m.created_at DESC LIMIT ${MAX_MESSAGES + 1}`,
-      [t.workspace.id, channelId],
+      [t.workspace.id, channelId, t.userId],
     );
   }
   const c = cap(rows);
@@ -142,8 +143,8 @@ async function gatherThread(t: Tenant, threadId: string): Promise<Gathered> {
   const root = await one<Row>(`SELECT ${MSG_COLS} FROM messages m WHERE m.id=$1 AND m.workspace_id=$2`, [rootId, t.workspace.id]);
   if (!root) throw notFound('Thread not found');
   const replies = await q<Row>(
-    `SELECT ${MSG_COLS} FROM messages m WHERE m.parent_id=$1 AND m.workspace_id=$2 ORDER BY m.created_at DESC LIMIT ${MAX_MESSAGES}`,
-    [rootId, t.workspace.id],
+    `SELECT ${MSG_COLS} FROM messages m WHERE m.parent_id=$1 AND m.workspace_id=$2 AND ${messageSeesSql('m', '$2', '$3')} ORDER BY m.created_at DESC LIMIT ${MAX_MESSAGES}`,
+    [rootId, t.workspace.id, t.userId],
   );
   const c = cap(replies, root);
   const where = await labels(t, [root.channel_id]);
@@ -157,7 +158,7 @@ async function gatherToday(t: Tenant): Promise<Gathered> {
        SELECT ${MSG_COLS} FROM channel_members cm
        JOIN channels c ON c.id=cm.channel_id AND c.workspace_id=$1 AND NOT c.is_archived
        JOIN messages m ON m.channel_id=c.id AND (m.parent_id IS NULL OR m.also_in_channel) AND m.created_at > cm.last_read_at
-       WHERE cm.workspace_id=$1 AND cm.user_id=$2 AND NOT cm.muted
+       WHERE cm.workspace_id=$1 AND cm.user_id=$2 AND NOT cm.muted AND ${messageSeesSql('m', '$1', '$2')}
          AND EXISTS (SELECT 1 FROM messages o WHERE o.channel_id=c.id AND (o.parent_id IS NULL OR o.also_in_channel)
                      AND o.created_at > cm.last_read_at AND o.user_id <> $2)
        UNION
@@ -165,7 +166,7 @@ async function gatherToday(t: Tenant): Promise<Gathered> {
        JOIN messages r ON r.id=f.thread_id AND r.workspace_id=$1
        JOIN channels c ON c.id=r.channel_id
        JOIN messages m ON m.parent_id=f.thread_id AND m.created_at > f.last_read_at
-       WHERE f.workspace_id=$1 AND f.user_id=$2 AND f.following AND $4
+       WHERE f.workspace_id=$1 AND f.user_id=$2 AND f.following AND $4 AND ${messageSeesSql('m', '$1', '$2')}
          AND (EXISTS (SELECT 1 FROM channel_members x WHERE x.channel_id=c.id AND x.user_id=$2) OR (c.kind='public' AND $3::text <> 'guest'))
      ) u ORDER BY created_at DESC LIMIT ${MAX_MESSAGES + 1}`,
     [t.workspace.id, t.userId, t.role, t.settings.features.threads],
@@ -188,6 +189,7 @@ async function buildPrompt(t: Tenant, g: Gathered): Promise<{ system: string; us
     ? await q(`SELECT u.id, u.display_name FROM users u JOIN workspace_members wm ON wm.user_id=u.id AND wm.workspace_id=$1 WHERE u.id = ANY($2)`, [t.workspace.id, ids])
     : [];
   const names = new Map(people.map((p) => [p.id as string, p.display_name as string]));
+  for (const h of await hiddenFor(t.workspace.id, t.userId)) if (names.has(h)) names.set(h, 'a guest'); // clients
   const groupIds = [...new Set(g.rows.flatMap((r) => [...r.body.matchAll(/<@&([0-9a-f-]{36})>/g)].map((m) => m[1])))];
   const groups = groupIds.length ? await q(`SELECT id, handle FROM user_groups WHERE workspace_id=$1 AND id = ANY($2)`, [t.workspace.id, groupIds]) : [];
   const groupNames = new Map(groups.map((x) => [x.id as string, x.handle as string]));

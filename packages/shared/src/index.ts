@@ -27,3 +27,4 @@ export * from './sso';
 export * from './chan';
 export * from './polish';
 export * from './scale';
+export * from './clients';

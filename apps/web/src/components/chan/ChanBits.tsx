@@ -5,6 +5,7 @@ import {
   canManageChannel,
   GUEST_KIND_LABELS,
   guestLabel,
+  isClientMember,
   isManagerOf,
   type Channel,
   type EditHistory,
@@ -21,6 +22,7 @@ import { ConfirmDialog, Modal } from '../Modal';
 import { Icon } from '../ui/Icon';
 import { Menu, type MenuEntry } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
+import { ClientTag } from '../clients/ClientBits';
 
 /**
  * chan: channel managers, converting channels, guest types and the edit-history dialog (web).
@@ -98,7 +100,7 @@ export function MemberTags({ member, channel }: { member: Member | undefined; ch
   return (
     <>
       {manager && <span className="tag accent">Channel Manager</span>}
-      {guest ? <span className="tag">{guest}</span> : member.role !== 'member' && <span className="tag">{member.role === 'owner' ? 'Owner' : 'Admin'}</span>}
+      {isClientMember(member) ? <ClientTag member={member} /> : guest ? <span className="tag">{guest}</span> : member.role !== 'member' && <span className="tag">{member.role === 'owner' ? 'Owner' : 'Admin'}</span>}
     </>
   );
 }

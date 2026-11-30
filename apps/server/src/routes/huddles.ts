@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { scopeHuddles } from '../lib/clients/huddles';
 import { huddleSettings, liveKitUrlProblem, MAX_HUDDLE_PARTICIPANTS, NO_SECRET, type LiveKitIntegration, type LiveKitTestResult } from '@huddle/shared';
 import { config } from '../config';
 import { one, q } from '../db';
@@ -65,12 +66,12 @@ export async function huddleRoutes(app: FastifyInstance) {
            ORDER BY h.started_at`,
           [t.workspace.id, t.userId, t.role],
         );
-        return { huddles: await toHuddles(rows) };
+        return { huddles: await scopeHuddles(t, await toHuddles(rows)) }; // clients
       });
 
       w.get('/huddles/:hid', async (req) => {
         const { row } = await loadHuddle(req.tenant, (req.params as { hid: string }).hid);
-        return { huddle: await toHuddle(row) };
+        return { huddle: (await scopeHuddles(req.tenant, [await toHuddle(row)]))[0] };
       });
 
       w.get('/channels/:cid/huddle', async (req) => {
@@ -78,7 +79,7 @@ export async function huddleRoutes(app: FastifyInstance) {
         const { cid } = req.params as { cid: string };
         await loadChannel(t, cid);
         const row = await one(`SELECT * FROM huddles WHERE channel_id=$1 AND workspace_id=$2 AND ended_at IS NULL`, [cid, t.workspace.id]);
-        return { huddle: row ? await toHuddle(row) : null };
+        return { huddle: row ? (await scopeHuddles(t, [await toHuddle(row)]))[0] : null };
       });
 
       w.post('/channels/:cid/huddle', async (req) => {

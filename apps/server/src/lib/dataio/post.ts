@@ -41,7 +41,7 @@ export async function botPost(workspaceId: string, channelId: string, key: BotKe
     throw e;
   });
   const row = await one(`SELECT * FROM messages WHERE id=$1`, [id]);
-  const [message] = await hydrateMessages([row], botId);
+  const [message] = await hydrateMessages([row], botId, undefined, { raw: true });
   emit()?.to(rooms.ch(channelId)).emit('message.created', { message: { ...message, saved: false } });
   scheduleUnfurl(workspaceId, id, body);
   queueNotify(workspaceId, id);

@@ -38,10 +38,12 @@ import { DataioAdmin, DATAIO_AUDIT_LABELS } from './DataioAdmin';
 import { WorkflowsAdmin } from './WorkflowsAdmin';
 import { SsoAdmin, SSO_AUDIT_LABELS } from './SsoAdmin';
 import { AuditExportBar, LegalHoldsAdmin, SCALE_AUDIT_LABELS, StorageUsagePanel } from './ScaleAdmin';
+import { ClientsAdmin } from '../../components/clients/ClientBits';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
   ['members', 'Members', 'users'],
+  ['clients', 'Clients', 'briefcase'], // clients
   ['groups', 'User groups', 'at'],
   ['channels', 'Channels', 'hash'],
   ['requests', 'Requests', 'checkCircle'],
@@ -94,6 +96,7 @@ export function AdminPage() {
           <h2 className="admin-title">{TABS.find(([k]) => k === tab)?.[1] ?? 'Overview'}</h2>
         {tab === 'overview' && <Overview />}
         {tab === 'members' && <Members />}
+        {tab === 'clients' && <ClientsAdmin />}
         {tab === 'groups' && <AdminGroups />}
         {tab === 'channels' && <Channels />}
         {POLICY_TABS[tab] && <Policies key={tab} groups={POLICY_TABS[tab]} />}

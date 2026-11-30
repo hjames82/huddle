@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { clientMenuItems } from '../clients/ClientMenu';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { canCreateOrRequestChannel, canInviteOrRequest, canStartDirectMessage, isAdmin, type Channel, type WorkspaceSummary } from '@huddle/shared';
 import { api, errMsg } from '../../lib/api';
@@ -155,6 +156,7 @@ export function NavPane() {
     { label: 'Join or create a workspace', icon: 'layers', onSelect: () => nav('/workspaces') },
     'sep',
     ...(inviter ? [{ label: `Invite people to ${workspace.name}`, icon: 'userPlus' as const, onSelect: () => openDialog('invite') }] : []),
+    ...clientMenuItems(me.role, workspace.settings, openDialog), // clients
     { label: 'Preferences', icon: 'settings', hint: `${MOD_KEY} ,`, onSelect: () => openPreferences('appearance') },
     { label: 'Notifications', icon: 'bell', onSelect: () => openPreferences('notifications') },
     { label: 'Sidebar', icon: 'sliders', submenu: optionsMenu },

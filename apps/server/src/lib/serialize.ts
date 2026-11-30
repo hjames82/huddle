@@ -17,6 +17,7 @@ import { previewsFor } from './previews';
 import { attachActionMeta } from './actions/meta';
 import { attachAppMeta } from './apps/messages';
 import { attachPolls } from './collab/polls';
+import { redactMessages } from './clients/scope';
 
 export const toUser = (r: any): User => ({
   uiPrefs: mergeUiPrefs(r.ui_prefs),
@@ -70,6 +71,7 @@ export const toMember = (r: any): Member => ({
   // control
   guestExpiresAt: r.guest_expires_at ?? null,
   ...(r.role === 'guest' ? { guestKind: r.guest_kind ?? 'multi' } : {}), // chan
+  ...(r.role === 'guest' && r.is_client ? { isClient: true, clientCompany: r.client_company ?? '' } : {}), // clients
 });
 
 export const toChannel = (r: any): Channel => {
@@ -98,6 +100,7 @@ export const toChannel = (r: any): Channel => {
   if (r.muted !== undefined && r.muted !== null) c.muted = r.muted;
   if (r.retention_days !== undefined) c.retentionDays = retentionFromDb(r.retention_days); // control
   if (r.manager_ids !== undefined && (r.kind === 'public' || r.kind === 'private')) c.managerIds = r.manager_ids ?? []; // chan
+  if (r.client_channel) c.clientChannel = true; // clients
   return c;
 };
 
@@ -109,8 +112,12 @@ export const toAttachment = (r: any): Attachment => ({
   url: `/api/w/${r.workspace_id}/files/${r.id}`,
 });
 
-/** Load reactions/attachments/pins/saved for a batch of message rows in 4 queries. */
-export async function hydrateMessages(rows: any[], viewerId: string, db?: Queryable): Promise<Message[]> {
+/**
+ * Load reactions/attachments/pins/saved for a batch of message rows in 4 queries.
+ * clients: the result is the viewer's view (people a client may not see are redacted) unless
+ * `opts.raw` — for channel broadcasts, which are filtered per recipient in realtime.ts.
+ */
+export async function hydrateMessages(rows: any[], viewerId: string, db?: Queryable, opts: { raw?: boolean } = {}): Promise<Message[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const threaded = rows.filter((r) => r.reply_count > 0).map((r) => r.id);
@@ -174,13 +181,15 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     gif: r.gif ?? null,
     previews: previews.get(r.id) ?? [],
     ...(r.huddle_id ? { huddleId: r.huddle_id } : {}), // huddles
+    ...(r.on_behalf_of ? { onBehalfOf: r.on_behalf_of } : {}), // clients: posted by a bot for this person
     ...(r.client_msg_id ? { clientMsgId: r.client_msg_id } : {}), // polish: matches the sender's optimistic copy
     // harden (P0-9): placeholders and deleted authors
     ...(r.deleted_at ? { deleted: true, body: '', mentions: [], gif: null, sharedMessageId: null } : {}),
     ...(r.user_id ? {} : { authorDeleted: true }),
   }));
   await attachAppMeta(out, rows, db); // apps: blocks + which app posted it
-  return attachPolls(await attachActionMeta(out, db), db); // actions: intent tags + read-receipt flag; collab: polls
+  const full = await attachPolls(await attachActionMeta(out, db), db); // actions: intent tags + read-receipt flag; collab: polls
+  return opts.raw ? full : redactMessages(full, viewerId, db); // clients: the viewer's view
 }
 
 export async function reactionsFor(messageId: string, db?: Queryable): Promise<Reaction[]> {

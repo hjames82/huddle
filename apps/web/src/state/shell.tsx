@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useLocation } from 'react-router-dom';
 import { NewChannelModal, NewDmModal, InviteModal } from '../components/Dialogs';
 import { ProfileModal } from '../components/ProfileModal';
+import { InviteClientModal, NewClientChannelModal } from '../components/clients/ClientBits';
 
-type Dialog = 'channel' | 'dm' | 'invite' | 'profile' | null;
+type Dialog = 'channel' | 'dm' | 'invite' | 'profile' | 'client' | 'clientChannel' | null;
 
 interface ShellState {
   openDialog: (d: Exclude<Dialog, null>) => void;
@@ -43,6 +44,8 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       {dialog === 'dm' && <NewDmModal onClose={close} />}
       {dialog === 'invite' && <InviteModal onClose={close} />}
       {dialog === 'profile' && <ProfileModal onClose={close} />}
+      {dialog === 'client' && <InviteClientModal onClose={close} />}
+      {dialog === 'clientChannel' && <NewClientChannelModal onClose={close} />}
     </Ctx.Provider>
   );
 }

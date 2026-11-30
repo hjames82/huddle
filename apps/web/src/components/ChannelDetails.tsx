@@ -19,6 +19,7 @@ import { ChannelRetentionRow } from './ChannelRetention';
 import { ChannelIntegrations } from './ChannelIntegrations';
 import { canAddGuestsToChannel, canExportChannel } from '@huddle/shared';
 import { ConvertChannelRow, ConvertGroupDm, MemberActions, MemberTags } from './chan/ChanBits';
+import { ClientChannelSettings } from './clients/ClientBits';
 
 export type DetailsTab = 'about' | 'members' | 'settings' | 'notifications' | 'apps' | 'integrations';
 
@@ -268,6 +269,7 @@ export function ChannelDetails({
           )}
           {admin && <ChannelRetentionRow channel={channel} onChanged={onChanged} run={run} />}
           {channel.isMember && <ConvertChannelRow channel={channel} onChanged={onChanged} onError={setErr} />}
+          <ClientChannelSettings channel={channel} userIds={userIds} onChanged={onChanged} onError={setErr} />
         </div>
       )}
 
