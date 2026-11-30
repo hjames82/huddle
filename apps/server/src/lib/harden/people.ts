@@ -3,6 +3,7 @@ import { one, q, type Queryable } from '../../db';
 import { MEMBER_SELECT, toMember } from '../serialize';
 import { emit, recheckCollabFor, rooms } from '../../realtime';
 import type { Tenant } from '../tenant';
+import { clientDmBlocked } from '../clients/rules';
 
 /**
  * harden: guest isolation and contact-detail visibility.
@@ -15,7 +16,7 @@ import type { Tenant } from '../tenant';
 export async function sharedPeople(workspaceId: string, userId: string, db?: Queryable): Promise<Set<string>> {
   const rows = await q<{ user_id: string }>(
     `SELECT DISTINCT b.user_id FROM channel_members a JOIN channel_members b ON b.channel_id = a.channel_id
-     WHERE a.workspace_id=$1 AND a.user_id=$2`,
+     WHERE a.workspace_id=$1 AND a.user_id=$2 AND huddle_client_sees($1, $2, b.user_id)`, // clients: other companies' clients stay invisible
     [workspaceId, userId],
     db,
   );
@@ -59,7 +60,7 @@ async function guestsSharingWith(workspaceId: string, userId: string): Promise<s
     `SELECT DISTINCT g.user_id FROM channel_members a
      JOIN channel_members g ON g.channel_id = a.channel_id AND g.user_id <> a.user_id
      JOIN workspace_members wm ON wm.workspace_id = g.workspace_id AND wm.user_id = g.user_id AND wm.role='guest' AND wm.deactivated_at IS NULL
-     WHERE a.workspace_id=$1 AND a.user_id=$2`,
+     WHERE a.workspace_id=$1 AND a.user_id=$2 AND huddle_client_sees($1, g.user_id, $2)`, // clients
     [workspaceId, userId],
   );
   return rows.map((r) => r.user_id);
@@ -117,6 +118,7 @@ export function refreshRoleRooms(workspaceId: string, userId: string, role: Role
   mine.socketsLeave([rooms.members(workspaceId), rooms.admins(workspaceId)]);
   const next = roleRooms(workspaceId, role);
   if (next.length) mine.socketsJoin(next);
+  if (role === 'guest') mine.socketsJoin('restricted'); // clients: RESTRICTED_ROOM (lib/clients/fanout.ts)
   recheckCollabFor([userId], workspaceId); // collab: e.g. a new guest loses public-channel canvases
 }
 
@@ -145,7 +147,8 @@ export async function guestDmBlocked(workspaceId: string, userIds: string[], db?
 
 /** Does any guest in this DM / group DM no longer share a channel with the others? */
 export async function guestDmChannelBlocked(t: Tenant, channelId: string): Promise<boolean> {
-  if (t.settings.guestsCanMessageAnyone) return false;
   const rows = await q<{ user_id: string }>(`SELECT user_id FROM channel_members WHERE channel_id=$1`, [channelId]);
+  if (await clientDmBlocked(t.workspace.id, rows.map((r) => r.user_id))) return true; // clients: whatever the setting says
+  if (t.settings.guestsCanMessageAnyone) return false;
   return guestDmBlocked(t.workspace.id, rows.map((r) => r.user_id));
 }

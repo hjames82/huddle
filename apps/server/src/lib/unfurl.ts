@@ -403,7 +403,7 @@ async function syncPreviews(workspaceId: string, messageId: string, urls: string
 export async function broadcastMessage(workspaceId: string, messageId: string) {
   const row = await one(`SELECT * FROM messages WHERE id=$1 AND workspace_id=$2`, [messageId, workspaceId]);
   if (!row) return null;
-  const [message] = await hydrateMessages([row], row.user_id);
+  const [message] = await hydrateMessages([row], row.user_id, undefined, { raw: true });
   emit()?.to(rooms.ch(row.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
   return message;
 }

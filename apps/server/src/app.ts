@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { clientsRoutes } from './routes/clients';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import { config } from './config';
@@ -47,6 +48,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     // Invalid uuid text in a query → treat as not found rather than 500.
     if ((err as any).code === '22P02') return reply.code(404).send({ code: 'not_found', message: 'Not found' });
     app.log.error(err);
+    if (process.env.DEBUG_500) console.error(err);
     return reply.code(500).send({ code: 'internal', message: 'Something went wrong' });
   });
 
@@ -100,6 +102,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(workflowTenantRoutes); // workflows: Workflow Builder
           await w.register(ssoTenantRoutes); // sso: Admin → Security → Single sign-on, domains, SCIM tokens
           await w.register(chanRoutes); // chan: channel managers, convert channels, guest types, edit history, all unreads
+          await w.register(clientsRoutes); // clients: client guests, client channels, client view preview
           await w.register(polishRoutes); // polish: first-run checklist
           await w.register(scaleTenantRoutes); // scale: storage usage, audit log export, legal holds
         },

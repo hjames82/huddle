@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { messageSeesSql } from '../lib/clients/scope';
 import {
   canAssignManagers,
   canBeManager,
@@ -166,7 +167,7 @@ export async function chanRoutes(app: FastifyInstance) {
        CROSS JOIN LATERAL (
          SELECT m.* FROM messages m
          WHERE m.channel_id = cm.channel_id AND (m.parent_id IS NULL OR m.also_in_channel) AND m.deleted_at IS NULL
-           AND m.created_at > cm.last_read_at AND m.user_id IS DISTINCT FROM $2
+           AND m.created_at > cm.last_read_at AND m.user_id IS DISTINCT FROM $2 AND ${messageSeesSql('m', '$1', '$2')}
          ORDER BY m.created_at DESC LIMIT ${UNREADS_PER_CHANNEL}
        ) x
        WHERE cm.workspace_id = $1 AND cm.user_id = $2 AND cm.channel_id = ANY($3)`,

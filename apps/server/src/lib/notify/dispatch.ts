@@ -1,3 +1,4 @@
+import { hiddenFor, redactMentions, whoSees } from '../clients/scope';
 import {
   broadcastKind,
   emojiByName,
@@ -179,10 +180,20 @@ export async function notifyMessage(workspaceId: string, messageId: string, opts
   };
   const only = opts.onlyMentioned ? new Set(opts.onlyMentioned) : null;
   if (only && !only.size) return decisions;
-  const recipients = (await loadRecipients(workspaceId, m.channel_id, m.parent_id, m.default_level)).filter((r) => !only || only.has(r.userId));
+  // clients: nobody hears about a message they may not see (author, or thread root author).
+  const seers = await whoSees(workspaceId, m, await q<{ user_id: string }>(`SELECT user_id FROM channel_members WHERE channel_id=$1`, [m.channel_id]).then((r) => r.map((x) => x.user_id)));
+  const recipients = (await loadRecipients(workspaceId, m.channel_id, m.parent_id, m.default_level)).filter((r) => (!only || only.has(r.userId)) && seers.has(r.userId));
   const attachments = text.trim() ? 0 : Number((await one(`SELECT count(*) AS n FROM attachments WHERE message_id=$1`, [messageId]))?.n ?? 0);
   const preview = (text.trim() || (attachments ? `Sent ${attachments === 1 ? 'a file' : `${attachments} files`}` : m.shared_message_id ? 'Shared a message' : '')).slice(0, 240);
 
+  // clients: a reader who may not see someone mentioned gets "a guest" instead of the name.
+  const previewFor = async (uid: string): Promise<string | null> => {
+    if (!extractMentions(m.body).length) return null;
+    const hidden = await hiddenFor(workspaceId, uid);
+    if (!hidden.size) return null;
+    const t2 = await plainBody(workspaceId, redactMentions(m.body, hidden));
+    return (t2.trim() || preview).slice(0, 240);
+  };
   const events: { userId: string; reason: string }[] = [];
   const sends: Promise<unknown>[] = [];
   for (const r of recipients) {
@@ -204,7 +215,7 @@ export async function notifyMessage(workspaceId: string, messageId: string, opts
       parentId: m.parent_id,
       reason: d.reason,
       title: titleFor(m.author_name, { kind: m.channel_kind, name: m.channel_name }, !!m.parent_id),
-      body: preview,
+      body: (await previewFor(r.userId)) ?? preview,
       path: notificationPath(workspaceId, m.channel_id, messageId),
       sound: r.prefs.sounds,
     };

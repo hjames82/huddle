@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { messageSeesSql } from '../lib/clients/scope';
 import {
   canDeleteFile,
   canManageUserGroups,
@@ -242,6 +243,7 @@ class Where {
     this.conds.push(
       `m.workspace_id=$1`,
       `(EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=$2) OR (c.kind='public' AND $3::text <> 'guest'))`,
+      messageSeesSql('m', '$1', '$2'), // clients: messages and files by people the searcher may not see never match
     );
   }
   p(v: unknown) {
@@ -672,7 +674,7 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
     if (tab === 'channels') {
       const rows = await q(
         `SELECT c.*, EXISTS(SELECT 1 FROM channel_members x WHERE x.channel_id=c.id AND x.user_id=$2) AS is_member,
-           (SELECT count(*) FROM channel_members x WHERE x.channel_id=c.id) AS member_count
+           (SELECT count(*) FROM channel_members x WHERE x.channel_id=c.id AND huddle_client_sees($1, $2, x.user_id)) AS member_count
          FROM channels c WHERE c.workspace_id=$1 AND c.kind IN ('public','private')
            AND (EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=$2) OR (c.kind='public' AND $3::text <> 'guest'))
            AND (c.name ILIKE $4 OR c.topic ILIKE $4 OR c.description ILIKE $4)
@@ -776,11 +778,11 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
         io?.to(rooms.ch(msg.channel_id)).emit('message.deleted', { workspaceId: t.workspace.id, channelId: msg.channel_id, messageId: msg.id, parentId: msg.parent_id });
         if (msg.parent_id) {
           const parent = await one(`SELECT * FROM messages WHERE id=$1`, [msg.parent_id]);
-          if (parent) io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...(await hydrateMessages([parent], t.userId))[0], saved: undefined } });
+          if (parent) io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...(await hydrateMessages([parent], t.userId, undefined, { raw: true }))[0], saved: undefined } });
         }
       } else {
         const row = await one(`SELECT * FROM messages WHERE id=$1`, [msg.id]);
-        if (row) io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...(await hydrateMessages([row], t.userId))[0], saved: undefined } });
+        if (row) io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...(await hydrateMessages([row], t.userId, undefined, { raw: true }))[0], saved: undefined } });
       }
     }
     reply.code(204);

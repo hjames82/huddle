@@ -1,4 +1,5 @@
 import { broadcastKind, extractMentions, INBOX_PRIORITY } from '@huddle/shared';
+import { messageSeesRowSql } from '../clients/scope';
 import { one, q } from '../../db';
 import { emit, rooms } from '../../realtime';
 import { pushReminder, toReminder } from '../reminders';
@@ -33,11 +34,11 @@ async function listDms(t: Tenant, userId: string): Promise<InboxEntry[]> {
      JOIN channels c ON c.id = cm.channel_id AND c.workspace_id = $1
      CROSS JOIN LATERAL (
        SELECT count(*)::int AS unread FROM messages m
-       WHERE m.channel_id = c.id AND (m.parent_id IS NULL OR m.also_in_channel) AND m.created_at > cm.last_read_at AND m.user_id <> $2
+       WHERE m.channel_id = c.id AND (m.parent_id IS NULL OR m.also_in_channel) AND m.created_at > cm.last_read_at AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')}
      ) x
      CROSS JOIN LATERAL (
        SELECT m.id, m.user_id, m.body, m.created_at FROM messages m
-       WHERE m.channel_id = c.id AND (m.parent_id IS NULL OR m.also_in_channel) AND m.created_at > cm.last_read_at AND m.user_id <> $2
+       WHERE m.channel_id = c.id AND (m.parent_id IS NULL OR m.also_in_channel) AND m.created_at > cm.last_read_at AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')}
        ORDER BY m.created_at DESC LIMIT 1
      ) l
      WHERE cm.workspace_id = $1 AND cm.user_id = $2 AND c.kind IN ('dm','group_dm') AND NOT cm.muted AND NOT c.is_archived
@@ -70,8 +71,8 @@ async function emitChannelCounts(t: Tenant, channelId: string) {
   const r = await one(
     `SELECT cm.last_read_at, c.kind,
        (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND (m.parent_id IS NULL OR m.also_in_channel)
-          AND m.created_at > cm.last_read_at AND m.user_id <> $2)::int AS unread,
-       (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.created_at > cm.last_read_at AND m.user_id <> $2
+          AND m.created_at > cm.last_read_at AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')})::int AS unread,
+       (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.created_at > cm.last_read_at AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')}
           AND (c.kind IN ('dm','group_dm') OR $2 = ANY(m.mentions) OR m.broadcast))::int AS mentions
      FROM channel_members cm JOIN channels c ON c.id = cm.channel_id WHERE cm.channel_id=$1 AND cm.user_id=$2`,
     [channelId, t.userId],
@@ -127,7 +128,7 @@ async function listMentions(t: Tenant, userId: string): Promise<InboxEntry[]> {
      JOIN channels c ON c.id = cm.channel_id AND c.workspace_id = $1 AND c.kind IN ('public','private') AND NOT c.is_archived
      JOIN messages m ON m.channel_id = c.id AND (m.parent_id IS NULL OR m.also_in_channel)
      WHERE cm.workspace_id = $1 AND cm.user_id = $2
-       AND m.created_at > cm.last_read_at AND m.created_at > now() - interval '${MENTION_DAYS} days' AND m.user_id <> $2
+       AND m.created_at > cm.last_read_at AND m.created_at > now() - interval '${MENTION_DAYS} days' AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')}
        AND ($2 = ANY(m.mentions) OR (m.broadcast AND NOT cm.muted))
      ORDER BY m.created_at DESC LIMIT ${MAX}`,
     [t.workspace.id, userId],
@@ -176,7 +177,7 @@ async function mentionsDone(t: Tenant, messageIds: string[]): Promise<Record<str
       `SELECT m.id, (s.done_at IS NOT NULL) AS done
        FROM messages m JOIN channel_members cm ON cm.channel_id = m.channel_id AND cm.user_id = $2
        LEFT JOIN inbox_state s ON s.workspace_id = $3 AND s.user_id = $2 AND s.item_key = 'mention:' || m.id::text
-       WHERE m.channel_id = $1 AND m.created_at > cm.last_read_at AND m.user_id <> $2
+       WHERE m.channel_id = $1 AND m.created_at > cm.last_read_at AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')}
          AND (m.parent_id IS NULL OR m.also_in_channel) AND ($2 = ANY(m.mentions) OR m.broadcast)
        ORDER BY m.created_at`,
       [ch.channel_id, t.userId, t.workspace.id],
@@ -217,11 +218,11 @@ async function listThreads(t: Tenant, userId: string): Promise<InboxEntry[]> {
      JOIN channels c ON c.id = r.channel_id AND NOT c.is_archived
      CROSS JOIN LATERAL (
        SELECT count(*)::int AS unread, bool_or($2 = ANY(m.mentions)) AS mentions_me FROM messages m
-       WHERE m.parent_id = f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> $2
+       WHERE m.parent_id = f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')}
      ) x
      CROSS JOIN LATERAL (
        SELECT m.id, m.user_id, m.body, m.created_at FROM messages m
-       WHERE m.parent_id = f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> $2
+       WHERE m.parent_id = f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> $2 AND ${messageSeesRowSql('m', '$2')}
        ORDER BY m.created_at DESC LIMIT 1
      ) l
      WHERE f.workspace_id = $1 AND f.user_id = $2 AND f.following

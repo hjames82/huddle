@@ -11,6 +11,9 @@ import { assertWritable, guestDmBlocked } from '../lib/harden';
 import { assertCanAddGuests, MANAGER_IDS_SQL } from '../lib/chan';
 import { pageReq } from '../lib/scale/paginate';
 import { browsePage, channelMembersPage } from '../lib/scale/lists';
+import { messageSeesSql, visibleAmong } from '../lib/clients/scope';
+import { clientDmBlocked } from '../lib/clients/rules';
+import { auditClientMembership } from './clients';
 
 const IconEmoji = z.string().trim().min(1).max(16).refine((v) => !/[<>&"']/.test(v), 'invalid emoji');
 const IconColor = z.string().refine((v) => (CHANNEL_COLORS as readonly string[]).includes(v), 'unsupported colour');
@@ -19,12 +22,12 @@ const IconColor = z.string().refine((v) => (CHANNEL_COLORS as readonly string[])
 export const SIDEBAR_SQL = `
   SELECT c.*, true AS is_member, cm.last_read_at, cm.notify, cm.muted,
     (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND (m.parent_id IS NULL OR m.also_in_channel)
-       AND m.created_at > cm.last_read_at AND m.user_id <> $2) AS unread_count,
-    (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.created_at > cm.last_read_at AND m.user_id <> $2
+       AND m.created_at > cm.last_read_at AND m.user_id <> $2 AND ${messageSeesSql('m', '$1', '$2')}) AS unread_count,
+    (SELECT count(*) FROM messages m WHERE m.channel_id=c.id AND m.created_at > cm.last_read_at AND m.user_id <> $2 AND ${messageSeesSql('m', '$1', '$2')}
        AND (c.kind IN ('dm','group_dm') OR $2 = ANY(m.mentions) OR m.broadcast)) AS mention_count,
     CASE WHEN c.kind IN ('dm','group_dm')
       THEN (SELECT array_agg(user_id) FROM channel_members x WHERE x.channel_id=c.id) END AS member_ids,
-    (SELECT count(*) FROM channel_members x WHERE x.channel_id=c.id) AS member_count, ${MANAGER_IDS_SQL}
+    (SELECT count(*) FROM channel_members x WHERE x.channel_id=c.id AND huddle_client_sees($1, $2, x.user_id)) AS member_count, ${MANAGER_IDS_SQL}
   FROM channels c JOIN channel_members cm ON cm.channel_id=c.id AND cm.user_id=$2
   WHERE c.workspace_id=$1`;
 
@@ -114,6 +117,8 @@ export async function channelRoutes(app: FastifyInstance) {
       [t.workspace.id, ids],
     );
     if (valid.length !== ids.length) throw badRequest('Some of those people are not in this workspace');
+    // clients: clients only DM staff they share a channel with (never other guests or other companies' clients).
+    if (await clientDmBlocked(t.workspace.id, ids)) throw forbidden('Clients can only message staff who share a channel with them');
     // harden (P0-3): guests only DM people who share a channel with them (unless the workspace allows more).
     if (!t.settings.guestsCanMessageAnyone && (await guestDmBlocked(t.workspace.id, ids)))
       throw forbidden(t.role === 'guest' ? 'Guests can only message people who share a channel with them' : 'You can only message a guest who shares a channel with you');
@@ -236,9 +241,13 @@ export async function channelRoutes(app: FastifyInstance) {
     const { cid } = req.params as { cid: string };
     await loadChannel(t, cid);
     const pg = pageReq(req.query, 2); // scale (P1-2)
-    if (pg.limit) return channelMembersPage(cid, pg);
+    // clients: a guest only sees the members they may see (staff + same company).
+    if (pg.limit) {
+      const page = await channelMembersPage(cid, pg);
+      return t.role === 'guest' ? { ...page, userIds: await visibleAmong(t.workspace.id, t.userId, (page as any).userIds ?? []) } : page;
+    }
     const rows = await q(`SELECT user_id FROM channel_members WHERE channel_id=$1 ORDER BY joined_at`, [cid]);
-    return { userIds: rows.map((r) => r.user_id) };
+    return { userIds: await visibleAmong(t.workspace.id, t.userId, rows.map((r) => r.user_id)) };
   });
 
   app.post('/channels/:cid/members', async (req) => {
@@ -251,6 +260,7 @@ export async function channelRoutes(app: FastifyInstance) {
     await assertCanAddGuests(t, channel, b.userIds); // chan (P1-7)
     const added = await addChannelMembers(pool, t.workspace.id, cid, b.userIds);
     await audit(t.workspace.id, t.userId, 'channel.members_added', { type: 'channel', id: cid }, { userIds: added });
+    await auditClientMembership(t, cid, added, 'client.added'); // clients
     for (const u of added) emit()?.to(rooms.user(u)).emit('channel.upserted', { channel });
     const rows = await q(`SELECT user_id FROM channel_members WHERE channel_id=$1 ORDER BY joined_at`, [cid]);
     return { userIds: rows.map((r) => r.user_id) };
@@ -266,6 +276,7 @@ export async function channelRoutes(app: FastifyInstance) {
     leaveChannelRoom([uid], cid);
     emit()?.to(rooms.user(uid)).emit('channel.removed', { workspaceId: t.workspace.id, channelId: cid });
     await audit(t.workspace.id, t.userId, 'channel.member_removed', { type: 'channel', id: cid }, { userId: uid });
+    await auditClientMembership(t, cid, [uid], 'client.removed'); // clients
     reply.code(204);
   });
 

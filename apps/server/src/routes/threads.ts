@@ -15,6 +15,7 @@ import { parse, z } from '../lib/validate';
 import { hydrateMessages } from '../lib/serialize';
 import { loadMessage, requireFeature, type Tenant } from '../lib/tenant';
 import { emit, rooms } from '../realtime';
+import { hiddenFor, messageSeesSql, whoSees } from '../lib/clients/scope';
 
 /**
  * Threads, sharing, permalinks and unread tools.
@@ -88,7 +89,7 @@ export async function withRefs(t: Tenant, msgs: Message[]): Promise<Message[]> {
   const wid = t.workspace.id;
   const ids = refIds(wid, msgs);
   const rows = ids.length
-    ? await q(`${REF_SELECT} WHERE m.workspace_id=$1 AND m.id = ANY($4) AND ${VISIBLE}`, [wid, t.userId, t.role, ids])
+    ? await q(`${REF_SELECT} WHERE m.workspace_id=$1 AND m.id = ANY($4) AND ${VISIBLE} AND ${messageSeesSql('m', '$1', '$2')}`, [wid, t.userId, t.role, ids]) // clients
     : [];
   const visible = new Map(rows.map((r) => [r.id as string, toRef(r)]));
   return msgs.map((m) => attach(wid, m, visible));
@@ -107,6 +108,10 @@ export async function emitRefs(t: Tenant, m: Message) {
      WHERE cm.channel_id=$1 AND cm.workspace_id=$2 AND wm.deactivated_at IS NULL`,
     [m.channelId, wid],
   );
+  // clients: only people who may see the message itself hear about it, and each sees only refs by people they may see.
+  const seers = await whoSees(wid, { user_id: m.userId, parent_id: m.parentId }, recipients.map((r) => r.user_id));
+  const hiddenOf = new Map<string, Set<string>>();
+  for (const r of recipients) if (r.role === 'guest' && seers.has(r.user_id)) hiddenOf.set(r.user_id, await hiddenFor(wid, r.user_id));
   if (recipients.length === 0) return;
   const refChannels = [...new Set(refs.map((r) => r.channel_id as string))];
   const memberships = refChannels.length
@@ -120,7 +125,11 @@ export async function emitRefs(t: Tenant, m: Message) {
   // Group recipients by exactly which refs they may see, then emit once per group.
   const groups = new Map<string, { users: string[]; refs: any[] }>();
   for (const r of recipients) {
-    const vis = refs.filter((ref) => memberOf.has(`${ref.channel_id}|${r.user_id}`) || (ref.channel_kind === 'public' && r.role !== 'guest'));
+    if (!seers.has(r.user_id)) continue;
+    const hidden = hiddenOf.get(r.user_id);
+    const vis = refs.filter(
+      (ref) => (memberOf.has(`${ref.channel_id}|${r.user_id}`) || (ref.channel_kind === 'public' && r.role !== 'guest')) && !(hidden && ref.user_id && hidden.has(ref.user_id)),
+    );
     const key = vis.map((v) => v.id).sort().join(',');
     if (!groups.has(key)) groups.set(key, { users: [], refs: vis });
     groups.get(key)!.users.push(r.user_id);
@@ -140,7 +149,8 @@ export async function emitRefs(t: Tenant, m: Message) {
 
 // ---------------------------------------------------------------- history pages
 
-const TIMELINE = `channel_id=$1 AND workspace_id=$2 AND (parent_id IS NULL OR also_in_channel)`;
+// clients: $5 is the viewer; people they may not see (and their threads) aren't in their history.
+const TIMELINE = `channel_id=$1 AND workspace_id=$2 AND (parent_id IS NULL OR also_in_channel) AND ${messageSeesSql('messages', '$2', '$5')}`;
 
 /** Channel history: latest, `before`, `after`, or `around` a message (limit on each side). */
 export async function channelPage(
@@ -153,7 +163,7 @@ export async function channelPage(
   let hasMore = false;
   let hasMoreAfter = false;
   if (o.around) {
-    let anchor = await one(`SELECT * FROM messages WHERE id=$1 AND channel_id=$2 AND workspace_id=$3`, [o.around, cid, wid]);
+    let anchor = await one(`SELECT * FROM messages WHERE id=$1 AND channel_id=$2 AND workspace_id=$3 AND ${messageSeesSql('messages', '$3', '$4')}`, [o.around, cid, wid, t.userId]);
     if (!anchor) throw notFound('Message not found');
     // A plain thread reply isn't in the timeline: centre on its thread instead.
     if (anchor.parent_id && !anchor.also_in_channel) {
@@ -163,8 +173,8 @@ export async function channelPage(
     // Compare in SQL (timestamps reach JS rounded to milliseconds).
     const at = `(SELECT created_at FROM messages WHERE id=$3)`;
     const [older, newer] = await Promise.all([
-      q(`SELECT * FROM messages WHERE ${TIMELINE} AND created_at < ${at} ORDER BY created_at DESC LIMIT $4`, [cid, wid, anchor.id, o.limit + 1]),
-      q(`SELECT * FROM messages WHERE ${TIMELINE} AND created_at > ${at} ORDER BY created_at ASC LIMIT $4`, [cid, wid, anchor.id, o.limit + 1]),
+      q(`SELECT * FROM messages WHERE ${TIMELINE} AND created_at < ${at} ORDER BY created_at DESC LIMIT $4`, [cid, wid, anchor.id, o.limit + 1, t.userId]),
+      q(`SELECT * FROM messages WHERE ${TIMELINE} AND created_at > ${at} ORDER BY created_at ASC LIMIT $4`, [cid, wid, anchor.id, o.limit + 1, t.userId]),
     ]);
     hasMore = older.length > o.limit;
     hasMoreAfter = newer.length > o.limit;
@@ -174,7 +184,7 @@ export async function channelPage(
       `SELECT * FROM messages WHERE ${TIMELINE}
          AND created_at > (SELECT created_at FROM messages WHERE id=$3 AND workspace_id=$2)
        ORDER BY created_at ASC LIMIT $4`,
-      [cid, wid, o.after, o.limit + 1],
+      [cid, wid, o.after, o.limit + 1, t.userId],
     );
     hasMore = true; // the `after` message itself is older history the client already has
     hasMoreAfter = r.length > o.limit;
@@ -184,7 +194,7 @@ export async function channelPage(
       `SELECT * FROM messages WHERE ${TIMELINE}
          AND ($3::uuid IS NULL OR created_at < (SELECT created_at FROM messages WHERE id=$3 AND workspace_id=$2))
        ORDER BY created_at DESC LIMIT $4`,
-      [cid, wid, o.before ?? null, o.limit + 1],
+      [cid, wid, o.before ?? null, o.limit + 1, t.userId],
     );
     hasMore = r.length > o.limit;
     rows = r.slice(0, o.limit).reverse();
@@ -219,7 +229,7 @@ async function unreadThreadCounts(wid: string, userIds: string[]): Promise<Map<s
      WHERE f.workspace_id=$1 AND f.user_id = ANY($2) AND f.following
        AND (EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=f.user_id)
             OR (c.kind='public' AND wm.role <> 'guest'))
-       AND EXISTS (SELECT 1 FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id)
+       AND EXISTS (SELECT 1 FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id AND huddle_client_sees(f.workspace_id, f.user_id, m.user_id))
      GROUP BY f.user_id`,
     [wid, userIds],
   );
@@ -229,7 +239,7 @@ async function unreadThreadCounts(wid: string, userIds: string[]): Promise<Map<s
 async function threadState(threadId: string, userId: string): Promise<ThreadState> {
   const r = await one(
     `SELECT f.following, f.last_read_at,
-       (SELECT count(*) FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id)::int AS unread
+       (SELECT count(*) FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id AND huddle_client_sees(f.workspace_id, f.user_id, m.user_id))::int AS unread
      FROM thread_follows f WHERE f.thread_id=$1 AND f.user_id=$2`,
     [threadId, userId],
   );
@@ -242,7 +252,7 @@ export async function emitThreadUpdates(wid: string, threadId: string, channelId
   if (!io) return;
   const rows = await q(
     `SELECT f.user_id, f.following, f.last_read_at,
-       (SELECT count(*) FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id)::int AS unread
+       (SELECT count(*) FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id AND huddle_client_sees(f.workspace_id, f.user_id, m.user_id))::int AS unread
      FROM thread_follows f WHERE f.thread_id=$1 AND (f.following OR f.user_id = ANY($2))`,
     [threadId, extraUserIds],
   );
@@ -347,8 +357,8 @@ export async function threadRoutes(app: FastifyInstance) {
     const counts = await one(
       `SELECT
          (SELECT count(*) FROM messages m WHERE m.channel_id=$1 AND (m.parent_id IS NULL OR m.also_in_channel)
-            AND m.created_at > $3 AND m.user_id <> $2)::int AS unread,
-         (SELECT count(*) FROM messages m WHERE m.channel_id=$1 AND m.created_at > $3 AND m.user_id <> $2
+            AND m.created_at > $3 AND m.user_id <> $2 AND huddle_client_sees(m.workspace_id, $2, m.user_id))::int AS unread,
+         (SELECT count(*) FROM messages m WHERE m.channel_id=$1 AND m.created_at > $3 AND m.user_id <> $2 AND huddle_client_sees(m.workspace_id, $2, m.user_id)
             AND ($4 IN ('dm','group_dm') OR $2 = ANY(m.mentions) OR m.broadcast))::int AS mentions`,
       [msg.channel_id, t.userId, lastReadAt, ch.kind],
     );
@@ -384,11 +394,11 @@ export async function threadRoutes(app: FastifyInstance) {
     const PAGE = 30;
     const base = `
       SELECT r.*, c.name AS channel_name, c.kind AS channel_kind, f.following, f.last_read_at AS follow_read_at,
-        (SELECT count(*) FROM messages m WHERE m.parent_id=r.id AND m.created_at > f.last_read_at AND m.user_id <> $2)::int AS unread_count
+        (SELECT count(*) FROM messages m WHERE m.parent_id=r.id AND m.created_at > f.last_read_at AND m.user_id <> $2 AND huddle_client_sees(m.workspace_id, $2, m.user_id))::int AS unread_count
       FROM thread_follows f
       JOIN messages r ON r.id=f.thread_id AND r.workspace_id=$1
       JOIN channels c ON c.id=r.channel_id
-      WHERE f.workspace_id=$1 AND f.user_id=$2 AND f.following AND r.reply_count > 0 AND ${VISIBLE}`;
+      WHERE f.workspace_id=$1 AND f.user_id=$2 AND f.following AND r.reply_count > 0 AND ${VISIBLE} AND ${messageSeesSql('r', '$1', '$2')}`;
     const unread = before
       ? []
       : await q(`SELECT * FROM (${base}) x WHERE unread_count > 0 ORDER BY last_reply_at DESC LIMIT 100`, [t.workspace.id, t.userId, t.role]);
@@ -402,9 +412,9 @@ export async function threadRoutes(app: FastifyInstance) {
     const replyRows = roots.length
       ? await q(
           `SELECT * FROM (SELECT m.*, row_number() OVER (PARTITION BY m.parent_id ORDER BY m.created_at DESC) AS rn
-             FROM messages m WHERE m.parent_id = ANY($1) AND m.workspace_id=$2) x
+             FROM messages m WHERE m.parent_id = ANY($1) AND m.workspace_id=$2 AND ${messageSeesSql('m', '$2', '$3')}) x
            WHERE rn <= 3 ORDER BY created_at`,
-          [roots.map((r) => r.id), t.workspace.id],
+          [roots.map((r) => r.id), t.workspace.id, t.userId],
         )
       : [];
     const all = await withRefs(t, await hydrateMessages([...roots, ...replyRows], t.userId));
@@ -435,7 +445,7 @@ export async function threadRoutes(app: FastifyInstance) {
     const rows = await q(
       `UPDATE thread_follows f SET last_read_at=now(), updated_at=now()
        FROM messages r WHERE r.id=f.thread_id AND f.workspace_id=$1 AND f.user_id=$2 AND f.following
-         AND EXISTS (SELECT 1 FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id)
+         AND EXISTS (SELECT 1 FROM messages m WHERE m.parent_id=f.thread_id AND m.created_at > f.last_read_at AND m.user_id <> f.user_id AND huddle_client_sees(f.workspace_id, f.user_id, m.user_id))
        RETURNING f.thread_id, r.channel_id`,
       [t.workspace.id, t.userId],
     );

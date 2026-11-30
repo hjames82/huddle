@@ -3,6 +3,7 @@
  *
  * `listOpenActionItemsForUser` is the entry point other features (e.g. the Today inbox) use.
  */
+import { redactMessages } from '../clients/scope';
 import {
   defaultIntentTargets,
   extractMentions,
@@ -168,9 +169,9 @@ export async function replaceIntent(t: Tenant, msg: any, channel: Channel, input
 export async function broadcastMessage(workspaceId: string, messageId: string, viewerId: string) {
   const row = await one(`SELECT * FROM messages WHERE id=$1 AND workspace_id=$2`, [messageId, workspaceId]);
   if (!row) return null;
-  const [message] = await hydrateMessages([row], viewerId);
+  const [message] = await hydrateMessages([row], viewerId, undefined, { raw: true });
   emit()?.to(rooms.ch(row.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
-  return message;
+  return viewerId ? (await redactMessages([message], viewerId))[0] : message; // clients: the caller's view
 }
 
 /**
@@ -302,6 +303,7 @@ async function receiptRows(t: Tenant, ids: string[], withLists: boolean) {
        SELECT tg.id AS message_id, cm.user_id, mr.seen_at
        FROM target tg
        JOIN channel_members cm ON cm.channel_id = tg.channel_id AND cm.user_id <> tg.author_id
+         AND huddle_client_sees($1, $2, cm.user_id) -- clients: "seen by" only counts people the asker may see
        JOIN users u ON u.id = cm.user_id AND NOT u.is_bot
        JOIN workspace_members wm ON wm.workspace_id = $1 AND wm.user_id = cm.user_id AND wm.deactivated_at IS NULL
        LEFT JOIN message_reads mr ON mr.message_id = tg.id AND mr.user_id = cm.user_id
@@ -348,7 +350,7 @@ export async function recordSeen(t: Tenant, ids: string[]): Promise<string[]> {
      FROM message_receipt_requests r
      JOIN messages m ON m.id = r.message_id
      JOIN channel_members cm ON cm.channel_id = m.channel_id AND cm.user_id = $2
-     WHERE r.workspace_id=$1 AND r.message_id = ANY($3) AND m.user_id <> $2
+     WHERE r.workspace_id=$1 AND r.message_id = ANY($3) AND m.user_id <> $2 AND huddle_client_sees($1, $2, m.user_id)
      ON CONFLICT DO NOTHING RETURNING message_id`,
     [t.workspace.id, t.userId, uniq],
   );
@@ -365,11 +367,11 @@ async function pushReceiptCounts(wid: string, ids: string[]) {
     `SELECT m.id, m.channel_id, m.user_id AS author_id,
        (SELECT count(*)::int FROM channel_members cm JOIN users u ON u.id=cm.user_id AND NOT u.is_bot
           JOIN workspace_members wm ON wm.workspace_id=$1 AND wm.user_id=cm.user_id AND wm.deactivated_at IS NULL
-          WHERE cm.channel_id=m.channel_id AND cm.user_id<>m.user_id) AS total,
+          WHERE cm.channel_id=m.channel_id AND cm.user_id<>m.user_id AND huddle_client_sees($1, m.user_id, cm.user_id)) AS total,
        (SELECT count(*)::int FROM message_reads mr JOIN channel_members cm ON cm.channel_id=m.channel_id AND cm.user_id=mr.user_id
           JOIN users u ON u.id=mr.user_id AND NOT u.is_bot
           JOIN workspace_members wm ON wm.workspace_id=$1 AND wm.user_id=mr.user_id AND wm.deactivated_at IS NULL
-          WHERE mr.message_id=m.id AND mr.user_id<>m.user_id) AS seen,
+          WHERE mr.message_id=m.id AND mr.user_id<>m.user_id AND huddle_client_sees($1, m.user_id, mr.user_id)) AS seen,
        ARRAY(SELECT cm.user_id FROM channel_members cm JOIN workspace_members wm ON wm.workspace_id=$1 AND wm.user_id=cm.user_id
           WHERE cm.channel_id=m.channel_id AND wm.role IN ('owner','admin') AND wm.deactivated_at IS NULL) AS admins
      FROM messages m WHERE m.workspace_id=$1 AND m.id = ANY($2)`,

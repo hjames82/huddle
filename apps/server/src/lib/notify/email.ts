@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { messageSeesSql } from '../clients/scope';
 import { emojiByName, isDndActive, messageToPlain, notificationPath, safeTz } from '@huddle/shared';
 import { pool, q, one } from '../../db';
 import { config } from '../../config';
@@ -146,6 +147,7 @@ async function processOne(workspaceId: string, userId: string): Promise<boolean>
        WHERE e.workspace_id = $1 AND e.user_id = $2 AND e.emailed_at IS NULL AND e.reason = ANY($3)
          AND m.created_at > CASE WHEN m.parent_id IS NOT NULL AND NOT m.also_in_channel
                                  THEN GREATEST(cm.last_read_at, COALESCE(tf.last_read_at, cm.last_read_at)) ELSE cm.last_read_at END
+         AND ${messageSeesSql('m', '$1', '$2')} -- clients: only what they may see
        ORDER BY m.created_at`,
       [workspaceId, userId, EMAIL_REASONS],
       c,
@@ -153,7 +155,10 @@ async function processOne(workspaceId: string, userId: string): Promise<boolean>
     if (items.length) {
       const names = new Map<string, string>();
       const ids = [...new Set(items.flatMap((i) => [...i.body.matchAll(/<@([0-9a-f-]{36})>/g)].map((x) => x[1])))];
-      if (ids.length) for (const r of await q(`SELECT id, display_name FROM users WHERE id = ANY($1)`, [ids], c)) names.set(r.id, r.display_name);
+      // clients: people the reader may not see are "a guest".
+      if (ids.length)
+        for (const r of await q(`SELECT id, display_name, huddle_client_sees($2, $3, id) AS ok FROM users WHERE id = ANY($1)`, [ids, workspaceId, userId], c))
+          names.set(r.id, r.ok ? r.display_name : 'a guest');
       const shown: Item[] = items.slice(-MAX_ITEMS).map((i) => ({
         messageId: i.id,
         channelId: i.channel_id,

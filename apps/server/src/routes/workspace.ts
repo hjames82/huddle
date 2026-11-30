@@ -64,6 +64,7 @@ const SettingsPatch = z
     ...mcpSettingsShape, // ---- mcp
     ...workflowsSettingsShape, // ---- workflows
     ...chanSettingsShape, // ---- chan
+    clientsSeeSameCompany: z.boolean(), // ---- clients
   })
   .partial()
   .strict();
@@ -357,5 +358,6 @@ export function toInvite(r: any) {
     createdAt: r.created_at,
     guestExpiresAt: r.guest_expires_at ?? null,
     ...(r.role === 'guest' ? { guestKind: r.guest_kind ?? 'multi' } : {}), // chan
+    ...(r.is_client ? { isClient: true, clientCompany: r.client_company ?? '' } : {}), // clients
   };
 }

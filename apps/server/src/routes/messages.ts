@@ -24,13 +24,18 @@ import { newlyMentioned } from '@huddle/shared';
 import { pageReq } from '../lib/scale/paginate';
 import { activityPage, savedPage } from '../lib/scale/lists';
 import { searchMessagesFor } from './people';
+import { messageSeesSql, redactMentions, redactMessages } from '../lib/clients/scope';
+import { allowedMentions, messageVisible } from '../lib/clients/rules';
 
 const MAX_BODY = 40_000;
 
-async function messageById(t: Tenant, id: string) {
+/** clients: `raw` for channel broadcasts (realtime filters those per recipient); otherwise the caller's view. */
+async function messageById(t: Tenant, id: string, raw = false) {
   const row = await one(`SELECT * FROM messages WHERE id=$1 AND workspace_id=$2`, [id, t.workspace.id]);
-  return row ? (await hydrateMessages([row], t.userId))[0] : null;
+  return row ? (await hydrateMessages([row], t.userId, undefined, { raw }))[0] : null;
 }
+/** The caller's view of a raw (broadcast) message. */
+const mine = async (t: Tenant, m: any) => (await redactMessages([m], t.userId))[0];
 
 /** Visible channels filter: member of, or public (non-guests). Used by search/saved/activity. */
 const VISIBLE = `(EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=$2)
@@ -80,7 +85,7 @@ export async function messageRoutes(app: FastifyInstance) {
         throw badRequest('This message was already sent and then deleted');
       }
     }
-    const body = b.body.trim();
+    let body = b.body.trim();
     const appPlan = prepareAppMessage(t, b);
     // giphy: only GIPHY-hosted GIFs, and only where the workspace allows them.
     const gif = b.gif === undefined || b.gif === null ? null : validateGif(t.settings, b.gif);
@@ -99,8 +104,9 @@ export async function messageRoutes(app: FastifyInstance) {
     }
     if (b.parentId) {
       requireFeature(t, 'threads');
-      const parent = await one(`SELECT parent_id FROM messages WHERE id=$1 AND channel_id=$2`, [b.parentId, cid]);
-      if (!parent) throw notFound('Thread not found');
+      const parent = await one(`SELECT parent_id, user_id FROM messages WHERE id=$1 AND channel_id=$2`, [b.parentId, cid]);
+      // clients: a thread started by someone the caller may not see doesn't exist for them.
+      if (!parent || (t.role === 'guest' && !(await messageVisible(t.workspace.id, t.userId, parent)))) throw notFound('Thread not found');
       if (parent.parent_id) throw badRequest('Replies cannot have replies');
     }
     if (b.attachmentIds.length) requireFeature(t, 'fileUploads');
@@ -111,7 +117,15 @@ export async function messageRoutes(app: FastifyInstance) {
     await checkBroadcast(t, channel, body);
 
     // Only keep mentions of people who are actually in this workspace (user groups expand to their members).
-    const { mentions, groupMentions } = await resolveMentions(t.workspace.id, body);
+    let { mentions, groupMentions } = await resolveMentions(t.workspace.id, body);
+    // clients: nobody mentions (or notifies) people they may not see — those mentions are stripped.
+    if (t.role === 'guest') {
+      const allowed = await allowedMentions(t.workspace.id, t.userId, mentions);
+      if (allowed.rejected.length) {
+        mentions = allowed.mentions;
+        body = redactMentions(body, new Set(allowed.rejected));
+      }
+    }
     const metaPlan = await prepareMessageMeta(t, channel, metaOf(b), mentions, body);
 
     let id: string;
@@ -150,18 +164,18 @@ export async function messageRoutes(app: FastifyInstance) {
       throw e;
     }
 
-    const message = (await messageById(t, id))!;
+    const message = (await messageById(t, id, true))!;
     const io = emit();
     io?.to(rooms.ch(cid)).emit('message.created', { message: { ...message, saved: false } });
     if (b.parentId) {
-      const parent = await messageById(t, b.parentId);
+      const parent = await messageById(t, b.parentId, true);
       if (parent) io?.to(rooms.ch(cid)).emit('message.updated', { message: { ...parent, saved: undefined } });
     }
     scheduleUnfurl(t.workspace.id, id, body);
     await afterPost(t, message, channel);
     await onMessagePosted(t, message, channel);
     queueNotify(t.workspace.id, id);
-    return { message: (await withRefs(t, [message]))[0] };
+    return { message: (await withRefs(t, [await mine(t, message)]))[0] };
   });
 
   app.patch('/messages/:mid', async (req) => {
@@ -178,20 +192,27 @@ export async function messageRoutes(app: FastifyInstance) {
     assertWritable(channel);
     if (!msg.broadcast) await checkBroadcast(t, channel, b.body);
     const broadcast = channel.kind !== 'dm' && channel.kind !== 'group_dm' && hasBroadcast(b.body);
-    const { mentions, groupMentions } = await resolveMentions(t.workspace.id, b.body);
+    let { mentions, groupMentions } = await resolveMentions(t.workspace.id, b.body);
+    if (t.role === 'guest') {
+      const allowed = await allowedMentions(t.workspace.id, t.userId, mentions); // clients: as when posting
+      if (allowed.rejected.length) {
+        mentions = allowed.mentions;
+        b.body = redactMentions(b.body, new Set(allowed.rejected));
+      }
+    }
     await tx(async (c) => {
       await recordEdit(c, msg, t.userId, b.body); // chan (P1-4): keep the previous version
       await q(`UPDATE messages SET body=$2, mentions=$3, broadcast=$4, group_mentions=$5, edited_at=now() WHERE id=$1`, [mid, b.body, mentions, broadcast, groupMentions], c);
     });
     await saveAppMessage(pool, appPlan, mid);
-    const message = (await messageById(t, mid))!;
+    const message = (await messageById(t, mid, true))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
     scheduleUnfurl(t.workspace.id, mid, b.body);
     await emitRefs(t, message);
     // chan: people the edit newly mentions are notified (only them, only for the mention).
     const added = newlyMentioned(msg.mentions ?? [], mentions);
     if (added.length) queueNotify(t.workspace.id, mid, { onlyMentioned: added });
-    return { message: (await withRefs(t, [message]))[0] };
+    return { message: (await withRefs(t, [await mine(t, message)]))[0] };
   });
 
   app.delete('/messages/:mid', async (req, reply) => {
@@ -208,7 +229,7 @@ export async function messageRoutes(app: FastifyInstance) {
     }
     const io = emit();
     if (r.tombstoned) {
-      const message = (await messageById(t, mid))!;
+      const message = (await messageById(t, mid, true))!;
       io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
     }
     for (const id of r.removedIds) {
@@ -220,7 +241,7 @@ export async function messageRoutes(app: FastifyInstance) {
       });
     }
     if (r.parentId) {
-      const parent = await messageById(t, r.parentId);
+      const parent = await messageById(t, r.parentId, true);
       if (parent) io?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...parent, saved: undefined } });
     }
     reply.code(204);
@@ -232,7 +253,7 @@ export async function messageRoutes(app: FastifyInstance) {
     const { msg } = await loadMessage(t, mid);
     const rootId = msg.parent_id ?? msg.id;
     const root = await one(`SELECT * FROM messages WHERE id=$1`, [rootId]);
-    const replies = await q(`SELECT * FROM messages WHERE parent_id=$1 ORDER BY created_at`, [rootId]);
+    const replies = await q(`SELECT * FROM messages m WHERE parent_id=$1 AND ${messageSeesSql('m', '$2', '$3')} ORDER BY created_at`, [rootId, t.workspace.id, t.userId]); // clients
     const [parent, ...rest] = await withRefs(t, await hydrateMessages([root, ...replies], t.userId));
     return { parent, replies: rest };
   });
@@ -275,7 +296,7 @@ export async function messageRoutes(app: FastifyInstance) {
         t.userId,
       ]);
     } else await q(`DELETE FROM pins WHERE message_id=$1`, [mid]);
-    const message = (await messageById(t, mid))!;
+    const message = (await messageById(t, mid, true))!;
     emit()?.to(rooms.ch(msg.channel_id)).emit('message.updated', { message: { ...message, saved: undefined } });
   }
   app.post('/messages/:mid/pin', async (req, reply) => {
@@ -290,7 +311,10 @@ export async function messageRoutes(app: FastifyInstance) {
     const t = req.tenant;
     const { cid } = req.params as { cid: string };
     await loadChannel(t, cid);
-    const rows = await q(`SELECT m.* FROM pins p JOIN messages m ON m.id=p.message_id WHERE p.channel_id=$1 ORDER BY p.created_at DESC`, [cid]);
+    const rows = await q(
+      `SELECT m.* FROM pins p JOIN messages m ON m.id=p.message_id WHERE p.channel_id=$1 AND ${messageSeesSql('m', '$2', '$3')} ORDER BY p.created_at DESC`, // clients
+      [cid, t.workspace.id, t.userId],
+    );
     return { messages: await hydrateMessages(rows, t.userId) };
   });
 
@@ -314,7 +338,7 @@ export async function messageRoutes(app: FastifyInstance) {
     const rows = await q(
       `SELECT m.*, c.name AS channel_name FROM saved_items s
        JOIN messages m ON m.id=s.message_id JOIN channels c ON c.id=m.channel_id
-       WHERE s.user_id=$2 AND s.workspace_id=$1 AND ${VISIBLE} ORDER BY s.created_at DESC LIMIT 200`,
+       WHERE s.user_id=$2 AND s.workspace_id=$1 AND ${VISIBLE} AND ${messageSeesSql('m', '$1', '$2')} ORDER BY s.created_at DESC LIMIT 200`,
       [t.workspace.id, t.userId, t.role],
     );
     const msgs = await withRefs(t, await hydrateMessages(rows, t.userId)); // chan: shared quotes render
@@ -353,7 +377,7 @@ export async function messageRoutes(app: FastifyInstance) {
          (m.parent_id IS NOT NULL AND EXISTS (
            SELECT 1 FROM messages p WHERE (p.id = m.parent_id AND p.user_id=$2)
               OR (p.parent_id = m.parent_id AND p.user_id=$2)))
-       )
+       ) AND ${messageSeesSql('m', '$1', '$2')}
        ORDER BY m.created_at DESC LIMIT 50`,
       [t.workspace.id, t.userId],
     );

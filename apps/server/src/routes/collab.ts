@@ -277,7 +277,7 @@ export async function collabRoutes(app: FastifyInstance) {
       for (const [i, text] of options.entries()) await q(`INSERT INTO poll_options (message_id, position, text) VALUES ($1,$2,$3)`, [mid, i, text], c);
     });
     const row = await one(`SELECT * FROM messages WHERE id=$1`, [mid]);
-    const [message] = await hydrateMessages([row], t.userId);
+    const [message] = await hydrateMessages([row], t.userId, undefined, { raw: true });
     emit()?.to(rooms.ch(cid)).emit('message.updated', { message: { ...message, saved: undefined } });
     return { message: { ...message, poll: await pollOf(mid, t.userId) } };
   });

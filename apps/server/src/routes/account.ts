@@ -1,4 +1,5 @@
 import { publishWorkspaceJoin } from '../lib/apps/taps';
+import { applyClientInvite, clientInviteChannels } from './clients';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { emailDomainAllowed, slugify, DEFAULT_WORKSPACE_SETTINGS, mergeSettings } from '@huddle/shared';
@@ -170,11 +171,12 @@ export async function accountRoutes(app: FastifyInstance) {
     if (inv.role === 'guest' && inv.guest_expires_at && new Date(inv.guest_expires_at) <= new Date())
       throw forbidden('The access period for this guest invite has already ended');
     // harden (P0-1): re-check the invite's channels against what the inviter can see now.
-    const channelIds = await offerableChannels(inv.workspace_id, inv.invited_by, await activeRole(inv.workspace_id, inv.invited_by), inv.channel_ids ?? []);
+    const channelIds = await clientInviteChannels(inv, await offerableChannels(inv.workspace_id, inv.invited_by, await activeRole(inv.workspace_id, inv.invited_by), inv.channel_ids ?? [])); // clients: client channels only
     if (inv.role === 'guest' && !channelIds.length) throw forbidden('The channels in this guest invite are no longer available. Ask for a new invite.');
     const joined = await tx(async (c) => {
       const chans = await addWorkspaceMember(c, inv.workspace_id, uid, inv.role, channelIds);
       await recordInviteAccepted(c, inv, uid); // control: inviter + guest expiry
+      await applyClientInvite(c, inv, uid, chans); // clients: client + company
       // Email-targeted invites are single-use; open links stay valid until expiry/revoke.
       if (inv.email) await q(`UPDATE invites SET used_at=now() WHERE id=$1`, [inv.id], c);
       await audit(inv.workspace_id, uid, 'member.joined', { type: 'user', id: uid }, { via: 'invite', role: inv.role }, c);
