@@ -16,7 +16,15 @@
         "UIBackgroundModes": [
           "audio",
           "voip"
-        ]
+        ],
+        "NSLocalNetworkUsageDescription": "Huddle connects to your Huddle server and development tools on your local network.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        }
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
@@ -79,7 +87,8 @@
           }
         }
       ],
-      "expo-dev-client"
+      "expo-dev-client",
+      "./plugins/withHuddleIos"
     ],
     "experiments": {
       "typedRoutes": false

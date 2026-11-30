@@ -6,6 +6,8 @@
     "dev:server": "pnpm --filter @huddle/server dev",
     "dev:web": "pnpm --filter @huddle/web dev",
     "dev:mobile": "pnpm --filter @huddle/mobile start",
+    "ios:setup": "bash scripts/ios-setup.sh",
+    "ios:build": "bash scripts/ios-build.sh",
     "migrate": "pnpm --filter @huddle/server migrate",
     "seed": "pnpm --filter @huddle/server seed",
     "build": "pnpm -r build",
