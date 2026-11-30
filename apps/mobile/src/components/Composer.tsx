@@ -24,6 +24,7 @@ import { useTheme } from '../theme';
 import { activeMentionQuery, fromEditable, toEditable } from '../mentions';
 import { ActionSheet } from './ActionSheet';
 import { sendQueued } from '../polish/outbox';
+import { PollSheet } from '../polish/PollSheet';
 import { usePeople } from '../people';
 import { Avatar } from './ui';
 import { CommandMenu, ScheduleSheet, scheduledNotice, useComposerExtras } from './composerExtras';
@@ -79,6 +80,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   const { groups, groupMap } = usePeople();
   const ws = state.workspace!;
   const [text, setText] = useState('');
+  const [pollOpen, setPollOpen] = useState(false); // polish: poll creation
   const [cursor, setCursor] = useState(0);
   const [selStart, setSelStart] = useState(0);
   /** A selection to apply once after a programmatic edit (formatting, autocomplete). */
@@ -432,12 +434,12 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         style={s.input}
       />
       <View style={s.toolbar}>
-        {uploadsOn && !editing ? (
+        {!editing ? (
           <Pressable
             onPress={() => setAttachOpen(true)}
             style={({ pressed }) => [s.attach, { backgroundColor: pressed ? t.borderStrong : t.chip }]}
             accessibilityRole="button"
-            accessibilityLabel="Attach"
+            accessibilityLabel={uploadsOn ? 'Attach or create a poll' : 'Create a poll'}
           >
             <Icon name="plus" size={18} color={t.muted} />
           </Pressable>
@@ -486,13 +488,19 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
       <ActionSheet
         visible={attachOpen}
         onClose={() => setAttachOpen(false)}
-        title={`Attach (max ${ws.settings.maxFileSizeMb} MB per file)`}
+        title={uploadsOn ? `Add (files up to ${ws.settings.maxFileSizeMb} MB)` : 'Add'}
         actions={[
-          { label: 'Photo library', icon: 'image', onPress: () => void pickPhoto() },
-          { label: 'File', icon: 'file', onPress: () => void pickFile() },
-          { label: 'Record a clip', icon: 'video', onPress: () => setClipOpen(true) },
+          ...(uploadsOn
+            ? [
+                { label: 'Photo library', icon: 'image' as const, onPress: () => void pickPhoto() },
+                { label: 'File', icon: 'file' as const, onPress: () => void pickFile() },
+                { label: 'Record a clip', icon: 'video' as const, onPress: () => setClipOpen(true) },
+              ]
+            : []),
+          { label: 'Create a poll', icon: 'bar-chart-2' as const, onPress: () => setPollOpen(true) },
         ]}
       />
+      <PollSheet visible={pollOpen} onClose={() => setPollOpen(false)} channelId={channel.id} parentId={parentId} />
       <ClipRecorderSheet visible={clipOpen} onClose={() => setClipOpen(false)} onRecorded={(c) => void addFiles([c])} />
     </View>
   );

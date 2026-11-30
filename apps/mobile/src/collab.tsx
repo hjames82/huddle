@@ -26,6 +26,7 @@ import { useStore } from './store';
 import { useTheme, type Theme } from './theme';
 import { Text } from './ui/Text';
 import { Icon } from './ui/Icon';
+import { CanvasImage } from './polish/CanvasImage';
 
 /** Where canvases and lists open in the app. */
 export const collabRoute = (kind: CollabKind, id: string) => (kind === 'canvas' ? `/canvas/${id}` : `/list/${id}`);
@@ -352,12 +353,7 @@ export function CanvasDocView({ doc, members, onToggleTask }: { doc: CanvasNode;
       case 'horizontalRule':
         return <View key={key} style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.borderStrong, marginVertical: 10 }} />;
       case 'image':
-        return (
-          <View key={key} style={[s.imagePh, { backgroundColor: t.chip }]}>
-            <Icon name="image" size={16} />
-            <Text style={{ color: t.muted, fontSize: 13 }}>Image — open in the browser to see it</Text>
-          </View>
-        );
+        return <CanvasImage key={key} attrs={n.attrs} />; // polish: rendered with an authorized fetch
       case 'table':
         return (
           <ScrollView key={key} horizontal>

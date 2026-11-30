@@ -100,7 +100,7 @@ export default function ListScreen() {
             {canEdit ? (
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                 <View style={{ flex: 1 }}>
-                  <TextField value={adding} onChangeText={setAdding} placeholder="Add an item" containerStyle={{ marginBottom: 0 }} returnKeyType="done" onSubmitEditing={() => add()} />
+                  <TextField value={adding} onChangeText={setAdding} placeholder="Add an item" accessibilityLabel="New item" containerStyle={{ marginBottom: 0 }} returnKeyType="done" onSubmitEditing={() => add()} />
                 </View>
                 <Button title="Add" size="sm" disabled={!adding.trim()} onPress={add} />
               </View>
@@ -111,6 +111,7 @@ export default function ListScreen() {
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={`${listCellText(first, item.values[first.id] ?? null) || 'Untitled'}. Open item`}
             onPress={() => setOpen(item.id)}
             style={({ pressed }) => [s.card, { backgroundColor: t.card, borderColor: t.border, opacity: pressed ? 0.85 : 1 }]}
           >
@@ -151,6 +152,7 @@ export default function ListScreen() {
       const r = await api.addListItem(wid, id, { [first.id]: v });
       setItems((l) => (l.some((x) => x.id === r.item.id) ? l : [...l, r.item]));
       setAdding('');
+      if (rest.length) setOpen(r.item.id); // polish: fill in the other fields right away
     } catch (e) {
       Alert.alert('Could not add', errorMessage(e));
     }
