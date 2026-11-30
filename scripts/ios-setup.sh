@@ -138,7 +138,22 @@ ok "Node $NODE_VERSION ($NODE_BIN)"
 if ! command -v pnpm >/dev/null; then
   if command -v corepack >/dev/null; then
     info "pnpm not found; enabling it with corepack (the version pinned in package.json)"
-    corepack enable pnpm 2>/dev/null || sudo corepack enable pnpm
+    COREPACK_BIN="$(dirname "$(command -v corepack)")"
+    if [[ -w "$COREPACK_BIN" ]]; then
+      corepack enable pnpm
+    else
+      # Node from the nodejs.org installer puts its bin folder in /usr/local/bin, owned by root.
+      # Install the pnpm shim in your home folder instead, so no admin password is needed.
+      USER_BIN="$HOME/.local/bin"
+      mkdir -p "$USER_BIN"
+      corepack enable pnpm --install-directory "$USER_BIN"
+      export PATH="$USER_BIN:$PATH"
+      PROFILE="$HOME/.zprofile"
+      if ! grep -qs 'HOME/.local/bin' "$PROFILE"; then
+        printf '\n# Added by Huddle scripts/ios-setup.sh: pnpm shim from corepack\nexport PATH="$HOME/.local/bin:$PATH"\n' >>"$PROFILE"
+        info "Added ~/.local/bin to your PATH in $PROFILE (open a new Terminal window for it to apply there)."
+      fi
+    fi
   fi
   command -v pnpm >/dev/null || die "pnpm is not installed. Install it with: npm install -g pnpm@10 (or brew install pnpm)."
 fi
