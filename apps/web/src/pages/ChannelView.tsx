@@ -250,9 +250,11 @@ export function ChannelView() {
                   <Icon name="userPlus" size={14} /> Add people
                 </button>
               )}
-              <button type="button" className="btn sm" onClick={() => (setDetailsTab('about'), setModal('details'))}>
-                <Icon name="edit" size={14} /> Edit description
-              </button>
+              {me.role !== 'guest' && (
+                <button type="button" className="btn sm" onClick={() => (setDetailsTab('about'), setModal('details'))}>
+                  <Icon name="edit" size={14} /> Edit description
+                </button>
+              )}
             </div>
           )}
         </>
