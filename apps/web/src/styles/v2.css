@@ -1045,3 +1045,6 @@ input[type='radio'] {
 .listpane .search-filters .date-filter {
   font-size: 12px;
 }
+.modal .prefs-nav {
+  border-bottom-left-radius: 20px;
+}
