@@ -8,6 +8,7 @@ import { useStore } from './store';
 import { Text } from './ui/Text';
 import { Icon } from './ui/Icon';
 import { useToast } from './ui/Toast';
+import { motion } from './ui/motion'; // polish: Reduce Motion
 
 interface InboxState {
   items: InboxItem[];
@@ -185,7 +186,7 @@ function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
   const insets = useSafeAreaInsets();
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(a, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start();
+    Animated.timing(a, { toValue: 1, duration: motion(180), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [a]);
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: insets.bottom + 72 }]}>

@@ -17,6 +17,7 @@ import { InboxProvider } from '../src/inbox';
 import { HuddleProvider } from '../src/huddles/state';
 import { HuddleFrame } from '../src/huddles/ui';
 import { OutboxHost } from '../src/polish/outbox';
+import { useReducedMotion } from '../src/ui/motion';
 
 function ThemedApp() {
   const t = useTheme();
@@ -35,6 +36,7 @@ function ThemedApp() {
 
 function StoreBound() {
   const t = useTheme();
+  const reduceMotion = useReducedMotion(); // polish: no screen slides with Reduce Motion
   return (
     <GiphyProvider>
     <PeopleProvider>
@@ -54,6 +56,7 @@ function StoreBound() {
                 headerTitleStyle: { color: t.onFrame, fontFamily: fonts.black, fontSize: 17 },
                 headerShadowVisible: false,
                 contentStyle: { backgroundColor: t.bg },
+                ...(reduceMotion ? { animation: 'none' as const } : {}),
               }}
             >
               <Stack.Screen name="index" options={{ headerShown: false }} />

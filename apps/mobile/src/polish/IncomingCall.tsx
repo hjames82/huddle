@@ -50,7 +50,7 @@ export function IncomingCall({ ring, onAnswer, onDecline }: { ring: HuddleRing; 
             </Text>
           </View>
           <IconButton icon="x" accessibilityLabel="Decline huddle invite" color={t.danger} filled onPress={onDecline} />
-          <IconButton icon="headphones" accessibilityLabel="Join huddle" color="#FFFFFF" style={{ backgroundColor: t.success }} onPress={onAnswer} />
+          <IconButton icon="headphones" accessibilityLabel="Join huddle" color="#FFFFFF" style={{ backgroundColor: t.successFill }} onPress={onAnswer} />
         </View>
       </View>
     );
@@ -64,7 +64,7 @@ export function IncomingCall({ ring, onAnswer, onDecline }: { ring: HuddleRing; 
           {ring.channelKind === 'group_dm' ? 'Group huddle' : 'Huddle call'}
         </Text>
         <View style={{ width: 132, height: 132, alignItems: 'center', justifyContent: 'center' }}>
-          {!reduce ? <Animated.View style={[s.halo, { backgroundColor: t.success, transform: [{ scale }], opacity }]} /> : null}
+          {!reduce ? <Animated.View style={[s.halo, { backgroundColor: t.successFill, transform: [{ scale }], opacity }]} /> : null}
           <Avatar name={name} url={from?.avatarUrl} size={112} />
         </View>
         <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900', textAlign: 'center' }} numberOfLines={2} maxFontSizeMultiplier={1.3} accessibilityRole="header">
@@ -76,7 +76,7 @@ export function IncomingCall({ ring, onAnswer, onDecline }: { ring: HuddleRing; 
       </View>
       <View style={s.actions}>
         <RoundAction icon="phone-off" label="Decline" color="#E5484D" onPress={onDecline} />
-        <RoundAction icon="headphones" label="Accept" color={t.success} onPress={onAnswer} />
+        <RoundAction icon="headphones" label="Accept" color={t.successFill} onPress={onAnswer} />
       </View>
     </View>
   );

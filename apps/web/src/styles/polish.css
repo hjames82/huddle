@@ -108,7 +108,6 @@
   border: 2px solid var(--border-input);
   display: grid;
   place-items: center;
-  color: var(--accent-text);
   background: transparent;
   cursor: pointer;
   padding: 0;
@@ -116,6 +115,7 @@
 .onboarding-step.done .onboarding-check {
   background: var(--ok);
   border-color: var(--ok);
+  color: var(--surface); /* white on green (light), dark on bright green (dark) */
 }
 .onboarding-step .text {
   flex: 1;

@@ -40,7 +40,7 @@ export function HuddleHeaderAction({ channel }: { channel: Channel }) {
         onPress={() => (inThis ? router.push('/huddle') : h.join(live.id))}
         accessibilityRole="button"
         accessibilityLabel={inThis ? 'Open huddle' : `Join huddle with ${live.participants.length} ${live.participants.length === 1 ? 'person' : 'people'}`}
-        style={({ pressed }) => [s.pill, { backgroundColor: t.success, opacity: pressed ? 0.85 : 1 }]}
+        style={({ pressed }) => [s.pill, { backgroundColor: t.successFill, opacity: pressed ? 0.85 : 1 }]}
       >
         <Icon name="headphones" size={15} color="#FFFFFF" />
         <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>{inThis ? 'Open' : 'Join'}</Text>
@@ -58,7 +58,7 @@ export function HuddleRowBadge({ channelId }: { channelId: string }) {
   const live = h?.live.get(channelId);
   if (!live) return null;
   return (
-    <View style={[s.rowBadge, { backgroundColor: t.success }]} accessibilityLabel="Huddle live">
+    <View style={[s.rowBadge, { backgroundColor: t.successFill }]} accessibilityLabel="Huddle live">
       <Icon name="headphones" size={11} color="#FFFFFF" />
     </View>
   );
@@ -81,7 +81,7 @@ export function HuddleCard({ message }: { message: Message }) {
   const starter = message.userId === state.user?.id ? 'You' : (state.members[message.userId]?.displayName ?? 'Someone');
   return (
     <View style={[s.card, { borderColor: live ? t.success : t.border, backgroundColor: live ? t.surface : t.card }]}>
-      <View style={[s.cardIcon, { backgroundColor: live ? t.success : t.chip }]}>
+      <View style={[s.cardIcon, { backgroundColor: live ? t.successFill : t.chip }]}>
         <Icon name="headphones" size={17} color={live ? '#FFFFFF' : t.muted} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -124,7 +124,7 @@ export function HuddleFrame({ children }: { children: React.ReactNode }) {
           onPress={() => router.push('/huddle')}
           accessibilityRole="button"
           accessibilityLabel={`Huddle in ${label}, ${call.state === 'connected' ? elapsed : 'connecting'}. Open`}
-          style={[s.bar, { backgroundColor: t.success, paddingTop: insets.top }]}
+          style={[s.bar, { backgroundColor: t.successFill, paddingTop: insets.top }]}
         >
           <Icon name="headphones" size={15} color="#FFFFFF" />
           <Text style={s.barText} numberOfLines={1}>

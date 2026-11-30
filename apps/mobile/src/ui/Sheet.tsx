@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 import { Icon, type IconName } from './Icon';
+import { motion } from './motion'; // polish: Reduce Motion
 
 const native = Platform.OS !== 'web';
 
@@ -38,9 +39,9 @@ export function Sheet({
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      Animated.timing(anim, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
+      Animated.timing(anim, { toValue: 1, duration: motion(220), easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
     } else if (mounted) {
-      Animated.timing(anim, { toValue: 0, duration: 170, easing: Easing.in(Easing.cubic), useNativeDriver: native }).start(() => setMounted(false));
+      Animated.timing(anim, { toValue: 0, duration: motion(170), easing: Easing.in(Easing.cubic), useNativeDriver: native }).start(() => setMounted(false));
     }
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 

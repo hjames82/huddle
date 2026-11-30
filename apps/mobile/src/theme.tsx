@@ -22,13 +22,15 @@ const LIGHT = {
   /** Secondary text. */
   muted: '#616061',
   /** Tertiary text and placeholder glyphs. */
-  faint: '#9A9A9A',
+  faint: '#868686', // polish: 3.6:1 on white (placeholders, chevrons)
   chip: '#F2F2F2',
   link: '#1264A3',
-  danger: '#E5484D',
+  danger: '#D93036', // polish: 4.7:1 on white (was #E5484D, 3.9:1)
   /** Red badges, mention pills and the "New" line. */
-  badge: '#E5484D',
-  success: '#2BAC76',
+  badge: '#D93036',
+  success: '#1F7A5C', // polish: readable as text and under white text
+  /** Fills that carry white text or icons (huddle pills, call bar). */
+  successFill: '#1F7A5C',
   online: '#2BAC76',
   away: '#9A9A9A',
   mention: '#FCEFC7',
@@ -57,6 +59,7 @@ const DARK: Palette = {
   danger: '#F2555A',
   badge: '#E5484D',
   success: '#2BAC76',
+  successFill: '#1F7A5C',
   online: '#2BAC76',
   away: '#7C7C7E',
   mention: '#4A3E17',
@@ -92,6 +95,20 @@ export function mix(a: string, b: string, w: number) {
   return `#${ch(r1, r2)}${ch(g1, g2)}${ch(b1, b2)}`;
 }
 
+function luminance(c: string) {
+  const v = hex(c).map((x) => {
+    const n = x / 255;
+    return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+/** polish: darken a fill until white text on it reaches WCAG AA (4.5:1), e.g. dark-mode Ocean/Forest buttons. */
+function withWhiteText(c: string) {
+  let out = c;
+  for (let i = 0; i < 12 && 1.05 / (luminance(out) + 0.05) < 4.5; i++) out = mix(out, '#000000', 0.94);
+  return out;
+}
+
 function buildTokens(prefs: UiPrefs, dark: boolean) {
   const theme = THEMES[prefs.theme];
   const p = dark ? DARK : LIGHT;
@@ -106,7 +123,7 @@ function buildTokens(prefs: UiPrefs, dark: boolean) {
     sidebar: theme.sidebar,
     active: theme.active,
     /** Primary buttons, Send, the FAB, selected controls. */
-    accent: dark ? mix(theme.accent, '#FFFFFF', 0.86) : theme.accent,
+    accent: withWhiteText(dark ? mix(theme.accent, '#FFFFFF', 0.86) : theme.accent),
     accentText: '#FFFFFF',
     accentSoft: dark ? mix(theme.accent, p.bg, 0.28) : mix(theme.accent, '#FFFFFF', 0.1),
     /** Accent used as text on the page background (stays readable in dark mode). */

@@ -31,14 +31,21 @@ function family(f: Face) {
   return f.italic ? fonts.italic : fonts.regular;
 }
 
-export const Text = forwardRef<React.ComponentRef<typeof RNText>, TextProps>(function Text({ style, children, ...rest }, ref) {
+/**
+ * polish: Dynamic Type. Text follows the system font size, capped so layouts built for one line
+ * don't break at the largest accessibility sizes (pass maxFontSizeMultiplier to override).
+ */
+export const MAX_FONT_SCALE = 1.8;
+export const MAX_INPUT_FONT_SCALE = 1.5;
+
+export const Text = forwardRef<React.ComponentRef<typeof RNText>, TextProps>(function Text({ style, children, maxFontSizeMultiplier = MAX_FONT_SCALE, ...rest }, ref) {
   const t = useTheme();
   const parent = useContext(Inherited);
   const flat = (StyleSheet.flatten(style) ?? {}) as TextStyle;
   // Monospace and other explicit families are left alone.
   if (flat.fontFamily) {
     return (
-      <RNText ref={ref} {...rest} style={[parent ? null : { color: t.text }, style]}>
+      <RNText ref={ref} maxFontSizeMultiplier={maxFontSizeMultiplier} {...rest} style={[parent ? null : { color: t.text }, style]}>
         {children}
       </RNText>
     );
@@ -50,7 +57,7 @@ export const Text = forwardRef<React.ComponentRef<typeof RNText>, TextProps>(fun
   const own = [parent ? null : { color: t.text }, style, { fontFamily: family(face), fontWeight: 'normal' as const, fontStyle: 'normal' as const }];
   const nested = typeof children !== 'string' && typeof children !== 'number';
   return (
-    <RNText ref={ref} {...rest} style={own}>
+    <RNText ref={ref} maxFontSizeMultiplier={maxFontSizeMultiplier} {...rest} style={own}>
       {nested ? <Inherited.Provider value={face}>{children}</Inherited.Provider> : children}
     </RNText>
   );
@@ -65,6 +72,7 @@ export const TextInput = forwardRef<React.ComponentRef<typeof RNTextInput>, Text
       ref={ref}
       placeholderTextColor={t.faint}
       selectionColor={t.accent}
+      maxFontSizeMultiplier={MAX_INPUT_FONT_SCALE}
       {...rest}
       style={[{ color: t.text }, style, { fontFamily: fam, fontWeight: 'normal' }]}
     />

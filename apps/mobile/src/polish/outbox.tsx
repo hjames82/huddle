@@ -107,3 +107,22 @@ export function OutboxHost() {
   useOutboxAutoRetry();
   return null;
 }
+
+/** Above the composer: offline / reconnecting (after a short grace period), and how sends behave meanwhile. */
+export function ConnectionNotice() {
+  const t = useTheme();
+  const { state } = useStore();
+  const [late, setLate] = React.useState(false);
+  useEffect(() => {
+    if (state.connected) return setLate(false);
+    const timer = setTimeout(() => setLate(true), 2500);
+    return () => clearTimeout(timer);
+  }, [state.connected]);
+  if (state.connected || !late) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 6 }} accessibilityLiveRegion="polite" accessibilityRole="text">
+      <Icon name="wifi-off" size={14} color={t.muted} />
+      <Text style={{ color: t.muted, fontSize: 13, flex: 1 }}>Reconnecting… Messages you send now are sent when you’re back online.</Text>
+    </View>
+  );
+}

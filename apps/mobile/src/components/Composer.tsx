@@ -23,7 +23,7 @@ import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { activeMentionQuery, fromEditable, toEditable } from '../mentions';
 import { ActionSheet } from './ActionSheet';
-import { sendQueued } from '../polish/outbox';
+import { ConnectionNotice, sendQueued } from '../polish/outbox';
 import { PollSheet } from '../polish/PollSheet';
 import { usePeople } from '../people';
 import { Avatar } from './ui';
@@ -302,6 +302,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
 
   return (
     <View style={[s.wrap, { borderTopColor: t.border, backgroundColor: t.bg }]}>
+      <ConnectionNotice />
       {/* One popover at a time: / commands, then @mentions, then #channel / :emoji:. */}
       {!slashOpen && suggestions.length > 0 ? (
         <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.borderStrong }]} accessibilityRole="menu">
