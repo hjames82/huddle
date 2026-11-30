@@ -57,7 +57,7 @@ export function NavPane() {
   const toast = useToast();
   const { drafts, scheduled } = useCommands();
   const { openPreferences } = useNotify();
-  const { openDialog, openPalette } = useShell();
+  const { openDialog, openPalette, setDrawerOpen } = useShell();
   const { openProfile } = usePeople();
   const { unreadThreads } = useThreads();
   const assigned = useAssignedCount();
@@ -183,8 +183,12 @@ export function NavPane() {
   );
 
   return (
-    <nav className="navpane sidebar" aria-label="Main">
+    // Phones: picking anything closes the navigation sheet (even the page you're already on).
+    <nav className="navpane sidebar" aria-label="Main" onClick={(e) => (e.target as HTMLElement).closest('a') && setDrawerOpen(false)}>
       <div className="nav-top">
+        <button type="button" className="icon-btn phone-back nav-close" aria-label="Close navigation" onClick={() => setDrawerOpen(false)}>
+          <Icon name="close" size={20} />
+        </button>
         <Menu label={`${workspace.name} and account menu`} className="ws-switch" items={wsMenu} width={300} tooltip={false} header={header} menuClassName="you-menu">
           <WorkspaceTile name={workspace.name} iconUrl={workspace.iconUrl} size={32} />
           <span className="ws-switch-text">

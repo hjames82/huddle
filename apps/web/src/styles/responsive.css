@@ -62,6 +62,12 @@
     height: 40px;
     font-size: 15px;
   }
+  .navpane .ws-switch {
+    width: calc(100% - 44px);
+  }
+  .navpane .ws-switch-chev {
+    display: none;
+  }
   .phone-back {
     display: inline-flex !important;
     margin-left: -6px;

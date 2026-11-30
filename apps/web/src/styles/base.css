@@ -85,11 +85,6 @@ hr {
   outline-offset: 1px;
   border-radius: 4px;
 }
-.rail :focus-visible,
-.topbar :focus-visible,
-.sidebar :focus-visible {
-  outline-color: #ffffff;
-}
 
 /* Form controls */
 input,

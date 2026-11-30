@@ -1,19 +1,6 @@
 /* ===== MCP: Ask Huddle AI, Connected apps, Connected tools, MCP consent ===== */
 
-/* Top bar button */
-.tb-btn.tb-ask {
-  width: auto;
-  gap: 6px;
-  padding: 0 10px 0 8px;
-  font-weight: 700;
-  font-size: var(--fs-sm);
-  background: var(--frame-hover);
-  color: var(--on-frame);
-}
-.tb-btn.tb-ask:hover:not(:disabled),
-.tb-btn.tb-ask.is-open {
-  background: var(--frame-selected);
-}
+/* "Ask AI" lives at the foot of the navigation pane (styled with the nav rows in shell.css). */
 
 /* Side panel */
 .ask-panel {
@@ -257,9 +244,6 @@
 }
 
 @media (max-width: 768px) {
-  .tb-ask-label {
-    display: none;
-  }
   .ask-panel {
     top: 0;
     width: 100vw;

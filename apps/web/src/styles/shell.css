@@ -892,3 +892,12 @@
 .palette .switcher-foot .grow {
   flex: 1;
 }
+.nav-top {
+  position: relative;
+}
+.nav-close {
+  position: absolute;
+  right: 10px;
+  top: 16px;
+  z-index: 1;
+}
