@@ -466,7 +466,7 @@
   color: var(--text);
   font: inherit;
   font-size: 30px;
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.2;
   outline: none;
 }
@@ -497,7 +497,7 @@
 .canvas-prose h3 {
   margin: 1.1em 0 0.3em;
   line-height: 1.25;
-  font-weight: 900;
+  font-weight: 800;
 }
 .canvas-prose h1 {
   font-size: 24px;

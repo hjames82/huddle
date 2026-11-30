@@ -62,7 +62,7 @@
 }
 .ask-empty h3 {
   font-size: var(--fs-title);
-  font-weight: 900;
+  font-weight: 800;
 }
 .ask-item {
   display: flex;
@@ -205,7 +205,7 @@
 .mcp-subhead {
   margin: 14px 0 4px;
   font-size: var(--fs-sm);
-  font-weight: 900;
+  font-weight: 800;
 }
 .mcp-server-form {
   display: flex;

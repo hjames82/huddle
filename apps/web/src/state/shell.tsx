@@ -10,14 +10,23 @@ interface ShellState {
   /** Phone layout: the rail + sidebar slide-over. */
   drawerOpen: boolean;
   setDrawerOpen: (v: boolean) => void;
+  /** v2: the "Jump to anything" command palette (Cmd/Ctrl+K); `search` starts in search mode. */
+  palette: PaletteMode | null;
+  openPalette: (mode?: PaletteMode) => void;
+  closePalette: () => void;
 }
 
-const Ctx = createContext<ShellState>({ openDialog: () => {}, drawerOpen: false, setDrawerOpen: () => {} });
+export type PaletteMode = 'jump' | 'search';
+
+const Ctx = createContext<ShellState>({ openDialog: () => {}, drawerOpen: false, setDrawerOpen: () => {}, palette: null, openPalette: () => {}, closePalette: () => {} });
 
 /** App-shell UI state: the global "new message / channel / invite / edit profile" dialogs and the phone drawer. */
 export function ShellProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [palette, setPalette] = useState<PaletteMode | null>(null);
+  const openPalette = useCallback((mode: PaletteMode = 'jump') => setPalette(mode), []);
+  const closePalette = useCallback(() => setPalette(null), []);
   const loc = useLocation();
   // Navigating closes the phone drawer.
   useEffect(() => setDrawerOpen(false), [loc.pathname]);
@@ -25,7 +34,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     setDrawerOpen(false);
     setDialog(d);
   }, []);
-  const value = useMemo(() => ({ openDialog, drawerOpen, setDrawerOpen }), [openDialog, drawerOpen]);
+  const value = useMemo(() => ({ openDialog, drawerOpen, setDrawerOpen, palette, openPalette, closePalette }), [openDialog, drawerOpen, palette, openPalette, closePalette]);
   const close = () => setDialog(null);
   return (
     <Ctx.Provider value={value}>

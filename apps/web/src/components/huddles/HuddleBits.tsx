@@ -40,8 +40,9 @@ export function HuddleHeaderControl({ channel }: { channel: Channel }) {
   const can = canStartHuddle(me.role, channel, h.capability);
   if (!can) return null;
   return (
-    <button type="button" className="icon-btn huddle-start" aria-label={isDm ? 'Start a huddle (call)' : 'Start a huddle'} data-tooltip={isDm ? 'Start a huddle — rings them' : 'Start a huddle'} onClick={() => h.start(channel.id)}>
-      <Icon name="headphones" size={17} />
+    <button type="button" className="pill-btn huddle-start" aria-label={isDm ? 'Start a huddle (call)' : 'Start a huddle'} data-tooltip={isDm ? 'Start a huddle — rings them' : 'Start a huddle'} onClick={() => h.start(channel.id)}>
+      <Icon name="headphones" size={15} />
+      <span className="pill-btn-label">Huddle</span>
     </button>
   );
 }

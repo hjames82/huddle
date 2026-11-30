@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { formatWhen, INBOX_FILTERS, INBOX_SNOOZE_PRESETS, inboxFilterOf, matchesInboxFilter, type InboxFilter, type InboxItem, type InboxTarget } from '@huddle/shared';
 import { useWorkspace } from '../state/workspace';
 import { useInbox } from '../state/inbox';
@@ -14,24 +14,36 @@ import { Icon, type IconName } from '../components/ui/Icon';
 import { MenuPopup, type MenuEntry } from '../components/ui/Menu';
 import { Tabs } from '../components/ui/Tabs';
 import { listTime } from '../lib/time';
-import { PageHead } from './PageHead';
+import { ChannelGlyph } from '../components/shell/ChannelGlyph';
+import { SplitView, useConversationPath } from '../components/shell/SplitView';
+import { PhoneNavButton } from './PageHead';
 import { OnboardingChecklist } from '../components/polish/OnboardingChecklist';
 
 const KIND_ICON: Record<string, IconName> = { dm: 'message', mention: 'at', thread: 'threads', reminder: 'alarm' };
 const FILTER_KEY = 'huddle.todayFilter';
 
 export function targetPath(wid: string, t: InboxTarget): string {
-  switch (t.type) {
-    case 'channel':
-      return `/w/${wid}/c/${t.channelId}${t.messageId ? `/m/${t.messageId}` : ''}`;
-    case 'thread':
-      return `/w/${wid}/c/${t.channelId}?thread=${t.threadId}${t.messageId ? `&focus=${t.messageId}` : ''}`;
-    case 'reminders':
-      return `/w/${wid}/reminders`;
-    case 'path':
-      return `/w/${wid}${t.path.startsWith('/') ? t.path : `/${t.path}`}`;
-  }
+  const rel = conversationRel(t);
+  if (rel) return `/w/${wid}/${rel}`;
+  return t.type === 'path' ? `/w/${wid}${t.path.startsWith('/') ? t.path : `/${t.path}`}` : `/w/${wid}/reminders`;
 }
+
+/** v2: a conversation target relative to the workspace (opens beside the list), or null. */
+function conversationRel(t: InboxTarget): string | null {
+  if (t.type === 'channel') return `c/${t.channelId}${t.messageId ? `/m/${t.messageId}` : ''}`;
+  if (t.type === 'thread') return `c/${t.channelId}?thread=${t.threadId}${t.messageId ? `&focus=${t.messageId}` : ''}`;
+  return null;
+}
+
+/** "Action · due Fri" / "Needs reply" / "Overdue" for action items. */
+function actionChip(i: InboxItem): string {
+  if (/^overdue/i.test(i.title)) return 'Overdue';
+  const due = /due (\d{4}-\d{2}-\d{2})/.exec(i.subtitle)?.[1];
+  const label = i.reason === 'action' ? 'Action' : 'Needs reply';
+  return due ? `${label} · due ${new Date(`${due}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}` : label;
+}
+
+const dayLabel = () => new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
 function greeting(now = new Date()) {
   const h = now.getHours();
@@ -45,7 +57,9 @@ const isTyping = (el: EventTarget | null) => {
 
 /** Today: everything waiting for you, in one prioritised list. j/k, e, s, Enter. */
 export function TodayPage() {
-  const { wid, me, memberMap, workspace } = useWorkspace();
+  const { wid, me, memberMap, workspace, channels } = useWorkspace();
+  const convoPath = useConversationPath();
+  const loc = useLocation();
   const { items, snoozed, loaded, ai, done, snooze, restore } = useInbox();
   const { tz } = useCommands();
   const nav = useNavigate();
@@ -68,6 +82,14 @@ export function TodayPage() {
   const [snoozeFor, setSnoozeFor] = useState<string[] | null>(null);
   const [custom, setCustom] = useState<string[] | null>(null);
   const [catchUp, setCatchUp] = useState(0);
+  const channelOf = (id: string) => channels.find((c) => c.id === id);
+  /** v2 rows lead with where it happened: the space's name, or the person for DMs. */
+  const titleOf = (i: InboxItem, actorName?: string) => {
+    const c = i.channelId ? channelOf(i.channelId) : undefined;
+    if (c && (c.kind === 'public' || c.kind === 'private')) return c.name;
+    if (c && c.kind === 'dm' && actorName) return actorName;
+    return i.kind === 'dm' && actorName ? actorName : i.title;
+  };
   const anchor = useRef<HTMLElement | null>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
 
@@ -89,7 +111,12 @@ export function TodayPage() {
   }, [list, selected]);
   const current = list.find((i) => i.key === selected) ?? null;
 
-  const open = (i: InboxItem) => nav(targetPath(wid, i.target));
+  const open = (i: InboxItem) => {
+    const rel = conversationRel(i.target);
+    nav(rel ? convoPath(rel) : targetPath(wid, i.target));
+  };
+  /** The item whose conversation is open on the right. */
+  const openId = /\/today\/c\/([^/?]+)/.exec(loc.pathname)?.[1] ?? null;
   const openSnooze = (i: InboxItem, el: HTMLElement | null) => {
     anchor.current = el ?? rowRefs.current.get(i.key) ?? null;
     setSnoozeFor([i.key]);
@@ -140,27 +167,39 @@ export function TodayPage() {
   }));
 
   const first = me.displayName.split(/\s+/)[0];
+  const actionCount = counts.actions ?? 0;
   return (
+    <SplitView
+      page="today"
+      label="Today"
+      emptyIcon="sun"
+      emptyTitle={items.length ? `${greeting()}, ${first}` : 'All caught up'}
+      emptyText={items.length ? 'Pick an item to read it in context. Clear it with E, snooze it with S.' : 'New mentions, DMs and actions will show up on the left as they come in.'}
+      emptyExtra={<OnboardingChecklist onTryToday={() => document.querySelector<HTMLElement>('.today-filters [role="tab"]')?.focus()} />}
+    >
     <div className="pane page today">
-      <PageHead title="Today" icon="sun">
-        {ai.enabled && (
-          <Button size="sm" icon="bulb" onClick={() => setCatchUp((n) => n + 1)} data-tooltip="Summarize everything unread with Claude">
-            Catch me up
-          </Button>
-        )}
-      </PageHead>
-      <div className="page-body flush today-body">
-        <div className="today-intro">
-          <p className="today-greeting">
-            {greeting()}, {first}.{' '}
-            <span className="today-status">
-              {!loaded ? '' : items.length === 0 ? 'Nothing needs you right now.' : `${items.length} ${items.length === 1 ? 'thing is' : 'things are'} waiting for you in ${workspace.name}.`}
-            </span>
-          </p>
-          <Tabs label="Filter Today" size="sm" className="today-filters" value={filter} onChange={setFilter} items={filters} />
+      <header className="lp-head">
+        <div className="lp-head-row">
+          <PhoneNavButton />
+          <h1>Today</h1>
+          <span className="grow" />
+          <span className="lp-head-date">{dayLabel()}</span>
+          {ai.enabled && (
+            <Button size="sm" icon="bulb" className="pill" onClick={() => setCatchUp((n) => n + 1)} data-tooltip="Summarize everything unread with Claude">
+              Catch me up
+            </Button>
+          )}
         </div>
-
-        <OnboardingChecklist onTryToday={() => document.querySelector<HTMLElement>('.today-filters [role="tab"]')?.focus()} />
+        <p className="lp-head-sub">
+          {!loaded
+            ? 'Loading…'
+            : items.length === 0
+              ? `Nothing needs you in ${workspace.name} right now.`
+              : `${items.length} ${items.length === 1 ? 'thing needs' : 'things need'} you${actionCount ? ` · ${actionCount} ${actionCount === 1 ? 'action' : 'actions'}` : ''}`}
+        </p>
+        <Tabs label="Filter Today" size="sm" className="pills today-filters" value={filter} onChange={setFilter} items={filters} />
+      </header>
+      <div className="page-body flush today-body">
 
         {catchUp > 0 && (
           <section className="today-catchup card" aria-label="Catch-up summary">
@@ -214,32 +253,36 @@ export function TodayPage() {
                   }}
                   role="option"
                   aria-selected={on}
-                  className={`today-row ${on ? 'on' : ''} kind-${inboxFilterOf(i)}`}
+                  className={`today-row ${on ? 'on' : ''} ${i.channelId && i.channelId === openId ? 'open' : ''} kind-${inboxFilterOf(i)}`}
+                  aria-current={i.channelId && i.channelId === openId ? 'true' : undefined}
                   onClick={() => (setSelected(i.key), open(i))}
                   onMouseEnter={() => setSelected(i.key)}
                 >
                   <span className="today-lead">
-                    {actor ? (
+                    {i.channelId && channelOf(i.channelId) && channelOf(i.channelId)!.kind !== 'dm' && !(i.kind === 'dm' && actor) ? (
+                      <ChannelGlyph channel={channelOf(i.channelId)!} size={36} tile presence />
+                    ) : actor ? (
                       <Avatar name={actor.displayName} url={actor.avatarUrl} id={actor.userId} size={36} />
                     ) : (
                       <span className="today-tile">
                         <Icon name={KIND_ICON[i.kind] ?? 'box'} size={18} />
                       </span>
                     )}
-                    {actor && (
-                      <span className="today-kind" aria-hidden>
-                        <Icon name={KIND_ICON[i.kind] ?? 'dot'} size={10} strokeWidth={2.6} />
-                      </span>
-                    )}
                   </span>
                   <span className="today-main">
                     <span className="today-line">
-                      <b className="today-title">{actor && i.kind !== 'dm' ? actor.displayName : i.title}</b>
-                      <span className="today-sub">
-                        {i.subtitle}
-                      </span>
-                      {i.returnedFromSnooze && <span className="tag accent">Back from snooze</span>}
-                      {i.snoozedUntil && <span className="tag">Until {formatWhen(i.snoozedUntil)}</span>}
+                      <b className="today-title">{titleOf(i, actor?.displayName)}</b>
+                      {inboxFilterOf(i) === 'actions' ? (
+                        <span className={`chip ${i.reason === 'action' ? 'hot' : 'accent'}`}>{actionChip(i)}</span>
+                      ) : i.kind === 'dm' && i.count > 0 ? (
+                        <span className="chip accent">Needs reply</span>
+                      ) : i.kind === 'mention' ? (
+                        <span className="today-sub">· @you</span>
+                      ) : (
+                        <span className="today-sub">{i.subtitle}</span>
+                      )}
+                      {i.returnedFromSnooze && <span className="chip accent">Back from snooze</span>}
+                      {i.snoozedUntil && <span className="chip">Until {formatWhen(i.snoozedUntil)}</span>}
                       <span className="grow" />
                       {i.count > 1 && <span className="badge soft">{i.count}</span>}
                       <time className="today-time" dateTime={i.activityAt}>
@@ -247,6 +290,7 @@ export function TodayPage() {
                       </time>
                     </span>
                     <span className="today-preview">
+                      {actor && i.kind !== 'dm' && i.kind !== 'reminder' && <span className="today-who">{actor.displayName.split(/\s+/)[0]}: </span>}
                       {i.kind === 'reminder' ? i.preview : <Body body={i.preview} inert />}
                     </span>
                   </span>
@@ -266,8 +310,11 @@ export function TodayPage() {
           </ul>
         )}
         {loaded && list.length > 0 && (
-          <p className="today-keys hint" aria-hidden>
-            <kbd>j</kbd> <kbd>k</kbd> move · <kbd>e</kbd> done · <kbd>s</kbd> snooze · <kbd>Enter</kbd> open
+          <p className="today-keys" aria-hidden>
+            <Icon name="check" size={15} />
+            <span>
+              Clear one with <kbd>E</kbd>, snooze with <kbd>S</kbd>, move with <kbd>J</kbd> <kbd>K</kbd>
+            </span>
           </p>
         )}
       </div>
@@ -285,5 +332,6 @@ export function TodayPage() {
         />
       )}
     </div>
+    </SplitView>
   );
 }

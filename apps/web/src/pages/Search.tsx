@@ -5,7 +5,6 @@ import {
   SEARCH_SORTS,
   type SearchSort,
   parseSearchQuery,
-  permalinkPath,
   removeSearchToken,
   tokenizeSearch,
   type Channel,
@@ -30,6 +29,7 @@ import { Icon, type IconName } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
 import { CollabSearchResults } from './Collab';
 import { MessageRefs } from '../components/MessageRefs';
+import { SplitView, useConversationPath } from '../components/shell/SplitView';
 
 /** collab: an extra "Canvases & lists" tab next to the shared search tabs. */
 type Tab = SearchTab | 'collab';
@@ -129,6 +129,7 @@ export function SearchPage() {
   const people = members.filter((m) => !m.deactivated && m.userId !== me.userId);
 
   return (
+    <SplitView page="search" label="Search" wide emptyIcon="search" emptyTitle={term ? 'Search results' : 'Search'} emptyText={term ? 'Pick a result to read it in its conversation.' : 'Type what you’re looking for. Results open here, in context.'}>
     <div className="pane page">
       <PageHead title={term ? `Results for “${term}”` : 'Search'} icon="search" />
       <form
@@ -242,6 +243,7 @@ export function SearchPage() {
         ) : null}
       </div>
     </div>
+    </SplitView>
   );
 }
 
@@ -324,7 +326,7 @@ function TabResults({ data, onChange }: { data: Results; onChange: (r: Results) 
 }
 
 function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
-  const { wid, memberMap, channels, channelLabel } = useWorkspace();
+  const { memberMap, channels, channelLabel } = useWorkspace();
   const { openProfile } = usePeople();
   const nav = useNavigate();
   const m = r.message;
@@ -332,7 +334,8 @@ function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
   const ch = channels.find((c) => c.id === m.channelId);
   const where = ch ? (ch.kind === 'public' || ch.kind === 'private' ? `#${ch.name}` : channelLabel(ch)) : /^[0-9a-f-]{36}/.test(r.channelName) ? 'Direct message' : `#${r.channelName}`;
   // Permalinks jump to the message (replies open their thread focused on it).
-  const open = () => nav(permalinkPath(wid, m.channelId, m.id));
+  const convoPath = useConversationPath();
+  const open = () => nav(convoPath(`c/${m.channelId}/m/${m.id}`));
   return (
     <li className="search-hit">
       <div className="search-hit-ctx muted small">
@@ -372,13 +375,13 @@ function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
 }
 
 function ChannelHits({ channels }: { channels: Channel[] }) {
-  const { wid } = useWorkspace();
   const nav = useNavigate();
+  const convoPath = useConversationPath();
   if (!channels.length) return <Empty icon="hash" title="No channels match" />;
   return (
     <ul className="browse-list">
       {channels.map((c) => (
-        <li key={c.id} onClick={() => nav(`/w/${wid}/c/${c.id}`)}>
+        <li key={c.id} onClick={() => nav(convoPath(`c/${c.id}`))}>
           <ChannelGlyph channel={c} size={20} />
           <div className="grow">
             <b className="browse-name">{c.name}</b> {c.isArchived && <span className="tag">Archived</span>}

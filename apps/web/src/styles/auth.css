@@ -36,7 +36,7 @@
 .auth-card h1 {
   font-size: 28px;
   line-height: 34px;
-  font-weight: 900;
+  font-weight: 800;
   margin-top: 4px;
 }
 .auth-card p {
@@ -65,7 +65,7 @@
   font-weight: 400;
 }
 .brand {
-  font-weight: 900;
+  font-weight: 800;
   font-size: 20px;
   color: var(--text);
   display: flex;
@@ -127,7 +127,7 @@
   color: var(--text);
 }
 .ws-list b {
-  font-weight: 900;
+  font-weight: 800;
 }
 .ws-list .icon {
   color: var(--text-soft);
@@ -135,13 +135,13 @@
 .ws-tile {
   width: 40px;
   height: 40px;
-  border-radius: 9px;
-  background: var(--frame);
-  color: #fff;
+  border-radius: 12px;
+  background: var(--p-accent);
+  color: var(--p-onAccent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
+  font-weight: 800;
   flex-shrink: 0;
 }
 .ws-tile.big {

@@ -30,7 +30,7 @@
   border: 0;
   font: inherit;
   font-size: var(--fs-sm);
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
   background: var(--huddle-live);
   color: #fff;
@@ -272,7 +272,7 @@
 .huddle-window-head h2 {
   margin: 0;
   font-size: var(--fs-title);
-  font-weight: 900;
+  font-weight: 800;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;

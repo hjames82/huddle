@@ -146,6 +146,7 @@ function SectionNameModal({ title, initial, confirm, onClose, onSave }: { title:
 export function SidebarSections({
   actions: a,
   renderItem,
+  titleFor,
   hide,
   onNewChannel,
   onNewDm,
@@ -154,6 +155,8 @@ export function SidebarSections({
 }: {
   actions: SidebarActions;
   renderItem: (c: Channel) => ReactNode;
+  /** v2: display names for the default sections ("Spaces", "People"). */
+  titleFor?: (key: string, title: string) => string;
   /** Conversations shown elsewhere (bot DMs live under Apps). */
   hide?: (c: Channel, groupKey: string) => boolean;
   onNewChannel?: () => void;
@@ -228,7 +231,7 @@ export function SidebarSections({
                   <Icon name="caretDown" size={12} />
                 </span>
                 {g.key === 'starred' && <Icon name="starFill" size={13} />}
-                <span className="section-name">{g.title}</span>
+                <span className="section-name">{titleFor ? titleFor(g.key, g.title) : g.title}</span>
                 {g.collapsed && g.unread > 0 && <span className="section-unread" aria-label={`${g.unread} unread`} />}
               </button>
               <span className="side-section-actions">

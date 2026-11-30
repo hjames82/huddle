@@ -96,16 +96,31 @@ export function App() {
               <Route index element={<WorkspaceHome />} />
               <Route path="c/:cid" element={<ChannelView />} />
               <Route path="c/:cid/m/:mid" element={<ChannelView />} />
-              <Route path="today" element={<TodayPage />} />
-              <Route path="unreads" element={<AllUnreadsPage />} />
-              <Route path="threads" element={<ThreadsPage />} />
+              <Route path="today" element={<TodayPage />}>
+                <Route path="c/:cid" element={<ChannelView />} />
+                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+              </Route>
+              <Route path="unreads" element={<AllUnreadsPage />}>
+                <Route path="c/:cid" element={<ChannelView />} />
+                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+              </Route>
+              <Route path="threads" element={<ThreadsPage />}>
+                <Route path="c/:cid" element={<ChannelView />} />
+                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+              </Route>
               <Route path="dms" element={<DmsPage />} />
-              <Route path="actions" element={<ActionsPage />} />
+              <Route path="actions" element={<ActionsPage />}>
+                <Route path="c/:cid" element={<ChannelView />} />
+                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+              </Route>
               <Route path="activity" element={<ActivityPage />} />
               <Route path="saved" element={<SavedPage />} />
               <Route path="drafts" element={<DraftsPage />} />
               <Route path="reminders" element={<RemindersPage />} />
-              <Route path="search" element={<SearchPage />} />
+              <Route path="search" element={<SearchPage />}>
+                <Route path="c/:cid" element={<ChannelView />} />
+                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+              </Route>
               <Route path="people" element={<DirectoryPage />} />
               <Route path="people/:tab" element={<DirectoryPage />} />
               <Route path="files" element={<FilesPage />} />

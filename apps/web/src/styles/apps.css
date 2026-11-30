@@ -26,7 +26,7 @@
   max-width: 640px;
 }
 .blk-header {
-  font-weight: 900;
+  font-weight: 800;
   font-size: var(--fs-title);
   line-height: 1.3;
 }
@@ -363,7 +363,7 @@
   align-items: center;
   gap: 8px;
   color: var(--on-frame) !important;
-  font-weight: 900;
+  font-weight: 800;
   font-size: 18px;
   text-decoration: none !important;
 }

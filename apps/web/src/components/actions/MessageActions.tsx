@@ -37,6 +37,25 @@ export function IntentLabel({ m }: { m: Message }) {
   );
 }
 
+/** v2: the prominent header strip of a tagged message's card ("Action needed · due Friday"). */
+export function IntentCardHead({ m }: { m: Message }) {
+  if (!m.intent) return null;
+  const info = INTENT_INFO[m.intent.kind];
+  const closed = !!m.intent.closedAt;
+  const p = intentProgress(m.intent);
+  const overdue = !!m.intent.dueAt && !closed && !p.complete && new Date(m.intent.dueAt) < new Date();
+  return (
+    <div className={`intent-card-head ${m.intent.kind} ${closed ? 'closed' : ''}`} title={info.hint}>
+      <Icon name={m.intent.kind === 'action' ? 'checkCircle' : m.intent.kind === 'reply' ? 'message' : 'info'} size={14} strokeWidth={2.4} />
+      <span>
+        {info.label}
+        {m.intent.dueAt && !closed && <> · {overdue ? 'overdue' : `due ${dueLabel(m.intent.dueAt)}`}</>}
+        {closed && ' · closed'}
+      </span>
+    </div>
+  );
+}
+
 function dueLabel(iso: string) {
   return formatWhen(iso).replace(/^today at .*/, 'today').replace(/^tomorrow at .*/, 'tomorrow').replace(/ at .*$/, '');
 }

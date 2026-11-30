@@ -1,25 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { canPostInChannel, mergeMessage, type Message, type ThreadSummary } from '@huddle/shared';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { mergeMessage, type Message, type ThreadSummary } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useOnReconnect } from '../lib/useReconnect';
 import { useWorkspace } from '../state/workspace';
 import { useSocketEvent } from '../state/socket';
 import { useThreads } from '../state/threads';
-import { MessageItem } from '../components/MessageItem';
-import { Composer } from '../components/Composer';
+import { Avatar } from '../components/Avatar';
+import { Body } from '../components/Body';
 import { Empty } from '../components/Empty';
-import { MessageMenuProvider } from '../components/MessageMenu';
 import { Icon } from '../components/ui/Icon';
+import { ChannelGlyph } from '../components/shell/ChannelGlyph';
+import { SplitView, useConversationPath } from '../components/shell/SplitView';
+import { listTime } from '../lib/time';
 import { PageHead } from './PageHead';
 
 type Patch = (id: string, fn: (t: ThreadSummary) => ThreadSummary | null) => void;
 
-/** Threads you follow — unread replies first — with inline replies. */
+/** Threads you follow — unread replies first. Each opens beside the list, in its conversation. */
 export function ThreadsPage() {
   const { wid, workspace } = useWorkspace();
   const { setUnreadThreads } = useThreads();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const convoPath = useConversationPath();
   const [threads, setThreads] = useState<ThreadSummary[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -94,7 +98,9 @@ export function ThreadsPage() {
   }
 
   const unread = threads?.filter((t) => t.unreadCount > 0).length ?? 0;
+  const openThread = (t: ThreadSummary) => nav(convoPath(`c/${t.channelId}?thread=${t.threadId}`));
   return (
+    <SplitView page="threads" label="Threads" emptyIcon="threads" emptyTitle="Threads" emptyText="Pick a thread to read and reply to it beside its conversation.">
     <div className="pane page">
       <PageHead title="Threads" icon="threads">
         {unread > 0 && (
@@ -104,144 +110,86 @@ export function ThreadsPage() {
         )}
       </PageHead>
       {err && <div className="error-box inset">{err}</div>}
-      <div className="page-body">
+      <div className="page-body flush">
         {!workspace.settings.features.threads ? (
           <Empty icon="threads" title="Threads are turned off">
             An admin turned off threads in this workspace.
           </Empty>
         ) : threads === null ? (
-          <p className="muted">Loading…</p>
+          <p className="muted inset">Loading…</p>
         ) : threads.length === 0 ? (
           <Empty icon="threads" title="No threads yet">
             Threads you start, reply to, or are mentioned in show up here. You can also follow any thread from its panel.
           </Empty>
         ) : (
-          <div className="thread-cards">
+          <ul className="list-rows" aria-label="Threads">
             {threads.map((t) => (
-              <ThreadCard key={t.threadId} t={t} since={since.current.get(t.threadId) ?? null} patch={patch} />
+              <ThreadRow key={t.threadId} t={t} active={params.get('thread') === t.threadId} onOpen={() => openThread(t)} />
             ))}
             {hasMore && (
-              <button className="btn ghost" onClick={() => more().catch((e) => setErr(errMsg(e)))}>
-                Show older threads
-              </button>
+              <li>
+                <button className="btn ghost block" onClick={() => more().catch((e) => setErr(errMsg(e)))}>
+                  Show older threads
+                </button>
+              </li>
             )}
-          </div>
+          </ul>
         )}
       </div>
     </div>
+    </SplitView>
   );
 }
 
-function ThreadCard({ t, since, patch }: { t: ThreadSummary; since: string | null; patch: Patch }) {
-  const { wid, me, channels, channelLabel } = useWorkspace();
-  const { setUnreadThreads } = useThreads();
-  const nav = useNavigate();
-  const card = useRef<HTMLElement>(null);
-  const hold = useRef(false);
-  const [mark, setMark] = useState<string | null>(since);
+/** One thread in the list pane: where, who started it, the latest reply, and what's new. Opens beside the list. */
+function ThreadRow({ t, active, onOpen }: { t: ThreadSummary; active: boolean; onOpen: () => void }) {
+  const { channels, channelLabel, memberMap } = useWorkspace();
   const channel = channels.find((c) => c.id === t.channelId);
-  const interactive = !!channel?.isMember && !channel.isArchived;
-  const place = t.channelKind === 'public' || t.channelKind === 'private' ? `#${t.channelName}` : channel ? channelLabel(channel) : 'Direct message';
-  const hidden = t.root.replyCount - t.replies.length;
-  const openUrl = `/w/${wid}/c/${t.channelId}?thread=${t.threadId}`;
-
-  // Reading: once the card has been on screen for a moment, its new replies count as read.
-  useEffect(() => {
-    const el = card.current;
-    if (!el || t.unreadCount === 0 || hold.current) return;
-    let timer: number | undefined;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        window.clearTimeout(timer);
-        if (e.isIntersecting && !document.hidden)
-          timer = window.setTimeout(() => {
-            api
-              .markThreadRead(wid, t.threadId)
-              .then((r) => patch(t.threadId, (x) => ({ ...x, ...r.state })))
-              .catch(() => {});
-          }, 1500);
-      },
-      { threshold: 0.6 },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      window.clearTimeout(timer);
-    };
-  }, [wid, t.threadId, t.unreadCount, patch]);
-
-  async function expand() {
-    const r = await api.getThread(wid, t.threadId);
-    patch(t.threadId, (x) => ({ ...x, root: r.parent, replies: r.replies }));
-  }
-  async function toggleFollow() {
-    const r = await api.setFollowing(wid, t.threadId, !t.following);
-    patch(t.threadId, (x) => ({ ...x, ...r.state }));
-    api.unreadThreads(wid).then((u) => setUnreadThreads(u.unreadThreads)).catch(() => {});
-  }
-  const update = (m: Message) =>
-    patch(t.threadId, (x) => (m.id === x.root.id ? { ...x, root: m } : { ...x, replies: x.replies.map((r) => (r.id === m.id ? m : r)) }));
-  const remove = (id: string) =>
-    patch(t.threadId, (x) => (id === x.root.id ? null : { ...x, replies: x.replies.filter((r) => r.id !== id) }));
-  const isNew = (m: Message) => !!mark && m.createdAt > mark && m.userId !== me.userId;
-
+  const place = t.channelKind === 'public' || t.channelKind === 'private' ? t.channelName : channel ? channelLabel(channel) : 'Direct message';
+  const last = t.replies.at(-1) ?? t.root;
+  const author = memberMap.get(last.userId);
+  const rootAuthor = memberMap.get(t.root.userId);
+  const people = (t.root.replyUserIds?.length ? t.root.replyUserIds : [t.root.userId]).slice(0, 3);
   return (
-    <article ref={card} className={`thread-card ${t.unreadCount > 0 ? 'unread' : ''}`} aria-label={`Thread in ${place}`}>
-      <header className="thread-card-head">
-        <Link to={`/w/${wid}/c/${t.channelId}`} className="thread-card-place">
-          {place}
-        </Link>
-        {t.unreadCount > 0 && <span className="badge soft">{t.unreadCount} new</span>}
-        <span className="grow" />
-        <button className={`btn sm follow-btn ${t.following ? 'on' : ''}`} aria-pressed={t.following} onClick={() => toggleFollow().catch(() => {})}>
-          {t.following ? 'Following' : 'Follow'}
-        </button>
-        <Link className="btn ghost sm" to={openUrl}>
-          Open
-        </Link>
-      </header>
-      <MessageMenuProvider
-        value={{
-          scope: 'thread',
-          onMarkUnread: (_m, lastReadAt) => {
-            hold.current = true;
-            setMark(lastReadAt);
-            api.getThreadState(wid, t.threadId).then((r) => patch(t.threadId, (x) => ({ ...x, ...r.state }))).catch(() => {});
-          },
-        }}
-      >
-        <MessageItem message={t.root} interactive={interactive} inThread onChange={update} onRemove={remove} />
-        {hidden > 0 && (
-          <button className="thread-more" onClick={() => expand().catch(() => {})}>
-            Show {hidden} more {hidden === 1 ? 'reply' : 'replies'}
-          </button>
-        )}
-        <div className="thread-card-replies">
-          {t.replies.map((r) => (
-            <div key={r.id} className={isNew(r) ? 'is-new' : undefined}>
-              <MessageItem message={r} interactive={interactive} inThread onChange={update} onRemove={remove} />
-            </div>
-          ))}
-        </div>
-      </MessageMenuProvider>
-      {channel && interactive && canPostInChannel(me.role, channel) ? (
-        <Composer
-          channelId={t.channelId}
-          parentId={t.threadId}
-          placeholder="Reply…"
-          variant="thread"
-          onSend={async (body, attachmentIds, meta) => {
-            const r = await api.postReply(wid, t.channelId, { body, parentId: t.threadId, attachmentIds, ...meta });
-            hold.current = false;
-            patch(t.threadId, (x) => ({
-              ...x,
-              following: true,
-              unreadCount: 0,
-              replies: x.replies.some((m) => m.id === r.message.id) ? x.replies : [...x.replies, r.message],
-            }));
-          }}
-        />
-      ) : null}
-    </article>
+    <li>
+      <button type="button" className={`list-row thread-row ${t.unreadCount > 0 ? 'unread' : ''} ${active ? 'open' : ''}`} aria-current={active ? 'true' : undefined} onClick={onOpen}>
+        <span className="list-row-lead">
+          {channel ? (
+            <ChannelGlyph channel={channel} size={36} tile presence />
+          ) : (
+            <span className="today-tile">
+              <Icon name="threads" size={18} />
+            </span>
+          )}
+        </span>
+        <span className="list-row-main">
+          <span className="list-row-line">
+            <b className="list-row-title">{place}</b>
+            {t.unreadCount > 0 && <span className="chip hot">{t.unreadCount} new</span>}
+            <span className="grow" />
+            {t.root.lastReplyAt && <time className="list-row-time">{listTime(t.root.lastReplyAt)}</time>}
+          </span>
+          <span className="list-row-text strong">
+            {rootAuthor?.displayName.split(/\s+/)[0] ?? 'Someone'}: <Body body={t.root.body || '(attachment)'} inert />
+          </span>
+          {last !== t.root && (
+            <span className="list-row-text">
+              {author?.displayName.split(/\s+/)[0] ?? 'Someone'}: <Body body={last.body || '(attachment)'} inert />
+            </span>
+          )}
+          <span className="list-row-foot">
+            <span className="avatar-stack" aria-hidden>
+              {people.map((id) => (
+                <Avatar key={id} name={memberMap.get(id)?.displayName ?? '?'} url={memberMap.get(id)?.avatarUrl} id={id} size={18} />
+              ))}
+            </span>
+            <span className="accent-link">
+              {t.root.replyCount} {t.root.replyCount === 1 ? 'reply' : 'replies'}
+            </span>
+            {!t.following && <span className="muted">· not following</span>}
+          </span>
+        </span>
+      </button>
+    </li>
   );
 }

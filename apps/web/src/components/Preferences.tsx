@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { THEMES, type ColorMode, type Density, type ThemeName } from '@huddle/shared';
+import { paletteFor, THEMES, type ColorMode, type Density, type ThemeName } from '@huddle/shared';
 import { errMsg } from '../lib/api';
 import { useAppearance } from '../state/appearance';
 import { Modal } from './Modal';
@@ -45,38 +45,42 @@ export function PreferencesModal({ onClose, initial = 'appearance' }: { onClose:
   );
 }
 
-function ThemePreview({ name }: { name: ThemeName }) {
-  const t = THEMES[name];
+/** A miniature of the look in the mode you're using: navigation, list, conversation and accent. */
+function ThemePreview({ name, dark }: { name: ThemeName; dark: boolean }) {
+  const p = paletteFor(name, dark);
   return (
-    <span className="theme-preview" aria-hidden style={{ background: t.frame }}>
-      <span className="tp-side" style={{ background: t.sidebar }}>
-        <span className="tp-line" />
-        <span className="tp-line short" />
-        <span className="tp-active" style={{ background: t.active }} />
-        <span className="tp-line" />
+    <span className="theme-preview" aria-hidden style={{ background: p.bg, borderColor: p.line }}>
+      <span className="tp-side" style={{ background: p.nav, borderColor: p.navLine }}>
+        <span className="tp-line" style={{ background: p.navText }} />
+        <span className="tp-active" style={{ background: p.navActive }}>
+          <span className="tp-dot" style={{ background: p.hot }} />
+        </span>
+        <span className="tp-line short" style={{ background: p.navText }} />
+        <span className="tp-line" style={{ background: p.navText }} />
       </span>
-      <span className="tp-main">
-        <span className="tp-msg" />
-        <span className="tp-msg short" />
-        <span className="tp-send" style={{ background: t.accent }} />
+      <span className="tp-main" style={{ background: p.surface }}>
+        <span className="tp-msg" style={{ background: p.text }} />
+        <span className="tp-msg short" style={{ background: p.muted }} />
+        <span className="tp-pill" style={{ background: p.accentSoft, borderColor: p.accent }} />
+        <span className="tp-send" style={{ background: p.accent }} />
       </span>
     </span>
   );
 }
 
 export function AppearancePanel() {
-  const { prefs, update } = useAppearance();
+  const { prefs, update, resolvedMode } = useAppearance();
   const toast = useToast();
   const set = (p: Parameters<typeof update>[0]) => update(p).catch((e) => toast(`Saved on this device only: ${errMsg(e)}`, 'error'));
   return (
     <div className="appearance">
       <section>
-        <h3>Theme</h3>
-        <p className="hint">Colours for the top bar, workspace rail and sidebar. Syncs to your other devices.</p>
-        <div className="theme-grid" role="radiogroup" aria-label="Theme">
+        <h3>Look</h3>
+        <p className="hint">Colours for the whole app — navigation, lists, messages and the accent. Syncs to your other devices.</p>
+        <div className="theme-grid" role="radiogroup" aria-label="Look">
           {(Object.keys(THEMES) as ThemeName[]).map((name) => (
             <button key={name} type="button" role="radio" aria-checked={prefs.theme === name} className={`theme-swatch ${prefs.theme === name ? 'on' : ''}`} onClick={() => set({ theme: name })}>
-              <ThemePreview name={name} />
+              <ThemePreview name={name} dark={resolvedMode === 'dark'} />
               <span className="theme-name">
                 {prefs.theme === name && <Icon name="checkCircle" size={16} />}
                 {THEMES[name].label}

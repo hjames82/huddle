@@ -27,7 +27,7 @@ import { ProfileHover } from './ProfileHover';
 import { Icon } from './ui/Icon';
 import { MenuPopup, type MenuEntry } from './ui/Menu';
 import { useToast } from './ui/Toast';
-import { IntentLabel, IntentPanel, ReceiptsLine } from './actions/MessageActions';
+import { IntentCardHead, IntentLabel, IntentPanel, ReceiptsLine } from './actions/MessageActions';
 import { AppIcon, MessageBlocks } from './apps/Blocks';
 import { CollabEmbeds } from './collab/CollabEmbeds';
 import { EditedLabel } from './chan/ChanBits';
@@ -130,6 +130,24 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   }
 
   const moreItems: MenuEntry[] = [
+    ...(canReact
+      ? ([
+          {
+            custom: (
+              <div className="menu-quick-react" role="group" aria-label="Quick reactions">
+                {quick.map((e) => (
+                  <button key={e} type="button" className="quick-react" aria-label={`React with ${emojiLabel(e)}`} onClick={() => (setMore(false), void react(e))}>
+                    <EmojiGlyph value={e} />
+                  </button>
+                ))}
+              </div>
+            ),
+          },
+          'sep',
+        ] as MenuEntry[])
+      : []),
+    { label: m.saved ? 'Remove from Later' : 'Save for later', icon: m.saved ? 'bookmarkFill' : 'bookmark', onSelect: () => void save() },
+    { label: 'Share message…', icon: 'share', onSelect: () => setSharing(true) },
     ...(canThread ? [{ label: 'Reply in thread', icon: 'message' as const, onSelect: () => onOpenThread!(m) }] : []),
     { label: 'Copy link', icon: 'link', onSelect: () => void links.copyLink(m) },
     ...(interactive ? [{ label: 'Mark unread', icon: 'unread' as const, onSelect: () => void links.markUnread(m) }] : []),
@@ -140,6 +158,92 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
     ...(interactive && retag ? [{ label: m.intent ? 'Change tag' : 'Add a tag', icon: 'flag' as const, submenu: retag }] : []),
     ...(canDelete ? [{ label: 'Delete message…', icon: 'trash' as const, danger: true, onSelect: () => setConfirmDelete(true) }] : []),
   ];
+
+  const content = (
+    <>
+          {isEditing ? (
+        <Composer
+          channelId={m.channelId}
+          placeholder="Edit message"
+          autoFocus
+          allowFiles={false}
+          submitLabel="Save"
+          initial={decodeMentions(m.body, memberMap, groupMap)}
+          onCancel={() => setEditing(false)}
+          onSend={async (body) => {
+            const r = await api.editMessage(wid, m.id, body);
+            onChange(r.message);
+            setEditing(false);
+          }}
+        />
+      ) : m.huddleId ? (
+        <HuddleCard message={m} />
+      ) : m.blocks?.length ? (
+        <MessageBlocks blocks={m.blocks} messageId={m.id} interactive={interactive} />
+      ) : (
+        m.body && !m.poll && (
+          <div className="msg-body">
+            <Body
+              body={m.body}
+              trailing={m.editedAt && <EditedLabel m={m} canView={canViewEditHistory(me.role, me.userId, m, s)} />}
+            />
+          </div>
+        )
+      )}
+      {m.gif && <GifView gif={m.gif} />}
+      {!isEditing && <MessageRefs m={m} />}
+      {!isEditing && <LinkPreviews message={m} onChange={onChange} />}
+      {!isEditing && <CollabEmbeds m={m} />}
+      {images.length > 0 && (
+        <div className={`att-images n${Math.min(images.length, 4)}`}>
+          {images.map((a) => (
+            <a
+              key={a.id}
+              href={api.fileUrl(a, token)}
+              target="_blank"
+              rel="noreferrer"
+              className="att-image"
+              aria-label={`View ${a.filename}`}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let people open a new tab
+                e.preventDefault();
+                if (lightbox) lightbox.open(a.id);
+                else setSoloImage(imagesOf([m]).findIndex((x) => x.attachment.id === a.id));
+              }}
+            >
+              <img src={api.fileUrl(a, token)} alt={a.filename} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+      {media.map((a) => (
+        <MediaAttachment key={a.id} a={a} />
+      ))}
+      {files.length > 0 && (
+        <div className="att-files">
+          {files.map((a) => {
+            const b = fileBadge(a.filename, a.mimeType);
+            return (
+              <a key={a.id} href={api.fileUrl(a, token)} target="_blank" rel="noreferrer" className="att-file">
+                <span className="file-tile" style={{ background: b.color }} aria-hidden>
+                  {b.label}
+                </span>
+                <span className="att-file-text">
+                  <span className="att-name">{a.filename}</span>
+                  <span className="att-meta">
+                    {b.label} · {formatSize(a.size)}
+                  </span>
+                </span>
+                <span className="att-dl" aria-hidden>
+                  <Icon name="download" size={16} />
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
 
   const replyIds = (m.replyUserIds?.length ? m.replyUserIds : [m.userId]).slice(0, 5);
   const busy = !!picker || more;
@@ -186,6 +290,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
                   {authorName}
                 </button>
               </ProfileHover>
+              {(author?.role === 'owner' || author?.role === 'admin') && !author.isBot && <span className="tag role">{author.role === 'owner' ? 'Owner' : 'Admin'}</span>}
               {author?.role === 'guest' && <span className="tag">Guest</span>}
               {author?.isBot && <span className="tag">App</span>}
               {author?.statusEmoji && (
@@ -196,90 +301,18 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               <time className="msg-time" dateTime={m.createdAt} title={fullLabel(m.createdAt)}>
                 {timeLabel(m.createdAt)}
               </time>
-              <IntentLabel m={m} />
+              {isEditing && <IntentLabel m={m} />}
             </div>
           )}
-          {compact && m.intent && <IntentLabel m={m} />}
-          {isEditing ? (
-            <Composer
-              channelId={m.channelId}
-              placeholder="Edit message"
-              autoFocus
-              allowFiles={false}
-              submitLabel="Save"
-              initial={decodeMentions(m.body, memberMap, groupMap)}
-              onCancel={() => setEditing(false)}
-              onSend={async (body) => {
-                const r = await api.editMessage(wid, m.id, body);
-                onChange(r.message);
-                setEditing(false);
-              }}
-            />
-          ) : m.huddleId ? (
-            <HuddleCard message={m} />
-          ) : m.blocks?.length ? (
-            <MessageBlocks blocks={m.blocks} messageId={m.id} interactive={interactive} />
+          {m.intent && !isEditing ? (
+            <div className={`intent-card ${m.intent.kind} ${m.intent.closedAt ? 'closed' : ''}`}>
+              <IntentCardHead m={m} />
+              <div className="intent-card-body">{content}</div>
+              <IntentPanel m={m} onChange={onChange} interactive={interactive} />
+              <ReceiptsLine m={m} />
+            </div>
           ) : (
-            m.body && !m.poll && (
-              <div className="msg-body">
-                <Body
-                  body={m.body}
-                  trailing={m.editedAt && <EditedLabel m={m} canView={canViewEditHistory(me.role, me.userId, m, s)} />}
-                />
-              </div>
-            )
-          )}
-          {m.gif && <GifView gif={m.gif} />}
-          {!isEditing && <MessageRefs m={m} />}
-          {!isEditing && <LinkPreviews message={m} onChange={onChange} />}
-          {!isEditing && <CollabEmbeds m={m} />}
-          {images.length > 0 && (
-            <div className={`att-images n${Math.min(images.length, 4)}`}>
-              {images.map((a) => (
-                <a
-                  key={a.id}
-                  href={api.fileUrl(a, token)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="att-image"
-                  aria-label={`View ${a.filename}`}
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let people open a new tab
-                    e.preventDefault();
-                    if (lightbox) lightbox.open(a.id);
-                    else setSoloImage(imagesOf([m]).findIndex((x) => x.attachment.id === a.id));
-                  }}
-                >
-                  <img src={api.fileUrl(a, token)} alt={a.filename} loading="lazy" />
-                </a>
-              ))}
-            </div>
-          )}
-          {media.map((a) => (
-            <MediaAttachment key={a.id} a={a} />
-          ))}
-          {files.length > 0 && (
-            <div className="att-files">
-              {files.map((a) => {
-                const b = fileBadge(a.filename, a.mimeType);
-                return (
-                  <a key={a.id} href={api.fileUrl(a, token)} target="_blank" rel="noreferrer" className="att-file">
-                    <span className="file-tile" style={{ background: b.color }} aria-hidden>
-                      {b.label}
-                    </span>
-                    <span className="att-file-text">
-                      <span className="att-name">{a.filename}</span>
-                      <span className="att-meta">
-                        {b.label} · {formatSize(a.size)}
-                      </span>
-                    </span>
-                    <span className="att-dl" aria-hidden>
-                      <Icon name="download" size={16} />
-                    </span>
-                  </a>
-                );
-              })}
-            </div>
+            content
           )}
           {soloImage !== null && soloImage >= 0 && <Lightbox images={imagesOf([m])} index={soloImage} onIndex={setSoloImage} onClose={() => setSoloImage(null)} />}
           {m.reactions.length > 0 && (
@@ -318,8 +351,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
             </div>
           )}
           <PendingStatus m={m} />
-          {!isEditing && <IntentPanel m={m} onChange={onChange} interactive={interactive} />}
-          {!isEditing && <ReceiptsLine m={m} />}
+          {!isEditing && !m.intent && <ReceiptsLine m={m} />}
           {author?.isBot && <ReminderActions messageId={m.id} />}
           {canThread && m.replyCount > 0 && (
             <button type="button" className="thread-chip" onClick={() => onOpenThread!(m)}>
@@ -339,14 +371,8 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
         </div>
       </div>
       {!isEditing && !m.pending && (
+        // v2: a small inline cluster at the end of the hovered post (no floating quick-reaction bar).
         <div className="msg-actions" role="toolbar" aria-label="Message actions">
-          {canReact &&
-            quick.map((e) => (
-              <button key={e} type="button" className="msg-act emoji" aria-label={`React with ${emojiLabel(e)}`} data-tooltip={emojiLabel(e)} onClick={() => react(e)}>
-                <EmojiGlyph value={e} />
-              </button>
-            ))}
-          {canReact && <span className="msg-act-sep" aria-hidden />}
           {canReact && (
             <button
               ref={pickerBtn}
@@ -357,29 +383,16 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
               aria-expanded={picker === 'bar'}
               onClick={() => setPickerFrom((p) => (p ? null : 'bar'))}
             >
-              <Icon name="emojiAdd" size={18} />
+              <Icon name="emojiAdd" size={16} />
             </button>
           )}
           {canThread && (
             <button type="button" className="msg-act" aria-label="Reply in thread" data-tooltip="Reply in thread" onClick={() => onOpenThread!(m)}>
-              <Icon name="message" size={18} />
+              <Icon name="message" size={16} />
             </button>
           )}
-          <button type="button" className="msg-act" aria-label="Share message" data-tooltip="Share message" onClick={() => setSharing(true)}>
-            <Icon name="share" size={18} />
-          </button>
-          <button
-            type="button"
-            className={`msg-act ${m.saved ? 'on' : ''}`}
-            aria-label={m.saved ? 'Remove from Later' : 'Save for later'}
-            aria-pressed={!!m.saved}
-            data-tooltip={m.saved ? 'Remove from Later' : 'Save for later'}
-            onClick={save}
-          >
-            <Icon name={m.saved ? 'bookmarkFill' : 'bookmark'} size={18} />
-          </button>
           <button ref={moreBtn} type="button" className="msg-act" aria-label="More actions" data-tooltip="More actions" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore((o) => !o)}>
-            <Icon name="moreV" size={18} />
+            <Icon name="moreH" size={16} />
           </button>
         </div>
       )}
