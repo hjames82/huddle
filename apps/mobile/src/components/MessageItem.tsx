@@ -23,6 +23,7 @@ import { HuddleCard } from '../huddles/ui';
 import { MediaAttachment } from '../huddles/clips';
 import { AppAvatar, AppBlocks } from './AppBlocks';
 import { CollabEmbeds } from '../collab';
+import { EditedLabel } from '../chan';
 
 const IMAGE_RE = /^image\/(png|jpe?g|gif|webp)$/;
 
@@ -208,7 +209,7 @@ export const MessageItem = React.memo(function MessageItem(p: Props) {
         ) : m.body && !m.poll ? (
           <MessageBody body={m.body} members={p.members} meId={p.meId} workspaceId={m.workspaceId} />
         ) : null}
-        {m.editedAt ? <Text style={{ color: t.muted, fontSize: 12 }}>(edited)</Text> : null}
+        {m.editedAt ? <EditedLabel m={m} /> : null}
         {m.gif ? <GifView gif={m.gif} /> : null}
         <MessageRefs message={m} members={p.members} />
         <CollabEmbeds m={m} />

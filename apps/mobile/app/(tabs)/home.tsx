@@ -104,6 +104,19 @@ export default function Home() {
         : []),
       { label: 'Move to a new section…', icon: 'folder-plus', onPress: () => router.push(`/sidebar-sections?channel=${c.id}`) },
       ...(!isDm ? [{ label: 'Channel details', icon: 'info' as const, onPress: () => router.push(`/channel-info/${c.id}`) }] : []),
+      // chan: mute / unmute from the sidebar (badges and notifications follow it)
+      {
+        label: c.muted ? 'Unmute' : 'Mute',
+        icon: c.muted ? ('bell' as const) : ('bell-off' as const),
+        onPress: () => {
+          if (!ws) return;
+          actions.dispatch({ type: 'channel', channel: { ...c, muted: !c.muted } });
+          api.setChannelPrefs(ws.id, c.id, { muted: !c.muted }).then(
+            (r) => r.channel && actions.dispatch({ type: 'channel', channel: r.channel }),
+            () => actions.dispatch({ type: 'channel', channel: c }),
+          );
+        },
+      },
     ];
   }
 
@@ -118,6 +131,7 @@ export default function Home() {
       : []),
   ];
   const draftCount = cx.drafts.size;
+  const unreadConvos = state.channels.filter((c) => !c.muted && (c.unreadCount ?? 0) > 0).length; // chan
   const threadsOn = ws.settings.features.threads !== false;
 
   const header = (
@@ -168,6 +182,13 @@ export default function Home() {
         </Notice>
       ) : null}
       <View style={s.cards}>
+        <Shortcut
+          icon="inbox"
+          title="All unreads"
+          detail={unreadConvos ? `${unreadConvos} ${unreadConvos === 1 ? 'conversation' : 'conversations'}` : 'All caught up'}
+          highlight={unreadConvos > 0}
+          onPress={() => router.push('/unreads')}
+        />
         {threadsOn ? (
           <Shortcut
             icon="message-square"

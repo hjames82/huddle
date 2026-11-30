@@ -22,6 +22,7 @@ import { kv } from '../src/storage';
 import { Avatar, ChannelIcon, Chip, EmptyState, ErrorText, Icon, IconButton, ListRow, SectionHeader, Text, TextInput } from '../src/components/ui';
 import { DmAvatar, isDmChannel } from '../src/components/ConversationRow';
 import { FileRow, Highlighted, memberSubtitle } from '../src/components/PeopleUI';
+import { previewBody } from '../src/chan';
 
 const QUICK = ['from:me', 'to:me', 'has:link', 'has:file', 'has:image', 'is:thread', 'is:saved', 'during:today'];
 const MAX_RECENT = 8;
@@ -198,7 +199,7 @@ export default function Search() {
                     <Text style={{ color: t.muted, fontSize: 12 }}>{`  ${relative(m.createdAt)}`}</Text>
                   </Text>
                   <Highlighted
-                    text={plainText(m.body, state.members) || m.attachments.map((a) => a.filename).join(', ')}
+                    text={plainText(previewBody(m), state.members) || m.attachments.map((a) => a.filename).join(', ')}
                     terms={data.terms}
                     style={{ color: t.text, fontSize: 15, lineHeight: 21, marginTop: 1 }}
                   />

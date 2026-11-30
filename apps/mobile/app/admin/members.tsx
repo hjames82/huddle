@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, Share, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
-import { canChangeRole, canInvite, extendGuestExpiry, GUEST_EXPIRY_PRESETS, guestExpiryLabel, type Invite, type Member, type Role } from '@huddle/shared';
+import { canChangeRole, canInvite, extendGuestExpiry, guestLabel, GUEST_EXPIRY_PRESETS, guestExpiryLabel, type Invite, type Member, type Role } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
@@ -60,6 +60,16 @@ function Members() {
     }
   }
 
+  async function setGuestKind(m: Member, kind: 'multi' | 'single') {
+    try {
+      await api.setGuestKind(ws.id, m.userId, kind);
+      await load();
+      await actions.refreshMembers();
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
+    }
+  }
+
   async function invite() {
     setBusy(true);
     try {
@@ -97,6 +107,9 @@ function Members() {
         sheet.push({ label: exp ? `Extend access by ${d} days` : `Give ${d} days of access`, icon: 'clock', onPress: () => setExpiry(target, extendGuestExpiry(exp, d)) });
       }
       if (exp) sheet.push({ label: 'Remove expiry', icon: 'x-circle', onPress: () => setExpiry(target, null) });
+      // chan: single- vs multi-channel guest
+      const single = target.guestKind === 'single';
+      sheet.push({ label: single ? 'Make multi-channel guest' : 'Make single-channel guest', icon: 'users', onPress: () => setGuestKind(target, single ? 'multi' : 'single') });
     }
     if (canChangeRole(ws.role, target.role) && !target.deactivated && target.userId !== meId) {
       // auth: sign them out on every device (lost phone, departing employee…)
@@ -180,7 +193,7 @@ function Members() {
         <Row
           key={m.userId}
           title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}
-          subtitle={`${ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''}${m.role === 'guest' && m.guestExpiresAt ? ` · ${guestExpiryLabel(m.guestExpiresAt)}` : ''} · ${m.email}`}
+          subtitle={`${guestLabel(m) ?? ROLE_LABEL[m.role]}${m.deactivated ? ' · deactivated' : ''}${m.role === 'guest' && m.guestExpiresAt ? ` · ${guestExpiryLabel(m.guestExpiresAt)}` : ''} · ${m.email}`}
           left={<Avatar name={m.displayName} url={m.avatarUrl} size={36} online={m.deactivated ? undefined : !!state.online[m.userId]} />}
           chevron={m.userId !== meId}
           onPress={m.userId === meId ? undefined : () => setTarget(m)}

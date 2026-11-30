@@ -12,6 +12,7 @@ import { useOptionalCommands } from '../commands';
 import { EmojiPickerSheet } from '../composer/EmojiPickerSheet';
 import { useToast } from '../ui/Toast';
 import { MessagePreview } from './MessagePreview';
+import { useChanMessageActions } from '../chan';
 
 /**
  * Long-press menu for a message. Every option is gated by the shared permission
@@ -32,6 +33,8 @@ export function useMessageActions(
   const ws = state.workspace;
   const meId = state.user?.id ?? '';
   const toast = useToast();
+  // chan: edit history + re-tag after posting.
+  const chan = useChanMessageActions((m) => actions.dispatch({ type: 'message/patch', id: m.id, patch: { intent: m.intent ?? null } }));
 
   const toggleReaction = useCallback(
     async (m: Message, emoji: string) => {
@@ -88,6 +91,7 @@ export function useMessageActions(
     if (target.body && canEditMessage(meId, target, s)) {
       sheetActions.push({ label: 'Edit message', icon: 'edit-2', onPress: () => setEditing(target) });
     }
+    sheetActions.push(...chan.actionsFor(target, member));
     if (canDeleteMessage(ws.role, meId, target, s)) {
       sheetActions.push({
         label: 'Delete message',
@@ -150,6 +154,7 @@ export function useMessageActions(
         onPick={(d) => (remindCustom ? remind(remindCustom, d) : undefined)}
         onClose={() => setRemindCustom(null)}
       />
+      {chan.sheets}
       <EmojiPickerSheet
         visible={!!reactTo}
         title="Reactions"

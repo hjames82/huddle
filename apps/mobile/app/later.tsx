@@ -9,6 +9,7 @@ import { useTheme } from '../src/theme';
 import { plainText } from '../src/notifications';
 import { relative } from '../src/time';
 import { Avatar, EmptyState, IconButton, ListRow, Text, useToast } from '../src/components/ui';
+import { previewBody } from '../src/chan';
 
 /** Messages you saved for later, newest first. */
 export default function Later() {
@@ -88,7 +89,7 @@ export default function Later() {
                   <Text style={{ fontSize: 12, color: t.muted }}>{`  ${relative(m.createdAt)}`}</Text>
                 </Text>
                 <Text style={{ fontSize: 15, lineHeight: 21 }} numberOfLines={3}>
-                  {plainText(m.body, state.members) || m.attachments.map((a) => a.filename).join(', ')}
+                  {plainText(previewBody(m), state.members) || m.attachments.map((a) => a.filename).join(', ')}
                 </Text>
               </View>
               <IconButton icon="check-circle" accessibilityLabel="Remove from Later" onPress={() => unsave(m.id)} />

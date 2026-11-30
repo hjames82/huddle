@@ -27,6 +27,7 @@ function InvitePeople() {
   const [channels, setChannels] = useState<string[]>([]);
   const [days, setDays] = useState<number | null>(s.guestExpiryDays && [7, 30, 90].includes(s.guestExpiryDays) ? s.guestExpiryDays : null);
   const [busy, setBusy] = useState(false);
+  const [guestKind, setGuestKind] = useState<'multi' | 'single'>('multi'); // chan
   const asRequest = !canInvite(ws.role, s, role) && canRequestInvite(ws.role, s, role);
   const choices = state.channels.filter((c) => (c.kind === 'public' || c.kind === 'private') && !c.isArchived);
 
@@ -44,7 +45,7 @@ function InvitePeople() {
         router.back();
         return;
       }
-      const r = await api.createInvite(ws.id, { email: email.trim() || undefined, role, channelIds: role === 'guest' ? channels : [], ...(role === 'guest' ? { guestExpiresAt } : {}) });
+      const r = await api.createInvite(ws.id, { email: email.trim() || undefined, role, channelIds: role === 'guest' ? channels : [], ...(role === 'guest' ? { guestExpiresAt, guestKind } : {}) });
       await Share.share({ message: `Join ${ws.name} on Huddle: ${r.url}` });
       router.back();
     } catch (e) {
@@ -75,11 +76,21 @@ function InvitePeople() {
       ) : null}
       {role === 'guest' ? (
         <View style={{ marginTop: 12, gap: 8 }}>
-          <Text style={{ color: t.muted, fontSize: 13 }}>Guests can only see these channels:</Text>
+          {!asRequest ? (
+            <Segmented
+              value={guestKind}
+              onChange={(k) => (setGuestKind(k), k === 'single' && setChannels((l) => l.slice(0, 1)))}
+              options={[
+                { label: 'Multi-channel guest', value: 'multi' },
+                { label: 'Single-channel guest', value: 'single' },
+              ]}
+            />
+          ) : null}
+          <Text style={{ color: t.muted, fontSize: 13 }}>{guestKind === 'single' && !asRequest ? 'Pick the one channel they can see:' : 'Guests can only see these channels:'}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {choices.map((c) => {
               const on = channels.includes(c.id);
-              return <Chip key={c.id} selected={on} icon={on ? 'check' : c.kind === 'private' ? 'lock' : 'hash'} label={c.name} onPress={() => setChannels((l) => (on ? l.filter((x) => x !== c.id) : [...l, c.id]))} />;
+              return <Chip key={c.id} selected={on} icon={on ? 'check' : c.kind === 'private' ? 'lock' : 'hash'} label={c.name} onPress={() => setChannels((l) => (guestKind === 'single' && !asRequest ? [c.id] : on ? l.filter((x) => x !== c.id) : [...l, c.id]))} />;
             })}
           </View>
           <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>Access ends</Text>

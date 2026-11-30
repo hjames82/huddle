@@ -181,6 +181,17 @@ function Policies() {
       <Item title="Edit their messages" help="How long after posting people can still edit.">
         <Segmented value={s.messageEditWindowMinutes} onChange={(messageEditWindowMinutes) => set({ messageEditWindowMinutes })} options={editOpts} />
       </Item>
+      <Item title="See edit history" help="Earlier versions of edited messages are kept and follow retention. Admins can always see them.">
+        <Segmented
+          value={s.whoCanViewEditHistory}
+          onChange={(whoCanViewEditHistory) => set({ whoCanViewEditHistory })}
+          options={[
+            { label: 'Author & admins', value: 'author_and_admins' },
+            { label: 'Everyone', value: 'everyone' },
+            { label: 'Admins', value: 'admins' },
+          ]}
+        />
+      </Item>
       <Toggle
         title="Read receipts"
         help="People can ask who has read an important message (automatic for announcement channels and @channel by admins). Never on ordinary messages; only the sender and admins see who read it."
@@ -208,6 +219,16 @@ function Policies() {
         onChange={(autoJoinAllowedDomains) => set({ autoJoinAllowedDomains })}
       />
       <Toggle title="Allow guests" help="Guests only see the channels you pick for them." value={s.allowGuests} onChange={(allowGuests) => set({ allowGuests })} />
+      <Item title="Add guests to channels" help="Who can add existing guests to more channels.">
+        <Segmented
+          value={s.whoCanAddGuestsToChannels}
+          onChange={(whoCanAddGuestsToChannels) => set({ whoCanAddGuestsToChannels })}
+          options={[
+            { label: 'Admins', value: 'admins' },
+            { label: 'Admins & channel managers', value: 'admins_and_managers' },
+          ]}
+        />
+      </Item>
       <Item title="Guest access ends" help="Default for new guest invites. The inviter is reminded 3 days before.">
         <Segmented<number | null>
           value={s.guestExpiryDays}

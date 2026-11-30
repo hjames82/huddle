@@ -27,6 +27,7 @@ import { ChannelGlyph } from '../components/shell/ChannelGlyph';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
 import { CollabSearchResults } from './Collab';
+import { MessageRefs } from '../components/MessageRefs';
 
 /** collab: an extra "Canvases & lists" tab next to the shared search tabs. */
 type Tab = SearchTab | 'collab';
@@ -311,6 +312,7 @@ function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
               </span>
             )}
           </button>
+          {m.sharedMessageId && <MessageRefs m={{ ...m, unfurls: [] }} />}
         </div>
       </div>
     </li>

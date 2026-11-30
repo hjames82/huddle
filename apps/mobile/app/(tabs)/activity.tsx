@@ -9,6 +9,7 @@ import { useTheme } from '../../src/theme';
 import { plainText } from '../../src/notifications';
 import { shortWhen } from '../../src/time';
 import { Avatar, Chip, EmptyState, Icon, TabHeader, Text, type IconName } from '../../src/components/ui';
+import { previewBody } from '../../src/chan';
 
 type Filter = 'all' | 'mention' | 'thread_reply' | 'reminder';
 type Entry =
@@ -154,7 +155,7 @@ export default function Activity() {
                   {name}
                 </Text>
                 <Text style={{ fontSize: 15, lineHeight: 21, color: t.text }} numberOfLines={2}>
-                  {plainText(m.body, state.members) || (m.attachments.length ? 'Shared a file' : '')}
+                  {plainText(previewBody(m), state.members) || (m.attachments.length ? 'Shared a file' : '')}
                 </Text>
               </View>
             </Pressable>

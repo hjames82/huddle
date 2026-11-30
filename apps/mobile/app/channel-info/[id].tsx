@@ -12,6 +12,8 @@ import { ChannelIntegrationsStatus } from '../../src/components/DataioBits';
 import { ChannelIconPicker, type IconValue } from '../../src/components/ChannelIconPicker';
 import { DmAvatar } from '../../src/components/ConversationRow';
 import { RetentionRow } from '../../src/components/ControlBits';
+import { ConvertButtons, memberChanTags, memberSheetActions } from '../../src/chan';
+import { ActionSheet } from '../../src/ui/Sheet';
 
 export default function ChannelInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,6 +26,7 @@ export default function ChannelInfo() {
   const [pins, setPins] = useState<Message[]>([]);
   const [topic, setTopic] = useState(channel?.topic ?? '');
   const [description, setDescription] = useState(channel?.description ?? '');
+  const [memberMenu, setMemberMenu] = useState<string | null>(null); // chan: manager / remove actions
 
   useEffect(() => {
     if (!ws) return;
@@ -45,6 +48,12 @@ export default function ChannelInfo() {
       Alert.alert('Error', errorMessage(e));
     }
   }
+
+  const memberActions = (uid: string) =>
+    memberSheetActions({ wid: ws.id, role: ws.role, meId, channel }, state.members[uid], uid, {
+      onChannel: (c) => actions.dispatch({ type: 'channel', channel: c }),
+      onRemoved: (u) => setMemberIds((x) => x.filter((y) => y !== u)),
+    });
 
   const saveDetails = () =>
     run(
@@ -69,6 +78,11 @@ export default function ChannelInfo() {
         {!isDm ? (
           <Text style={{ color: t.muted, fontSize: 14, marginTop: 2 }}>
             {channel.kind === 'private' ? 'Private channel' : 'Public channel'} · {memberIds.length} {memberIds.length === 1 ? 'member' : 'members'}
+          </Text>
+        ) : null}
+        {!isDm && channel.managerIds?.length ? (
+          <Text style={{ color: t.muted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
+            Managed by {channel.managerIds.map((u) => state.members[u]?.displayName ?? 'a former member').join(', ')}
           </Text>
         ) : null}
       </View>
@@ -140,18 +154,10 @@ export default function ChannelInfo() {
           <Row
             key={uid}
             title={uid === meId ? `${name} (you)` : name}
-            subtitle={[m?.statusEmoji, m?.statusText].filter(Boolean).join(' ') || m?.title}
+            subtitle={[memberChanTags(m, channel), [m?.statusEmoji, m?.statusText].filter(Boolean).join(' ') || m?.title].filter(Boolean).join(' · ')}
             left={<Avatar name={name} url={m?.avatarUrl} size={32} online={!!state.online[uid]} />}
             onPress={() => router.push(`/profile/${uid}`)}
-            onLongPress={
-              manage && uid !== meId && !channel.isDefault && !isDm
-                ? () =>
-                    Alert.alert(`Remove ${name}?`, undefined, [
-                      { text: 'Cancel', style: 'cancel' },
-                      { text: 'Remove', style: 'destructive', onPress: () => run(() => api.removeChannelMember(ws.id, id, uid), () => setMemberIds((x) => x.filter((y) => y !== uid))) },
-                    ])
-                : undefined
-            }
+            onLongPress={memberActions(uid).length ? () => setMemberMenu(uid) : undefined}
           />
         );
       })}
@@ -166,8 +172,10 @@ export default function ChannelInfo() {
           />
         </>
       ) : null}
+      <ActionSheet visible={!!memberMenu} onClose={() => setMemberMenu(null)} title={memberMenu ? state.members[memberMenu]?.displayName : undefined} actions={memberMenu ? memberActions(memberMenu) : []} />
       <View style={{ padding: 16, gap: 10 }}>
-        {isAdmin(ws.role) && channel.kind === 'public' ? (
+        <ConvertButtons channel={channel} onChanged={(c) => actions.dispatch({ type: 'channel', channel: c })} />
+        {manage ? (
           <Button
             kind="secondary"
             icon="volume-2"
