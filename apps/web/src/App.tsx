@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { lazyPage } from './lib/lazyPage';
 import { AuthProvider, useAuth } from './state/auth';
 import { SocketProvider } from './state/socket';
@@ -54,6 +54,17 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (loading) return <div className="splash">Loading…</div>;
   if (!user) return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   return <>{children}</>;
+}
+
+/** "/" shows the public website to signed-out visitors and opens the last workspace for everyone else. */
+function Home() {
+  const { user, loading } = useAuth();
+  const signedOut = !loading && !user;
+  useEffect(() => {
+    if (signedOut) window.location.replace(`/home/${window.location.hash}`);
+  }, [signedOut]);
+  if (!user) return <div className="splash">Loading…</div>;
+  return <LastWorkspace />;
 }
 
 function LastWorkspace() {
@@ -137,6 +148,7 @@ export function App() {
               <Route path="workflows/:workflowId" element={<WorkflowBuilderPage />} />
               <Route path="workflows/:workflowId/:tab" element={<WorkflowBuilderPage />} />
             </Route>
+            <Route path="/" element={<Home />} />
             <Route path="*" element={<RequireAuth><LastWorkspace /></RequireAuth>} />
           </Routes>
         </BrowserRouter>

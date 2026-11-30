@@ -1,0 +1,2453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Huddle: team chat that stays simple</title>
+<meta name="description" content="Channels, DMs, huddles and a Today inbox, with a plain-language switch for every policy. Run it in the cloud or on your own server.">
+<meta name="theme-color" content="#221D52">
+<!-- live: forms call the real API. Vite fills in VITE_API_URL at build time (empty = same origin, as behind Caddy). -->
+<meta name="huddle:mode" content="live">
+<meta name="huddle:api" content="%VITE_API_URL%">
+<meta name="huddle:app" content="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Lato:wght@400;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout concept: product-first. Every section pairs one plain sentence with a working slice of the Huddle UI,
+   set on Huddle's own indigo "frame" colour so the site and the app read as one thing. */
+:root {
+  /* brand (from apps/web tokens: Indigo theme) */
+  --frame: #221d52;
+  --frame-2: #2f2a6b;
+  --frame-text: #ffffff;
+  --frame-muted: rgba(255,255,255,.74);
+  --accent: #4f46e5;
+  --accent-hover: #3f37c9;
+  --accent-soft: #eeedfd;
+  --accent-text: #ffffff;
+  --on-accent-soft: #3730a3;
+  /* neutrals, biased toward indigo */
+  --bg: #fbfbfd;
+  --surface: #ffffff;
+  --surface-2: #f3f3f8;
+  --line: #e3e2ec;
+  --line-strong: #cfcde0;
+  --text: #1c1b26;
+  --text-2: #464457;
+  --muted: #676579;
+  /* product signals */
+  --mention: #fcefc7;
+  --mention-text: #6b4d00;
+  --presence: #2bac76;
+  --badge: #e5484d;
+  --link: #1264a3;
+  --ok: #1f7a5c;
+  --shadow: 0 1px 2px rgba(28,27,38,.06), 0 12px 32px -12px rgba(34,29,82,.22);
+  /* type */
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Lato", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --step--1: .8125rem;
+  --step-0: 1rem;
+  --step-1: 1.1875rem;
+  --step-2: 1.5rem;
+  --step-3: clamp(1.75rem, 1.3rem + 1.6vw, 2.375rem);
+  --step-4: clamp(2.25rem, 1.4rem + 3.4vw, 3.75rem);
+  --radius: 10px;
+  --wrap: 1160px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --frame: #1b1742; --frame-2: #27215a; --frame-text: #ffffff; --frame-muted: rgba(255,255,255,.72);
+  --accent: #7c75ff; --accent-hover: #948eff; --accent-soft: #24214a; --accent-text: #0f0e1c; --on-accent-soft: #c9c6ff;
+  --bg: #121120; --surface: #1a1930; --surface-2: #211f3a; --line: #2e2c48; --line-strong: #3d3b5c;
+  --text: #e8e7f2; --text-2: #c4c2d6; --muted: #9e9cb4;
+  --mention: #4a3d12; --mention-text: #f5dc8f; --link: #6cb6ff; --ok: #55c59b;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 16px 40px -16px rgba(0,0,0,.6);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --frame: #1b1742; --frame-2: #27215a; --frame-text: #ffffff; --frame-muted: rgba(255,255,255,.72);
+  --accent: #7c75ff; --accent-hover: #948eff; --accent-soft: #24214a; --accent-text: #0f0e1c; --on-accent-soft: #c9c6ff;
+  --bg: #121120; --surface: #1a1930; --surface-2: #211f3a; --line: #2e2c48; --line-strong: #3d3b5c;
+  --text: #e8e7f2; --text-2: #c4c2d6; --muted: #9e9cb4;
+  --mention: #4a3d12; --mention-text: #f5dc8f; --link: #6cb6ff; --ok: #55c59b;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 16px 40px -16px rgba(0,0,0,.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+body { background: var(--bg); color: var(--text); font: 400 var(--step-0)/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--surface); }
+a { color: inherit; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3, h4 { font-family: var(--display); line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; margin: 0; font-weight: 700; }
+p { margin: 0; }
+.wrap { max-width: var(--wrap); margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (min-width: 720px) { .wrap { padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); } }
+.eyebrow { font: 700 var(--step--1)/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: var(--step-1); color: var(--text-2); max-width: 62ch; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-size: .875em; }
+.draft { display: inline-flex; align-items: center; gap: 6px; font: 700 11px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--mention-text); background: var(--mention); padding: 5px 8px; border-radius: 999px; vertical-align: middle; }
+.draft::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid transparent; font: 700 15px/1 var(--body); text-decoration: none; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; white-space: nowrap; }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--line-strong); }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-light { background: #ffffff; color: #221d52; }
+.btn-light:hover { background: #eceaff; }
+.btn-outline-light { background: transparent; color: #fff; border-color: rgba(255,255,255,.4); }
+.btn-outline-light:hover { background: rgba(255,255,255,.1); }
+.btn-block { width: 100%; }
+.btn-sm { min-height: 34px; padding: 0 12px; font-size: 14px; }
+
+/* header */
+.site-header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
+.nav { display: flex; align-items: center; gap: 24px; height: 64px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font: 800 20px/1 var(--display); letter-spacing: -0.02em; text-decoration: none; color: var(--text); }
+.brand svg { flex: none; }
+.nav-links { display: flex; gap: 4px; margin-left: 8px; }
+.nav-links a { padding: 8px 12px; border-radius: 6px; text-decoration: none; color: var(--text-2); font-weight: 700; font-size: 15px; }
+.nav-links a:hover { background: var(--surface-2); color: var(--text); }
+.nav-links a[aria-current="page"] { color: var(--accent); }
+.nav-cta { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.nav-toggle { display: none; margin-left: auto; width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+.mobile-menu { display: none; border-top: 1px solid var(--line); padding-block: 12px 20px; }
+.mobile-menu a.link { display: block; padding: 12px 4px; font-weight: 700; text-decoration: none; border-bottom: 1px solid var(--line); }
+.mobile-menu .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+@media (max-width: 860px) {
+  .nav-links, .nav-cta { display: none; }
+  .nav-toggle { display: inline-grid; place-items: center; }
+  .site-header.open .mobile-menu { display: block; }
+}
+
+/* views */
+.view { display: none; }
+.view.active { display: block; animation: rise .35s ease both; }
+@keyframes rise { from { opacity: .4; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+section.band { padding-block: clamp(56px, 8vw, 104px); }
+.band-alt { background: var(--surface-2); border-block: 1px solid var(--line); }
+.section-head { display: grid; gap: 14px; margin-bottom: 40px; max-width: 760px; }
+.section-head h2 { font-size: var(--step-3); }
+
+/* hero (frame colour in both themes) */
+.hero { background: var(--frame); color: var(--frame-text); position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: auto -10% -40% 40%; height: 70%; background: radial-gradient(closest-side, rgba(124,117,255,.35), transparent); pointer-events: none; }
+.hero-inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 56px; align-items: center; padding-block: clamp(48px, 7vw, 96px); }
+.hero h1 { font-size: var(--step-4); font-weight: 800; letter-spacing: -0.03em; }
+.hero h1 em { font-style: normal; color: #c8c4ff; }
+.hero .lede { color: var(--frame-muted); margin-top: 20px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.hero-note { margin-top: 20px; font-size: 14px; color: var(--frame-muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hero-note a { color: #fff; font-weight: 700; }
+@media (max-width: 960px) { .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+
+/* app mock (always light-on-white like the app's default, framed in indigo) */
+.app { --a-bg: #ffffff; --a-text: #1d1c1d; --a-soft: #616061; --a-line: #e2e2e2; --a-row: #f8f8f8;
+  background: var(--a-bg); color: var(--a-text); border-radius: 12px; overflow: hidden; box-shadow: 0 30px 60px -20px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); display: grid; grid-template-columns: 200px minmax(0,1fr); min-height: 420px; font-size: 14px; line-height: 1.45; }
+.app:focus-visible { outline: 3px solid #c8c4ff; outline-offset: 4px; }
+.app-side { background: #2f2a6b; color: rgba(255,255,255,.78); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; }
+.app-ws { display: flex; align-items: center; justify-content: space-between; color: #fff; font: 900 15px/1 var(--body); padding: 4px 8px 14px; }
+.app-side .item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-side .item.on { background: #5b5bd6; color: #fff; font-weight: 700; }
+.app-side .item.bold { color: #fff; font-weight: 700; }
+.app-side .label { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.6); padding: 12px 8px 4px; }
+.app-side .count { margin-left: auto; background: #e5484d; color: #fff; font-size: 11px; font-weight: 900; border-radius: 999px; padding: 1px 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #2bac76; flex: none; }
+.dot.away { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); }
+.app-main { display: flex; flex-direction: column; min-width: 0; }
+.app-top { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--a-line); }
+.app-top h3 { font: 900 17px/1 var(--body); letter-spacing: 0; }
+.app-top .keys { margin-left: auto; font-size: 12px; color: var(--a-soft); }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; color: #1d1c1d; }
+.today { list-style: none; margin: 0; padding: 6px 0; flex: 1; }
+.today li { display: grid; grid-template-columns: 36px minmax(0,1fr) auto; gap: 12px; align-items: start; padding: 10px 18px; border-left: 3px solid transparent; transition: opacity .25s, transform .25s, background .15s; cursor: default; }
+.today li.sel { background: var(--a-row); border-left-color: #4f46e5; }
+.today li.leaving { opacity: 0; transform: translateX(24px); }
+.av { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 14px; }
+.today .meta { font-size: 12px; color: var(--a-soft); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.today .kind { font-weight: 700; color: #4f46e5; }
+.today .txt { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mention { background: #fcefc7; color: #1264a3; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+.today .acts { display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+.today li.sel .acts, .today li:hover .acts { opacity: 1; }
+.today .acts button { font: 700 12px/1 var(--body); border: 1px solid #ddd; background: #fff; color: #1d1c1d; border-radius: 6px; padding: 6px 8px; cursor: pointer; }
+.today .acts button:hover { background: #f2f2f2; }
+.caught { display: grid; place-items: center; text-align: center; gap: 8px; padding: 48px 18px; color: var(--a-soft); }
+.caught strong { color: var(--a-text); font: 900 18px/1.2 var(--body); }
+.toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); background: #1d1c1d; color: #fff; font-size: 13px; padding: 8px 12px; border-radius: 8px; display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+.toast button { background: none; border: 0; color: #a5b4fc; font-weight: 900; cursor: pointer; font: inherit; font-weight: 900; }
+.app-wrap { position: relative; }
+.app-caption { margin-top: 14px; font-size: 13px; color: var(--frame-muted); text-align: center; }
+@media (max-width: 640px) { .app { grid-template-columns: minmax(0,1fr); } .app-side { display: none; } .app-top .keys { display: none; } }
+
+/* integrations strip */
+.strip { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; justify-content: center; padding-block: 28px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 700; font-size: 15px; }
+.strip span.lbl { font-weight: 400; font-size: 14px; }
+
+/* idea columns */
+.ideas { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 32px; }
+.idea { display: grid; gap: 12px; align-content: start; }
+.idea h3 { font-size: var(--step-2); }
+.idea ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--text-2); }
+.idea li { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 8px; }
+.idea li::before { content: ""; width: 10px; height: 10px; margin-top: 7px; border-radius: 3px; background: var(--accent); opacity: .8; }
+.icon-tile { width: 44px; height: 44px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+@media (max-width: 860px) { .ideas { grid-template-columns: minmax(0,1fr); } }
+
+/* feature rows */
+.rows { display: grid; gap: clamp(56px, 8vw, 96px); }
+.frow { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; }
+.frow.flip > :first-child { order: 2; }
+.frow .copy { display: grid; gap: 16px; align-content: start; }
+.frow h3 { font-size: var(--step-3); }
+.frow .copy p { color: var(--text-2); max-width: 52ch; }
+.checks { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 8px; }
+.checks li { display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 6px; color: var(--text-2); }
+.checks li::before { content: "✓"; color: var(--ok); font-weight: 900; }
+.textlink { color: var(--accent); font-weight: 700; text-decoration: none; }
+.textlink:hover { text-decoration: underline; }
+@media (max-width: 860px) { .frow { grid-template-columns: minmax(0,1fr); gap: 28px; } .frow.flip > :first-child { order: 0; } }
+
+/* stage: a soft panel that holds a UI slice */
+.stage { background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; padding: clamp(20px, 4vw, 40px); display: grid; gap: 14px; }
+.band-alt .stage { background: var(--surface); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.ui { background: #ffffff; color: #1d1c1d; border: 1px solid #e2e2e2; border-radius: 10px; box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; }
+.ui .soft { color: #616061; }
+.msg { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 10px; padding: 12px 14px; }
+.msg .who { font-weight: 900; }
+.msg .time { color: #616061; font-size: 12px; margin-left: 6px; font-weight: 400; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.chip-action { background: #fde8e8; color: #a4161a; }
+.chip-reply { background: #e8f0fe; color: #1a4fb5; }
+.chip-fyi { background: #eef0f3; color: #44474f; }
+.bar { height: 8px; background: #eceaf6; border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: #4f46e5; border-radius: 99px; }
+.composer { border: 1px solid #c7c7c7; border-radius: 10px; padding: 10px 12px; display: grid; gap: 10px; }
+.suggest { background: #f6f5ff; border: 1px solid #dcd9ff; border-radius: 8px; padding: 10px 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.suggest .btns { display: flex; gap: 6px; }
+.suggest button { font: 700 13px/1 var(--body); border-radius: 6px; padding: 8px 10px; cursor: pointer; border: 1px solid #c7c7c7; background: #fff; color: #1d1c1d; }
+.suggest button.go { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.huddle-bar { background: #1f1b45; color: #fff; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.huddle-bar .ctrls { margin-left: auto; display: flex; gap: 6px; }
+.huddle-bar .ctrls span { width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,.12); display: grid; place-items: center; }
+.huddle-bar .ctrls span.leave { background: #e5484d; }
+.faces { display: flex; }
+.faces .av { width: 28px; height: 28px; font-size: 11px; border: 2px solid #1f1b45; margin-left: -6px; border-radius: 7px; }
+.faces .av:first-child { margin-left: 0; }
+.code { background: #15132b; color: #e4e2ff; border-radius: 10px; padding: 16px 18px; font: 400 13px/1.65 var(--mono); overflow-x: auto; white-space: pre; }
+.code .k { color: #a5b4fc; } .code .s { color: #9ae6b4; } .code .c { color: #8b88a8; }
+
+/* trio grid */
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 20px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 20px; }
+@media (max-width: 960px) { .grid-4 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 860px) { .grid-3, .grid-2 { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 520px) { .grid-4 { grid-template-columns: minmax(0,1fr); } }
+.tile { padding: 24px; display: grid; gap: 10px; align-content: start; }
+.tile h3 { font-size: var(--step-1); }
+.tile p { color: var(--text-2); font-size: 15px; }
+.tile .foot { margin-top: 6px; font-size: 13px; color: var(--muted); font-family: var(--mono); }
+
+/* admin toggles */
+.toggles { display: grid; }
+.trow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 16px; align-items: center; padding: 14px 18px; border-top: 1px solid #ececec; }
+.trow:first-child { border-top: 0; }
+.trow b { display: block; }
+.trow small { color: #616061; font-size: 13px; }
+.switch { position: relative; width: 40px; height: 24px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 99px; background: #c9c9d2; transition: background .15s; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch input:checked + span { background: #4f46e5; }
+.switch input:checked + span::after { transform: translateX(16px); }
+.switch input:focus-visible + span { outline: 3px solid #a5b4fc; outline-offset: 2px; }
+.seg { display: inline-flex; border: 1px solid #d5d5dc; border-radius: 8px; overflow: hidden; font-size: 13px; }
+.seg button { border: 0; background: #fff; color: #1d1c1d; padding: 6px 10px; font: 700 13px/1 var(--body); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #4f46e5; color: #fff; }
+
+/* dark security band */
+.dark-band { background: var(--frame); color: var(--frame-text); }
+.dark-band .eyebrow { color: #c8c4ff; }
+.dark-band .lede, .dark-band p { color: var(--frame-muted); }
+.sec-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 1px; background: rgba(255,255,255,.12); border-radius: 14px; overflow: hidden; margin-top: 40px; }
+.sec-grid > div { background: var(--frame); padding: 24px; display: grid; gap: 8px; align-content: start; }
+.sec-grid h3 { font-size: var(--step-1); color: #fff; }
+.sec-grid p { font-size: 15px; }
+@media (max-width: 960px) { .sec-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 520px) { .sec-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* deploy choice */
+.choice { padding: 28px; display: grid; gap: 14px; align-content: start; }
+.choice h3 { font-size: var(--step-2); }
+.choice .code { font-size: 12.5px; }
+
+/* platforms */
+.platforms { display: flex; flex-wrap: wrap; gap: 12px; }
+.platforms span { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--line); background: var(--surface); padding: 10px 14px; border-radius: 10px; font-weight: 700; }
+
+/* final CTA */
+.cta-band { background: var(--accent); color: var(--accent-text); }
+.cta-inner { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; padding-block: 56px; }
+.cta-inner h2 { font-size: var(--step-3); max-width: 20ch; }
+.cta-inner .acts { display: flex; gap: 12px; flex-wrap: wrap; }
+.cta-band .btn-light { background: #fff; color: #221d52; }
+.cta-band .btn-outline-light { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent-text) 45%, transparent); }
+
+/* page hero (inner pages) */
+.page-hero { padding-block: clamp(48px, 7vw, 88px) 32px; display: grid; gap: 16px; }
+.page-hero h1 { font-size: var(--step-4); font-weight: 800; letter-spacing: -0.03em; max-width: 18ch; }
+
+/* features page */
+.f-layout { display: grid; grid-template-columns: 220px minmax(0,1fr); gap: 56px; align-items: start; padding-bottom: 96px; }
+.f-nav { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 88px); display: grid; gap: 2px; }
+.f-nav a { padding: 8px 12px; border-radius: 6px; text-decoration: none; color: var(--text-2); font-weight: 700; font-size: 15px; border-left: 2px solid transparent; }
+.f-nav a:hover { background: var(--surface-2); }
+.f-nav a.on { color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
+.f-group { padding-block: 40px; border-top: 1px solid var(--line); display: grid; gap: 24px; }
+.f-group:first-child { border-top: 0; padding-top: 0; }
+.f-group > header { display: grid; gap: 10px; max-width: 64ch; }
+.f-group h2 { font-size: var(--step-3); }
+.f-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 40px; }
+.f-item { padding: 16px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.f-item h4 { font: 900 16px/1.3 var(--body); letter-spacing: 0; }
+.f-item p { color: var(--text-2); font-size: 15px; }
+@media (max-width: 860px) {
+  .f-layout { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .f-nav { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 64px); z-index: 5; display: flex; overflow-x: auto; background: var(--bg); padding-block: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .f-nav a { white-space: nowrap; border-left: 0; }
+  .f-list { grid-template-columns: minmax(0,1fr); }
+}
+
+/* tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 14px 18px; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: 0; font: 700 13px/1.2 var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); }
+tbody th { font-weight: 900; white-space: nowrap; }
+td.c, th.c { text-align: center; }
+.yes { color: var(--ok); font-weight: 900; }
+.no { color: var(--muted); }
+.tbl-group td { background: var(--surface-2); font-weight: 900; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* pricing */
+.billing { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
+.billing button { border: 0; background: transparent; color: var(--text-2); padding: 8px 14px; border-radius: 7px; font: 700 14px/1 var(--body); cursor: pointer; }
+.billing button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.plans { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin-top: 32px; }
+.plan { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.plan.pop { border: 2px solid var(--accent); position: relative; }
+.plan.pop .tag { position: absolute; top: -12px; left: 24px; background: var(--accent); color: var(--accent-text); font: 900 11px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; padding: 6px 10px; border-radius: 99px; }
+.plan h3 { font-size: var(--step-2); }
+.plan .for { color: var(--muted); font-size: 14px; min-height: 2.8em; }
+.price { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.price b { font: 800 40px/1 var(--display); letter-spacing: -0.03em; }
+.price span { color: var(--muted); font-size: 14px; }
+.plan ul { list-style: none; padding: 0; margin: 0; display: grid; align-content: start; gap: 8px; font-size: 15px; color: var(--text-2); flex: 1; }
+.plan li { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 4px; }
+.plan li::before { content: "✓"; color: var(--ok); font-weight: 900; }
+@media (max-width: 1060px) { .plans { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 600px) { .plans { grid-template-columns: minmax(0,1fr); } }
+.calc { padding: 24px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 20px; align-items: center; }
+.calc input[type=range] { width: 100%; accent-color: var(--accent); }
+.calc .out { font: 800 28px/1 var(--display); font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 600px) { .calc { grid-template-columns: minmax(0,1fr); } .calc .out { text-align: left; } }
+details.faq { border-top: 1px solid var(--line); padding-block: 18px; }
+details.faq:last-child { border-bottom: 1px solid var(--line); }
+details.faq summary { cursor: pointer; font-weight: 900; font-size: 17px; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+details.faq summary::-webkit-details-marker { display: none; }
+details.faq summary::after { content: "+"; font-weight: 400; font-size: 22px; line-height: 1; color: var(--muted); }
+details.faq[open] summary::after { content: "–"; }
+details.faq p { margin-top: 10px; color: var(--text-2); max-width: 70ch; }
+
+/* auth */
+.auth { min-height: calc(100vh - 64px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.auth-aside { background: var(--frame); color: var(--frame-text); padding: clamp(32px, 5vw, 64px); display: grid; align-content: center; gap: 24px; }
+.auth-aside h2 { font-size: var(--step-3); color: #fff; }
+.auth-aside p, .auth-aside li { color: var(--frame-muted); }
+.auth-aside ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.auth-aside li { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 10px; }
+.auth-aside li b { color: #fff; display: block; }
+.auth-aside .n { width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,.12); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 13px; }
+.auth-aside li.on .n { background: #fff; color: #221d52; }
+.auth-aside li.done .n { background: #2bac76; }
+.auth-main { display: grid; place-items: center; padding: clamp(32px, 5vw, 64px) max(16px, env(safe-area-inset-right, 0px)) clamp(32px, 5vw, 64px) max(16px, env(safe-area-inset-left, 0px)); }
+.form { width: 100%; max-width: 420px; display: grid; gap: 18px; }
+.form h1 { font-size: var(--step-3); }
+.field { display: grid; gap: 6px; }
+.field label { font-weight: 700; font-size: 14px; }
+.field .hint { font-size: 13px; color: var(--muted); }
+.field input, .field textarea, .field select { width: 100%; font: 400 16px/1.4 var(--body); color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 11px 12px; }
+.field textarea { min-height: 96px; resize: vertical; }
+.field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.field .err { color: var(--badge); font-size: 13px; font-weight: 700; }
+.or { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; color: var(--muted); font-size: 13px; }
+.or::before, .or::after { content: ""; height: 1px; background: var(--line); }
+.providers { display: grid; gap: 10px; }
+.notice { background: var(--accent-soft); color: var(--on-accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+.notice.warn { background: var(--mention); color: var(--mention-text); }
+.small { font-size: 14px; color: var(--muted); }
+.small a { color: var(--accent); font-weight: 700; }
+.chan-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.chan-picks label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line-strong); border-radius: 99px; padding: 6px 12px; font-weight: 700; font-size: 14px; cursor: pointer; }
+.chan-picks input { accent-color: var(--accent); }
+.code6 { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 8px; }
+.code6 input { text-align: center; font: 700 22px/1 var(--mono); padding: 12px 0; }
+@media (max-width: 860px) { .auth { grid-template-columns: minmax(0,1fr); min-height: 0; } .auth-aside { order: 2; } }
+
+/* docs */
+.search { position: relative; max-width: 560px; }
+.search input { width: 100%; font: 400 17px/1 var(--body); padding: 15px 16px 15px 46px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--text); }
+.search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.search svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.doc-groups { display: grid; gap: 48px; padding-bottom: 96px; }
+.doc-group h2 { font-size: var(--step-2); margin-bottom: 16px; }
+.doc { padding: 20px; display: grid; gap: 6px; text-decoration: none; transition: border-color .15s, transform .15s; }
+.doc:hover { border-color: var(--accent); transform: translateY(-2px); }
+.doc h3 { font: 900 16px/1.3 var(--body); letter-spacing: 0; }
+.doc p { color: var(--text-2); font-size: 14px; }
+.doc .src { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+/* footer */
+footer.site { border-top: 1px solid var(--line); padding-block: 56px 40px; background: var(--surface); }
+.foot-grid { display: grid; grid-template-columns: 1.4fr repeat(4, minmax(0,1fr)); gap: 32px; }
+.foot-grid h4 { font: 900 13px/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+.foot-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.foot-grid a { text-decoration: none; color: var(--text-2); font-size: 15px; }
+.foot-grid a:hover { color: var(--accent); }
+.foot-bottom { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; color: var(--muted); font-size: 14px; }
+@media (max-width: 860px) { .foot-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } .foot-grid > :first-child { grid-column: 1 / -1; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- v2: interactions ---------- */
+.reveal { transition: opacity .6s ease, transform .6s ease; }
+.reveal.pre { opacity: .25; transform: translateY(18px); }
+.swatches { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 14px; font-size: 13px; color: var(--frame-muted); flex-wrap: wrap; }
+.swatches button { width: 26px; height: 26px; border-radius: 8px; border: 2px solid rgba(255,255,255,.25); cursor: pointer; padding: 0; transition: transform .15s; }
+.swatches button:hover { transform: scale(1.1); }
+.swatches button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+.app { --t-side: #2f2a6b; --t-active: #5b5bd6; --t-accent: #4f46e5; transition: none; }
+.app-side { background: var(--t-side); transition: background .4s; }
+.app-side .item.on { background: var(--t-active); transition: background .4s; }
+.today li.sel { border-left-color: var(--t-accent); }
+.today .kind { color: var(--t-accent); }
+.today li.new { animation: slidein .5s ease both; }
+.today li .newtag { background: #e5484d; color: #fff; font-size: 10px; font-weight: 900; border-radius: 4px; padding: 1px 5px; letter-spacing: .04em; }
+@keyframes slidein { from { opacity: 0; transform: translateY(-12px); background: #eef0ff; } to { opacity: 1; transform: none; } }
+.typing { font-size: 12px; color: #616061; padding: 4px 18px 10px; min-height: 26px; }
+.typing i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #9a99a8; margin-right: 2px; animation: blink 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+/* tour tabs */
+.tour { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.tour-tabs { display: grid; gap: 6px; }
+.tour-tabs button { text-align: left; border: 1px solid transparent; background: transparent; color: var(--text); padding: 14px 16px; border-radius: 12px; cursor: pointer; display: grid; gap: 4px; font: inherit; transition: background .15s, border-color .15s; }
+.tour-tabs button b { font: 900 16px/1.2 var(--body); }
+.tour-tabs button span { font-size: 14px; color: var(--muted); display: none; }
+.tour-tabs button:hover { background: var(--surface-2); }
+.tour-tabs button[aria-selected="true"] { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow); }
+.tour-tabs button[aria-selected="true"] span { display: block; }
+.tour-tabs button[aria-selected="true"] b { color: var(--accent); }
+.tour-panel { min-height: 420px; }
+.tour-panel .ui { overflow: hidden; }
+.ui-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; font-weight: 900; }
+.ui-head .tabs { display: flex; gap: 16px; margin-left: 12px; font-weight: 700; font-size: 13px; color: #616061; }
+.ui-head .tabs span.on { color: #1d1c1d; box-shadow: inset 0 -2px 0 #4f46e5; padding-bottom: 2px; }
+.ui-head .people { margin-left: auto; display: flex; }
+.ui-body { padding: 18px 20px; }
+@media (max-width: 860px) { .tour { grid-template-columns: minmax(0,1fr); } .tour-tabs { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; } .tour-tabs button span { display: none !important; } .tour-panel { min-height: 0; } }
+
+/* canvas co-edit */
+.canvas-doc { position: relative; font-size: 15px; line-height: 1.6; }
+.canvas-doc h4 { font: 900 20px/1.2 var(--body); letter-spacing: 0; margin-bottom: 8px; }
+.canvas-doc .cl { display: flex; gap: 8px; align-items: center; }
+.canvas-doc .cl input { accent-color: #4f46e5; width: 16px; height: 16px; }
+.canvas-doc .cl.done span { text-decoration: line-through; color: #8b8a95; }
+.caret { display: inline-block; width: 2px; height: 1.1em; vertical-align: -2px; margin-left: 1px; position: relative; }
+.caret::after { content: attr(data-name); position: absolute; left: 0; top: -18px; font: 700 10px/1 var(--body); color: #fff; background: inherit; padding: 3px 5px; border-radius: 4px 4px 4px 0; white-space: nowrap; }
+.ver { font-size: 12px; color: #616061; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid #eee; padding-top: 10px; margin-top: 14px; }
+
+/* list board */
+.board { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.col { background: #f6f6f9; border-radius: 10px; padding: 10px; display: grid; gap: 8px; align-content: start; min-height: 180px; transition: background .15s; }
+.col.over { background: #ecebff; }
+.col h5 { margin: 0; font: 900 12px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; color: #616061; display: flex; justify-content: space-between; }
+.lcard { background: #fff; border: 1px solid #e2e2e2; border-radius: 8px; padding: 8px 10px; font-size: 13px; cursor: grab; display: grid; gap: 6px; user-select: none; }
+.lcard:active { cursor: grabbing; }
+.lcard .row2 { display: flex; justify-content: space-between; align-items: center; color: #616061; font-size: 12px; }
+.lcard .mini { width: 20px; height: 20px; border-radius: 5px; font-size: 9px; }
+.lcard button { border: 0; background: none; color: #4f46e5; font: 900 14px/1 var(--body); cursor: pointer; padding: 2px 4px; }
+@media (max-width: 520px) { .board { grid-template-columns: minmax(0,1fr); } .col { min-height: 0; } }
+
+/* workflow */
+.wf { display: grid; gap: 10px; }
+.wf-step { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; gap: 12px; align-items: center; border: 1px solid #e2e2e2; border-radius: 10px; padding: 10px 12px; background: #fff; transition: border-color .2s, background .2s; }
+.wf-step .ic { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: #eeedfd; color: #4f46e5; font-weight: 900; }
+.wf-step.trigger .ic { background: #fef3c7; color: #92400e; }
+.wf-step small { display: block; color: #616061; font-size: 12px; }
+.wf-step .st { font-size: 12px; font-weight: 900; color: #9a99a8; }
+.wf-step.running { border-color: #4f46e5; background: #f6f5ff; }
+.wf-step.ok .st { color: #1f7a5c; }
+.wf-line { width: 2px; height: 10px; background: #dcdbe6; margin-left: 28px; }
+.trig-picks { display: flex; gap: 6px; flex-wrap: wrap; }
+.trig-picks button { border: 1px solid #d5d5dc; background: #fff; color: #1d1c1d; border-radius: 99px; padding: 6px 10px; font: 700 12px/1 var(--body); cursor: pointer; }
+.trig-picks button[aria-pressed="true"] { background: #1d1c1d; color: #fff; border-color: #1d1c1d; }
+
+/* poll */
+.poll { display: grid; gap: 8px; }
+.popt { position: relative; border: 1px solid #dcdbe6; border-radius: 8px; padding: 10px 12px; cursor: pointer; overflow: hidden; display: flex; justify-content: space-between; gap: 8px; background: #fff; font: inherit; color: #1d1c1d; text-align: left; width: 100%; }
+.popt i { position: absolute; inset: 0 auto 0 0; background: #eeedfd; transition: width .5s ease; z-index: 0; }
+.popt span, .popt b { position: relative; z-index: 1; }
+.popt.mine { border-color: #4f46e5; }
+.popt.mine span::after { content: " ✓"; color: #4f46e5; font-weight: 900; }
+
+/* search demo */
+.sbox { display: flex; align-items: center; gap: 8px; border: 1px solid #c7c7c7; border-radius: 8px; padding: 8px 10px; }
+.sbox input { border: 0; outline: 0; font: 400 15px/1.3 var(--body); flex: 1; min-width: 0; color: #1d1c1d; background: transparent; }
+.tok { font-family: var(--mono); font-size: 12px; background: #eeedfd; color: #3730a3; padding: 2px 6px; border-radius: 4px; }
+.sfilters { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.sfilters button { border: 1px dashed #c7c7c7; background: #fff; border-radius: 6px; padding: 4px 8px; font: 400 12px/1.2 var(--mono); color: #464457; cursor: pointer; }
+.sres { margin-top: 12px; display: grid; gap: 0; border-top: 1px solid #eee; }
+.sres .msg { border-bottom: 1px solid #eee; padding: 10px 2px; }
+.sres mark { background: #fcefc7; color: inherit; border-radius: 2px; }
+
+/* ai */
+.ai-out { border: 1px solid #e3e1ff; background: #faf9ff; border-radius: 10px; padding: 14px 16px; font-size: 14px; min-height: 160px; }
+.ai-out ul { margin: 6px 0 0; padding-left: 18px; }
+.ai-out h6 { margin: 10px 0 0; font: 900 12px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; color: #4f46e5; }
+.ai-out h6:first-child { margin-top: 0; }
+
+/* assignees */
+.assignees { display: grid; gap: 6px; }
+.assignees label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.assignees input { accent-color: #2bac76; width: 16px; height: 16px; }
+.bar > i { transition: width .4s ease; }
+
+/* huddle interactive */
+.huddle-bar .ctrls button { width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,.12); display: grid; place-items: center; border: 0; cursor: pointer; color: #fff; transition: background .15s; }
+.huddle-bar .ctrls button:hover { background: rgba(255,255,255,.22); }
+.huddle-bar .ctrls button[aria-pressed="true"] { background: #fff; color: #1f1b45; }
+.huddle-bar .ctrls button.muted-on { background: #e5484d; }
+.huddle-bar .ctrls button.leave { background: #e5484d; }
+.faces .av.speaking { box-shadow: 0 0 0 2px #2bac76; animation: speak 1s ease-in-out infinite; }
+@keyframes speak { 50% { box-shadow: 0 0 0 4px rgba(43,172,118,.5); } }
+.huddle-stage { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.tilev { aspect-ratio: 4 / 3; max-width: 100%; border-radius: 8px; background: #2a2560; display: grid; place-items: center; position: relative; color: #fff; font-weight: 900; }
+.tilev .av { width: 40px; height: 40px; }
+.tilev small { position: absolute; left: 6px; bottom: 5px; font-size: 11px; font-weight: 700; opacity: .85; }
+.tilev.cam { background: linear-gradient(160deg, #6d5bd0, #2a2560); }
+.tilev.screen { grid-column: 1 / -1; aspect-ratio: 16 / 6; background: #f1f0f7; color: #1d1c1d; font-size: 13px; }
+
+/* tz select in composer */
+.suggest select { font: 700 13px/1 var(--body); border: 1px solid #c7c7c7; border-radius: 6px; padding: 6px; background: #fff; color: #1d1c1d; }
+
+/* pricing v2 */
+.vs { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.vs > div { padding: 28px; display: grid; gap: 10px; align-content: start; }
+.vs > div + div { border-left: 1px solid var(--line); }
+.vs .big { font: 800 clamp(40px, 6vw, 64px)/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.vs .slack .big { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: color-mix(in srgb, var(--badge) 70%, transparent); }
+.vs .huddle .big { color: var(--accent); }
+.save { background: var(--frame); color: #fff; border-radius: 16px; padding: 28px; display: grid; gap: 18px; }
+.save .num { font: 800 clamp(44px, 7vw, 80px)/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: #c8c4ff; }
+.save label { font-weight: 900; }
+.save input[type=range] { width: 100%; accent-color: #a5b4fc; }
+.save .seg2 { display: inline-flex; background: rgba(255,255,255,.1); border-radius: 8px; padding: 3px; gap: 3px; }
+.save .seg2 button { border: 0; background: transparent; color: #fff; padding: 7px 12px; border-radius: 6px; font: 700 13px/1 var(--body); cursor: pointer; }
+.save .seg2 button[aria-pressed="true"] { background: #fff; color: #221d52; }
+.save .rowx { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.save p { color: var(--frame-muted); }
+.save .bars { display: grid; gap: 8px; }
+.save .bars div { display: grid; grid-template-columns: 70px minmax(0,1fr) 110px; gap: 10px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.save .bars span.b { height: 14px; border-radius: 99px; transition: width .4s ease; display: block; }
+.save .bars .r { text-align: right; font-weight: 900; }
+@media (max-width: 720px) { .vs { grid-template-columns: minmax(0,1fr); } .vs > div + div { border-left: 0; border-top: 1px solid var(--line); } }
+.vs-slack { color: var(--muted); font-size: 13px; display: block; }
+
+/* app directory */
+.dir-tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 24px; }
+.dir-tools .search { flex: 1; min-width: 220px; }
+.cats { display: flex; gap: 6px; flex-wrap: wrap; }
+.cats button { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); border-radius: 99px; padding: 8px 14px; font: 700 14px/1 var(--body); cursor: pointer; }
+.cats button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.apps-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+@media (max-width: 960px) { .apps-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 600px) { .apps-grid { grid-template-columns: minmax(0,1fr); } }
+.appc { padding: 18px; display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 14px; align-items: start; text-align: left; cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, transform .15s; width: 100%; }
+.appc:hover { border-color: var(--accent); transform: translateY(-2px); }
+.appic { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; color: #fff; font: 800 20px/1 var(--display); }
+.appc h3 { font: 900 16px/1.2 var(--body); letter-spacing: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.appc p { font-size: 14px; color: var(--text-2); margin-top: 4px; }
+.appc .meta2 { display: flex; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.badge2 { font: 900 10px/1 var(--body); letter-spacing: .05em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--on-accent-soft); }
+.badge2.paid { background: var(--mention); color: var(--mention-text); }
+.modal-back { position: fixed; inset: 0; background: rgba(17,15,40,.55); z-index: 100; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); animation: fade .2s ease; }
+@keyframes fade { from { opacity: 0; } }
+.modal { background: var(--surface); color: var(--text); border-radius: 16px; width: min(520px, 100%); max-height: 90vh; overflow: auto; box-shadow: 0 30px 80px rgba(0,0,0,.4); }
+.modal .mh { display: grid; grid-template-columns: 56px minmax(0,1fr) auto; gap: 14px; align-items: center; padding: 22px 22px 0; }
+.modal .mb { padding: 18px 22px 22px; display: grid; gap: 14px; }
+.modal .x { border: 0; background: var(--surface-2); color: var(--text); width: 36px; height: 36px; border-radius: 8px; cursor: pointer; font-size: 18px; }
+.scopes { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
+.scopes li { padding: 10px 12px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; font-size: 14px; }
+.scopes li:first-child { border-top: 0; }
+.scopes code { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+/* developer portal */
+.dev-hero { background: #15132b; color: #e4e2ff; }
+.dev-hero .wrap { padding-block: clamp(48px, 7vw, 88px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 48px; align-items: center; }
+.dev-hero h1 { font-size: var(--step-4); font-weight: 800; letter-spacing: -0.03em; color: #fff; }
+.dev-hero .lede { color: #b9b6d8; margin-top: 16px; }
+@media (max-width: 960px) { .dev-hero .wrap { grid-template-columns: minmax(0,1fr); } }
+.steps3 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; counter-reset: s; }
+.steps3 > div { padding: 22px; display: grid; gap: 8px; align-content: start; }
+.steps3 .k { font: 800 13px/1 var(--mono); color: var(--accent); }
+.steps3 h3 { font-size: var(--step-1); }
+.steps3 p { font-size: 15px; color: var(--text-2); }
+@media (max-width: 960px) { .steps3 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 520px) { .steps3 { grid-template-columns: minmax(0,1fr); } }
+.builder { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; align-items: start; }
+@media (max-width: 860px) { .builder { grid-template-columns: minmax(0,1fr); } }
+.builder .pane { padding: 24px; display: grid; gap: 16px; }
+.scope-picks { display: grid; gap: 6px; }
+.scope-picks label { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 10px; align-items: start; font-size: 14px; cursor: pointer; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.scope-picks input { accent-color: var(--accent); margin-top: 3px; }
+.scope-picks code { font-family: var(--mono); font-size: 12px; color: var(--muted); display: block; }
+.price-model { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.price-model button { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); border-radius: 8px; padding: 10px 6px; font: 700 13px/1.2 var(--body); cursor: pointer; }
+.price-model button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--on-accent-soft); }
+.preview-card { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 88px); display: grid; gap: 14px; }
+.review { display: grid; gap: 8px; font-size: 14px; }
+.review div { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+.review div.ok { color: var(--ok); font-weight: 700; }
+.review div i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; display: grid; place-items: center; font-style: normal; font-size: 10px; flex: none; }
+.earn { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; align-items: center; }
+@media (max-width: 860px) { .earn { grid-template-columns: minmax(0,1fr); } }
+.earn .controls { display: grid; gap: 18px; }
+.earn .controls label { font-weight: 900; display: flex; justify-content: space-between; gap: 8px; }
+.earn input[type=range] { width: 100%; accent-color: var(--accent); }
+.earn .result { padding: 28px; display: grid; gap: 12px; }
+.earn .result .num { font: 800 clamp(40px, 6vw, 60px)/1 var(--display); letter-spacing: -0.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.split { display: flex; height: 14px; border-radius: 99px; overflow: hidden; }
+.split i:first-child { background: var(--accent); }
+.split i:last-child { background: var(--line-strong); }
+.chart { width: 100%; height: auto; display: block; }
+
+@media (max-width: 1040px) { .nav-links, .nav-cta { display: none; } .nav-toggle { display: inline-grid; place-items: center; } .site-header.open .mobile-menu { display: block; } }
+</style>
+
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 32 32">
+    <rect width="32" height="32" rx="8" fill="#4f46e5"/>
+    <path d="M8 10.5A3.5 3.5 0 0111.5 7h7A3.5 3.5 0 0122 10.5v4a3.5 3.5 0 01-3.5 3.5H14l-4 3v-3.3A3.5 3.5 0 018 14.5z" fill="#fff"/>
+    <path d="M24 13.2a3 3 0 011 2.3v3.5a3 3 0 01-2 2.8V25l-3.4-2.5H16a3 3 0 01-2.2-1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+  </symbol>
+</svg>
+
+<header class="site-header" id="top">
+  <div class="wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="#home"><svg width="30" height="30"><use href="#mark"/></svg>Huddle</a>
+      <div class="nav-links">
+        <a href="#features" data-nav="features">Features</a>
+        <a href="#apps" data-nav="apps">Apps</a>
+        <a href="#developers" data-nav="developers">Developers</a>
+        <a href="#security" data-nav="security">Security</a>
+        <a href="#pricing" data-nav="pricing">Pricing</a>
+        <a href="#docs" data-nav="docs">Docs</a>
+      </div>
+      <div class="nav-cta">
+        <a class="btn btn-ghost btn-sm" href="#signin">Sign in</a>
+        <a class="btn btn-primary btn-sm" href="#signup">Create a workspace</a>
+      </div>
+      <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg>
+      </button>
+    </nav>
+    <div class="mobile-menu" id="mobileMenu">
+      <a class="link" href="#features">Features</a>
+      <a class="link" href="#apps">Apps</a>
+      <a class="link" href="#developers">Developers</a>
+      <a class="link" href="#security">Security</a>
+      <a class="link" href="#pricing">Pricing</a>
+      <a class="link" href="#docs">Docs</a>
+      <div class="row">
+        <a class="btn btn-ghost" href="#signin">Sign in</a>
+        <a class="btn btn-primary" href="#signup">Create a workspace</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ============================== HOME ============================== -->
+<div class="view" data-view="home">
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div>
+        <p class="eyebrow" style="color:#c8c4ff">Team chat for teams that want less noise</p>
+        <h1 style="margin-top:14px">Team chat that stays simple, <em>and stays yours.</em></h1>
+        <p class="lede">Channels, DMs, huddles and a Today inbox you clear like email. Admins get a plain-language switch for every policy. Run it in our cloud or on your own server.</p>
+        <div class="hero-actions">
+          <a class="btn btn-light" href="#signup">Create a workspace</a>
+          <a class="btn btn-outline-light" href="#features">See what's inside</a>
+        </div>
+        <p class="hero-note">Moving from Slack? <a href="#features-admin">Import your export ZIP</a> with a preview first.</p>
+      </div>
+
+      <div class="app-wrap">
+        <div class="app" id="demo" tabindex="0" aria-label="Interactive preview of the Huddle Today view. Use j and k to move, e to mark done, s to snooze.">
+          <aside class="app-side" aria-hidden="true">
+            <div class="app-ws">Northwind <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5l4 4 4-4"/></svg></div>
+            <div class="item on">☀︎ Today <span class="count" id="todayCount">4</span></div>
+            <div class="item">Threads</div>
+            <div class="item">Assigned to me</div>
+            <div class="label">Channels</div>
+            <div class="item bold"># launch-q1</div>
+            <div class="item"># general</div>
+            <div class="item"># design</div>
+            <div class="item bold"># support <span class="count">2</span></div>
+            <div class="label">Direct messages</div>
+            <div class="item bold"><span class="dot"></span> Linus Berg</div>
+            <div class="item"><span class="dot"></span> Ada Okafor</div>
+            <div class="item"><span class="dot away"></span> Priya Nair</div>
+          </aside>
+          <div class="app-main">
+            <div class="app-top">
+              <h3>Today</h3>
+              <span class="keys"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>e</kbd> done · <kbd>s</kbd> snooze</span>
+            </div>
+            <ul class="today" id="todayList"></ul>
+            <div class="typing" id="typing" aria-hidden="true"></div>
+            <div class="caught" id="caught" hidden>
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" fill="#e8f5ee"/><path d="M13 20.5l4.5 4.5L27 15.5" stroke="#2bac76" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <strong>You're all caught up</strong>
+              <span>New mentions, DMs and thread replies land here.</span>
+              <button class="btn btn-ghost btn-sm" id="resetDemo" style="color:#1d1c1d;border-color:#ccc;margin-top:6px">Reset the demo</button>
+            </div>
+          </div>
+        </div>
+        <div class="toast" id="toast" hidden><span id="toastText">Marked done</span><button id="undo">Undo</button></div>
+        <p class="app-caption">Try it: click the preview, then use <kbd>j</kbd> <kbd>k</kbd> <kbd>e</kbd> <kbd>s</kbd>, or hover an item.</p>
+        <div class="swatches" role="group" aria-label="Workspace theme">
+          <span>Make it yours:</span>
+          <button aria-pressed="true" data-theme-set="indigo" style="background:#2f2a6b" aria-label="Indigo theme"></button>
+          <button aria-pressed="false" data-theme-set="ocean" style="background:#103a5e" aria-label="Ocean theme"></button>
+          <button aria-pressed="false" data-theme-set="forest" style="background:#1b4238" aria-label="Forest theme"></button>
+          <button aria-pressed="false" data-theme-set="graphite" style="background:#27282d" aria-label="Graphite theme"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap strip" aria-label="Works with">
+    <span class="lbl">Works with</span>
+    <span>Okta</span><span>Microsoft Entra ID</span><span>Google Workspace</span><span>Claude (MCP)</span><span>Zapier</span><span>Make</span><span>n8n</span><span>Slack import</span>
+  </div>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Why Huddle</p>
+        <h2>Everything a team chat needs, with the clutter taken out.</h2>
+      </div>
+      <div class="ideas">
+        <div class="idea reveal">
+          <div class="icon-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M4 6h10M4 18h7"/></svg></div>
+          <h3>Simple by default</h3>
+          <p class="muted">New people land in the right channels and see a welcome message. Nothing to configure before the first message.</p>
+          <ul>
+            <li>Posting in a channel you're previewing joins it for you.</li>
+            <li>DMs between the same people are always reused.</li>
+            <li>Turn off threads, reactions, pins or uploads to keep it minimal.</li>
+          </ul>
+        </div>
+        <div class="idea reveal">
+          <div class="icon-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><path d="M14 8h7M3 16h7"/><circle cx="16" cy="16" r="3"/></svg></div>
+          <h3>Control for admins</h3>
+          <p class="muted">Every policy is a plain-language toggle with a sensible default, so admins can say yes or no without reading a manual.</p>
+          <ul>
+            <li>Who can create channels, invite people or send DMs.</li>
+            <li>Edit windows, delete rules, retention and file limits.</li>
+            <li>Audit log, activity chart and full exports for owners.</li>
+          </ul>
+        </div>
+        <div class="idea reveal">
+          <div class="icon-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
+          <h3>Yours to run</h3>
+          <p class="muted">Use our cloud, or install Huddle on your own server with Docker. Calls run through a bundled LiveKit server, not a third party.</p>
+          <ul>
+            <li>One account, many workspaces, each with its own role.</li>
+            <li>Workspaces are isolated row by row in the database.</li>
+            <li>Export everything, any time, as Slack-compatible ZIP or JSON.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-alt">
+    <div class="wrap rows">
+      <div class="frow">
+        <div class="copy reveal">
+          <p class="eyebrow">Respectful delivery</p>
+          <h3>Messages arrive when people are working.</h3>
+          <p>DM someone after hours and Huddle offers to deliver it at the start of their day, in their time zone. New members get quiet hours on weekdays from 9:00 to 18:00 by default. Send now is always one tap away.</p>
+          <ul class="checks">
+            <li>Do Not Disturb with schedules, and status that clears itself</li>
+            <li>Notifications for DMs, mentions, keywords and followed threads only</li>
+            <li>A batched email when you've been away, never a flood</li>
+          </ul>
+        </div>
+        <div class="stage">
+          <div class="ui">
+            <div class="msg">
+              <div class="av" style="background:#c2410c">PN</div>
+              <div><span class="who">Priya Nair</span><span class="time">4:38 PM</span><p>Can someone check the release notes before tomorrow?</p></div>
+            </div>
+            <div style="padding:0 14px 14px">
+              <div class="composer">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="soft">Message</span>
+                  <select id="tzPick" aria-label="Recipient" style="font:700 14px/1 var(--body);border:1px solid #c7c7c7;border-radius:6px;padding:5px 6px;background:#fff;color:#1d1c1d">
+                    <option value="Europe/Berlin|Linus Berg|Berlin">Linus Berg · Berlin</option>
+                    <option value="Asia/Tokyo|Kenji Sato|Tokyo">Kenji Sato · Tokyo</option>
+                    <option value="America/Los_Angeles|Maya Ruiz|Los Angeles">Maya Ruiz · Los Angeles</option>
+                    <option value="Asia/Kolkata|Priya Nair|Bengaluru">Priya Nair · Bengaluru</option>
+                  </select></div>
+                <div>Sure, can you review section 3 first thing?</div>
+                <div class="suggest" id="deliverBox">
+                  <span><b id="tzWho">Linus is offline</b> <span class="soft" id="tzTime">(11:40 PM in Berlin).</span> Deliver at 9:00 AM their time?</span>
+                  <span class="btns"><button id="sendNow">Send now</button><button class="go" id="schedule">Schedule</button></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frow flip">
+        <div class="copy reveal">
+          <p class="eyebrow">Getting things done</p>
+          <h3>Say what a message needs, then see who did it.</h3>
+          <p>Tag a message FYI, Needs reply or Action needed. Assign people with a due date and watch the count go up as they tick it off. Ask for read receipts on the few messages that matter, and only on those.</p>
+          <ul class="checks">
+            <li>"Assigned to me" and "Waiting on others" across every conversation</li>
+            <li>Read receipts only when the sender asks, visible to sender and admins</li>
+            <li>Ordinary messages never record who has seen them</li>
+          </ul>
+        </div>
+        <div class="stage">
+          <div class="ui">
+            <div class="msg">
+              <div class="av" style="background:#0f766e">AO</div>
+              <div style="display:grid;gap:8px">
+                <div><span class="who">Ada Okafor</span><span class="time">10:02 AM</span></div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip chip-action">Action needed</span><span class="chip chip-fyi">Due Fri</span></div>
+                <p>Please send your Q1 launch checklist updates to <span class="mention">@launch-team</span> by Friday.</p>
+                <div class="card" style="padding:12px;display:grid;gap:8px;background:#fafafa;border-color:#e2e2e2">
+                  <div style="display:flex;justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap"><b id="aiCount">2 of 3 done</b><span class="soft" id="aiWait">Waiting on Priya</span></div>
+                  <div class="bar"><i id="aiBar" style="width:66%"></i></div>
+                  <div class="assignees" id="assignees">
+                    <label><input type="checkbox" checked data-who="Linus"> Linus Berg</label>
+                    <label><input type="checkbox" checked data-who="Maya"> Maya Ruiz</label>
+                    <label><input type="checkbox" data-who="Priya"> Priya Nair <span class="soft">(tick for Priya)</span></label>
+                  </div>
+                  <div class="soft" style="font-size:13px" id="seenBy">Seen by 18 of 24</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frow">
+        <div class="copy reveal">
+          <p class="eyebrow">Huddles and clips</p>
+          <h3>Talk it through without leaving the channel.</h3>
+          <p>Start an audio call in any channel or DM with one click, then add your camera or share your screen. When it ends, Huddle posts a summary and the thread becomes the huddle's chat. Record a clip of up to five minutes when a call is too much.</p>
+          <ul class="checks">
+            <li>Self-hosted media on the bundled LiveKit server</li>
+            <li>DM huddles ring, but never during Do Not Disturb</li>
+            <li>Admins turn huddles on or off and cap their size</li>
+          </ul>
+        </div>
+        <div class="stage">
+          <div class="huddle-stage" id="hStage" aria-live="polite">
+            <div class="tilev" id="tileMe"><span class="av" style="background:#4f46e5">You</span><small>You</small></div>
+            <div class="tilev"><span class="av" style="background:#0f766e">AO</span><small>Ada</small></div>
+            <div class="tilev"><span class="av" style="background:#c2410c">PN</span><small>Priya</small></div>
+          </div>
+          <div class="huddle-bar">
+            <div class="faces"><span class="av speaking" id="spk0" style="background:#0f766e">AO</span><span class="av" id="spk1" style="background:#c2410c">PN</span><span class="av" id="spk2" style="background:#4f46e5">You</span></div>
+            <div><b># design</b><div style="font-size:12px;opacity:.75"><span id="hCount">3 in the huddle</span> · <span id="hTime">12:41</span></div></div>
+            <div class="ctrls">
+              <button id="hMic" aria-pressed="false" aria-label="Mute"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+              <button id="hCam" aria-pressed="false" aria-label="Camera"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></button>
+              <button id="hScr" aria-pressed="false" aria-label="Share screen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+              <button id="hLeave" class="leave" aria-label="Leave huddle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15c5-5 11-5 16 0l-2 3-3-1v-3a9 9 0 00-6 0v3l-3 1z"/></svg></button>
+            </div>
+          </div>
+          <div class="ui">
+            <div class="msg">
+              <div class="av" style="background:#4338ca">LB</div>
+              <div><span class="who">Linus Berg</span><span class="time">Yesterday</span>
+                <p style="margin-top:4px" id="hSummary"><b>A huddle happened</b> <span class="soft">· 3 participants · 25 min</span></p>
+                <p class="soft" style="font-size:13px;color:#1264a3;margin-top:4px;font-weight:700">4 replies in the huddle chat</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Beyond messages</p>
+        <h2>Write, track and automate in the same place you talk.</h2>
+        <p class="lede">Pick a tab and try it. Everything here works the way it does in the app.</p>
+      </div>
+      <div class="tour">
+        <div class="tour-tabs" role="tablist" aria-label="Product tour">
+          <button role="tab" id="tab-canvas" aria-controls="panel-canvas" aria-selected="true"><b>Canvases</b><span>Two people editing the same launch plan, live.</span></button>
+          <button role="tab" id="tab-lists" aria-controls="panel-lists" aria-selected="false" tabindex="-1"><b>Lists</b><span>Drag a card to move it. Everyone sees it move.</span></button>
+          <button role="tab" id="tab-workflows" aria-controls="panel-workflows" aria-selected="false" tabindex="-1"><b>Workflows</b><span>Pick a trigger, then run a test.</span></button>
+          <button role="tab" id="tab-polls" aria-controls="panel-polls" aria-selected="false" tabindex="-1"><b>Polls</b><span>Vote, change your mind, watch the bars move.</span></button>
+          <button role="tab" id="tab-search" aria-controls="panel-search" aria-selected="false" tabindex="-1"><b>Search</b><span>Add filters like from: and has:link.</span></button>
+          <button role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="false" tabindex="-1"><b>AI catch-up</b><span>Summarize a busy channel in seconds.</span></button>
+        </div>
+
+        <div class="tour-panel">
+          <div role="tabpanel" id="panel-canvas" aria-labelledby="tab-canvas" class="ui">
+            <div class="ui-head"># launch-q1 <span class="tabs"><span>Messages</span><span class="on">Canvas</span><span>Files</span></span>
+              <span class="people faces"><span class="av" style="background:#0f766e;border-color:#fff">AO</span><span class="av" style="background:#c2410c;border-color:#fff">PN</span></span></div>
+            <div class="ui-body canvas-doc">
+              <h4>Q1 launch plan</h4>
+              <p id="cvLine1"></p>
+              <div class="cl" style="margin-top:12px"><input type="checkbox" id="cv1" checked><label for="cv1"><span>Pricing page copy</span></label></div>
+              <div class="cl"><input type="checkbox" id="cv2"><label for="cv2"><span>Import guide for Slack teams</span></label></div>
+              <div class="cl"><input type="checkbox" id="cv3"><label for="cv3"><span id="cvLine2"></span></label></div>
+              <div class="ver"><span>Edited just now by Ada and Priya</span><span>Version 14 · Restore · Download as Markdown</span></div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-lists" aria-labelledby="tab-lists" class="ui" hidden>
+            <div class="ui-head">Launch tracker <span class="tabs"><span>Table</span><span class="on">Board</span></span></div>
+            <div class="ui-body">
+              <div class="board" id="board">
+                <div class="col" data-col="todo"><h5>To do <span></span></h5></div>
+                <div class="col" data-col="doing"><h5>In progress <span></span></h5></div>
+                <div class="col" data-col="done"><h5>Done <span></span></h5></div>
+              </div>
+              <p class="soft" style="font-size:12px;margin-top:10px">Drag cards between columns, or use the arrow on each card.</p>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-workflows" aria-labelledby="tab-workflows" class="ui" hidden>
+            <div class="ui-head">Workflow Builder · New hire welcome</div>
+            <div class="ui-body" style="display:grid;gap:14px">
+              <div class="trig-picks" role="group" aria-label="Trigger">
+                <button aria-pressed="true" data-trig="join">Someone joins #general</button>
+                <button aria-pressed="false" data-trig="emoji">Reacts with :eyes:</button>
+                <button aria-pressed="false" data-trig="schedule">Every Monday 9:00</button>
+                <button aria-pressed="false" data-trig="webhook">Webhook from Zapier</button>
+              </div>
+              <div class="wf" id="wf"></div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <button class="btn btn-primary btn-sm" id="wfRun" style="background:#4f46e5;color:#fff">Run a test</button>
+                <span class="soft" id="wfStatus" style="font-size:13px">Runs as you, in a test channel only you can see.</span>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-polls" aria-labelledby="tab-polls" class="ui" hidden>
+            <div class="ui-body">
+              <div class="msg" style="padding:0 0 12px">
+                <div class="av" style="background:#4338ca">LB</div>
+                <div><span class="who">Linus Berg</span><span class="time">2:14 PM</span><p style="margin-top:2px"><b>Where should the team offsite be?</b> <span class="soft">· closes Friday</span></p></div>
+              </div>
+              <div class="poll" id="poll"></div>
+              <p class="soft" style="font-size:12px;margin-top:10px" id="pollNote">Click an option to vote. Click another to change your vote.</p>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-search" aria-labelledby="tab-search" class="ui" hidden>
+            <div class="ui-body">
+              <div class="sbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616061" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+                <label class="sr-only" for="sq">Search messages</label><input id="sq" value="launch" autocomplete="off"></div>
+              <div class="sfilters" id="sfilters">
+                <button data-f="from:@ada">from:@ada</button><button data-f="in:#design">in:#design</button><button data-f="has:link">has:link</button><button data-f="before:friday">before:friday</button>
+              </div>
+              <div class="sres" id="sres"></div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" class="ui" hidden>
+            <div class="ui-head"># support <span class="soft" style="font-weight:400;font-size:13px">· 214 new messages since Friday</span></div>
+            <div class="ui-body" style="display:grid;gap:12px">
+              <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" id="aiGo" style="background:#4f46e5;color:#fff">Summarize this channel</button><span class="soft" style="font-size:12px;align-self:center">Only uses messages you can see.</span></div>
+              <div class="ai-out" id="aiOut"><span class="soft">The summary appears here.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:28px"><a class="textlink" href="#features">See every feature →</a></p>
+    </div>
+  </section>
+
+  <section class="band band-alt">
+    <div class="wrap frow">
+      <div class="copy reveal">
+        <p class="eyebrow">App Directory <span class="draft">New</span></p>
+        <h3>Add the tools your team already uses, or one a developer built for you.</h3>
+        <p>Browse apps made by the Huddle community. Admins approve what gets installed and see exactly what each app can read. Developers publish their own apps and get paid through Stripe.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-primary" href="#apps">Browse apps</a><a class="btn btn-ghost" href="#developers">Build an app</a></div>
+      </div>
+      <div class="stage">
+        <div class="apps-grid" style="grid-template-columns:minmax(0,1fr)" id="appsTeaser"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-alt">
+    <div class="wrap frow">
+      <div class="copy reveal">
+        <p class="eyebrow">Admin console</p>
+        <h3>Every policy is a switch you can read.</h3>
+        <p>No permission matrices. Admins pick who can do what, how long messages can be edited, how long they're kept, and whether guests are allowed. Changes apply at once, on web and mobile.</p>
+        <ul class="checks">
+          <li>Roles: Owner, Admin, Member and Guest</li>
+          <li>Audit log of every admin action</li>
+          <li>The last owner can never leave a workspace</li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="ui toggles" role="group" aria-label="Example workspace policies">
+          <div class="trow"><div><b>Members can create public channels</b><small>Admins can always create channels.</small></div><label class="switch"><input type="checkbox" id="t1" checked aria-label="Members can create public channels"><span></span></label></div>
+          <div class="trow"><div><b>Allow guests</b><small>Guests only see the channels they're invited to.</small></div><label class="switch"><input type="checkbox" id="t2" checked aria-label="Allow guests"><span></span></label></div>
+          <div class="trow"><div><b>Require two-factor authentication</b><small>Members set it up at their next sign-in.</small></div><label class="switch"><input type="checkbox" id="t3" aria-label="Require two-factor authentication"><span></span></label></div>
+          <div class="trow"><div><b>Message edit window</b><small id="editHint">Members can edit their messages for 15 minutes.</small></div>
+            <div class="seg" role="group" aria-label="Edit window"><button aria-pressed="false" data-edit="forever">Forever</button><button aria-pressed="true" data-edit="15">15 min</button><button aria-pressed="false" data-edit="never">Never</button></div></div>
+          <div class="trow"><div><b>Delete messages after</b><small>An hourly job removes older messages.</small></div><span class="soft" style="font-weight:700">365 days</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dark-band band">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Security</p>
+        <h2 style="color:#fff">Enterprise sign-in without the enterprise sales call.</h2>
+        <p class="lede">Each workspace connects its own identity provider after proving it owns its email domain. Admins choose how strict to be.</p>
+      </div>
+      <div class="sec-grid">
+        <div><h3>SAML 2.0 and OpenID Connect</h3><p>Okta, Microsoft Entra ID, Google Workspace and others, with a test sign-in that shows what the IdP sent.</p></div>
+        <div><h3>SCIM 2.0 provisioning</h3><p>Create, update and deactivate members, and keep user groups in sync from your directory.</p></div>
+        <div><h3>Two-factor and sessions</h3><p>Authenticator apps with recovery codes. See every signed-in device and sign any of them out.</p></div>
+        <div><h3>Isolated workspaces</h3><p>Every query is scoped to one workspace. Outsiders get "not found", so workspaces can't be probed.</p></div>
+      </div>
+      <p style="margin-top:32px"><a class="btn btn-outline-light" href="#security">Read how Huddle keeps workspaces safe</a></p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Two ways to run it</p>
+        <h2>Start in the cloud today, or host it yourself.</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card choice">
+          <h3>Huddle Cloud <span class="draft">Draft</span></h3>
+          <p class="muted">Create a workspace in under a minute. We run the servers, updates and backups.</p>
+          <ul class="checks"><li>Free for up to 15 people, then from $2 per member</li><li>Sign up with email, Google or Apple</li><li>Invite your team by email or link</li></ul>
+          <p><a class="btn btn-primary" href="#signup">Create a workspace</a></p>
+        </div>
+        <div class="card choice">
+          <h3>Self-hosted</h3>
+          <p class="muted">Run Huddle on your own machine or a single DigitalOcean Droplet with Docker.</p>
+<div class="code"><span class="c"># one-time setup, then open http://localhost</span>
+git clone https://github.com/hjames82/huddle.git
+cd huddle && ./scripts/setup.sh</div>
+          <p><a class="btn btn-ghost" href="#docs-selfhost">Read the install guide</a></p>
+        </div>
+      </div>
+      <div style="margin-top:40px;display:grid;gap:14px">
+        <p class="eyebrow">On every device</p>
+        <div class="platforms">
+          <span>Web browser</span><span>iPhone and iPad</span><span>Android</span><span>Browser and mobile push</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap cta-inner">
+      <h2>Give your team one calm place to work.</h2>
+      <div class="acts">
+        <a class="btn btn-light" href="#signup">Create a workspace</a>
+        <a class="btn btn-outline-light" href="#pricing">See pricing</a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============================== FEATURES ============================== -->
+<div class="view" data-view="features">
+  <div class="wrap page-hero">
+    <p class="eyebrow">Features</p>
+    <h1>Everything your team uses every day.</h1>
+    <p class="lede">Huddle covers what teams expect from a chat app, plus the parts people usually bolt on: calls, docs, trackers, workflows and an API. Here it all is, in plain words.</p>
+  </div>
+  <div class="wrap f-layout">
+    <nav class="f-nav" aria-label="Feature groups">
+      <a href="#features-messaging">Messaging</a>
+      <a href="#features-today">Today and AI</a>
+      <a href="#features-huddles">Huddles and clips</a>
+      <a href="#features-collab">Canvases and lists</a>
+      <a href="#features-actions">Getting things done</a>
+      <a href="#features-workflows">Workflows</a>
+      <a href="#features-apps">Apps and API</a>
+      <a href="#features-admin">Admin and import</a>
+    </nav>
+    <div>
+      <section class="f-group" id="features-messaging">
+        <header><p class="eyebrow">Messaging</p><h2>Channels, DMs and threads</h2><p class="muted">The basics, done carefully.</p></header>
+        <div class="f-list">
+          <div class="f-item"><h4>Public and private channels</h4><p>Convert a public channel to private, or turn a group DM into a private channel when it grows.</p></div>
+          <div class="f-item"><h4>Channel managers</h4><p>Give people control of a single channel without making them workspace admins.</p></div>
+          <div class="f-item"><h4>Threads</h4><p>Reply in a thread and "Also send to channel". A Threads view keeps followed threads with their own unread counts.</p></div>
+          <div class="f-item"><h4>Formatting and emoji</h4><p>Bold, code blocks, quotes and lists from a toolbar or shortcuts. A full picker, :shortcodes: and custom workspace emoji.</p></div>
+          <div class="f-item"><h4>Mentions and groups</h4><p>Mention people, user groups like @design, or @here and @channel.</p></div>
+          <div class="f-item"><h4>Message actions</h4><p>Edit, delete, pin, save, forward, copy a link, or mark as unread with a "New messages" line.</p></div>
+          <div class="f-item"><h4>Files and previews</h4><p>Upload files and images, browse them in one place, and get safe link previews.</p></div>
+          <div class="f-item"><h4>Drafts, scheduling and reminders</h4><p>Drafts sync across devices. Schedule messages, set reminders, and use the / menu for /remind, /status and more.</p></div>
+          <div class="f-item"><h4>Feeds and email into channels</h4><p>Subscribe a channel to an RSS feed, or give it an email address that posts what it receives.</p></div>
+          <div class="f-item"><h4>Rich profiles</h4><p>Working hours with local time, manager and reports, expertise and custom fields, and a directory you can filter.</p></div>
+        </div>
+      </section>
+
+      <section class="f-group" id="features-today">
+        <header><p class="eyebrow">Today and AI</p><h2>One list of what needs you</h2><p class="muted">Unread DMs, mentions, thread replies and due reminders, sorted by priority.</p></header>
+        <div class="f-list">
+          <div class="f-item"><h4>Triage like email</h4><p>Done, Snooze in your time zone, and Undo. Keyboard shortcuts on the web, swipe on mobile, synced live.</p></div>
+          <div class="f-item"><h4>Summarize a channel or thread</h4><p>Get the gist from Claude, built only from messages you can see.</p></div>
+          <div class="f-item"><h4>Catch me up</h4><p>A summary of your Today list with an "Action items for you" section.</p></div>
+          <div class="f-item"><h4>Ask Huddle AI</h4><p>Ask a question with /ask or the Ask AI panel. Answers draw on what you can see, plus tools your admins connect.</p></div>
+          <div class="f-item"><h4>Your key, your limits</h4><p>Each workspace adds its own Anthropic API key, stored encrypted. Admins set hourly limits or turn AI off.</p></div>
+          <div class="f-item"><h4>Notifications that respect focus</h4><p>Per-channel levels, mute, keywords and schedules. In-app, browser push, mobile push and a batched email.</p></div>
+        </div>
+      </section>
+
+      <section class="f-group" id="features-huddles">
+        <header><p class="eyebrow">Huddles and clips</p><h2>Calls that live in the conversation</h2><p class="muted">Self-hosted audio and video, built in.</p></header>
+        <div class="f-list">
+          <div class="f-item"><h4>Huddles in any channel or DM</h4><p>Start audio with one click, add camera or screen share, and see who's in from the sidebar.</p></div>
+          <div class="f-item"><h4>Full-window view</h4><p>A video grid with the active speaker highlighted, a large shared screen and emoji reactions.</p></div>
+          <div class="f-item"><h4>A record afterwards</h4><p>Each huddle posts a short summary, and its thread holds the huddle chat.</p></div>
+          <div class="f-item"><h4>Clips</h4><p>Record a video or audio message of up to five minutes. It plays inline.</p></div>
+          <div class="f-item"><h4>Device controls</h4><p>Microphone, camera and speaker pickers, plus a noise-suppression switch.</p></div>
+          <div class="f-item"><h4>Your media server</h4><p>Media goes through the bundled open-source LiveKit server, not a third party.</p></div>
+        </div>
+      </section>
+
+      <section class="f-group" id="features-collab">
+        <header><p class="eyebrow">Collaboration</p><h2>Canvases, lists, polls and bookmarks</h2><p class="muted">Work that stays next to the conversation about it.</p></header>
+        <div class="f-list">
+          <div class="f-item"><h4>Canvases</h4><p>Real-time co-editing with live cursors, headings, checklists, tables, images and @mentions. Version history with restore.</p></div>
+          <div class="f-item"><h4>Lists</h4><p>Typed columns, table and board views, filters and sort, comments on each item, and CSV export.</p></div>
+          <div class="f-item"><h4>Polls</h4><p>Single or multiple choice, anonymous if you like, with an optional closing time and live results.</p></div>
+          <div class="f-item"><h4>Bookmarks</h4><p>Links, canvases, lists and folders under the channel header, in the order you drag them.</p></div>
+          <div class="f-item"><h4>Sharing that's easy to follow</h4><p>Share with people, channels or the whole workspace as Can view or Can edit. Guests are read-only.</p></div>
+          <div class="f-item"><h4>On mobile too</h4><p>Canvases render natively, checklists can be ticked, and list items open as editable cards.</p></div>
+        </div>
+      </section>
+
+      <section class="f-group" id="features-actions">
+        <header><p class="eyebrow">Getting things done</p><h2>Messages that carry their own to-do</h2><p class="muted">Fewer "did you see my message?" follow-ups.</p></header>
+        <div class="f-list">
+          <div class="f-item"><h4>Intent tags</h4><p>Mark a message FYI, Needs reply or Action needed with the composer flag or /fyi, /needs-reply and /action.</p></div>
+          <div class="f-item"><h4>Action items</h4><p>Assign people with an optional due date. Each person ticks their own Done, and the sender sees "2 of 3 done".</p></div>
+          <div class="f-item"><h4>Needs reply tracking</h4><p>See whether the people you mentioned have replied, in the thread or the DM.</p></div>
+          <div class="f-item"><h4>Read receipts, only when asked</h4><p>For important messages and announcements. Ordinary messages never record who saw them.</p></div>
+          <div class="f-item"><h4>Respectful delivery</h4><p>Writing after someone's hours? Deliver at 9:00 AM their time with one tap, or send now.</p></div>
+          <div class="f-item"><h4>Quiet hours by default</h4><p>New members get notifications on weekdays from 9:00 to 18:00 in their own time zone.</p></div>
+        </div>
+      </section>
+
+      <section class="f-group" id="features-workflows">
+        <header><p class="eyebrow">Workflows</p><h2>Automate the routine, without code</h2><p class="muted">A trigger, a few steps, and a run history you can read.</p></header>
+        <div class="f-list">
+          <div class="f-item"><h4>Triggers</h4><p>A shortcut, someone joining, a reaction, a keyword, a schedule, a webhook or any API event.</p></div>
+          <div class="f-item"><h4>Steps</h4><p>Messages with variables, forms, approvals, reminders, if/else, waits and HTTP requests with encrypted secrets.</p></div>
+          <div class="f-item"><h4>Templates and test runs</h4><p>Start from a template, test before publishing, and keep versions and collaborators.</p></div>
+          <div class="f-item"><h4>Safe to run</h4><p>Workflows act as their publisher, never more, and only fire in channels they're added to.</p></div>
+          <div class="f-item"><h4>Durable</h4><p>Delays survive restarts, failed HTTP calls retry, and loop protection stops runaway workflows.</p></div>
+          <div class="f-item"><h4>Connect other tools</h4><p>Zapier, Make and n8n send data in through a secret webhook and receive it through HTTP steps.</p></div>
+        </div>
+      </section>
+
+      <section class="f-group" id="features-apps">
+        <header><p class="eyebrow">Apps and API</p><h2>Build on Huddle, or use it from Claude</h2><p class="muted">A familiar API for developers and an MCP server for AI apps.</p></header>
+<div class="code"><span class="c"># Post a message with a bot token</span>
+curl -X POST https://<span class="k">your-huddle</span>/api/v1/chat.postMessage \
+  -H <span class="s">"Authorization: Bearer hdb_…"</span> \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"channel":"&lt;channel id&gt;","text":"Deploy finished :rocket:"}'</span></div>
+        <div class="f-list">
+          <div class="f-item"><h4>REST API v1</h4><p>Methods like chat.postMessage, conversations.history and search.messages, with cursors, rate limits and an OpenAPI document.</p></div>
+          <div class="f-item"><h4>Apps and bots</h4><p>Bot users, scoped tokens, an OAuth install flow with optional admin approval, and a delivery log.</p></div>
+          <div class="f-item"><h4>Webhooks and events</h4><p>Incoming webhooks per channel, a signed and retried Events API, slash commands and interactive buttons.</p></div>
+          <div class="f-item"><h4>Personal tokens</h4><p>Scoped, expiring and revocable tokens for your own scripts.</p></div>
+          <div class="f-item"><h4>MCP server</h4><p>Connect Claude Desktop, Claude Code or other MCP apps to search, read, post and create reminders as you.</p></div>
+          <div class="f-item"><h4>Admins stay in charge</h4><p>See every app's scopes and activity, who can build or install apps, and turn any of them off.</p></div>
+        </div>
+      </section>
+
+      <section class="f-group" id="features-admin">
+        <header><p class="eyebrow">Admin and import</p><h2>Run the workspace your way</h2><p class="muted">Plain-language controls, and an easy way in from Slack.</p></header>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Area</th><th scope="col">What admins control</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Roles</th><td>Owner, Admin, Member and Guest. Only owners can create or demote owners.</td></tr>
+              <tr><th scope="row">Permissions</th><td>Who can create public or private channels, who can invite, and whether DMs are allowed.</td></tr>
+              <tr><th scope="row">Messaging</th><td>Edit window, who can delete, and announcement-only channels.</td></tr>
+              <tr><th scope="row">Guests</th><td>On or off. Guests see only the channels they're invited to.</td></tr>
+              <tr><th scope="row">Security</th><td>Allowed email domains, sign-in methods, required 2FA and confirmed email, sign out everywhere.</td></tr>
+              <tr><th scope="row">Retention and files</th><td>Delete messages after N days. Turn uploads on or off and set a size limit.</td></tr>
+              <tr><th scope="row">Visibility</th><td>Audit log, a 14-day activity chart, and a full export for owners.</td></tr>
+              <tr><th scope="row">Import and export</th><td>Import a Slack export ZIP with a preview and live progress. Re-importing never duplicates. Export a Slack-compatible ZIP or per-channel CSV.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== SECURITY ============================== -->
+<div class="view" data-view="security">
+  <div class="wrap page-hero">
+    <p class="eyebrow">Security</p>
+    <h1>Your workspace, sealed off from everyone else's.</h1>
+    <p class="lede">Huddle is multi-tenant by design. Each workspace is isolated in the database, connects its own sign-in, and keeps its own data under its owner's control.</p>
+  </div>
+
+  <section class="band" style="padding-top:24px">
+    <div class="wrap grid-2">
+      <div class="card tile" style="padding:28px">
+        <p class="eyebrow">Single sign-on</p>
+        <h3 style="font-size:var(--step-2)">Bring your own identity provider</h3>
+        <p>Connect SAML 2.0 or OpenID Connect after verifying your email domains with a DNS record. A setup wizard runs a test sign-in and shows exactly what your IdP sent.</p>
+        <ul class="checks">
+          <li>Okta, Microsoft Entra ID and Google Workspace guides</li>
+          <li>Just-in-time accounts, and an option to trust your IdP's MFA</li>
+          <li>Email-first sign-in that offers or requires Continue with SSO</li>
+        </ul>
+      </div>
+      <div class="card tile" style="padding:28px">
+        <p class="eyebrow">Enforcement</p>
+        <h3 style="font-size:var(--step-2)">Choose how strict SSO should be</h3>
+        <div class="ui" style="box-shadow:none">
+          <div class="trow"><div><b>Optional</b><small>People can use SSO or their usual sign-in.</small></div><span class="chip chip-fyi">Default</span></div>
+          <div class="trow"><div><b>Required for members</b><small>Owners keep a break-glass password.</small></div><span class="chip chip-reply">Recommended</span></div>
+          <div class="trow"><div><b>Required for everyone</b><small>Owners sign in through SSO too.</small></div><span class="chip chip-action">Strict</span></div>
+        </div>
+      </div>
+      <div class="card tile" style="padding:28px">
+        <p class="eyebrow">Provisioning</p>
+        <h3 style="font-size:var(--step-2)">SCIM 2.0 keeps members in sync</h3>
+        <p>When someone joins, changes role or leaves in your directory, Huddle creates, updates or deactivates their account. User groups sync too, so @groups stay accurate.</p>
+        <p class="muted mono" style="font-size:13px">/scim/v2/&lt;workspace&gt;/Users · /Groups</p>
+      </div>
+      <div class="card tile" style="padding:28px">
+        <p class="eyebrow">Accounts</p>
+        <h3 style="font-size:var(--step-2)">Strong sign-in for everyone else</h3>
+        <ul class="checks">
+          <li>Email and password, email link or 6-digit code, Google and Sign in with Apple</li>
+          <li>Two-factor with any authenticator app and 10 recovery codes</li>
+          <li>See every signed-in device and sign any of them out</li>
+          <li>Password changes and sign-outs take effect immediately</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="dark-band band">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Isolation</p>
+        <h2 style="color:#fff">How workspaces stay apart</h2>
+        <p class="lede">A shared database with workspace-scoped rows, checked at every layer.</p>
+      </div>
+      <div class="sec-grid">
+        <div><h3>Membership check first</h3><p>One check confirms the caller is an active member before any workspace route runs.</p></div>
+        <div><h3>Scoped queries</h3><p>Every query filters on the workspace, so an id from another workspace never resolves.</p></div>
+        <div><h3>No probing</h3><p>Non-members get "not found" instead of "forbidden", so workspace ids can't be discovered.</p></div>
+        <div><h3>Tested boundaries</h3><p>Automated tests try to cross workspaces through the API, search and realtime connections.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head"><p class="eyebrow">Data and privacy</p><h2>You decide what's kept and who sees it.</h2></div>
+      <div class="grid-3">
+        <div class="card tile"><h3>Retention</h3><p>Delete messages older than a set number of days automatically, workspace-wide or per channel.</p></div>
+        <div class="card tile"><h3>Audit log</h3><p>Every admin action is recorded. Platform operators get their own filterable audit trail.</p></div>
+        <div class="card tile"><h3>Exports</h3><p>Owners export a Slack-compatible ZIP or full JSON. Everyone can download their own data.</p></div>
+        <div class="card tile"><h3>Private by default</h3><p>Ordinary messages never record who has seen them. Anonymous polls hide voters from admins too.</p></div>
+        <div class="card tile"><h3>Guests see less</h3><p>Guests only see channels they're invited to and people they share a conversation with.</p></div>
+        <div class="card tile"><h3>Secrets stay secret</h3><p>API keys and integration credentials are encrypted at rest and never shown again after you save them.</p></div>
+      </div>
+      <div class="notice" style="margin-top:32px">Running Huddle yourself? Platform admins get a separate console for workspaces, users and integrations that never shows message content. <a class="textlink" href="#docs-selfhost">Read the self-hosting guide</a>.</div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap cta-inner">
+      <h2>Set up SSO in an afternoon.</h2>
+      <div class="acts"><a class="btn btn-light" href="#signup">Create a workspace</a><a class="btn btn-outline-light" href="#docs-sso">Read the SSO guide</a></div>
+    </div>
+  </section>
+</div>
+
+<!-- ============================== PRICING ============================== -->
+<div class="view" data-view="pricing">
+  <div class="wrap page-hero">
+    <p class="eyebrow">Pricing <span class="draft">Proposed prices</span></p>
+    <h1>Everything Slack charges for, at about a third of the price.</h1>
+    <p class="lede">Unlimited history on every plan, single sign-on from $4, and guests are always free. Host it yourself and it costs nothing.</p>
+    <div style="margin-top:12px"><div class="billing" role="group" aria-label="Billing period">
+      <button id="billAnnual" aria-pressed="true">Billed yearly</button>
+      <button id="billMonthly" aria-pressed="false">Billed monthly</button>
+    </div></div>
+  </div>
+
+  <div class="wrap">
+    <div class="plans">
+      <div class="card plan">
+        <h3>Free</h3>
+        <p class="for">For small teams getting started.</p>
+        <div class="price"><b>$0</b><span>up to 15 members</span></div>
+        <a class="btn btn-ghost btn-block" href="#signup" data-plan="free">Create a workspace</a>
+        <ul><li>Unlimited message history</li><li>Huddles for up to 4 people</li><li>Canvases, lists, polls</li><li>5 workflows and 5 apps</li><li>10 GB of file storage</li></ul>
+      </div>
+      <div class="card plan pop">
+        <span class="tag">Most teams</span>
+        <h3>Pro</h3>
+        <p class="for">For growing teams that want everything.</p>
+        <div class="price"><b data-price="pro">$2</b><span>per member / month</span></div>
+        <span class="vs-slack" data-slack="pro">Slack Pro: $7.25</span>
+        <a class="btn btn-primary btn-block" href="#signup" data-plan="pro">Start 30-day trial</a>
+        <ul><li>Unlimited members and history</li><li>Huddles for up to 50 people</li><li>Unlimited workflows and apps</li><li>AI catch-up with your own key</li><li>20 GB per member</li></ul>
+      </div>
+      <div class="card plan">
+        <h3>Business</h3>
+        <p class="for">For companies with an identity provider.</p>
+        <div class="price"><b data-price="business">$4</b><span>per member / month</span></div>
+        <span class="vs-slack" data-slack="business">Slack Business+: $15</span>
+        <a class="btn btn-ghost btn-block" href="#signup" data-plan="business">Start 30-day trial</a>
+        <ul><li>Everything in Pro</li><li>SAML and OIDC single sign-on</li><li>SCIM provisioning</li><li>Retention, exports and audit log export</li><li>Priority support</li></ul>
+      </div>
+      <div class="card plan">
+        <h3>Enterprise</h3>
+        <p class="for">For large or regulated organizations.</p>
+        <div class="price"><b style="font-size:30px">Custom</b></div>
+        <a class="btn btn-ghost btn-block" href="#signup" data-plan="enterprise">Talk to us</a>
+        <ul><li>Everything in Business</li><li>Dedicated server and region</li><li>Legal holds and data residency</li><li>Uptime SLA</li><li>Help with your Slack migration</li></ul>
+      </div>
+    </div>
+    <p class="small" style="margin-top:14px">Payments by Stripe: cards, Apple Pay, Google Pay, and invoices on yearly Business plans. You only pay for active members, and seats you don't use are credited back. Slack prices are its published list prices as of November 2026.</p>
+
+    <section class="band" style="padding-bottom:24px">
+      <div class="save" id="saver">
+        <div class="rowx">
+          <div style="display:grid;gap:6px"><p class="eyebrow" style="color:#c8c4ff">Savings calculator</p><h2 style="color:#fff;font-size:var(--step-3)">What would your team save?</h2></div>
+          <div class="seg2" role="group" aria-label="Compare plan"><button aria-pressed="true" data-cmp="pro">Pro vs Slack Pro</button><button aria-pressed="false" data-cmp="business">Business vs Slack Business+</button></div>
+        </div>
+        <div style="display:grid;gap:8px">
+          <label for="saveSeats">Members: <span id="saveSeatsOut" class="mono">50</span></label>
+          <input type="range" id="saveSeats" min="5" max="1000" step="5" value="50">
+        </div>
+        <div class="rowx" style="align-items:end">
+          <div><p>You'd save each year</p><div class="num" id="saveNum" aria-live="polite">$3,150</div></div>
+          <p id="savePct" style="font-size:18px">That's 72% less than Slack.</p>
+        </div>
+        <div class="bars">
+          <div><span>Slack</span><span class="b" id="barSlack" style="background:#8b88a8;width:100%"></span><span class="r" id="valSlack">$4,350 / yr</span></div>
+          <div><span>Huddle</span><span class="b" id="barHuddle" style="background:#c8c4ff;width:28%"></span><span class="r" id="valHuddle">$1,200 / yr</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top:24px;padding-bottom:40px">
+      <div class="section-head"><h2>Huddle and Slack, side by side</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col"></th><th scope="col">Huddle</th><th scope="col">Slack</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Free plan history</th><td class="yes">Unlimited</td><td>90 days</td></tr>
+            <tr><th scope="row">Paid plan, per member</th><td class="yes">From $2 / month</td><td>From $7.25 / month</td></tr>
+            <tr><th scope="row">SAML single sign-on</th><td class="yes">Business, $4</td><td>Business+, $15</td></tr>
+            <tr><th scope="row">SCIM provisioning</th><td class="yes">Business, $4</td><td>Business+, $15</td></tr>
+            <tr><th scope="row">Guests</th><td class="yes">Always free</td><td>Most guests billed as members</td></tr>
+            <tr><th scope="row">Run it on your own server</th><td class="yes">Yes, free</td><td class="no">No</td></tr>
+            <tr><th scope="row">Import from the other</th><td class="yes">Slack export ZIP, with preview</td><td class="no">–</td></tr>
+            <tr><th scope="row">Developers earn from apps</th><td class="yes">Yes, 85% revenue share</td><td class="no">No paid app store</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top:24px;padding-bottom:40px">
+      <div class="card" style="padding:28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center">
+        <div style="display:grid;gap:8px"><h3 style="font-size:var(--step-2)">Self-hosted: $0, every feature</h3><p class="muted">Run Huddle on your own server with Docker. No member limit, SSO included. You handle updates and backups.</p></div>
+        <a class="btn btn-ghost" href="#docs-selfhost">Install guide</a>
+      </div>
+    </section>
+
+    <section class="band" style="padding-top:24px">
+      <div class="section-head"><h2>Questions</h2></div>
+      <div>
+        <details class="faq"><summary>How can Huddle cost so much less?</summary><p>Huddle is built to run lean: one server can host many workspaces, calls run on our own media servers, and AI features use your own API key instead of a markup. We pass that on.</p></details>
+        <details class="faq"><summary>Who counts as a member?</summary><p>Anyone with an Owner, Admin or Member role who was active in the billing period. Guests, bots and deactivated accounts are free.</p></details>
+        <details class="faq"><summary>How does billing work?</summary><p>Stripe handles every payment. Pay by card, Apple Pay or Google Pay, or by invoice on yearly Business plans. Receipts are emailed to the workspace's billing contact, and owners can update the card or download invoices from Admin → Billing.</p></details>
+        <details class="faq"><summary>Do you charge for AI?</summary><p>No. AI catch-up and Ask Huddle AI use your workspace's own Anthropic API key, so Anthropic bills you directly. Admins set hourly limits per person.</p></details>
+        <details class="faq"><summary>Can we move from Slack?</summary><p>Yes. Upload your Slack export ZIP, check the preview, and watch it import. People are matched by email and claim their history when they join. Re-importing never creates duplicates.</p></details>
+        <details class="faq"><summary>Can we leave whenever we want?</summary><p>Yes. Cancel any time from Admin → Billing. Owners can export a Slack-compatible ZIP whenever they like, and everyone can download their own data.</p></details>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ============================== APPS ============================== -->
+<div class="view" data-view="apps">
+  <div class="wrap page-hero">
+    <p class="eyebrow">App Directory <span class="draft">Example apps</span></p>
+    <h1>Apps that make your workspace work harder.</h1>
+    <p class="lede">Every app shows what it can read and do before you add it. Admins can require approval for anything new.</p>
+  </div>
+  <div class="wrap" style="padding-bottom:96px">
+    <div class="dir-tools">
+      <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <label class="sr-only" for="appSearch">Search apps</label><input id="appSearch" type="search" placeholder="Search apps"></div>
+      <div class="cats" id="cats" role="group" aria-label="Category"></div>
+    </div>
+    <div class="apps-grid" id="appsGrid"></div>
+    <p class="small" id="appsEmpty" hidden style="margin-top:12px">No apps match. Try another word or category.</p>
+    <div class="card" style="margin-top:40px;padding:28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center">
+      <div style="display:grid;gap:6px"><h3 style="font-size:var(--step-2)">Can't find it? Build it.</h3><p class="muted">Publish your app here and earn 85% of every sale.</p></div>
+      <a class="btn btn-primary" href="#developers">Open the developer portal</a>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== DEVELOPERS ============================== -->
+<div class="view" data-view="developers">
+  <section class="dev-hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow" style="color:#a5b4fc">Huddle for developers <span class="draft">Revenue share proposed</span></p>
+        <h1 style="margin-top:14px">Build apps for teams. Keep 85% of what they pay.</h1>
+        <p class="lede">Make an app with the Huddle API, publish it to the App Directory, and get paid every month through Stripe. We handle billing, taxes and receipts for every customer.</p>
+        <div class="hero-actions"><a class="btn btn-light" href="#developers-build">Start building</a><a class="btn btn-outline-light" href="https://github.com/hjames82/huddle/blob/main/docs/api.md" target="_blank" rel="noopener">Read the API docs</a></div>
+      </div>
+<div class="code"><span class="c">// Reply when someone types /standup</span>
+<span class="k">app</span>.command(<span class="s">'/standup'</span>, <span class="k">async</span> ({ ack, respond }) =&gt; {
+  <span class="k">await</span> ack();
+  <span class="k">await</span> respond({
+    text: <span class="s">'What did you finish yesterday?'</span>,
+    blocks: [{ type: <span class="s">'actions'</span>, elements: [
+      { type: <span class="s">'button'</span>, text: <span class="s">'Post update'</span>, action_id: <span class="s">'post'</span> }
+    ]}]
+  });
+});</div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head reveal"><p class="eyebrow">How it works</p><h2>From idea to paid app in four steps.</h2></div>
+      <div class="steps3">
+        <div class="card"><span class="k">Step 1</span><h3>Create your app</h3><p>Name it, pick the scopes it needs, and get a bot user and tokens in your test workspace.</p></div>
+        <div class="card"><span class="k">Step 2</span><h3>Build and test</h3><p>Use slash commands, events, interactive messages and the REST API. Watch every delivery in the log.</p></div>
+        <div class="card"><span class="k">Step 3</span><h3>Submit for review</h3><p>We check scopes, security and the listing, usually within three working days.</p></div>
+        <div class="card"><span class="k">Step 4</span><h3>Get paid</h3><p>Connect a Stripe account once. Payouts land monthly, with a statement for every sale.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-alt" id="developers-build">
+    <div class="wrap">
+      <div class="section-head reveal"><p class="eyebrow">App builder</p><h2>Try it: set up an app and see its listing.</h2><p class="muted">This is a preview of the portal. In the real portal you sign in first and your app is saved.</p></div>
+      <div class="builder">
+        <form class="card pane" id="builder" novalidate>
+          <div class="field"><label for="ab-name">App name</label><input id="ab-name" value="Standup Buddy" maxlength="32"></div>
+          <div class="field"><label for="ab-desc">One-line description</label><input id="ab-desc" value="Async standups that post a summary to your channel." maxlength="80"></div>
+          <div class="field"><label>Category</label>
+            <select id="ab-cat"><option>Productivity</option><option>Developer tools</option><option>HR and culture</option><option>Support</option><option>Finance</option></select></div>
+          <div class="field"><label>What can it do?</label>
+            <div class="scope-picks" id="abScopes">
+              <label><input type="checkbox" value="chat:write" checked><span>Send messages as the app<code>chat:write</code></span></label>
+              <label><input type="checkbox" value="channels:read" checked><span>See public channel names<code>channels:read</code></span></label>
+              <label><input type="checkbox" value="channels:history"><span>Read messages in channels it's added to<code>channels:history</code></span></label>
+              <label><input type="checkbox" value="users:read" checked><span>See people's names and profiles<code>users:read</code></span></label>
+              <label><input type="checkbox" value="users:read.email"><span>See people's email addresses<code>users:read.email</code></span></label>
+              <label><input type="checkbox" value="reminders:write"><span>Create reminders<code>reminders:write</code></span></label>
+            </div></div>
+          <div class="field"><label>Pricing</label>
+            <div class="price-model" role="group" aria-label="Pricing model">
+              <button type="button" aria-pressed="false" data-model="free">Free</button>
+              <button type="button" aria-pressed="true" data-model="member">Per member</button>
+              <button type="button" aria-pressed="false" data-model="flat">Per workspace</button>
+            </div></div>
+          <div class="field" id="ab-price-wrap"><label for="ab-price">Price per month (USD)</label><input id="ab-price" type="number" min="0.5" max="999" step="0.5" value="1"><span class="hint" id="ab-price-hint">You get $0.85 per member each month.</span></div>
+          <button class="btn btn-primary" type="submit">Submit for review</button>
+        </form>
+        <div class="preview-card">
+          <p class="eyebrow">Your listing</p>
+          <div class="card appc" style="cursor:default" id="abPreview"></div>
+          <p class="eyebrow" style="margin-top:8px">What admins see before installing</p>
+          <div class="card" style="padding:16px;display:grid;gap:10px"><b id="abConsentTitle">Standup Buddy wants to:</b><ul class="scopes" id="abConsent"></ul></div>
+          <div class="card review" id="abReview" hidden style="padding:16px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head reveal"><p class="eyebrow">Earnings</p><h2>See what your app could earn.</h2></div>
+      <div class="earn">
+        <div class="controls">
+          <div style="display:grid;gap:6px"><label for="eWs"><span>Workspaces using it</span><span class="mono" id="eWsOut">120</span></label><input type="range" id="eWs" min="1" max="2000" value="120"></div>
+          <div style="display:grid;gap:6px"><label for="eMem"><span>Average members per workspace</span><span class="mono" id="eMemOut">25</span></label><input type="range" id="eMem" min="2" max="500" value="25"></div>
+          <div style="display:grid;gap:6px"><label for="ePrice"><span>Price per member per month</span><span class="mono" id="ePriceOut">$1.00</span></label><input type="range" id="ePrice" min="0.25" max="5" step="0.25" value="1"></div>
+        </div>
+        <div class="card result">
+          <span class="muted">Your monthly payout</span>
+          <div class="num" id="eOut">$2,550</div>
+          <div class="split" aria-hidden="true"><i style="width:85%"></i><i style="width:15%"></i></div>
+          <span class="small" id="eSplit">$3,000 in sales · you keep 85% · Huddle keeps 15%</span>
+          <span class="small">Paid monthly to your Stripe account. Stripe's own payout fees may apply.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-alt">
+    <div class="wrap">
+      <div class="section-head reveal"><p class="eyebrow">Your dashboard</p><h2>Installs, revenue and payouts in one place.</h2></div>
+      <div class="ui" style="padding:20px;display:grid;gap:16px">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+          <b style="font-size:16px">Standup Buddy · last 6 months <span class="soft" style="font-weight:400">(example)</span></b>
+          <span class="soft" style="font-size:13px">Next payout: Dec 1 · $2,312.40 to Stripe ••4242</span>
+        </div>
+        <svg class="chart" viewBox="0 0 600 200" role="img" aria-label="Monthly payouts from June to November, rising from $640 to $2,312">
+          <g stroke="#ececf2"><line x1="40" y1="20" x2="590" y2="20"/><line x1="40" y1="80" x2="590" y2="80"/><line x1="40" y1="140" x2="590" y2="140"/></g>
+          <line x1="40" y1="170" x2="590" y2="170" stroke="#cfcde0"/>
+          <g font-family="Lato, sans-serif" font-size="11" fill="#616061">
+            <text x="34" y="24" text-anchor="end">$2.5k</text><text x="34" y="84" text-anchor="end">$1.5k</text><text x="34" y="144" text-anchor="end">$500</text>
+          </g>
+          <g fill="#4f46e5" id="payBars"></g>
+          <g font-family="Lato, sans-serif" font-size="11" fill="#616061" text-anchor="middle" id="payLabels"></g>
+        </svg>
+        <div class="grid-4" style="gap:12px">
+          <div><span class="soft" style="font-size:12px">Workspaces</span><div style="font:800 22px/1.2 var(--display)">131</div></div>
+          <div><span class="soft" style="font-size:12px">Paid members</span><div style="font:800 22px/1.2 var(--display)">2,720</div></div>
+          <div><span class="soft" style="font-size:12px">Rating</span><div style="font:800 22px/1.2 var(--display)">4.8</div></div>
+          <div><span class="soft" style="font-size:12px">Uninstalls (30 days)</span><div style="font:800 22px/1.2 var(--display)">3</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap cta-inner">
+      <h2>Your first app can be live this week.</h2>
+      <div class="acts"><a class="btn btn-light" href="#signup">Create a developer account</a><a class="btn btn-outline-light" href="#apps">Browse the directory</a></div>
+    </div>
+  </section>
+</div>
+<div id="modalRoot"></div>
+
+<!-- ============================== SIGN UP ============================== -->
+<div class="view" data-view="signup">
+  <div class="auth">
+    <aside class="auth-aside">
+      <p class="eyebrow">Create a workspace</p>
+      <h2>Your team can be chatting in about two minutes.</h2>
+      <ul id="steps">
+        <li data-step="1" class="on"><span class="n">1</span><div><b>Your account</b>One account works across all your workspaces.</div></li>
+        <li data-step="2"><span class="n">2</span><div><b>Your workspace</b>The name your team will see.</div></li>
+        <li data-step="3"><span class="n">3</span><div><b>Starting channels</b>New members join these automatically.</div></li>
+        <li data-step="4"><span class="n">4</span><div><b>Invite your team</b>By email, or skip and share a link later.</div></li>
+      </ul>
+      <p style="font-size:14px">Coming from Slack? You can import your export after setup, from Admin → Import.</p>
+    </aside>
+    <div class="auth-main">
+      <form class="form" id="signupForm" novalidate>
+        <div class="notice warn" style="font-size:13px" id="suMode" hidden>Website preview: this form doesn't create a real workspace.</div>
+        <div class="notice" id="suPlan" hidden></div>
+        <div class="notice warn" id="suError" role="alert" hidden></div>
+
+        <div data-pane="1" class="form" style="max-width:none">
+          <h1>Create your account</h1>
+          <div class="providers">
+            <button type="button" class="btn btn-ghost btn-block" data-provider="google">Continue with Google</button>
+            <button type="button" class="btn btn-ghost btn-block" data-provider="apple">Continue with Apple</button>
+          </div>
+          <div class="or">or use your email</div>
+          <div class="field"><label for="su-name">Full name</label><input id="su-name" autocomplete="name" placeholder="Ada Okafor"></div>
+          <div class="field"><label for="su-email">Work email</label><input id="su-email" type="email" autocomplete="email" placeholder="ada@northwind.com"><span class="err" id="su-email-err" hidden>Enter an email address like name@company.com.</span></div>
+          <div class="field"><label for="su-pass">Password</label><input id="su-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters"><span class="err" id="su-pass-err" hidden>Use at least 8 characters.</span></div>
+          <button class="btn btn-primary btn-block" type="button" data-next="2">Continue</button>
+          <p class="small">Already have an account? <a href="#signin">Sign in</a></p>
+        </div>
+
+        <div data-pane="2" class="form" style="max-width:none" hidden>
+          <h1>Name your workspace</h1>
+          <div class="field"><label for="su-ws">Workspace name</label><input id="su-ws" placeholder="Northwind" maxlength="40"><span class="hint">Usually your company or team name. You can change it later.</span><span class="err" id="su-ws-err" hidden>Give your workspace a name.</span></div>
+          <div class="field"><label for="su-size">How many people will use it?</label>
+            <select id="su-size"><option>Just me for now</option><option selected>2–10</option><option>11–50</option><option>51–200</option><option>More than 200</option></select></div>
+          <div style="display:flex;gap:10px"><button class="btn btn-ghost" type="button" data-next="1">Back</button><button class="btn btn-primary" style="flex:1" type="button" data-next="3">Continue</button></div>
+        </div>
+
+        <div data-pane="3" class="form" style="max-width:none" hidden>
+          <h1>Pick your starting channels</h1>
+          <p class="muted">Everyone who joins is added to these. Add more any time.</p>
+          <div class="chan-picks">
+            <label><input type="checkbox" checked disabled> # general</label>
+            <label><input type="checkbox" id="ch-ann" checked> # announcements</label>
+            <label><input type="checkbox" id="ch-random" checked disabled> # random</label>
+            <label><input type="checkbox" id="ch-help"> # help</label>
+            <label><input type="checkbox" id="ch-wins"> # wins</label>
+          </div>
+          <div class="field"><label for="su-welcome">Welcome message <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="su-welcome" placeholder="Welcome to Northwind! Say hi in #general and add your working hours to your profile."></textarea></div>
+          <div style="display:flex;gap:10px"><button class="btn btn-ghost" type="button" data-next="2">Back</button><button class="btn btn-primary" style="flex:1" type="button" data-next="4">Continue</button></div>
+        </div>
+
+        <div data-pane="4" class="form" style="max-width:none" hidden>
+          <h1>Invite your team</h1>
+          <div class="field"><label for="su-invites">Email addresses</label><textarea id="su-invites" placeholder="linus@northwind.com, priya@northwind.com"></textarea><span class="hint">Separate addresses with commas or new lines.</span></div>
+          <div class="field"><label for="su-domain"><input type="checkbox" id="su-domain" style="width:auto;accent-color:var(--accent)"> Let anyone with an <b id="domainLbl">@northwind.com</b> email join</label></div>
+          <div style="display:flex;gap:10px"><button class="btn btn-ghost" type="button" data-next="3">Back</button><button class="btn btn-primary" style="flex:1" type="submit">Create workspace</button></div>
+          <button class="btn btn-ghost btn-block" type="submit" style="border:0;color:var(--muted)">Skip for now</button>
+        </div>
+
+        <div data-pane="5" class="form" style="max-width:none" hidden>
+          <svg width="48" height="48" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" fill="var(--accent-soft)"/><path d="M13 20.5l4.5 4.5L27 15.5" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h1 id="doneTitle">Northwind is ready</h1>
+          <p class="muted" id="doneText">We've set up your channels and sent your invites.</p>
+          <a class="btn btn-primary btn-block" href="#home" id="openWs">Open the workspace</a>
+          <p class="small">Next: <a href="#docs-sso">connect single sign-on</a> or <a href="#docs-import">import from Slack</a>.</p>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== SIGN IN ============================== -->
+<div class="view" data-view="signin">
+  <div class="auth">
+    <aside class="auth-aside">
+      <p class="eyebrow">Welcome back</p>
+      <h2>One sign-in for every workspace you belong to.</h2>
+      <p>After you sign in, pick a workspace or create a new one. Each workspace keeps its own role and settings for you.</p>
+      <div class="app" style="min-height:0;grid-template-columns:minmax(0,1fr)" aria-hidden="true">
+        <div class="app-main">
+          <div class="app-top"><h3>Your workspaces</h3></div>
+          <ul class="today" style="padding:4px 0">
+            <li style="grid-template-columns:36px minmax(0,1fr) auto"><span class="av" style="background:#4f46e5">N</span><div><b>Northwind</b><div class="meta">42 members · Admin</div></div><span class="soft" style="font-size:13px;color:#616061">Open</span></li>
+            <li style="grid-template-columns:36px minmax(0,1fr) auto"><span class="av" style="background:#0f766e">B</span><div><b>Book club</b><div class="meta">8 members · Member</div></div><span style="font-size:13px;color:#616061">Open</span></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+    <div class="auth-main">
+      <form class="form" id="signinForm" novalidate>
+        <h1>Sign in to Huddle</h1>
+        <div class="notice warn" id="siError" role="alert" hidden></div>
+        <div id="si-step1" class="form" style="max-width:none">
+          <div class="field"><label for="si-email">Email</label><input id="si-email" type="email" autocomplete="email" placeholder="you@company.com"><span class="hint" id="ssoHintWrap">Try <button type="button" class="mono" id="ssoHint" style="border:0;background:none;color:var(--accent);cursor:pointer;padding:0">ada@acme.test</button> to see a workspace that requires SSO.</span><span class="err" id="si-email-err" hidden>Enter an email address like name@company.com.</span></div>
+          <button class="btn btn-primary btn-block" type="submit">Continue</button>
+          <div class="or">or</div>
+          <div class="providers">
+            <button type="button" class="btn btn-ghost btn-block" data-si-provider="google">Continue with Google</button>
+            <button type="button" class="btn btn-ghost btn-block" data-si-provider="apple">Continue with Apple</button>
+          </div>
+        </div>
+
+        <div id="si-sso" class="form" style="max-width:none" hidden>
+          <div class="notice" id="ssoMsg"><b>Acme uses single sign-on.</b> Your admin requires you to sign in through your company's identity provider.</div>
+          <button class="btn btn-primary btn-block" type="button" id="ssoGo">Continue with SSO</button>
+          <p class="small"><a href="#signin" data-back>Use a different email</a></p>
+        </div>
+
+        <div id="si-pass" class="form" style="max-width:none" hidden>
+          <p class="muted">Signing in as <b id="siWho"></b></p>
+          <div class="field"><label for="si-password">Password</label><input id="si-password" type="password" autocomplete="current-password"></div>
+          <button class="btn btn-primary btn-block" type="button" id="siPassGo">Sign in</button>
+          <button class="btn btn-ghost btn-block" type="button" id="siLink">Email me a sign-in code instead</button>
+          <p class="small"><a href="#signin" data-back>Use a different email</a> · <a href="#signin" id="forgotLink">Forgot password?</a></p>
+        </div>
+
+        <div id="si-code" class="form" style="max-width:none" hidden>
+          <p class="muted">We sent a 6-digit code and a sign-in link to <b id="siWho2"></b>. The code works for 15 minutes.</p>
+          <div class="code6" role="group" aria-label="6-digit code">
+            <input id="c1" inputmode="numeric" maxlength="1" aria-label="Digit 1"><input id="c2" inputmode="numeric" maxlength="1" aria-label="Digit 2"><input id="c3" inputmode="numeric" maxlength="1" aria-label="Digit 3"><input id="c4" inputmode="numeric" maxlength="1" aria-label="Digit 4"><input id="c5" inputmode="numeric" maxlength="1" aria-label="Digit 5"><input id="c6" inputmode="numeric" maxlength="1" aria-label="Digit 6">
+          </div>
+          <p class="small"><a href="#signin" data-back>Use a different email</a></p>
+        </div>
+
+        <div id="si-2fa" class="form" style="max-width:none" hidden>
+          <p class="muted">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
+          <div class="field"><label for="si-totp">Code</label><input id="si-totp" inputmode="numeric" autocomplete="one-time-code"></div>
+          <button class="btn btn-primary btn-block" type="button" id="si2faGo">Verify</button>
+        </div>
+
+        <div id="si-done" class="form" style="max-width:none" hidden>
+          <div class="notice">Website preview: in the real app you'd now pick a workspace.</div>
+          <a class="btn btn-primary btn-block" href="#home">Back to the homepage</a>
+        </div>
+
+        <p class="small">New to Huddle? <a href="#signup">Create a workspace</a></p>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== DOCS ============================== -->
+<div class="view" data-view="docs">
+  <div class="wrap page-hero">
+    <p class="eyebrow">Docs and help</p>
+    <h1>Find the answer, then get back to work.</h1>
+    <div class="search" style="margin-top:12px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <label class="sr-only" for="docSearch">Search docs</label>
+      <input id="docSearch" type="search" placeholder="Search: SSO, import, huddles, API…">
+    </div>
+    <p class="small" id="docEmpty" hidden>No guides match that. Try a shorter word, like "sign in" or "export".</p>
+  </div>
+  <div class="wrap doc-groups">
+    <div class="doc-group" id="docs-start">
+      <h2>Using Huddle</h2>
+      <div class="grid-3">
+        <a class="card doc" href="#features-today" data-k="today triage done snooze keyboard"><h3>Your Today list</h3><p>Clear mentions, DMs and thread replies with Done, Snooze and shortcuts.</p></a>
+        <a class="card doc" href="#features-messaging" data-k="channels threads formatting emoji search"><h3>Channels, threads and search</h3><p>Formatting, mentions, search filters and the / command menu.</p></a>
+        <a class="card doc" href="#features-huddles" data-k="huddles calls video screen clips"><h3>Huddles and clips</h3><p>Start a call, share your screen and record short clips.</p></a>
+        <a class="card doc" href="#features-collab" data-k="canvas lists polls bookmarks"><h3>Canvases and lists</h3><p>Write and track work together, next to the conversation.</p></a>
+        <a class="card doc" href="#features-actions" data-k="action items receipts needs reply tags"><h3>Action items and receipts</h3><p>Tag messages, assign people and ask for read receipts.</p></a>
+        <a class="card doc" href="#features-today" data-k="notifications dnd quiet hours push email"><h3>Notifications</h3><p>Choose what reaches you, where, and when.</p></a>
+      </div>
+    </div>
+    <div class="doc-group" id="docs-admin">
+      <h2>For admins</h2>
+      <div class="grid-3">
+        <a class="card doc" id="docs-sso" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#single-sign-on-saml-20--openid-connect-and-scim-provisioning" target="_blank" rel="noopener" data-k="sso saml oidc okta entra google scim provisioning"><h3>Single sign-on and SCIM</h3><p>Verify your domain, connect Okta, Entra ID or Google Workspace, and turn on provisioning.</p><span class="src">DEPLOY.md · SSO</span></a>
+        <a class="card doc" id="docs-import" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#import-from-slack" target="_blank" rel="noopener" data-k="import slack zip migrate export"><h3>Import from Slack</h3><p>Upload an export ZIP, preview it, and bring your history across.</p><span class="src">DEPLOY.md · Import</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#exports" target="_blank" rel="noopener" data-k="export data download csv retention"><h3>Exports and retention</h3><p>Slack-compatible exports, per-channel CSV and automatic deletion.</p><span class="src">DEPLOY.md · Exports</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#sessions-two-factor-authentication-and-policies" target="_blank" rel="noopener" data-k="2fa two factor sessions sign in methods policy"><h3>Sign-in methods and 2FA</h3><p>Choose allowed sign-in methods and require two-factor authentication.</p><span class="src">DEPLOY.md · Sessions</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/docs/workflows.md" target="_blank" rel="noopener" data-k="workflows automation builder triggers steps"><h3>Workflow Builder</h3><p>Triggers, steps, approvals, schedules and webhooks.</p><span class="src">docs/workflows.md</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#6-today-and-ai-summaries" target="_blank" rel="noopener" data-k="ai claude summaries anthropic key ask"><h3>AI summaries</h3><p>Add your Anthropic key, set limits and connect tools for Ask Huddle AI.</p><span class="src">DEPLOY.md · AI</span></a>
+      </div>
+    </div>
+    <div class="doc-group" id="docs-selfhost">
+      <h2>Self-hosting</h2>
+      <div class="grid-3">
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#1-install-on-your-local-machine" target="_blank" rel="noopener" data-k="install docker local setup self host"><h3>Install with Docker</h3><p>Run Huddle on your own machine with one setup script.</p><span class="src">DEPLOY.md · Install</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#3-move-to-digitalocean" target="_blank" rel="noopener" data-k="digitalocean droplet production server deploy"><h3>Move to DigitalOcean</h3><p>A single Droplet to start, managed services as you grow.</p><span class="src">DEPLOY.md · DigitalOcean</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#4-email-google--apple-sign-in-and-account-security" target="_blank" rel="noopener" data-k="email smtp brevo google apple sign in"><h3>Email, Google and Apple</h3><p>Set up email delivery and social sign-in.</p><span class="src">DEPLOY.md · Email</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#6c-huddles-audio--video-calls" target="_blank" rel="noopener" data-k="livekit huddles calls media server"><h3>Huddles and LiveKit</h3><p>Connect the bundled media server for calls.</p><span class="src">DEPLOY.md · Huddles</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#platform-admin-console" target="_blank" rel="noopener" data-k="platform admin console operators workspaces users"><h3>Platform console</h3><p>Manage every workspace, user and integration on your server.</p><span class="src">DEPLOY.md · Platform</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/DEPLOY.md#5-notifications" target="_blank" rel="noopener" data-k="notifications push expo web push email"><h3>Push notifications</h3><p>Browser push, mobile push and email digests.</p><span class="src">DEPLOY.md · Notifications</span></a>
+      </div>
+    </div>
+    <div class="doc-group" id="docs-dev">
+      <h2>For developers</h2>
+      <div class="grid-3">
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/docs/api.md" target="_blank" rel="noopener" data-k="api rest tokens bots oauth webhooks events"><h3>API and apps</h3><p>REST methods, bot and personal tokens, OAuth, webhooks and events.</p><span class="src">docs/api.md</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle/blob/main/docs/mcp.md" target="_blank" rel="noopener" data-k="mcp claude desktop code ai apps"><h3>MCP server</h3><p>Use Huddle from Claude Desktop, Claude Code and other MCP apps.</p><span class="src">docs/mcp.md</span></a>
+        <a class="card doc" href="https://github.com/hjames82/huddle" target="_blank" rel="noopener" data-k="source code github repo contribute"><h3>Source code</h3><p>The Huddle repository on GitHub.</p><span class="src">github.com/hjames82/huddle</span></a>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div style="display:grid;gap:12px;align-content:start">
+        <a class="brand" href="#home"><svg width="28" height="28"><use href="#mark"/></svg>Huddle</a>
+        <p class="muted" style="font-size:15px;max-width:32ch">Team chat that stays simple, and stays yours.</p>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="#features">Features</a></li><li><a href="#features-huddles">Huddles</a></li><li><a href="#features-workflows">Workflows</a></li><li><a href="#apps">App Directory</a></li><li><a href="#pricing">Pricing</a></li></ul></div>
+      <div><h4>Security</h4><ul><li><a href="#security">Overview</a></li><li><a href="#docs-sso">Single sign-on</a></li><li><a href="#docs-import">Import from Slack</a></li></ul></div>
+      <div><h4>Resources</h4><ul><li><a href="#docs">Docs</a></li><li><a href="#docs-selfhost">Self-hosting</a></li><li><a href="#developers">Developer portal</a></li><li><a href="#docs-dev">API docs</a></li></ul></div>
+      <div><h4>Get started</h4><ul><li><a href="#signup">Create a workspace</a></li><li><a href="#signin">Sign in</a></li></ul></div>
+    </div>
+    <div class="foot-bottom"><span>© 2026 Huddle</span><span>Terms · Privacy <span class="draft">Pages to write</span></span></div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  /* ================= config: connects the site to the Huddle app =================
+     <meta name="huddle:mode" content="live">   real sign-up / sign-in against the API
+     <meta name="huddle:api" content="">        API origin ('' = same origin, as with the Docker/Caddy setup)
+     <meta name="huddle:app" content="">        web app origin ('' = same origin)
+     Anything else (like this preview) runs in demo mode and calls nothing. */
+  function meta(n, d) { var m = document.querySelector('meta[name="huddle:' + n + '"]'); return m ? m.content : d; }
+  var LIVE = meta('mode', 'demo') === 'live';
+  var apiOrigin = meta('api', '');
+  if (apiOrigin.charAt(0) === '%') apiOrigin = 'http://localhost:4000'; // dev: VITE_API_URL unset, same default as src/lib/api.ts
+  var API = apiOrigin.replace(/\/$/, '') + '/api';
+  var APP = meta('app', '').replace(/\/$/, '');
+  var TOKEN_KEY = 'huddle.token'; // same key the web app reads (apps/web/src/lib/api.ts)
+  function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function call(method, path, body, token) {
+    var h = { 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    return fetch(API + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (e) {}
+        if (!r.ok) { var err = new Error(j.message || j.error || 'Something went wrong (' + r.status + '). Please try again.'); err.status = r.status; err.code = j.error; throw err; }
+        return j;
+      });
+    }, function () { throw new Error('Can’t reach Huddle right now. Check your connection and try again.'); });
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ================= router ================= */
+  var VIEWS = ['home', 'features', 'apps', 'developers', 'security', 'pricing', 'docs', 'signup', 'signin'];
+  var header = document.querySelector('.site-header'), toggle = $('navToggle');
+  function route() {
+    var h = (location.hash || '#home').slice(1), view = h.split('-')[0];
+    if (VIEWS.indexOf(view) === -1) { view = 'home'; h = 'home'; }
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active', v.dataset.view === view); });
+    document.querySelectorAll('[data-nav]').forEach(function (a) { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    header.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false');
+    var target = h !== view ? $(h) : null;
+    if (target) requestAnimationFrame(function () { target.scrollIntoView({ block: 'start' }); }); else window.scrollTo(0, 0);
+    if (view === 'signin') showSi('si-step1');
+    if (view === 'signup') renderPlanNote();
+    document.title = view === 'home' ? 'Huddle: team chat that stays simple' : view.charAt(0).toUpperCase() + view.slice(1) + ' · Huddle';
+    armReveal();
+  }
+  window.addEventListener('hashchange', route);
+  toggle.addEventListener('click', function () { var o = header.classList.toggle('open'); toggle.setAttribute('aria-expanded', String(o)); });
+
+  /* ================= scroll reveal (content stays readable if this never runs) ================= */
+  var rio = 'IntersectionObserver' in window && !reduced ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.remove('pre'); rio.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px' }) : null;
+  function armReveal() {
+    if (!rio) return;
+    document.querySelectorAll('.view.active .reveal').forEach(function (el) {
+      if (el.dataset.seen) return; el.dataset.seen = '1';
+      if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); rio.observe(el); }
+    });
+  }
+
+  /* feature nav highlight */
+  var fLinks = document.querySelectorAll('.f-nav a');
+  if ('IntersectionObserver' in window) {
+    var fio = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) fLinks.forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id); }); }); }, { rootMargin: '-30% 0px -60% 0px' });
+    document.querySelectorAll('.f-group').forEach(function (g) { fio.observe(g); });
+  }
+
+  /* ================= hero: Today ================= */
+  var SEED = [
+    { av: 'AO', c: '#0f766e', who: 'Ada Okafor', where: '# launch-q1', kind: 'Mention', t: '9:12 AM', html: '<span class="mention">@you</span> can you confirm the pricing page copy before noon?' },
+    { av: 'LB', c: '#4338ca', who: 'Linus Berg', where: 'Direct message', kind: 'DM', t: '8:47 AM', html: 'Pushed the fix for the Safari export button. Want to pair on the release notes?' },
+    { av: 'PN', c: '#c2410c', who: 'Priya Nair', where: '# design', kind: 'Thread reply', t: '8:30 AM', html: 'Replied in a thread you follow: "New onboarding screens are in the canvas."' },
+    { av: 'HB', c: '#6b7280', who: 'Huddlebot', where: 'Reminder', kind: 'Due now', t: '8:00 AM', html: 'Send the weekly update to <b>#general</b>.' }
+  ];
+  var INCOMING = { av: 'MR', c: '#be185d', who: 'Maya Ruiz', where: '# support', kind: 'Mention', t: 'Just now', html: '<span class="mention">@you</span> a customer is asking about SSO on the Pro plan. Can you take this one?', fresh: true };
+  var items = SEED.slice(), sel = 0, last = null, toastTimer, arrived = false;
+  var list = $('todayList'), caught = $('caught'), count = $('todayCount'), toast = $('toast'), toastText = $('toastText');
+  function renderToday() {
+    list.innerHTML = items.map(function (it, i) {
+      return '<li class="' + (i === sel ? 'sel ' : '') + (it.fresh ? 'new' : '') + '" data-i="' + i + '"><span class="av" style="background:' + it.c + '">' + it.av + '</span>' +
+        '<div style="min-width:0"><div class="meta">' + (it.fresh ? '<span class="newtag">NEW</span>' : '') + '<span class="kind">' + it.kind + '</span><span>' + it.where + ' · ' + it.t + '</span></div>' +
+        '<div><b>' + it.who + '</b></div><div class="txt">' + it.html + '</div></div>' +
+        '<div class="acts"><button data-act="done" data-i="' + i + '">Done</button><button data-act="snooze" data-i="' + i + '">Snooze</button></div></li>';
+    }).join('');
+    items.forEach(function (it) { it.fresh = false; });
+    caught.hidden = items.length > 0; list.hidden = items.length === 0;
+    count.textContent = items.length; count.hidden = items.length === 0;
+  }
+  function flash(msg) { toastText.textContent = msg; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toast.hidden = true; }, 4000); }
+  function act(kind, i) {
+    if (i == null || !items[i]) return;
+    var li = list.querySelector('li[data-i="' + i + '"]'); if (li) li.classList.add('leaving');
+    setTimeout(function () {
+      last = { item: items[i], index: i }; items.splice(i, 1);
+      if (sel >= items.length) sel = Math.max(0, items.length - 1);
+      renderToday(); flash(kind === 'done' ? 'Marked done' : 'Snoozed until tomorrow, 9:00 AM');
+    }, 220);
+  }
+  list.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]'); if (b) { act(b.dataset.act, +b.dataset.i); return; }
+    var li = e.target.closest('li'); if (li) { sel = +li.dataset.i; renderToday(); }
+  });
+  $('demo').addEventListener('keydown', function (e) {
+    if (e.key === 'j' || e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); renderToday(); e.preventDefault(); }
+    else if (e.key === 'k' || e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); renderToday(); e.preventDefault(); }
+    else if (e.key === 'e') act('done', sel); else if (e.key === 's') act('snooze', sel);
+  });
+  $('undo').addEventListener('click', function () { if (!last) return; items.splice(last.index, 0, last.item); sel = last.index; last = null; toast.hidden = true; renderToday(); });
+  $('resetDemo').addEventListener('click', function () { items = SEED.slice(); sel = 0; renderToday(); });
+  renderToday();
+  setTimeout(function () {
+    if (arrived) return; arrived = true;
+    $('typing').innerHTML = '<i></i><i></i><i></i> Maya Ruiz is typing in #support';
+    setTimeout(function () {
+      $('typing').innerHTML = ''; var n = Object.assign({}, INCOMING); items.unshift(n); sel = 0; renderToday();
+    }, 2200);
+  }, 4500);
+
+  var THEMES = { indigo: ['#2f2a6b', '#5b5bd6', '#4f46e5'], ocean: ['#103a5e', '#1d7fc4', '#0f6cbd'], forest: ['#1b4238', '#2e8b6e', '#1f7a5c'], graphite: ['#27282d', '#4a5cd1', '#3b4cc0'] };
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = THEMES[b.dataset.themeSet], app = $('demo');
+      app.style.setProperty('--t-side', t[0]); app.style.setProperty('--t-active', t[1]); app.style.setProperty('--t-accent', t[2]);
+      document.querySelectorAll('[data-theme-set]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+
+  /* ================= respectful delivery ================= */
+  var box = $('deliverBox'), boxHTML = box.innerHTML;
+  function tzRender() {
+    var v = $('tzPick').value.split('|'), tz = v[0], name = v[1].split(' ')[0], city = v[2];
+    var now = new Date(), parts = {};
+    try { new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', weekday: 'short', hour12: true }).formatToParts(now).forEach(function (p) { parts[p.type] = p.value; }); } catch (e) {}
+    var hour24 = +new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(now);
+    var weekend = parts.weekday === 'Sat' || parts.weekday === 'Sun';
+    var time = parts.hour + ':' + parts.minute + ' ' + parts.dayPeriod;
+    box.innerHTML = boxHTML;
+    if (hour24 >= 9 && hour24 < 18 && !weekend) {
+      box.innerHTML = '<span><b>' + name + ' is working</b> <span class="soft">(' + time + ' in ' + city + ').</span> It’ll be delivered now.</span><span class="btns"><button class="go" id="sendNow">Send</button></span>';
+    } else {
+      $('tzWho').textContent = name + ' is offline'; $('tzTime').textContent = '(' + time + ' in ' + city + ').';
+    }
+    var s = $('schedule'), n = $('sendNow');
+    if (s) s.addEventListener('click', function () { box.innerHTML = '<span><b>Scheduled</b> <span class="soft">for 9:00 AM in ' + city + ', their next working day.</span></span>'; });
+    if (n) n.addEventListener('click', function () { box.innerHTML = '<span><b>Sent.</b> <span class="soft">' + name + ' gets it now, without a ping if they’re in Do Not Disturb.</span></span>'; });
+  }
+  $('tzPick').addEventListener('change', tzRender); tzRender();
+
+  /* ================= action items ================= */
+  var seen = 18;
+  function renderAssign() {
+    var boxes = document.querySelectorAll('#assignees input'), done = 0, waiting = [];
+    boxes.forEach(function (b) { if (b.checked) done++; else waiting.push(b.dataset.who); });
+    $('aiCount').textContent = done + ' of ' + boxes.length + ' done';
+    $('aiBar').style.width = (done / boxes.length * 100) + '%';
+    $('aiWait').textContent = waiting.length ? 'Waiting on ' + waiting.join(', ') : 'Everyone is done ✓';
+  }
+  document.querySelectorAll('#assignees input').forEach(function (b) { b.addEventListener('change', renderAssign); });
+  setInterval(function () { if (seen < 24 && document.visibilityState === 'visible') { seen++; $('seenBy').textContent = 'Seen by ' + seen + ' of 24'; } }, 3500);
+
+  /* ================= huddle ================= */
+  var hSec = 12 * 60 + 41, hLive = true, spk = 0;
+  setInterval(function () {
+    if (!hLive) return; hSec++;
+    $('hTime').textContent = Math.floor(hSec / 60) + ':' + String(hSec % 60).padStart(2, '0');
+    if (hSec % 3 === 0) { spk = (spk + 1) % 2; [0, 1].forEach(function (i) { $('spk' + i).classList.toggle('speaking', i === spk); }); }
+  }, 1000);
+  function hToggle(id, fn) { $(id).addEventListener('click', function () { var on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', String(on)); fn(on); }); }
+  hToggle('hMic', function (on) { $('hMic').classList.toggle('muted-on', on); $('hMic').setAttribute('aria-label', on ? 'Unmute' : 'Mute'); $('spk2').classList.toggle('speaking', false); });
+  hToggle('hCam', function (on) { $('tileMe').classList.toggle('cam', on); $('tileMe').querySelector('small').textContent = on ? 'You · camera on' : 'You'; });
+  hToggle('hScr', function (on) {
+    var ex = $('tileScreen');
+    if (on && !ex) { var d = document.createElement('div'); d.className = 'tilev screen'; d.id = 'tileScreen'; d.innerHTML = '<span>Your screen: onboarding-v3.fig</span><small style="color:#616061">Shared by you</small>'; $('hStage').prepend(d); }
+    if (!on && ex) ex.remove();
+  });
+  $('hLeave').addEventListener('click', function () {
+    if (!hLive) return; hLive = false;
+    $('hStage').innerHTML = '<div class="tilev screen" style="grid-column:1/-1"><span>You left the huddle. Ada and Priya are still talking.</span></div>';
+    $('hCount').textContent = '2 in the huddle';
+    $('hSummary').innerHTML = '<b>A huddle happened</b> <span class="soft">· 3 participants · ' + Math.round(hSec / 60) + ' min</span>';
+  });
+
+  /* ================= admin edit window ================= */
+  var hints = { forever: 'Members can edit their messages any time.', '15': 'Members can edit their messages for 15 minutes.', never: 'Messages can’t be edited once sent.' };
+  document.querySelectorAll('[data-edit]').forEach(function (b) {
+    b.addEventListener('click', function () { document.querySelectorAll('[data-edit]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); $('editHint').textContent = hints[b.dataset.edit]; });
+  });
+
+  /* ================= product tour ================= */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tour-tabs [role=tab]'));
+  function selectTab(t, focus) {
+    tabs.forEach(function (o) { var on = o === t; o.setAttribute('aria-selected', String(on)); o.tabIndex = on ? 0 : -1; $(o.getAttribute('aria-controls')).hidden = !on; });
+    if (focus) t.focus();
+    var k = t.id.replace('tab-', ''); if (k === 'canvas') startCanvas(); if (k === 'search') runSearch();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(t); });
+    t.addEventListener('keydown', function (e) {
+      var d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (d) { e.preventDefault(); selectTab(tabs[(i + d + tabs.length) % tabs.length], true); }
+    });
+  });
+
+  // canvas: two people typing
+  var cvTimer = null;
+  function typeInto(el, text, color, name, done) {
+    var i = 0; el.innerHTML = '';
+    var caret = '<span class="caret" style="background:' + color + '" data-name="' + name + '"></span>';
+    (function step() {
+      el.innerHTML = text.slice(0, i) + caret; i++;
+      if (i <= text.length) cvTimer = setTimeout(step, reduced ? 0 : 45 + Math.random() * 60);
+      else { cvTimer = setTimeout(function () { el.innerHTML = text; done && done(); }, 900); }
+    })();
+  }
+  function startCanvas() {
+    clearTimeout(cvTimer);
+    var l1 = 'Ship the new pricing page and the Slack import guide before the January 15 announcement.';
+    var l2 = 'Record a 2-minute demo clip for the launch post';
+    typeInto($('cvLine1'), l1, '#0f766e', 'Ada', function () { typeInto($('cvLine2'), l2, '#c2410c', 'Priya'); });
+  }
+  if ('IntersectionObserver' in window) {
+    var cio = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { startCanvas(); cio.disconnect(); } }, { threshold: .4 });
+    cio.observe($('panel-canvas'));
+  } else startCanvas();
+
+  // lists board
+  var cards = [
+    { id: 1, t: 'Pricing page copy', who: 'AO', c: '#0f766e', col: 'done', d: 'Jan 8' },
+    { id: 2, t: 'Slack import guide', who: 'LB', c: '#4338ca', col: 'doing', d: 'Jan 10' },
+    { id: 3, t: 'Launch demo clip', who: 'PN', c: '#c2410c', col: 'todo', d: 'Jan 12' },
+    { id: 4, t: 'Email the beta list', who: 'MR', c: '#be185d', col: 'todo', d: 'Jan 14' }
+  ];
+  var ORDER = ['todo', 'doing', 'done'];
+  function renderBoard() {
+    ORDER.forEach(function (c) {
+      var col = document.querySelector('.col[data-col="' + c + '"]'), mine = cards.filter(function (x) { return x.col === c; });
+      col.querySelectorAll('.lcard').forEach(function (n) { n.remove(); });
+      col.querySelector('h5 span').textContent = mine.length;
+      mine.forEach(function (x) {
+        var d = document.createElement('div'); d.className = 'lcard'; d.draggable = true; d.dataset.id = x.id;
+        d.innerHTML = '<b>' + x.t + '</b><div class="row2"><span class="av mini" style="background:' + x.c + '">' + x.who + '</span><span>Due ' + x.d + '</span>' +
+          (c !== 'done' ? '<button aria-label="Move ' + x.t + ' to the next column">→</button>' : '<span style="color:#1f7a5c;font-weight:900">✓</span>') + '</div>';
+        d.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', x.id); });
+        var btn = d.querySelector('button'); if (btn) btn.addEventListener('click', function () { x.col = ORDER[ORDER.indexOf(x.col) + 1]; renderBoard(); });
+        col.appendChild(d);
+      });
+    });
+  }
+  document.querySelectorAll('.col').forEach(function (col) {
+    col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', function () { col.classList.remove('over'); });
+    col.addEventListener('drop', function (e) { e.preventDefault(); col.classList.remove('over'); var id = +e.dataTransfer.getData('text/plain'); cards.forEach(function (x) { if (x.id === id) x.col = col.dataset.col; }); renderBoard(); });
+  });
+  renderBoard();
+
+  // workflows
+  var TRIG = {
+    join: ['Someone joins #general', 'Trigger'], emoji: ['Someone reacts with :eyes:', 'Trigger'],
+    schedule: ['Every Monday at 9:00 AM', 'Workspace time zone'], webhook: ['Zapier sends a webhook', 'Secret URL']
+  };
+  var STEPS = [['✉', 'Send a DM', 'Welcome {{person}}! Here’s what to read first.'], ['☑', 'Open a form', 'Ask for their team and start date'], ['#', 'Post in #people', '{{person}} joined the {{team}} team 🎉'], ['⏰', 'Wait 3 days, then remind', 'Check in with {{person}}']];
+  var trig = 'join';
+  function renderWf() {
+    var t = TRIG[trig];
+    $('wf').innerHTML = '<div class="wf-step trigger"><span class="ic">⚡</span><div><b>' + t[0] + '</b><small>' + t[1] + '</small></div><span class="st"></span></div>' +
+      STEPS.map(function (s, i) { return '<div class="wf-line"></div><div class="wf-step" data-s="' + i + '"><span class="ic">' + s[0] + '</span><div><b>' + s[1] + '</b><small>' + s[2] + '</small></div><span class="st">Ready</span></div>'; }).join('');
+  }
+  document.querySelectorAll('[data-trig]').forEach(function (b) {
+    b.addEventListener('click', function () { trig = b.dataset.trig; document.querySelectorAll('[data-trig]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); renderWf(); $('wfStatus').textContent = 'Runs as you, in a test channel only you can see.'; });
+  });
+  $('wfRun').addEventListener('click', function () {
+    renderWf(); var steps = document.querySelectorAll('#wf .wf-step[data-s]'), i = 0;
+    $('wfStatus').textContent = 'Running test…'; $('wfRun').disabled = true;
+    (function next() {
+      if (i > 0) { steps[i - 1].classList.remove('running'); steps[i - 1].classList.add('ok'); steps[i - 1].querySelector('.st').textContent = i - 1 === 3 ? 'Scheduled' : 'Done ✓'; }
+      if (i < steps.length) { steps[i].classList.add('running'); steps[i].querySelector('.st').textContent = 'Running'; i++; setTimeout(next, 700); }
+      else { $('wfStatus').textContent = 'Test passed in 2.8 s. Publish when you’re ready.'; $('wfRun').disabled = false; }
+    })();
+  });
+  renderWf();
+
+  // poll
+  var POLL = [['Lisbon', 6], ['Mexico City', 4], ['Lake Tahoe', 3], ['Stay home, bigger budget', 2]], myVote = -1;
+  function renderPoll() {
+    var total = POLL.reduce(function (a, p) { return a + p[1]; }, 0);
+    $('poll').innerHTML = POLL.map(function (p, i) {
+      var pct = Math.round(p[1] / total * 100);
+      return '<button class="popt' + (i === myVote ? ' mine' : '') + '" data-v="' + i + '"><i style="width:' + pct + '%"></i><span>' + p[0] + '</span><b>' + p[1] + ' · ' + pct + '%</b></button>';
+    }).join('');
+    $('pollNote').textContent = myVote < 0 ? 'Click an option to vote. Click another to change your vote.' : total + ' votes. You voted for ' + POLL[myVote][0] + '. Click another option to change it.';
+  }
+  $('poll').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-v]'); if (!b) return; var v = +b.dataset.v;
+    if (myVote >= 0) POLL[myVote][1]--; if (myVote === v) { myVote = -1; } else { POLL[v][1]++; myVote = v; } renderPoll();
+  });
+  renderPoll();
+
+  // search
+  var MSGS = [
+    { who: 'Ada Okafor', av: 'AO', c: '#0f766e', ch: '#launch-q1', day: 'Mon', link: false, text: 'Draft of the launch post is in the canvas. Comments welcome.' },
+    { who: 'Priya Nair', av: 'PN', c: '#c2410c', ch: '#design', day: 'Tue', link: true, text: 'Launch screenshots: figma link in the thread.' },
+    { who: 'Ada Okafor', av: 'AO', c: '#0f766e', ch: '#design', day: 'Wed', link: true, text: 'Updated launch checklist: see the lists tab and this link.' },
+    { who: 'Linus Berg', av: 'LB', c: '#4338ca', ch: '#launch-q1', day: 'Thu', link: false, text: 'Release notes for launch day are ready for review.' },
+    { who: 'Maya Ruiz', av: 'MR', c: '#be185d', ch: '#support', day: 'Fri', link: false, text: 'Customers keep asking about the launch date.' }
+  ];
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function runSearch() {
+    var q = $('sq').value, words = [], f = {};
+    q.split(/\s+/).forEach(function (w) { var m = w.match(/^(from|in|has|before):(.+)$/i); if (m) f[m[1].toLowerCase()] = m[2].toLowerCase(); else if (w) words.push(w.toLowerCase()); });
+    var days = ['mon', 'tue', 'wed', 'thu', 'fri'];
+    var res = MSGS.filter(function (m) {
+      if (f.from && m.who.toLowerCase().indexOf(f.from.replace('@', '')) !== 0) return false;
+      if (f['in'] && m.ch !== (f['in'].charAt(0) === '#' ? f['in'] : '#' + f['in'])) return false;
+      if (f.has === 'link' && !m.link) return false;
+      if (f.before && days.indexOf(m.day.toLowerCase()) >= days.indexOf(f.before.slice(0, 3))) return false;
+      return words.every(function (w) { return m.text.toLowerCase().indexOf(w) !== -1; });
+    });
+    $('sres').innerHTML = res.length ? res.map(function (m) {
+      var t = esc(m.text); words.forEach(function (w) { t = t.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); });
+      return '<div class="msg"><div class="av" style="background:' + m.c + '">' + m.av + '</div><div><span class="who">' + m.who + '</span><span class="time">' + m.ch + ' · ' + m.day + '</span><p>' + t + '</p></div></div>';
+    }).join('') : '<p class="soft" style="padding:12px 2px">No messages match. Remove a filter to see more.</p>';
+  }
+  $('sq').addEventListener('input', runSearch);
+  document.querySelectorAll('[data-f]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var key = b.dataset.f.split(':')[0] + ':', v = $('sq').value.split(/\s+/).filter(function (w) { return w && w.indexOf(key) !== 0; });
+      v.push(b.dataset.f); $('sq').value = v.join(' '); runSearch();
+    });
+  });
+
+  // AI catch-up (streams a canned example)
+  $('aiGo').addEventListener('click', function () {
+    var html = '<h6>Summary</h6><p>Most of the weekend traffic was about SSO set-up and one billing bug.</p><ul><li>12 customers asked how to verify their domain for SSO. Maya posted the DNS steps and pinned them.</li><li>A double-charge on yearly plans was found Saturday and fixed Sunday by Linus. Affected customers were refunded.</li><li>Response time averaged 14 minutes, down from 22 last week.</li></ul><h6>Action items for you</h6><ul><li>Reply to Northwind about SAML on the Pro plan (Maya asked you).</li><li>Review the refund list before Tuesday.</li></ul>';
+    var out = $('aiOut'), plain = html.replace(/<[^>]+>/g, ''), i = 0;
+    $('aiGo').disabled = true; out.textContent = '';
+    (function step() {
+      i += 6; out.textContent = plain.slice(0, i);
+      if (i < plain.length && !reduced) setTimeout(step, 16); else { out.innerHTML = html; $('aiGo').disabled = false; $('aiGo').textContent = 'Summarize again'; }
+    })();
+  });
+
+  /* ================= app directory ================= */
+  var APPS = [
+    { n: 'Standup Buddy', by: 'Lumen Labs', cat: 'Productivity', col: '#4f46e5', d: 'Async standups that post a tidy summary to your channel each morning.', price: '$1 / member', paid: true, r: 4.8, inst: '2.1k', scopes: ['chat:write', 'channels:read', 'users:read'] },
+    { n: 'Deploy Watch', by: 'Shipyard Tools', cat: 'Developer tools', col: '#0f766e', d: 'Posts builds, deploys and rollbacks to a channel, with buttons to retry.', price: 'Free', paid: false, r: 4.7, inst: '5.4k', scopes: ['chat:write', 'channels:read'] },
+    { n: 'Kudos', by: 'Warm Office', cat: 'HR and culture', col: '#be185d', d: 'Thank teammates with /kudos and see a monthly leaderboard.', price: '$29 / workspace', paid: true, r: 4.9, inst: '1.3k', scopes: ['chat:write', 'users:read', 'reactions:read'] },
+    { n: 'On-call Relay', by: 'Nightshift', cat: 'Developer tools', col: '#c2410c', d: 'Routes alerts to whoever is on call and opens a huddle for incidents.', price: '$2 / member', paid: true, r: 4.6, inst: '890', scopes: ['chat:write', 'channels:write', 'users:read', 'im:write'] },
+    { n: 'Ticket Desk', by: 'Helpful Co.', cat: 'Support', col: '#1d7fc4', d: 'Turn a message into a support ticket with one click and track it in a list.', price: '$1.50 / member', paid: true, r: 4.5, inst: '1.7k', scopes: ['chat:write', 'channels:history', 'users:read.email'] },
+    { n: 'Lunch Roulette', by: 'Indie developer', cat: 'HR and culture', col: '#2e8b6e', d: 'Pairs people across teams for a lunch or coffee every week.', price: 'Free', paid: false, r: 4.8, inst: '3.2k', scopes: ['chat:write', 'users:read', 'im:write'] },
+    { n: 'Expense Snap', by: 'Ledgerly', cat: 'Finance', col: '#6d28d9', d: 'Snap a receipt in a DM and it files the expense for approval.', price: '$3 / member', paid: true, r: 4.4, inst: '640', scopes: ['files:read', 'chat:write', 'users:read.email'] },
+    { n: 'Focus Time', by: 'Calmware', cat: 'Productivity', col: '#3b4cc0', d: 'Blocks focus hours, sets your status and holds non-urgent pings.', price: 'Free', paid: false, r: 4.7, inst: '4.0k', scopes: ['users:read', 'reminders:write'] },
+    { n: 'Retro Board', by: 'Sprintly', cat: 'Productivity', col: '#a16207', d: 'Run sprint retros with anonymous cards that land in a canvas.', price: '$19 / workspace', paid: true, r: 4.6, inst: '1.1k', scopes: ['chat:write', 'channels:read'] }
+  ];
+  var SCOPE_TXT = { 'chat:write': 'Send messages as itself', 'channels:read': 'See public channel names', 'channels:history': 'Read messages in channels it’s added to', 'channels:write': 'Create channels', 'users:read': 'See people’s names and profiles', 'users:read.email': 'See people’s email addresses', 'reactions:read': 'See emoji reactions', 'im:write': 'Start direct messages', 'files:read': 'Read files shared with it', 'reminders:write': 'Create reminders' };
+  var cat = 'All';
+  function appCard(a, tag) {
+    return '<' + tag + ' class="card appc" data-app="' + esc(a.n) + '"><span class="appic" style="background:' + a.col + '">' + esc(a.n.charAt(0)) + '</span><div style="min-width:0"><h3>' + esc(a.n) + ' <span class="badge2' + (a.paid ? ' paid' : '') + '">' + esc(a.price) + '</span></h3>' +
+      '<p>' + esc(a.d) + '</p><div class="meta2"><span>by ' + esc(a.by) + '</span><span>★ ' + a.r + '</span><span>' + a.inst + ' workspaces</span></div></div></' + tag + '>';
+  }
+  function renderApps() {
+    var q = ($('appSearch').value || '').toLowerCase();
+    var res = APPS.filter(function (a) { return (cat === 'All' || a.cat === cat) && (!q || (a.n + a.d + a.cat + a.by).toLowerCase().indexOf(q) !== -1); });
+    $('appsGrid').innerHTML = res.map(function (a) { return appCard(a, 'button'); }).join('');
+    $('appsEmpty').hidden = res.length > 0;
+  }
+  $('cats').innerHTML = ['All', 'Productivity', 'Developer tools', 'HR and culture', 'Support', 'Finance'].map(function (c) { return '<button aria-pressed="' + (c === 'All') + '" data-cat="' + c + '">' + c + '</button>'; }).join('');
+  $('cats').addEventListener('click', function (e) { var b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; $('cats').querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); renderApps(); });
+  $('appSearch').addEventListener('input', renderApps);
+  renderApps();
+  $('appsTeaser').innerHTML = [APPS[0], APPS[1], APPS[2]].map(function (a) { return appCard(a, 'button'); }).join('');
+
+  var lastFocus = null;
+  function openApp(name) {
+    var a = APPS.filter(function (x) { return x.n === name; })[0]; if (!a) return;
+    lastFocus = document.activeElement;
+    $('modalRoot').innerHTML = '<div class="modal-back" id="mBack"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">' +
+      '<div class="mh"><span class="appic" style="background:' + a.col + ';width:56px;height:56px">' + esc(a.n.charAt(0)) + '</span><div><h3 id="mTitle" style="font-size:var(--step-2)">' + esc(a.n) + '</h3><span class="small">by ' + esc(a.by) + ' · ' + esc(a.cat) + '</span></div><button class="x" id="mClose" aria-label="Close">×</button></div>' +
+      '<div class="mb"><p>' + esc(a.d) + '</p><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="badge2' + (a.paid ? ' paid' : '') + '">' + esc(a.price) + '</span><span class="small">★ ' + a.r + ' · ' + a.inst + ' workspaces</span></div>' +
+      '<b>If you add it, ' + esc(a.n) + ' can:</b><ul class="scopes">' + a.scopes.map(function (s) { return '<li><span>' + (SCOPE_TXT[s] || s) + '</span><code>' + s + '</code></li>'; }).join('') + '</ul>' +
+      (a.paid ? '<p class="small">Billed monthly on your Huddle invoice through Stripe. Cancel any time from Admin → Apps. 14-day free trial.</p>' : '') +
+      '<div class="field"><label for="mWs">Add to workspace</label><select id="mWs"><option>Northwind</option><option>Book club</option></select></div>' +
+      '<button class="btn btn-primary btn-block" id="mAdd">' + (a.paid ? 'Start free trial' : 'Add to workspace') + '</button><p class="small" id="mNote">Admins may need to approve new apps first.</p></div></div></div>';
+    $('mClose').focus();
+    $('mClose').addEventListener('click', closeApp);
+    $('mBack').addEventListener('click', function (e) { if (e.target.id === 'mBack') closeApp(); });
+    $('mAdd').addEventListener('click', function () {
+      $('mAdd').disabled = true;
+      if (LIVE) { $('mAdd').textContent = 'Coming soon'; $('mNote').textContent = 'The App Directory opens soon. Until then, admins add apps from Admin \u2192 Apps in their workspace.'; return; }
+      $('mAdd').textContent = 'Added to ' + $('mWs').value + ' \u2713'; $('mNote').textContent = 'Website preview: nothing was installed.';
+    });
+  }
+  function closeApp() { $('modalRoot').innerHTML = ''; if (lastFocus) lastFocus.focus(); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('modalRoot').innerHTML) closeApp(); });
+  document.addEventListener('click', function (e) { var c = e.target.closest('button[data-app]'); if (c) openApp(c.dataset.app); });
+
+  /* ================= developer portal ================= */
+  var model = 'member';
+  function renderBuilder() {
+    var name = $('ab-name').value.trim() || 'Your app', desc = $('ab-desc').value.trim() || 'What your app does, in one line.', p = parseFloat($('ab-price').value) || 0;
+    var price = model === 'free' ? 'Free' : model === 'member' ? '$' + p.toFixed(2).replace(/\.00$/, '') + ' / member' : '$' + p.toFixed(2).replace(/\.00$/, '') + ' / workspace';
+    $('abPreview').innerHTML = '<span class="appic" style="background:#4f46e5">' + esc(name.charAt(0).toUpperCase()) + '</span><div style="min-width:0"><h3>' + esc(name) + ' <span class="badge2' + (model === 'free' ? '' : ' paid') + '">' + price + '</span></h3><p>' + esc(desc) + '</p><div class="meta2"><span>by you</span><span>' + esc($('ab-cat').value) + '</span><span>New</span></div></div>';
+    $('abConsentTitle').textContent = name + ' wants to:';
+    var sc = Array.prototype.slice.call(document.querySelectorAll('#abScopes input:checked')).map(function (i) { return i.value; });
+    $('abConsent').innerHTML = sc.length ? sc.map(function (s) { return '<li><span>' + SCOPE_TXT[s] + '</span><code>' + s + '</code></li>'; }).join('') : '<li><span class="muted">Nothing yet. Pick at least one scope.</span></li>';
+    $('ab-price-wrap').hidden = model === 'free';
+    $('ab-price-hint').textContent = model === 'member' ? 'You get $' + (p * .85).toFixed(2) + ' per member each month.' : 'You get $' + (p * .85).toFixed(2) + ' per workspace each month.';
+  }
+  ['ab-name', 'ab-desc', 'ab-cat', 'ab-price'].forEach(function (id) { $(id).addEventListener('input', renderBuilder); });
+  $('abScopes').addEventListener('change', renderBuilder);
+  document.querySelectorAll('[data-model]').forEach(function (b) {
+    b.addEventListener('click', function () { model = b.dataset.model; document.querySelectorAll('[data-model]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); renderBuilder(); });
+  });
+  $('builder').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var rv = $('abReview'), checks = ['Listing complete', 'Scopes match what the app does', 'Security scan passed', model === 'free' ? 'Free app: no payout account needed' : 'Stripe payout account connected'];
+    rv.hidden = false; rv.innerHTML = '<b style="color:var(--text)">Review checklist</b>' + checks.map(function (c) { return '<div><i></i>' + c + '</div>'; }).join('');
+    var rows = rv.querySelectorAll('div'), i = 0;
+    (function tick() { if (i < rows.length) { rows[i].classList.add('ok'); rows[i].querySelector('i').textContent = '✓'; i++; setTimeout(tick, 500); } else { rv.insertAdjacentHTML('beforeend', '<p class="small" style="margin-top:6px">' + (LIVE ? 'Paid listings open soon. Build and test your app today from the Apps page in your workspace.' : 'Ready to submit. Website preview: nothing was sent.') + '</p>'); } })();
+  });
+  renderBuilder();
+
+  function renderEarn() {
+    var ws = +$('eWs').value, mem = +$('eMem').value, pr = +$('ePrice').value, sales = ws * mem * pr;
+    $('eWsOut').textContent = ws.toLocaleString(); $('eMemOut').textContent = mem; $('ePriceOut').textContent = '$' + pr.toFixed(2);
+    $('eOut').textContent = '$' + Math.round(sales * .85).toLocaleString();
+    $('eSplit').textContent = '$' + Math.round(sales).toLocaleString() + ' in sales · you keep 85% · Huddle keeps 15%';
+  }
+  ['eWs', 'eMem', 'ePrice'].forEach(function (id) { $(id).addEventListener('input', renderEarn); }); renderEarn();
+
+  (function payChart() {
+    var data = [['Jun', 640], ['Jul', 910], ['Aug', 1180], ['Sep', 1520], ['Oct', 1890], ['Nov', 2312]];
+    var y = function (v) { return 170 - v / 2500 * 150; }, bw = 56, gap = (550 - bw * data.length) / data.length;
+    $('payBars').innerHTML = data.map(function (d, i) { var x = 40 + gap / 2 + i * (bw + gap); return '<rect x="' + x + '" y="' + y(d[1]) + '" width="' + bw + '" height="' + (170 - y(d[1])) + '" rx="4" opacity="' + (i === data.length - 1 ? 1 : .55) + '"><title>' + d[0] + ': $' + d[1].toLocaleString() + '</title></rect>'; }).join('');
+    $('payLabels').innerHTML = data.map(function (d, i) { var x = 40 + gap / 2 + i * (bw + gap) + bw / 2; return '<text x="' + x + '" y="188">' + d[0] + '</text>' + (i === data.length - 1 ? '<text x="' + x + '" y="' + (y(d[1]) - 6) + '" fill="#1d1c1d" font-weight="700">$2,312</text>' : ''); }).join('');
+  })();
+
+  /* ================= pricing ================= */
+  var annual = true, PRICES = { pro: [2, 2.5], business: [4, 5] }, SLACK = { pro: [7.25, 8.75], business: [15, 18] }, cmp = 'pro';
+  var money = function (v) { return '$' + (v % 1 ? v.toFixed(2) : v); };
+  function renderPrices() {
+    var k = annual ? 0 : 1;
+    document.querySelectorAll('[data-price]').forEach(function (el) { el.textContent = money(PRICES[el.dataset.price][k]); });
+    document.querySelectorAll('[data-slack]').forEach(function (el) { el.textContent = (el.dataset.slack === 'pro' ? 'Slack Pro: ' : 'Slack Business+: ') + money(SLACK[el.dataset.slack][k]); });
+    $('billAnnual').setAttribute('aria-pressed', String(annual)); $('billMonthly').setAttribute('aria-pressed', String(!annual));
+    var n = +$('saveSeats').value, h = PRICES[cmp][k] * n * 12, s = SLACK[cmp][k] * n * 12;
+    if (cmp === 'pro' && n <= 15) h = 0;
+    $('saveSeatsOut').textContent = n.toLocaleString();
+    $('saveNum').textContent = '$' + Math.round(s - h).toLocaleString();
+    $('savePct').textContent = h === 0 ? 'Teams of 15 or fewer can use Huddle Free.' : 'That’s ' + Math.round((1 - h / s) * 100) + '% less than Slack.';
+    $('valSlack').textContent = '$' + Math.round(s).toLocaleString() + ' / yr'; $('valHuddle').textContent = '$' + Math.round(h).toLocaleString() + ' / yr';
+    $('barHuddle').style.width = Math.max(2, h / s * 100) + '%';
+  }
+  $('billAnnual').addEventListener('click', function () { annual = true; renderPrices(); });
+  $('billMonthly').addEventListener('click', function () { annual = false; renderPrices(); });
+  $('saveSeats').addEventListener('input', renderPrices);
+  document.querySelectorAll('[data-cmp]').forEach(function (b) { b.addEventListener('click', function () { cmp = b.dataset.cmp; document.querySelectorAll('[data-cmp]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); renderPrices(); }); });
+  renderPrices();
+
+  var plan = 'free';
+  document.querySelectorAll('[data-plan]').forEach(function (a) { a.addEventListener('click', function () { plan = a.dataset.plan; }); });
+  function renderPlanNote() {
+    var n = $('suPlan'), names = { pro: 'Pro', business: 'Business', enterprise: 'Enterprise' };
+    if (plan === 'free') { n.hidden = true; return; }
+    n.hidden = false;
+    n.textContent = plan === 'enterprise' ? 'Enterprise: create your workspace and we’ll email you within one working day.' :
+      names[plan] + ' plan, billed ' + (annual ? 'yearly' : 'monthly') + '. Your 30-day trial starts now. You’ll add a card through Stripe before it ends.';
+  }
+
+  /* ================= sign up (live: real API; demo: local only) ================= */
+  var emailOk = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  var form = $('signupForm'), suToken = null, suWs = null;
+  $('suMode').hidden = LIVE;
+  function suErr(msg) { $('suError').hidden = !msg; $('suError').innerHTML = msg || ''; }
+  function busy(btn, on, label) { if (!btn) return; if (on) { btn.dataset.l = btn.textContent; btn.textContent = label || 'Working…'; btn.disabled = true; } else { btn.textContent = btn.dataset.l || btn.textContent; btn.disabled = false; } }
+  function showStep(n) {
+    form.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = +p.dataset.pane !== n; });
+    document.querySelectorAll('#steps li').forEach(function (li) { var s = +li.dataset.step; li.classList.toggle('on', s === n); li.classList.toggle('done', s < n); li.querySelector('.n').textContent = s < n ? '✓' : s; });
+    var first = form.querySelector('[data-pane="' + n + '"] input:not([disabled]), [data-pane="' + n + '"] .btn'); if (first && n > 1) first.focus();
+  }
+  function check(id, ok) { $(id + '-err').hidden = ok; return ok; }
+  form.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-next]'); if (!b) return;
+    var to = +b.dataset.next, cur = +b.closest('[data-pane]').dataset.pane; suErr('');
+    if (to < cur) { showStep(to); return; }
+    if (cur === 1) {
+      var email = $('su-email').value.trim(), pass = $('su-pass').value, name = $('su-name').value.trim() || email.split('@')[0];
+      var ok1 = check('su-email', emailOk(email)), ok2 = check('su-pass', pass.length >= 8); if (!ok1 || !ok2) return;
+      $('domainLbl').textContent = '@' + email.split('@')[1];
+      if (!LIVE || suToken) { showStep(2); return; }
+      busy(b, true, 'Creating your account…');
+      call('POST', '/auth/register', { email: email, password: pass, displayName: name, device: 'Website' }).then(function (r) {
+        suToken = r.token; store(TOKEN_KEY, r.token); busy(b, false); showStep(2);
+      }).catch(function (err) {
+        busy(b, false);
+        suErr(err.status === 409 ? 'An account with that email already exists. <a href="#signin">Sign in</a> instead, then create a workspace from there.' : esc(err.message));
+      });
+      return;
+    }
+    if (cur === 2) {
+      var ws = $('su-ws').value.trim(); if (!check('su-ws', ws.length > 0)) return;
+      if (!LIVE) { showStep(3); return; }
+      if (suWs) { showStep(3); return; }
+      busy(b, true, 'Creating ' + ws + '…');
+      call('POST', '/workspaces', { name: ws }, suToken).then(function (r) { suWs = r.workspace; busy(b, false); showStep(3); })
+        .catch(function (err) { busy(b, false); suErr(esc(err.message)); });
+      return;
+    }
+    showStep(to);
+  });
+  form.querySelectorAll('[data-provider]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (LIVE) { location.href = API + '/auth/' + b.dataset.provider + '/start?platform=web&next=' + encodeURIComponent('/'); return; }
+      if (!$('su-email').value) $('su-email').value = 'ada@northwind.com';
+      if (!$('su-pass').value) $('su-pass').value = 'signed-in-with-provider';
+      showStep(2);
+    });
+  });
+  function finishSetup() {
+    var wid = suWs.id, base = '/w/' + wid, jobs = [];
+    var extra = [['ch-ann', 'announcements'], ['ch-help', 'help'], ['ch-wins', 'wins']].filter(function (c) { return $(c[0]).checked; });
+    // #general and #random come with every new workspace; the extra ones are created and made default here.
+    extra.forEach(function (c) {
+      jobs.push(call('POST', base + '/channels', { name: c[1], kind: 'public' }, suToken).then(function (r) {
+        var id = r.channel && r.channel.id; return id ? call('PATCH', base + '/channels/' + id, { isDefault: true }, suToken) : null;
+      }).catch(function () { return null; }));
+    });
+    var settings = {}, welcome = $('su-welcome').value.trim(), dom = $('domainLbl').textContent.slice(1);
+    if (welcome) settings.welcomeMessage = welcome;
+    if ($('su-domain').checked) { settings.allowedEmailDomains = [dom]; settings.autoJoinAllowedDomains = true; }
+    if (Object.keys(settings).length) jobs.push(call('PATCH', base + '/', { settings: settings }, suToken).catch(function () { return null; }));
+    var emails = $('su-invites').value.split(/[\s,;]+/).filter(emailOk);
+    // Invites are emailed by the server through Brevo (Platform → Integrations → Email).
+    emails.forEach(function (em) { jobs.push(call('POST', base + '/invites', { email: em.toLowerCase() }, suToken).catch(function () { return null; })); });
+    return Promise.all(jobs).then(function () {
+      if (plan !== 'pro' && plan !== 'business') return null;
+      // Stripe Checkout session from the billing API, once it exists. Until then the workspace starts on the trial.
+      return call('POST', base + '/billing/checkout', { plan: plan, interval: annual ? 'year' : 'month' }, suToken).then(function (r) { return r && r.url; }).catch(function () { return null; });
+    }).then(function (checkoutUrl) { return { invites: emails.length, checkoutUrl: checkoutUrl, open: APP + base }; });
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ws = $('su-ws').value.trim() || 'Your workspace', submitBtn = e.submitter || form.querySelector('[data-pane="4"] [type=submit]');
+    var skip = submitBtn && submitBtn.textContent.indexOf('Skip') === 0;
+    if (skip) $('su-invites').value = '';
+    var done = function (invites, openUrl) {
+      $('doneTitle').textContent = ws + ' is ready';
+      $('doneText').textContent = invites ? 'Your channels are set up and ' + invites + (invites === 1 ? ' invite is' : ' invites are') + ' on the way.' : 'Your channels are set up. Invite people any time from the sidebar.';
+      $('openWs').href = openUrl || '#home';
+      showStep(5);
+    };
+    if (!LIVE) { done($('su-invites').value.split(/[\s,;]+/).filter(emailOk).length); return; }
+    busy(submitBtn, true, 'Setting up…');
+    finishSetup().then(function (r) {
+      busy(submitBtn, false);
+      store('huddle.lastWorkspace', suWs.id);
+      if (r.checkoutUrl) { location.href = r.checkoutUrl; return; }
+      done(r.invites, r.open);
+    }).catch(function (err) { busy(submitBtn, false); suErr(esc(err.message)); });
+  });
+
+  /* ================= sign in ================= */
+  var sf = $('signinForm'), panes = ['si-step1', 'si-sso', 'si-pass', 'si-code', 'si-2fa', 'si-done'], siEmail = '', pending = null, ssoUrl = null;
+  function showSi(id) { panes.forEach(function (p) { $(p).hidden = p !== id; }); siErr(''); }
+  function siErr(m) { $('siError').hidden = !m; $('siError').innerHTML = m || ''; }
+  function signedIn(r) {
+    if (r.twoFactorRequired) { pending = r.pendingToken; showSi('si-2fa'); $('si-totp').focus(); return; }
+    store(TOKEN_KEY, r.token); location.href = APP + '/'; // the app opens their last workspace, or the workspace list
+  }
+  sf.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('si-email').value.trim(); if (!check('si-email', emailOk(v))) return;
+    siEmail = v; $('siWho').textContent = v; $('siWho2').textContent = v;
+    if (!LIVE) {
+      if (/@acme\.test$/i.test(v)) { showSi('si-sso'); return; }
+      showSi('si-pass'); $('si-password').focus(); return;
+    }
+    var btn = sf.querySelector('[type=submit]'); busy(btn, true, 'Checking…');
+    call('POST', '/auth/sso/discover', { email: v }).then(function (r) {
+      busy(btn, false);
+      if (r.sso) {
+        ssoUrl = API + '/auth/sso/start?platform=web&email=' + encodeURIComponent(v);
+        $('ssoMsg').innerHTML = '<b>' + esc(r.sso.workspaceName) + ' uses single sign-on.</b> ' + (r.sso.enforcement === 'optional' ? 'You can continue with SSO or use your password.' : 'Your admin requires you to sign in through your company’s identity provider.');
+        showSi(r.sso.enforcement === 'optional' ? 'si-sso' : 'si-sso');
+        return;
+      }
+      showSi('si-pass'); $('si-password').focus();
+    }).catch(function () { busy(btn, false); showSi('si-pass'); });
+  });
+  $('ssoHint').addEventListener('click', function () { $('si-email').value = 'ada@acme.test'; });
+  if (LIVE) $('ssoHintWrap').hidden = true; // the acme.test example only exists in the demo
+  $('ssoGo').addEventListener('click', function () { if (LIVE && ssoUrl) location.href = ssoUrl; else showSi('si-done'); });
+  $('siPassGo').addEventListener('click', function () {
+    if (!LIVE) { showSi('si-done'); return; }
+    var b = $('siPassGo'); busy(b, true, 'Signing in…');
+    call('POST', '/auth/login', { email: siEmail, password: $('si-password').value, device: 'Website' }).then(function (r) { busy(b, false); signedIn(r); })
+      .catch(function (err) { busy(b, false); siErr(esc(err.message)); });
+  });
+  $('si-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('siPassGo').click(); } });
+  $('si2faGo').addEventListener('click', function () {
+    if (!LIVE) { showSi('si-done'); return; }
+    call('POST', '/auth/2fa/verify', { pendingToken: pending, code: $('si-totp').value.trim(), device: 'Website' }).then(signedIn).catch(function (err) { siErr(esc(err.message)); });
+  });
+  $('siLink').addEventListener('click', function () {
+    showSi('si-code'); $('c1').focus();
+    if (LIVE) call('POST', '/auth/email-link/send', { email: siEmail, platform: 'web' }).catch(function (err) { siErr(esc(err.message)); });
+  });
+  $('forgotLink').addEventListener('click', function (e) { if (LIVE) { e.preventDefault(); location.href = APP + '/forgot-password'; } });
+  document.querySelectorAll('[data-si-provider]').forEach(function (b) {
+    b.addEventListener('click', function () { if (LIVE) location.href = API + '/auth/' + b.dataset.siProvider + '/start?platform=web&next=' + encodeURIComponent('/'); else showSi('si-done'); });
+  });
+  sf.querySelectorAll('[data-back]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); showSi('si-step1'); }); });
+  var digits = sf.querySelectorAll('.code6 input');
+  digits.forEach(function (inp, i) {
+    inp.addEventListener('input', function () {
+      inp.value = inp.value.replace(/\D/g, '').slice(0, 1);
+      if (inp.value && digits[i + 1]) digits[i + 1].focus();
+      if (Array.prototype.every.call(digits, function (d) { return d.value; })) {
+        var code = Array.prototype.map.call(digits, function (d) { return d.value; }).join('');
+        if (!LIVE) { showSi('si-done'); return; }
+        call('POST', '/auth/email-link/verify', { email: siEmail, code: code, device: 'Website' }).then(signedIn).catch(function (err) { siErr(esc(err.message)); digits.forEach(function (d) { d.value = ''; }); digits[0].focus(); });
+      }
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !inp.value && digits[i - 1]) digits[i - 1].focus(); });
+  });
+
+  /* ================= docs search ================= */
+  var docInput = $('docSearch');
+  docInput.addEventListener('input', function () {
+    var q = docInput.value.trim().toLowerCase(), any = false;
+    document.querySelectorAll('.doc').forEach(function (d) { var hit = !q || (d.textContent + ' ' + d.dataset.k).toLowerCase().indexOf(q) !== -1; d.hidden = !hit; any = any || hit; });
+    document.querySelectorAll('.doc-group').forEach(function (g) { g.hidden = !g.querySelector('.doc:not([hidden])'); });
+    $('docEmpty').hidden = any;
+  });
+
+  route();
+})();
+</script>
+
+</body>
+</html>

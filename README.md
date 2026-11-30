@@ -7,6 +7,7 @@ A multi-tenant team chat app — channels, DMs, threads, reactions, files, searc
 | --- | --- | --- |
 | API + realtime | Node 22, Fastify 5, Socket.IO, PostgreSQL (optional Redis) | `apps/server` |
 | Web | React 18, Vite, TypeScript | `apps/web` |
+| Website | Static page built with the web app, served at `/home/` (signed-out visitors at `/` land there). Its sign-up, create-workspace and sign-in forms call the same API. | `apps/web/home` |
 | Mobile (iOS / Android) | React Native, Expo, expo-router | `apps/mobile` |
 | Shared | Types, permission rules, message formatting, typed API client | `packages/shared` |
 

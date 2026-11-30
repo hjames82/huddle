@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -17,5 +18,11 @@ function vendorChunk(id: string): string | undefined {
 export default defineConfig({
   plugins: [react()],
   server: { port: 5173, host: true },
-  build: { rollupOptions: { output: { manualChunks: vendorChunk } } },
+  build: {
+    rollupOptions: {
+      // The app (index.html) and the public website (home/index.html, served at /home/).
+      input: { app: resolve(__dirname, 'index.html'), home: resolve(__dirname, 'home/index.html') },
+      output: { manualChunks: vendorChunk },
+    },
+  },
 });
