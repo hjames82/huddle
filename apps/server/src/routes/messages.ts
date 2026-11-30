@@ -61,9 +61,19 @@ export async function messageRoutes(app: FastifyInstance) {
         ...messageMetaShape, // actions: intent tag, assignees, due date, read receipts
         gif: z.unknown().optional(),
         ...appMessageShape, // apps: blocks + name/icon override (API tokens only)
+        clientMsgId: z.string().uuid().optional(), // polish: retried sends post once
       }),
       req.body,
     );
+    // polish: a retry of a send that already went through returns the original message.
+    if (b.clientMsgId) {
+      const prev = await one(`SELECT id FROM messages WHERE channel_id=$1 AND user_id=$2 AND client_msg_id=$3 AND workspace_id=$4`, [cid, t.userId, b.clientMsgId, t.workspace.id]);
+      if (prev) {
+        const m = await messageById(t, prev.id);
+        if (m && !m.deleted) return { message: (await withRefs(t, [m]))[0] };
+        throw badRequest('This message was already sent and then deleted');
+      }
+    }
     const body = b.body.trim();
     const appPlan = prepareAppMessage(t, b);
     // giphy: only GIPHY-hosted GIFs, and only where the workspace allows them.
@@ -98,11 +108,13 @@ export async function messageRoutes(app: FastifyInstance) {
     const { mentions, groupMentions } = await resolveMentions(t.workspace.id, body);
     const metaPlan = await prepareMessageMeta(t, channel, metaOf(b), mentions, body);
 
-    const id = await tx(async (c) => {
+    let id: string;
+    try {
+    id = await tx(async (c) => {
       const row = await one(
-        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel, group_mentions, gif)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, created_at`,
-        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel, groupMentions, gif ? JSON.stringify(gif) : null],
+        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel, group_mentions, gif, client_msg_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id, created_at`,
+        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel, groupMentions, gif ? JSON.stringify(gif) : null, b.clientMsgId ?? null],
         c,
       );
       if (b.attachmentIds.length) {
@@ -122,6 +134,15 @@ export async function messageRoutes(app: FastifyInstance) {
       await q(`UPDATE channel_members SET last_read_at = $3 WHERE channel_id=$1 AND user_id=$2 AND NOT $4`, [cid, t.userId, row.created_at, !!b.parentId], c);
       return row.id as string;
     });
+    } catch (e: any) {
+      // polish: the same send raced itself (double retry) — answer with the copy that won.
+      if (e?.code === '23505' && e?.constraint === 'messages_client_msg_id_key' && b.clientMsgId) {
+        const won = await one(`SELECT id FROM messages WHERE channel_id=$1 AND user_id=$2 AND client_msg_id=$3`, [cid, t.userId, b.clientMsgId]);
+        const m = won ? await messageById(t, won.id) : null;
+        if (m) return { message: (await withRefs(t, [m]))[0] };
+      }
+      throw e;
+    }
 
     const message = (await messageById(t, id))!;
     const io = emit();

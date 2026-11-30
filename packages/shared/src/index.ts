@@ -24,3 +24,4 @@ export * from './collab';
 export * from './mcp';
 export * from './workflows';
 export * from './sso';
+export * from './polish';

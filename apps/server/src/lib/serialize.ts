@@ -172,6 +172,7 @@ export async function hydrateMessages(rows: any[], viewerId: string, db?: Querya
     gif: r.gif ?? null,
     previews: previews.get(r.id) ?? [],
     ...(r.huddle_id ? { huddleId: r.huddle_id } : {}), // huddles
+    ...(r.client_msg_id ? { clientMsgId: r.client_msg_id } : {}), // polish: matches the sender's optimistic copy
     // harden (P0-9): placeholders and deleted authors
     ...(r.deleted_at ? { deleted: true, body: '', mentions: [], gif: null, sharedMessageId: null } : {}),
     ...(r.user_id ? {} : { authorDeleted: true }),

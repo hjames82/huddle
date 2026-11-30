@@ -166,7 +166,7 @@ function Members() {
   const { wid, me, workspace, members, refreshMembers, online } = useWorkspace();
   const [invites, setInvites] = useState<Invite[]>([]);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<'active' | 'deactivated' | Role>('active');
+  const [filter, setFilter] = useState<'active' | 'deactivated' | 'bots' | Role>('active');
   const [inviting, setInviting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [demoting, setDemoting] = useState<Member | null>(null); // harden: pick channels to keep
@@ -178,7 +178,11 @@ function Members() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wid]);
 
+  // polish: built-in and app bots (Huddlebot, Workflows, Email, Feeds, app bot users) aren't people —
+  // they only show under "Apps & bots".
+  const botCount = members.filter((m) => m.isBot).length;
   const shown = members.filter((m) => {
+    if ((filter === 'bots') !== !!m.isBot) return false;
     if (filter === 'active' && m.deactivated) return false;
     if (filter === 'deactivated' && !m.deactivated) return false;
     if (ROLES.includes(filter as Role) && (m.role !== filter || m.deactivated)) return false;
@@ -208,6 +212,7 @@ function Members() {
             </option>
           ))}
           <option value="deactivated">Deactivated</option>
+          {botCount > 0 && <option value="bots">Apps & bots ({botCount})</option>}
         </select>
         <div className="grow" />
         <button className="btn primary" onClick={() => setInviting(true)}>
@@ -228,7 +233,7 @@ function Members() {
           </thead>
           <tbody>
             {shown.map((m) => {
-              const editable = m.userId !== me.userId && canChangeRole(me.role, m.role);
+              const editable = !m.isBot && m.userId !== me.userId && canChangeRole(me.role, m.role);
               return (
                 <tr key={m.userId} className={m.deactivated ? 'dim' : ''}>
                   <td>
@@ -243,7 +248,9 @@ function Members() {
                     </div>
                   </td>
                   <td>
-                    {editable && !m.deactivated ? (
+                    {m.isBot ? (
+                      <span className="tag">{filter === 'bots' ? 'bot' : m.role}</span>
+                    ) : editable && !m.deactivated ? (
                       <select
                         value={m.role}
                         aria-label={`Role for ${m.displayName}`}
@@ -293,6 +300,7 @@ function Members() {
           </tbody>
         </table>
         {shown.length === 0 && <p className="muted pad">No one matches.</p>}
+        {filter === 'bots' && shown.length > 0 && <p className="muted small pad">Bots post for Huddle features and installed apps. Manage apps in Admin → Apps.</p>}
       </div>
       {demoting && <DemoteToGuestDialog member={demoting} onClose={() => setDemoting(null)} onDone={() => void refreshMembers()} />}
       <dl className="role-legend">
