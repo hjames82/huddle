@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
+import { router } from 'expo-router';
 import type { WorkflowFormRequest, WorkflowSummary } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
@@ -102,6 +103,9 @@ export default function WorkflowsScreen() {
               title={w.name}
               subtitle={`${w.triggerSummary}${w.lastRunStatus ? ` · ${STATUS[w.lastRunStatus]}` : ''}`}
               right={!w.published ? <Tag label="Draft" /> : !w.enabled || w.adminDisabled ? <Tag label="Off" tone="danger" /> : null}
+              onPress={() => router.push({ pathname: '/workflow-runs', params: { id: w.id, name: w.name } })} // polish: run history
+              accessibilityLabel={`${w.name}. Show run history`}
+              chevron
             />
           ))}
         </>
