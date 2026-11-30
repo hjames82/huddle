@@ -14,7 +14,9 @@ import { Avatar } from '../components/Avatar';
 import { Empty } from '../components/Empty';
 import { WelcomeCard } from '../components/WelcomeCard';
 import { copyText, MessageMenuProvider } from '../components/MessageMenu';
-import { ChannelDetails, ChannelFiles, ChannelPins, type DetailsTab } from '../components/ChannelDetails';
+import type { DetailsTab } from '../components/ChannelDetails';
+import { lazyPage } from '../lib/lazyPage';
+import type { ComponentProps } from 'react';
 import { ChannelGlyph } from '../components/shell/ChannelGlyph';
 import { Icon } from '../components/ui/Icon';
 import { Menu, type MenuEntry } from '../components/ui/Menu';
@@ -28,6 +30,11 @@ import { LocalTime } from '../components/LocalTime';
 import { HuddleHeaderControl } from '../components/huddles/HuddleBits';
 import { BookmarksBar } from '../components/collab/BookmarksBar';
 import { ChannelCanvasTab } from '../components/collab/CanvasPane';
+
+// polish: channel details, files and pins load when first opened.
+const ChannelDetails = lazyPage<ComponentProps<typeof import('../components/ChannelDetails').ChannelDetails>>(() => import('../components/ChannelDetails'), 'ChannelDetails');
+const ChannelFiles = lazyPage<{ channelId: string }>(() => import('../components/ChannelDetails'), 'ChannelFiles');
+const ChannelPins = lazyPage<ComponentProps<typeof import('../components/ChannelDetails').ChannelPins>>(() => import('../components/ChannelDetails'), 'ChannelPins');
 
 export function ChannelView() {
   const { cid = '', mid } = useParams();

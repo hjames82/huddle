@@ -3,7 +3,10 @@ import type { GifCapability, MemberProfile, ProfileField } from '@huddle/shared'
 import { api } from '../lib/api';
 import { useAuth } from './auth';
 import { useSocket, useSocketEvent } from './socket';
-import { ProfileEditor } from '../components/ProfileEditor';
+import { lazyPage } from '../lib/lazyPage';
+
+// polish: the profile editor loads when first opened.
+const ProfileEditor = lazyPage<{ userId: string; section?: string; onClose: () => void }>(() => import('../components/ProfileEditor'), 'ProfileEditor');
 
 /**
  * giphy feature state for the open workspace: whether GIFs are available, the viewer's autoplay
