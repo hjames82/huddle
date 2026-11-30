@@ -94,7 +94,20 @@ export function TodayPage() {
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
 
   const showSnoozed = filter === 'snoozed';
-  const list = useMemo(() => (showSnoozed ? snoozed : items.filter((i) => matchesInboxFilter(i, filter))), [items, snoozed, filter, showSnoozed]);
+  const filtered = useMemo(() => (showSnoozed ? snoozed : items.filter((i) => matchesInboxFilter(i, filter))), [items, snoozed, filter, showSnoozed]);
+  /** The item whose conversation is open on the right. */
+  const openId = /\/today\/c\/([^/?]+)/.exec(loc.pathname)?.[1] ?? null;
+  // Reading an item clears it (its conversation gets marked read); keep it in place while it's open.
+  const kept = useRef<{ item: InboxItem; index: number } | null>(null);
+  const list = useMemo(() => {
+    const at = filtered.findIndex((i) => i.channelId === openId);
+    if (at >= 0) kept.current = { item: filtered[at], index: at };
+    else if (kept.current && kept.current.item.channelId === openId && openId) {
+      const { item, index } = kept.current;
+      return [...filtered.slice(0, index), item, ...filtered.slice(index)];
+    } else kept.current = null;
+    return filtered;
+  }, [filtered, openId]);
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: items.length, snoozed: snoozed.length };
     for (const i of items) c[inboxFilterOf(i)] = (c[inboxFilterOf(i)] ?? 0) + 1;
@@ -115,8 +128,6 @@ export function TodayPage() {
     const rel = conversationRel(i.target);
     nav(rel ? convoPath(rel) : targetPath(wid, i.target));
   };
-  /** The item whose conversation is open on the right. */
-  const openId = /\/today\/c\/([^/?]+)/.exec(loc.pathname)?.[1] ?? null;
   const openSnooze = (i: InboxItem, el: HTMLElement | null) => {
     anchor.current = el ?? rowRefs.current.get(i.key) ?? null;
     setSnoozeFor([i.key]);
@@ -125,7 +136,7 @@ export function TodayPage() {
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-      if (document.querySelector('.modal, [role=menu]')) return;
+      if (document.querySelector('.modal, [role=menu], .switcher, .modal-backdrop')) return;
       const i = list.findIndex((x) => x.key === selected);
       const move = (d: number) => {
         if (!list.length) return;

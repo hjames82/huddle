@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   detectTimeZone,
   SEARCH_SORTS,
@@ -335,9 +335,11 @@ function MessageHit({ r, terms }: { r: SearchResult; terms: string[] }) {
   const where = ch ? (ch.kind === 'public' || ch.kind === 'private' ? `#${ch.name}` : channelLabel(ch)) : /^[0-9a-f-]{36}/.test(r.channelName) ? 'Direct message' : `#${r.channelName}`;
   // Permalinks jump to the message (replies open their thread focused on it).
   const convoPath = useConversationPath();
+  const loc = useLocation();
   const open = () => nav(convoPath(`c/${m.channelId}/m/${m.id}`));
+  const isOpen = loc.pathname.endsWith(`/m/${m.id}`);
   return (
-    <li className="search-hit">
+    <li className={`search-hit ${isOpen ? 'open' : ''}`} aria-current={isOpen ? 'true' : undefined}>
       <div className="search-hit-ctx muted small">
         {where}
         {m.parentId ? ' · in a thread' : m.replyCount ? ` · ${m.replyCount} ${m.replyCount === 1 ? 'reply' : 'replies'}` : ''}

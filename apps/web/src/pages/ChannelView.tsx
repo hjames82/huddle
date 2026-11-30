@@ -469,7 +469,7 @@ export function ChannelView() {
         <Composer
           channelId={cid}
           placeholder={isChannel ? `Message #${channel.name}` : `Message ${label}`}
-          autoFocus
+          autoFocus={!split}
           disabled={disabled}
           onLeft={() => {
             ws.removeChannel(cid);

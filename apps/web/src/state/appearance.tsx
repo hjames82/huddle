@@ -32,8 +32,14 @@ function luminance(hex: string): number {
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 }
 
-/** Ink for text on a solid accent: white unless the accent itself is light (Mono dark). */
-export const onAccent = (p: Palette) => (luminance(p.accent) > 0.45 ? p.bg : '#ffffff');
+/** Text colour for a solid fill: white or the darkest ink, whichever reads better (WCAG contrast). */
+export function inkOn(fill: string, ink = '#0F1216'): string {
+  const l = luminance(fill);
+  const white = 1.05 / (l + 0.05);
+  const dark = (l + 0.05) / (luminance(ink) + 0.05);
+  return white >= dark ? '#ffffff' : ink;
+}
+export const onAccent = (p: Palette) => inkOn(p.accent);
 
 /**
  * Put the preferences on <html>: the look's palette (shared `paletteFor`, the single source of
@@ -46,6 +52,7 @@ export function applyAppearance(p: UiPrefs) {
   const pal = paletteFor(p.theme, dark);
   for (const [k, v] of Object.entries(pal)) root.style.setProperty(`--p-${k}`, v);
   root.style.setProperty('--p-onAccent', onAccent(pal));
+  root.style.setProperty('--p-onHot', inkOn(pal.hot));
   root.dataset.theme = p.theme;
   root.dataset.mode = dark ? 'dark' : 'light';
   root.dataset.density = p.density;

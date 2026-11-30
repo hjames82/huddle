@@ -16,7 +16,7 @@
   color: var(--accent);
 }
 :root[data-mode='dark'] .intent-label.fyi {
-  color: #c9c7ff;
+  color: var(--accent-ink);
 }
 .intent-label.reply {
   background: var(--warn-soft);

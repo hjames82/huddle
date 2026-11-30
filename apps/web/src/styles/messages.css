@@ -241,7 +241,7 @@
 }
 .msg.mentions-me {
   background: var(--mention-row);
-  box-shadow: inset 3px 0 0 #e8b931;
+  box-shadow: inset 3px 0 0 var(--p-hot);
 }
 .msg.mentions-me:hover {
   background: color-mix(in srgb, var(--mention-row) 70%, var(--bg-soft));
@@ -1073,7 +1073,7 @@ body.resizing {
   color: var(--accent);
 }
 :root[data-mode='dark'] .follow-btn.on {
-  color: #c9c7ff;
+  color: var(--accent-ink);
 }
 .thread-panel .msg {
   --row-pad-x: 16px;

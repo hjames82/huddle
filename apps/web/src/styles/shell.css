@@ -238,7 +238,7 @@
   height: 20px;
   border-radius: 999px;
   background: var(--p-hot);
-  color: #fff;
+  color: var(--p-onHot);
   font-size: 12px;
   font-weight: 800;
   line-height: 20px;

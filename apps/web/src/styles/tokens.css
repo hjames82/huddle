@@ -30,6 +30,7 @@
   --p-hotText: #a63a0c;
   /* Text on the accent (white, or ink when the accent is light, e.g. Mono dark). */
   --p-onAccent: #ffffff;
+  --p-onHot: #ffffff;
 
   /* ---- navigation pane */
   --nav-bg: var(--p-nav);

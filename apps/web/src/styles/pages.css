@@ -1007,7 +1007,7 @@ button.person:hover {
 }
 .switcher li.sel {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
 }
 .switcher li.sel .muted,
 .switcher li.sel .sw-icon {
@@ -1062,7 +1062,7 @@ button.person:hover {
 }
 .prefs-nav-item.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
   font-weight: 700;
 }
 .prefs-main {

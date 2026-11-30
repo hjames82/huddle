@@ -306,7 +306,7 @@
 }
 .mention-menu li.sel {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
 }
 .mention-menu li.sel .muted,
 .mention-menu li.sel .auto-icon,

@@ -365,7 +365,7 @@
   flex: none;
 }
 :root[data-mode='dark'] .integration-icon {
-  color: #c9c7ff;
+  color: var(--accent-ink);
 }
 .integration-head .grow {
   flex: 1;

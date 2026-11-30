@@ -51,7 +51,7 @@
 }
 .admin-nav-item.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
   font-weight: 700;
 }
 .admin-nav-item.on:hover {

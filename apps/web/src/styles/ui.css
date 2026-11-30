@@ -159,7 +159,7 @@
   background: var(--accent-soft);
 }
 :root[data-mode='dark'] .tag.accent {
-  color: #c9c7ff;
+  color: var(--accent-ink);
 }
 .tag.warn,
 .tag.pin {
@@ -387,7 +387,7 @@ button.chip:hover {
 .menu-item:hover,
 .menu-item:focus-visible {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
   outline: none;
   border-radius: 0;
 }
@@ -495,8 +495,8 @@ button.chip:hover {
   transform: translate(-50%, 0);
 }
 :root[data-mode='dark'] .tooltip {
-  background: #e8e8e8;
-  color: #1d1c1d;
+  background: var(--p-text);
+  color: var(--p-surface);
 }
 
 /* Dialogs */
@@ -917,8 +917,8 @@ label.check input {
   color: #ff8589;
 }
 :root[data-mode='dark'] .toast {
-  background: #f8f8f8;
-  color: #1d1c1d;
+  background: var(--p-text);
+  color: var(--p-surface);
 }
 :root[data-mode='dark'] .toast.success .icon {
   color: var(--ok);
@@ -971,7 +971,7 @@ label.check input {
   margin-bottom: 8px;
 }
 :root[data-mode='dark'] .empty-icon {
-  color: #c9c7ff;
+  color: var(--accent-ink);
 }
 .empty h3 {
   font-size: 18px;
@@ -1079,7 +1079,7 @@ label.check input {
 .pick-list li > button:hover,
 .pick-list li > button:focus-visible {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
   border-radius: 0;
 }
 .pick-list li > button:hover .muted {

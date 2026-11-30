@@ -135,7 +135,7 @@ h4 {
 .badge {
   border-radius: var(--radius-pill);
   background: var(--p-hot);
-  color: #fff;
+  color: var(--p-onHot);
   font-weight: 800;
 }
 .badge.soft,
@@ -980,4 +980,43 @@ input[type='radio'] {
 }
 .channel-title {
   flex: 1 1 auto;
+}
+
+/* Search results in the list pane */
+.listpane .search-bar {
+  padding: 0 20px 10px;
+}
+.listpane .search-filters {
+  padding: 0 20px 10px;
+}
+.search-hit {
+  border-radius: var(--radius-lg);
+}
+.search-hit.open {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--p-accent) 35%, var(--border));
+}
+.listpane .page-body:not(.flush) {
+  padding: 8px 14px 32px;
+}
+
+/* ---------------------------------------------------------------- sign-in, sign-up, 2FA, SSO, workspace picker */
+.auth-page {
+  background: var(--app-bg);
+}
+.auth-page::before {
+  inset: 0;
+  height: auto;
+  background:
+    radial-gradient(620px 420px at 12% 8%, color-mix(in srgb, var(--p-accentSoft) 90%, transparent), transparent 70%),
+    radial-gradient(560px 420px at 92% 96%, color-mix(in srgb, var(--p-hotSoft) 80%, transparent), transparent 70%);
+}
+.auth-card {
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(15, 20, 25, 0.1);
+  padding: 36px 40px;
+}
+.auth-card .btn.primary.block,
+.auth-card .btn.block {
+  height: 44px;
 }
