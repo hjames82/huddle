@@ -27,7 +27,7 @@
   font: inherit;
   font-size: var(--fs-title);
   line-height: 24px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--text);
   display: flex;
   align-items: center;
@@ -155,7 +155,7 @@
 .channel-intro h2 {
   font-size: 26px;
   line-height: 32px;
-  font-weight: 900;
+  font-weight: 800;
   margin-bottom: 6px;
 }
 .channel-intro p {
@@ -217,7 +217,7 @@
 }
 .new-divider span {
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 800;
   color: #fff;
   background: var(--danger);
   border-radius: 4px 0 0 4px;
@@ -241,7 +241,7 @@
 }
 .msg.mentions-me {
   background: var(--mention-row);
-  box-shadow: inset 3px 0 0 #e8b931;
+  box-shadow: inset 3px 0 0 var(--p-hot);
 }
 .msg.mentions-me:hover {
   background: color-mix(in srgb, var(--mention-row) 70%, var(--bg-soft));
@@ -307,7 +307,7 @@
   padding: 0;
   font: inherit;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--text);
   cursor: pointer;
 }
@@ -603,7 +603,7 @@ button.mention:hover {
 }
 .thread-chip-count {
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--link);
   white-space: nowrap;
 }
@@ -710,7 +710,7 @@ button.mention:hover {
   border-radius: var(--radius-md);
   color: #fff;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -770,7 +770,7 @@ button.mention:hover {
 }
 .unfurl-site {
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--text);
 }
 .unfurl-title {
@@ -826,7 +826,7 @@ button.mention:hover {
   flex-wrap: wrap;
 }
 .quote-author {
-  font-weight: 900;
+  font-weight: 800;
 }
 .quote-body {
   margin-top: 2px;
@@ -979,7 +979,7 @@ button.mention:hover {
   flex-wrap: wrap;
 }
 .ephemeral-who {
-  font-weight: 900;
+  font-weight: 800;
 }
 .ephemeral-only {
   display: inline-flex;
@@ -1053,7 +1053,7 @@ body.resizing {
 }
 .panel-title h2 {
   font-size: var(--fs-title);
-  font-weight: 900;
+  font-weight: 800;
 }
 .panel-sub {
   font-size: 13px;
@@ -1073,7 +1073,7 @@ body.resizing {
   color: var(--accent);
 }
 :root[data-mode='dark'] .follow-btn.on {
-  color: #c9c7ff;
+  color: var(--accent-ink);
 }
 .thread-panel .msg {
   --row-pad-x: 16px;

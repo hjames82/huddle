@@ -40,7 +40,7 @@
   background: rgba(0, 0, 0, 0.66);
   color: #fff;
   font-size: var(--fs-xs);
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.04em;
 }
 .gif-msg figcaption {
@@ -64,7 +64,7 @@
   white-space: nowrap;
 }
 .giphy-attr b {
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--text-soft);
 }
@@ -264,7 +264,7 @@
   margin-top: 10px;
   font-size: 24px;
   line-height: 30px;
-  font-weight: 900;
+  font-weight: 800;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -294,7 +294,7 @@
 }
 .pf-section h3 {
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-soft);
@@ -436,7 +436,7 @@
   margin-bottom: 6px;
 }
 .hover-card-name b {
-  font-weight: 900;
+  font-weight: 800;
   font-size: 16px;
 }
 .hover-card .btn {

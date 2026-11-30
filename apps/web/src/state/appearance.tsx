@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { mergeUiPrefs, THEMES, type UiPrefs } from '@huddle/shared';
+import { mergeUiPrefs, paletteFor, type Palette, type UiPrefs } from '@huddle/shared';
 import { api } from '../lib/api';
+import { inkOn } from '../lib/contrast';
 import { useAuth } from './auth';
 
 const KEY = 'huddle.ui';
@@ -22,24 +23,25 @@ function saveLocal(p: UiPrefs) {
 
 const darkQuery = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null);
 
+export const onAccent = (p: Palette) => inkOn(p.accent);
+
 /**
- * Put the preferences on <html>: theme colours as CSS variables (from the shared THEMES, the
- * single source of truth), `data-mode` light/dark and `data-density`. Called before the first
- * render (main.tsx) so there's no flash, and again whenever they change.
+ * Put the preferences on <html>: the look's palette (shared `paletteFor`, the single source of
+ * truth) as `--p-<token>` CSS variables, `data-mode` light/dark and `data-density`. Called before
+ * the first render (main.tsx) so there's no flash, and again whenever they change.
  */
 export function applyAppearance(p: UiPrefs) {
   const root = document.documentElement;
-  const t = THEMES[p.theme];
-  root.style.setProperty('--frame', t.frame);
-  root.style.setProperty('--sidebar', t.sidebar);
-  root.style.setProperty('--active', t.active);
-  root.style.setProperty('--accent', t.accent);
-  root.dataset.theme = p.theme;
   const dark = p.colorMode === 'dark' || (p.colorMode === 'system' && !!darkQuery()?.matches);
+  const pal = paletteFor(p.theme, dark);
+  for (const [k, v] of Object.entries(pal)) root.style.setProperty(`--p-${k}`, v);
+  root.style.setProperty('--p-onAccent', onAccent(pal));
+  root.style.setProperty('--p-onHot', inkOn(pal.hot));
+  root.dataset.theme = p.theme;
   root.dataset.mode = dark ? 'dark' : 'light';
   root.dataset.density = p.density;
   root.style.colorScheme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.frame);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', pal.nav);
 }
 
 interface AppearanceState {

@@ -79,9 +79,9 @@ const FMT_KEY = 'huddle.composer.formatting';
 function readFmt(variant: string) {
   try {
     const v = localStorage.getItem(`${FMT_KEY}.${variant}`);
-    return v === null ? variant === 'main' : v === '1';
+    return v === null ? false : v === '1'; // v2: formatting row starts hidden (Aa toggles it)
   } catch {
-    return variant === 'main';
+    return false;
   }
 }
 

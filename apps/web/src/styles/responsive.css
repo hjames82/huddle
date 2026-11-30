@@ -11,8 +11,16 @@
     max-width: 85%;
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
   }
-  .channel-topic {
-    display: none;
+}
+
+/* Mid-size windows: narrower navigation and list so the conversation keeps its width. */
+@media (max-width: 1180px) and (min-width: 769px) {
+  :root {
+    --nav-w: 220px;
+    --list-w: 320px;
+  }
+  .split.wide .listpane {
+    width: 360px;
   }
 }
 
@@ -25,7 +33,7 @@
   }
 }
 
-/* Phones and small tablets: rail + sidebar become a slide-over, threads go full screen. */
+/* Phones and small tablets: one pane at a time (nav → list → conversation), threads go full screen. */
 @media (max-width: 768px) {
   :root {
     --row-pad-x: 12px;
@@ -33,68 +41,90 @@
   .mobile-only {
     display: inline-flex !important;
   }
-  .topbar {
-    padding: 0 8px;
-    gap: 8px;
-  }
-  .topbar-left {
-    flex: none;
-  }
-  .topbar-right {
-    flex: none;
-  }
-  .topbar-left .tb-btn:not(.tb-menu),
-  .topbar-left .tb-btn.is-open {
-    display: none;
-  }
-  .tb-menu {
-    display: inline-flex;
-    width: 36px;
-    height: 36px;
-  }
-  .topbar-center {
-    flex: 1;
-  }
-  .nav-cluster {
+  /* One pane at a time: navigation (a full-screen sheet) → list → conversation. */
+  .navpane {
     position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
+    inset: 0;
     z-index: 160;
-    display: flex;
-    max-width: calc(100vw - 48px);
-    transform: translateX(-102%);
+    width: 100%;
+    border-right: 0;
+    transform: translateX(-100%);
     transition: transform 0.22s ease;
-    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.3);
     visibility: hidden;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  .rail {
-    padding-top: 12px;
-  }
-  .drawer-open .nav-cluster {
+  .drawer-open .navpane {
     transform: none;
     visibility: visible;
   }
-  .sidebar {
-    width: min(280px, calc(100vw - 48px - var(--rail-w)));
+  .navpane .side-item {
+    height: 40px;
+    font-size: 15px;
   }
-  .drawer-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 150;
-    background: var(--backdrop);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s;
+  .navpane .ws-switch {
+    width: calc(100% - 44px);
   }
-  .drawer-open .drawer-scrim {
-    opacity: 1;
-    pointer-events: auto;
+  .navpane .ws-switch-chev {
+    display: none;
   }
-  .panel {
-    margin: 0;
-    border-radius: 0;
+  .phone-back {
+    display: inline-flex !important;
+    margin-left: -6px;
+  }
+  .split > .listpane {
+    width: 100% !important;
+    border-right: 0;
+  }
+  .split.has-detail > .listpane,
+  .split.no-detail > .detail {
+    display: none;
+  }
+  .content {
+    padding-top: env(safe-area-inset-top);
+  }
+  .channel-head-row {
+    height: 60px;
+    padding: 0 10px 0 12px;
+    gap: 6px;
+  }
+  .channel-tile .ch-glyph {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .channel-actions .pill-btn-label,
+  .channel-actions .member-stack-btn,
+  .channel-actions .ai-btn,
+  .channel-actions .wf-shortcuts-btn {
+    display: none;
+  }
+  .channel-actions .pill-btn {
+    width: 34px;
+    padding: 0;
+  }
+  .channel-actions {
+    gap: 4px;
+  }
+  .channel-head > .channel-tabs.tabs {
+    padding-left: 12px;
+  }
+  .composer {
+    padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .msg-head {
+    padding-right: 72px;
+  }
+  .msg.compact .msg-main {
+    padding-right: 0;
+  }
+  .lp-head {
+    padding: 14px 14px 10px;
+  }
+  .listpane .page-head {
+    padding: 14px 12px 8px 14px;
+  }
+  .listpane .page-body.flush {
+    padding: 0 6px 16px;
   }
   .thread-panel {
     position: fixed;
@@ -106,15 +136,8 @@
   .thread-resize {
     display: none;
   }
-  .channel-head-row {
-    padding: 0 8px 0 12px;
-  }
-  .channel-topic,
-  .member-stack-btn .avatar-stack {
-    display: none;
-  }
-  .channel-tabs.tabs {
-    padding: 0 12px;
+  .channel-sub .channel-topic {
+    max-width: 46vw;
   }
   .page-head {
     padding: 0 12px;
@@ -141,13 +164,6 @@
   }
   .msg-actions {
     right: 8px;
-  }
-  .msg-act.emoji,
-  .msg-act-sep {
-    display: none;
-  }
-  .composer {
-    padding-bottom: 10px;
   }
   .fmt-bar {
     overflow-x: auto;
@@ -264,12 +280,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .tb-search-pop {
-    position: fixed;
-    top: var(--topbar-h);
-    left: 8px;
-    right: 8px;
-    border-radius: var(--radius-md);
+  .palette-backdrop {
+    padding-top: 0;
+    align-items: flex-start;
+  }
+  .palette.switcher {
+    width: 100%;
+    border-radius: 0 0 20px 20px;
+  }
+  .palette .switcher-foot {
+    display: none;
   }
 }
 

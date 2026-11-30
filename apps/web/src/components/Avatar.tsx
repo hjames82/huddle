@@ -25,7 +25,7 @@ export function initialsOf(name: string) {
 export const avatarColor = (key: string) => CHANNEL_COLORS[hash(key) % CHANNEL_COLORS.length];
 
 /**
- * Rounded-square avatar. Pass `online` to show presence: a green dot when active, a hollow
+ * Round avatar (v2). Pass `online` to show presence: a green dot when active, a hollow
  * ring when away, and a small "z" when notifications are paused (DND).
  */
 export function Avatar({
@@ -50,8 +50,8 @@ export function Avatar({
   // Uploaded photos live behind auth (signed URLs, scale); external URLs pass through unchanged.
   useFileKey();
   const src = api.avatarSrc(url);
-  const radius = size >= 72 ? 12 : size >= 32 ? 8 : size >= 24 ? 6 : 5;
-  const dot = size >= 32 ? 12 : size >= 24 ? 10 : 8;
+  const radius = '50%'; // v2: people are always round
+  const dot = size >= 32 ? 11 : size >= 24 ? 9 : 8;
   return (
     <span
       className="avatar"

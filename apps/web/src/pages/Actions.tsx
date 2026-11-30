@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { formatWhen, mergeMessage, type ActionListItem, type Message } from '@huddle/shared';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { formatWhen, mergeMessage, progressLabel, type ActionListItem, type Message } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useWorkspace } from '../state/workspace';
 import { useSocketEvent } from '../state/socket';
 import { useOnReconnect } from '../lib/useReconnect';
-import { MessageItem } from '../components/MessageItem';
+import { Avatar } from '../components/Avatar';
+import { Body } from '../components/Body';
+import { ChannelGlyph } from '../components/shell/ChannelGlyph';
+import { SplitView, useConversationPath } from '../components/shell/SplitView';
+import { listTime } from '../lib/time';
 import { Empty } from '../components/Empty';
 import { Tabs } from '../components/ui/Tabs';
+import { Icon } from '../components/ui/Icon';
 import { PageHead } from './PageHead';
 
 type Tab = 'assigned' | 'waiting';
@@ -36,8 +41,11 @@ export function useAssignedCount() {
 
 /** "Assigned to me" and "Waiting on others": action items and replies, across every conversation. */
 export function ActionsPage() {
-  const { wid, me, channels, channelLabel } = useWorkspace();
+  const { wid, me, channels, channelLabel, memberMap } = useWorkspace();
   const nav = useNavigate();
+  const loc = useLocation();
+  const convoPath = useConversationPath();
+  const openMid = /\/actions\/c\/[^/]+\/m\/([^/?]+)/.exec(loc.pathname)?.[1] ?? null;
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'waiting' ? 'waiting' : 'assigned';
   const [lists, setLists] = useState<Record<Tab, ActionListItem[] | null>>({ assigned: null, waiting: null });
@@ -69,19 +77,18 @@ export function ActionsPage() {
     setLists((l) => ({ assigned: l.assigned?.filter((i) => i.message.id !== messageId) ?? null, waiting: l.waiting?.filter((i) => i.message.id !== messageId) ?? null })),
   );
 
-  const where = (i: ActionListItem) => {
-    const c = channels.find((x) => x.id === i.message.channelId);
-    const label = c ? (c.kind === 'dm' || c.kind === 'group_dm' ? channelLabel(c) : `#${c.name}`) : `#${i.channelName}`;
-    const who = tab === 'waiting' ? (i.kind === 'action' ? 'Action needed' : 'Waiting for replies') : i.kind === 'action' ? 'Assigned to you' : 'Waiting for your reply';
-    const due = i.dueAt ? ` · ${i.overdue ? 'Overdue' : 'Due'} ${formatWhen(i.dueAt).replace(/ at .*$/, '')}` : '';
-    return `${who} · ${label}${i.message.parentId ? ' · in a thread' : ''}${due}`;
+  const chipOf = (i: ActionListItem) => {
+    const who = tab === 'waiting' ? (i.kind === 'action' ? 'Action' : 'Waiting for replies') : i.kind === 'action' ? 'Action' : 'Needs reply';
+    const due = i.dueAt ? ` · ${i.overdue ? 'overdue' : 'due'} ${formatWhen(i.dueAt).replace(/ at .*$/, '').toLowerCase()}` : '';
+    return `${who}${due}`;
   };
 
   const items = lists[tab];
-  const open = (m: Message) => nav(`/w/${wid}/c/${m.channelId}/m/${m.id}${m.parentId ? `?thread=${m.parentId}` : ''}`);
+  const open = (m: Message) => nav(convoPath(`c/${m.channelId}/m/${m.id}${m.parentId ? `?thread=${m.parentId}` : ''}`));
   return (
+    <SplitView page="actions" label="Actions" emptyIcon="checkCircle" emptyTitle="Actions" emptyText="Pick an item to see it in its conversation, tick it off or reply.">
     <div className="pane page">
-      <PageHead title="Action items" icon="checkCircle" />
+      <PageHead title="Actions" icon="checkCircle" />
       <div className="page-sub">
         <Tabs<Tab>
           label="Action items"
@@ -93,10 +100,10 @@ export function ActionsPage() {
           ]}
         />
       </div>
-      <div className="page-body">
-        {err && <p className="form-error">{err}</p>}
+      <div className="page-body flush">
+        {err && <p className="form-error inset">{err}</p>}
         {!items ? (
-          !err && <p className="muted">Loading…</p>
+          !err && <p className="muted inset">Loading…</p>
         ) : items.length === 0 ? (
           tab === 'assigned' ? (
             <Empty icon="checkCircle" title="Nothing assigned to you">
@@ -108,29 +115,44 @@ export function ActionsPage() {
             </Empty>
           )
         ) : (
-            <div className="result-list">
-              {items.map((i) => (
-                <div
-                  key={i.message.id}
-                  className="result"
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest('button,a,input,label')) return;
-                    open(i.message);
-                  }}
-                >
-                  <MessageItem
-                    message={i.message}
-                    context={where(i)}
-                    interactive
-                    onChange={patch}
-                    onRemove={() => {}}
-                    onOpenThread={(x) => nav(`/w/${wid}/c/${x.channelId}?thread=${x.id}`)}
-                  />
-                </div>
-              ))}
-            </div>
+            <ul className="list-rows" aria-label="Action items">
+              {items.map((i) => {
+                const c = channels.find((x) => x.id === i.message.channelId);
+                const place = c ? channelLabel(c) : i.channelName;
+                const author = memberMap.get(i.message.userId);
+                const done = !!i.message.intent?.targets.find((t) => t.userId === me.userId)?.doneAt;
+                return (
+                  <li key={i.message.id}>
+                    <button type="button" className={`list-row action-row ${openMid === i.message.id ? 'open' : ''} ${done ? 'done' : ''}`} aria-current={openMid === i.message.id ? 'true' : undefined} onClick={() => open(i.message)}>
+                      <span className="list-row-lead">
+                        {c ? <ChannelGlyph channel={c} size={36} tile presence /> : <Avatar name={author?.displayName ?? '?'} url={author?.avatarUrl} id={i.message.userId} size={36} />}
+                      </span>
+                      <span className="list-row-main">
+                        <span className="list-row-line">
+                          <b className="list-row-title">{place}</b>
+                          <span className={`chip ${i.kind === 'action' ? 'hot' : 'accent'} ${i.overdue ? 'overdue' : ''}`}>{chipOf(i)}</span>
+                          <span className="grow" />
+                          <time className="list-row-time">{listTime(i.message.createdAt)}</time>
+                        </span>
+                        <span className="list-row-text strong">
+                          {author?.displayName.split(/\s+/)[0] ?? 'Someone'}: <Body body={i.message.body || '(attachment)'} inert />
+                        </span>
+                        {i.message.intent && i.message.intent.targets.length > 0 && (
+                          <span className="list-row-foot">
+                            {done && <Icon name="checkCircle" size={13} />}
+                            <span>{progressLabel(i.message.intent)}</span>
+                            {i.message.parentId && <span className="muted">· in a thread</span>}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
         )}
       </div>
     </div>
+    </SplitView>
   );
 }

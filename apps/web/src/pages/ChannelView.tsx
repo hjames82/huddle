@@ -31,6 +31,8 @@ import { LocalTime } from '../components/LocalTime';
 import { HuddleHeaderControl } from '../components/huddles/HuddleBits';
 import { BookmarksBar } from '../components/collab/BookmarksBar';
 import { ChannelCanvasTab } from '../components/collab/CanvasPane';
+import { useConversationPath, useSplitListPath, useSplitPage } from '../components/shell/SplitView';
+import { useShell } from '../state/shell';
 
 // polish: channel details, files and pins load when first opened.
 const ChannelDetails = lazyPage<ComponentProps<typeof import('../components/ChannelDetails').ChannelDetails>>(() => import('../components/ChannelDetails'), 'ChannelDetails');
@@ -39,7 +41,25 @@ const ChannelPins = lazyPage<ComponentProps<typeof import('../components/Channel
 
 export function ChannelView() {
   const { cid = '', mid } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
+  // v2: change only our own keys (thread / focus / tab) so a list page's query (search terms) survives.
+  const split = useSplitPage();
+  // Beside search results, `tab` is the search's own; the conversation's view uses `ctab`.
+  const TAB = split === 'search' ? 'ctab' : 'tab';
+  const setParams = useCallback(
+    (next: Record<string, string>, opts?: { replace?: boolean }) =>
+      setSearchParams((cur) => {
+        const p = new URLSearchParams(cur);
+        for (const k of ['thread', 'focus', TAB]) p.delete(k);
+        for (const [k, v] of Object.entries(next)) p.set(k === 'tab' ? TAB : k, v);
+        return p;
+      }, opts),
+    [setSearchParams, TAB],
+  );
+  const convoPath = useConversationPath();
+  const tab = (['files', 'pins', 'canvas'].includes(params.get(TAB) ?? '') ? params.get(TAB) : 'messages') as 'messages' | 'files' | 'pins' | 'canvas';
+  const listPath = useSplitListPath();
+  const { setDrawerOpen } = useShell();
   const threadId = params.get('thread');
   const threadFocus = params.get('focus');
   const nav = useNavigate();
@@ -50,7 +70,7 @@ export function ChannelView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [modal, setModal] = useState<'details' | null>(null);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>('about');
-  const tab = (['files', 'pins', 'canvas'].includes(params.get('tab') ?? '') ? params.get('tab') : 'messages') as 'messages' | 'files' | 'pins' | 'canvas';
+
   const [pinCount, setPinCount] = useState(0);
   const [channelMemberPreview, setMemberPreview] = useState<string[]>([]);
   const toast = useToast();
@@ -125,7 +145,7 @@ export function ChannelView() {
       .getMessage(wid, mid)
       .then(({ message }) => {
         if (!live) return;
-        if (message.channelId !== cid) nav(permalinkPath(wid, message.channelId, message.id), { replace: true });
+        if (message.channelId !== cid) nav(split ? convoPath(`c/${message.channelId}/m/${message.id}`) : permalinkPath(wid, message.channelId, message.id), { replace: true });
         else if (message.parentId && !message.alsoInChannel) {
           setFocusId(message.parentId);
           setParams({ thread: message.parentId, focus: message.id }, { replace: true });
@@ -214,7 +234,7 @@ export function ChannelView() {
     <div className="channel-intro">
       {isChannel ? (
         <>
-          <div className="intro-icon" style={channel.iconEmoji ? { background: channelColor(channel) } : undefined} aria-hidden>
+          <div className="intro-icon" style={{ background: channelColor(channel), color: '#fff' }} aria-hidden>
             {channel.iconEmoji ? channel.iconEmoji : <Icon name={channel.kind === 'private' ? 'lock' : 'hash'} size={28} strokeWidth={2.2} />}
           </div>
           <h2>{channel.name}</h2>
@@ -281,64 +301,84 @@ export function ChannelView() {
   void members;
 
   return (
-    <div className={`channel-wrap ${threadId ? 'with-thread' : ''}`}>
+    <div className={`channel-wrap ${threadId ? 'with-thread' : ''} ${split ? 'in-split' : ''}`}>
       <section className="pane channel" aria-label={isChannel ? `Channel ${channel.name}` : `Conversation with ${label}`}>
         <header className="channel-head">
           <div className="channel-head-row">
-            <button type="button" className="channel-title" onClick={() => (setDetailsTab('about'), setModal('details'))} aria-label={`${label} details`}>
-              {isChannel ? (
-                channel.iconEmoji ? (
-                  <ChannelGlyph channel={channel} size={22} />
-                ) : (
-                  <Icon name={channel.kind === 'private' ? 'lock' : 'hash'} size={18} strokeWidth={2.4} />
-                )
-              ) : (
-                <ChannelGlyph channel={channel} size={22} presence />
-              )}
-              <span className="channel-name">{label}</span>
-              <Icon name="chevronDown" size={14} strokeWidth={2.4} />
+            <button
+              type="button"
+              className="icon-btn phone-back"
+              aria-label={listPath ? 'Back to list' : 'Open navigation'}
+              onClick={() => (listPath ? nav(listPath) : setDrawerOpen(true))}
+            >
+              <Icon name={listPath ? 'chevronLeft' : 'menu'} size={20} />
             </button>
-            {channel.isArchived && <span className="tag">Archived</span>}
-            {channel.postingPolicy === 'admins' && <span className="tag">Announcements</span>}
-            {channel.muted && (
-              <span className="tag" title="Muted">
-                <Icon name="bellOff" size={11} /> Muted
+            <button type="button" className="channel-title" onClick={() => (setDetailsTab('about'), setModal('details'))} aria-label={`${label} details`}>
+              <span className="channel-tile">
+                <ChannelGlyph channel={channel} size={34} presence tile />
               </span>
-            )}
-            {channel.topic && (
-              <span className="channel-topic" title={channel.topic}>
-                {channel.topic}
+              <span className="channel-title-text">
+                <span className="channel-name-row">
+                  <span className="channel-name">{label}</span>
+                  {channel.isArchived && <span className="tag">Archived</span>}
+                  {channel.postingPolicy === 'admins' && <span className="tag">Announcements</span>}
+                  {channel.muted && (
+                    <span className="tag" title="Muted">
+                      <Icon name="bellOff" size={11} /> Muted
+                    </span>
+                  )}
+                </span>
+                <span className="channel-sub">
+                  {channel.topic && <span className="channel-topic">{channel.topic}</span>}
+                  {dmPerson?.timezone && <LocalTime className="channel-topic" tz={dmPerson.timezone} />}
+                  {(isChannel || dmOthers.length > 1) && (
+                    <span className="channel-count">
+                      {(channel.memberCount ?? dmOthers.length + 1).toLocaleString()} {(channel.memberCount ?? dmOthers.length + 1) === 1 ? 'person' : 'people'}
+                    </span>
+                  )}
+                  {!channel.topic && !dmPerson?.timezone && !isChannel && dmOthers.length <= 1 && <span className="channel-topic">{dmPerson?.title || 'Direct message'}</span>}
+                </span>
               </span>
-            )}
-            {dmPerson?.timezone && <LocalTime className="channel-topic" tz={dmPerson.timezone} />}
+            </button>
             <div className="grow" />
             <div className="channel-actions">
-              <HuddleHeaderControl channel={channel} />
-              {isChannel && <WorkflowShortcutsButton channelId={cid} />}
-              <SummarizeButton scope={{ scope: 'channel', channelId: cid }} title={`Summary of ${isChannel ? `#${channel.name}` : label}`} subtitle="Unread messages, or the last 24 hours" />
               {(isChannel || dmOthers.length > 1) && (
                 <button type="button" className="member-stack-btn" aria-label={`${channel.memberCount ?? members.length} members`} data-tooltip="View members" onClick={() => (setDetailsTab('members'), setModal('details'))}>
                   <span className="avatar-stack">
                     {stack.map((id) => (
-                      <Avatar key={id} name={memberMap.get(id)?.displayName ?? '?'} url={memberMap.get(id)?.avatarUrl} id={id} size={20} />
+                      <Avatar key={id} name={memberMap.get(id)?.displayName ?? '?'} url={memberMap.get(id)?.avatarUrl} id={id} size={22} />
                     ))}
                   </span>
-                  {channel.memberCount ?? dmOthers.length + 1}
                 </button>
               )}
-              <Menu label={isChannel ? 'More channel actions' : 'More actions'} className="icon-btn" items={headerMenu} align="end" width={260}>
-                <Icon name="moreV" size={16} />
+              <HuddleHeaderControl channel={channel} />
+              <button
+                type="button"
+                className={`pill-btn ${tab === 'canvas' ? 'on' : ''}`}
+                aria-pressed={tab === 'canvas'}
+                onClick={() => setParams(tab === 'canvas' ? {} : { tab: 'canvas' })}
+              >
+                <Icon name="edit" size={15} />
+                <span className="pill-btn-label">Canvas</span>
+              </button>
+              {isChannel && <WorkflowShortcutsButton channelId={cid} />}
+              <SummarizeButton scope={{ scope: 'channel', channelId: cid }} title={`Summary of ${isChannel ? `#${channel.name}` : label}`} subtitle="Unread messages, or the last 24 hours" />
+              <button type="button" className="pill-btn round" aria-label={isChannel ? 'Space details' : 'Conversation details'} data-tooltip="Details" onClick={() => (setDetailsTab('about'), setModal('details'))}>
+                <Icon name="info" size={16} />
+              </button>
+              <Menu label={isChannel ? 'More space actions' : 'More actions'} className="pill-btn round" items={headerMenu} align="end" width={260}>
+                <Icon name="moreH" size={16} />
               </Menu>
             </div>
           </div>
           <Tabs
             label="Conversation views"
             className="channel-tabs"
-            value={tab}
+            size="sm"
+            value={tab === 'canvas' ? 'messages' : tab}
             onChange={(t) => setParams(t === 'messages' ? {} : { tab: t })}
             items={[
               { id: 'messages', label: 'Messages', icon: 'message' },
-              { id: 'canvas', label: 'Canvas', icon: 'edit' },
               { id: 'files', label: 'Files', icon: 'file' },
               { id: 'pins', label: pinCount ? `Pins · ${pinCount}` : 'Pins', icon: 'pin', hidden: !pinsOn },
             ]}
@@ -401,7 +441,7 @@ export function ChannelView() {
         />
         </MessageMenuProvider>
         {history.hasNewer && (
-          <button type="button" className="jump-latest" onClick={() => nav(`/w/${wid}/c/${cid}`)}>
+          <button type="button" className="jump-latest" onClick={() => nav(convoPath(`c/${cid}`))}>
             Jump to latest <Icon name="arrowDown" size={14} />
           </button>
         )}
@@ -429,7 +469,7 @@ export function ChannelView() {
         <Composer
           channelId={cid}
           placeholder={isChannel ? `Message #${channel.name}` : `Message ${label}`}
-          autoFocus
+          autoFocus={!split}
           disabled={disabled}
           onLeft={() => {
             ws.removeChannel(cid);
@@ -440,7 +480,7 @@ export function ChannelView() {
             if (mine) setEditingId(mine.id);
           }}
           onSend={async (body, attachmentIds, meta) => {
-            if (history.hasNewer) nav(`/w/${wid}/c/${cid}`);
+            if (history.hasNewer) nav(convoPath(`c/${cid}`));
             const joining = !channel.isMember;
             sendQueued(wid, me.userId, { channelId: cid, body, attachmentIds, meta }, async (m) => {
               setMessages((l) => (m.channelId === cid ? settlePending(l, m) : l));
