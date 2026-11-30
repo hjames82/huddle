@@ -16,7 +16,7 @@ import {
   type WorkspaceSummary,
 } from '@huddle/shared';
 import { api, getToken, loadToken, setToken } from './api';
-import { API_URL } from './config';
+import { apiUrl } from './config';
 import { kv, KEYS } from './storage';
 import { unregisterPushToken } from './notifications';
 import { setFocusedChannel } from './notify';
@@ -441,7 +441,7 @@ function useStoreValue() {
     if (!state.user) return;
     let sock: HSocket | null = null;
     {
-      sock = io(API_URL, { auth: { token: getToken() ?? '' }, transports: ['websocket'] });
+      sock = io(apiUrl(), { auth: { token: getToken() ?? '' }, transports: ['websocket'] });
       socketRef.current = sock;
       const inWs = (wid: string) => wsId.current === wid;
 

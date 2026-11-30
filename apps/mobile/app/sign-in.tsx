@@ -10,7 +10,9 @@ import { useTheme } from '../src/theme';
 import { api, errorMessage } from '../src/api';
 import { deviceLabel, signInWithAppleNative, signInWithAppleWeb, signInWithGoogle, type GoogleResult } from '../src/auth';
 import { Button, ErrorText, Field, Icon } from '../src/components/ui';
-import { TwoFactorPrompt, useProviders } from '../src/components/AuthBits';
+import { resetProvidersCache, TwoFactorPrompt, useProviders } from '../src/components/AuthBits';
+import { ServerAddress } from '../src/components/ServerAddress';
+import { serverMissing } from '../src/config';
 import { AppleButton, GoogleButton, NameStep, OrDivider, useNativeApple } from '../src/components/SignInBits';
 import { signInWithSso } from '../src/sso';
 
@@ -20,7 +22,13 @@ type Step = 'email' | 'choose' | 'sent' | 'signup' | 'sso';
  * Sign in: email first, then a password or "email me a code" (the 6-digit code is entered
  * here, so you never leave the app); Apple and Google below. Also creates accounts.
  */
-export default function SignIn() {
+export default function SignInScreen() {
+  // Switching servers remounts the screen so sign-in methods and SSO are fetched from the new one.
+  const [gen, setGen] = useState(0);
+  return <SignIn key={gen} onServerChanged={() => (resetProvidersCache(), setGen((g) => g + 1))} />;
+}
+
+function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { actions } = useStore();
@@ -181,6 +189,7 @@ export default function SignIn() {
   else if (step === 'email')
     body = (
       <>
+        {serverMissing() ? <ServerAddress onChanged={onServerChanged} /> : null}
         <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
           Sign in
         </Text>
@@ -201,6 +210,7 @@ export default function SignIn() {
         {Providers('signin')}
         <View style={{ height: 12 }} />
         <Button kind="ghost" title="New here? Create an account" onPress={() => back('signup')} />
+        {serverMissing() ? null : <ServerAddress onChanged={onServerChanged} />}
       </>
     );
   else if (step === 'sso' && sso)

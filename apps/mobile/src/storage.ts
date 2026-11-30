@@ -26,4 +26,4 @@ export const kv = {
   },
 };
 
-export const KEYS = { token: 'huddle.token', workspace: 'huddle.workspace' };
+export const KEYS = { token: 'huddle.token', workspace: 'huddle.workspace', server: 'huddle.server' };

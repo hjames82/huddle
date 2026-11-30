@@ -1,10 +1,11 @@
 import { ApiClient } from '@huddle/shared';
-import { API_URL } from './config';
+import { apiUrl, loadServerUrl } from './config';
 import { kv, KEYS } from './storage';
 
 let token: string | null = null;
 
 export async function loadToken() {
+  api.setBaseUrl(await loadServerUrl());
   token = await kv.get(KEYS.token);
   if (token) await api.startFileKeys(); // scale: signed file URLs need the device's file key
   return token;
@@ -18,7 +19,7 @@ export async function setToken(t: string | null) {
 export const getToken = () => token;
 
 /** One API client for the whole app; the token is read on every request. */
-export const api = new ApiClient({ baseUrl: API_URL, getToken: async () => token });
+export const api = new ApiClient({ baseUrl: apiUrl(), getToken: async () => token });
 
 export function errorMessage(e: unknown): string {
   if (e && typeof e === 'object' && 'message' in e) return String((e as Error).message);

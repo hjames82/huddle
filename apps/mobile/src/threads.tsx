@@ -4,13 +4,13 @@ import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { parseCollabLink, parsePermalink, permalinkPath, permalinkUrl, type Channel, type Message, type ThreadState, type WorkspaceSummary } from '@huddle/shared';
 import { api, errorMessage } from './api';
-import { WEB_URL } from './config';
+import { webUrl } from './config';
 import { useStore } from './store';
 import type { SheetAction } from './components/ActionSheet';
 
 /** Shareable https link to a message (opens the web app, or this app via huddle://). */
 export function messageLink(m: Pick<Message, 'workspaceId' | 'channelId' | 'id'>) {
-  return permalinkUrl(WEB_URL, m);
+  return permalinkUrl(webUrl(), m);
 }
 
 /** Open a link from a message body: message links open in the app, the rest in the browser. */

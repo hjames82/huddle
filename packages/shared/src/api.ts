@@ -54,6 +54,11 @@ export class ApiClient {
     return this.opts.baseUrl;
   }
 
+  /** Point the client at another server (mobile: the server address chosen on the sign-in screen). */
+  setBaseUrl(url: string) {
+    this.opts = { ...this.opts, baseUrl: url.replace(/\/$/, '') };
+  }
+
   async request<T>(method: string, path: string, body?: Json | FormData): Promise<T> {
     const token = await this.opts.getToken();
     const headers: Record<string, string> = {};

@@ -3,7 +3,7 @@ import { Alert, Linking, RefreshControl, ScrollView, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { collabPath, type Canvas } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
-import { WEB_URL } from '../../src/config';
+import { webUrl } from '../../src/config';
 import { subscribe } from '../../src/bus';
 import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
@@ -88,7 +88,7 @@ export default function CanvasScreen() {
           {canvas.level === 'view' ? 'View only · ' : ''}Updated {relative(canvas.updatedAt)}
           {editor ? ` by ${editor}` : ''}
         </Text>
-        <Notice icon="external-link" onPress={() => Linking.openURL(`${WEB_URL}${collabPath(wid, 'canvas', canvas.id)}`).catch(() => {})}>
+        <Notice icon="external-link" onPress={() => Linking.openURL(`${webUrl()}${collabPath(wid, 'canvas', canvas.id)}`).catch(() => {})}>
           {canvas.level === 'edit' ? 'Open in browser to edit. You can tick checklist items here.' : 'Open in browser to see it in full.'}
         </Notice>
         {(canvas.doc.content ?? []).length === 0 ? (

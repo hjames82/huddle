@@ -11,6 +11,10 @@ import { Button, ErrorText, Field } from './ui';
 // ---------------------------------------------------------------- providers
 
 let providersCache: Promise<AuthProviders> | null = null;
+/** Forget the cached sign-in methods (after switching servers). */
+export function resetProvidersCache() {
+  providersCache = null;
+}
 /** Which sign-in methods the server offers (Google only when configured). */
 export function useProviders(): AuthProviders | null {
   const [p, setP] = useState<AuthProviders | null>(null);
