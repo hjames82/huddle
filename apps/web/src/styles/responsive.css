@@ -120,13 +120,6 @@
   .lp-head {
     padding: 14px 14px 10px;
   }
-  .today-actions {
-    position: static;
-    align-self: center;
-    background: none;
-    box-shadow: none;
-    opacity: 1;
-  }
   .listpane .page-head {
     padding: 14px 12px 8px 14px;
   }

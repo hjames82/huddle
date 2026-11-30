@@ -293,8 +293,13 @@
   }
 }
 
+/* Touch screens: Done / Snooze sit at the end of each row (no hover to reveal them). */
 @media (hover: none), (max-width: 768px) {
   .today-actions {
+    position: static;
+    align-self: center;
+    background: none;
+    box-shadow: none;
     opacity: 1;
   }
 }

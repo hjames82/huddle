@@ -1020,3 +1020,28 @@ input[type='radio'] {
 .auth-card .btn.block {
   height: 44px;
 }
+.listpane .search-tabs-row {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.listpane .search-tabs.tabs {
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0;
+}
+.listpane .search-filters {
+  gap: 6px;
+}
+.listpane .search-filters select,
+.listpane .search-filters .date-filter input {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  border-radius: var(--radius-pill);
+  width: auto;
+}
+.listpane .search-filters .date-filter {
+  font-size: 12px;
+}
