@@ -122,11 +122,38 @@ export interface AiIntegration {
   serverKeyPresent: boolean;
 }
 
+/**
+ * ios: push straight to Apple (APNs, token-based auth with a .p8 key) for iOS apps built without
+ * Expo's services. Phones registered with an Expo push token keep using Expo's push service.
+ */
+export interface ApnsIntegration {
+  teamId: string;
+  teamIdSource: ValueSource;
+  keyId: string;
+  keyIdSource: ValueSource;
+  /** The app's bundle identifier (the APNs topic). */
+  bundleId: string;
+  bundleIdSource: ValueSource;
+  /** The AuthKey_….p8 with the Apple Push Notifications service enabled. Write-only. */
+  privateKey: SecretStatus & { source: ValueSource };
+  configured: boolean;
+  /** iPhones/iPads registered for direct APNs delivery (all accounts). */
+  devices: number;
+}
+
+export interface ApnsIntegrationPatch {
+  teamId?: string | null;
+  keyId?: string | null;
+  bundleId?: string | null;
+  privateKey?: string | null;
+}
+
 export interface Integrations {
   email: EmailIntegration;
   giphy: GiphyIntegration;
   google: GoogleIntegration;
   apple: AppleIntegration;
+  apns: ApnsIntegration;
   ai: AiIntegration;
 }
 
@@ -136,6 +163,7 @@ export interface IntegrationsPatch {
   giphy?: { apiKey?: string | null; enabled?: boolean; defaultRating?: GifRating };
   google?: { clientId?: string | null; clientSecret?: string | null };
   apple?: AppleIntegrationPatch;
+  apns?: ApnsIntegrationPatch;
   ai?: { allowServerKey?: boolean };
 }
 

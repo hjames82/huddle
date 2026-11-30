@@ -32,12 +32,12 @@ button is only shown when the server will actually allow the action.
 - **Rich profiles:** banner, About me, working hours ("9–6 · 3:42 PM local time"), start date, manager and reports, links, expertise and admin-defined custom fields (with admins-only visibility), a hover card on names, a "Complete your profile" checklist, and a directory you can filter by expertise, manager, custom fields and who's working now.
 - **People and sidebar:** profiles with photos, pronouns and local time. Status that clears itself, Away, and Do Not Disturb with schedules. Custom sidebar sections, starred channels and sorting.
 - **Live updates:** typing indicators, presence, and unread and mention badges synced across devices. An Activity feed and a quick switcher.
-- **Notifications:** one server-side engine for DMs, mentions, @groups, @channel/@here, highlight keywords and followed threads, honouring per-channel levels, mute, Do Not Disturb and schedules. Delivered in-app, as browser push (tab closed), as mobile push (Expo, with deep links and badges), and as a batched email when you've been away — never for a conversation you're looking at. Preferences on web and mobile, with a test button.
+- **Notifications:** one server-side engine for DMs, mentions, @groups, @channel/@here, highlight keywords and followed threads, honouring per-channel levels, mute, Do Not Disturb and schedules. Delivered in-app, as browser push (tab closed), as mobile push (straight to Apple's APNs for the Xcode-built iOS app, or Expo; with deep links and badges), and as a batched email when you've been away — never for a conversation you're looking at. Preferences on web and mobile, with a test button.
 
 **Huddles & Clips** (self-hosted calls)
 - **Huddles:** start a live audio call in any channel or DM with the headphones button; turn on your camera or share your screen. A green headphones dot marks live huddles in the sidebar, the header shows who's in with a **Join** button, and a floating bar (bottom of the sidebar) has mute, camera, screen share, devices, invite and leave. Expand it to a full window: video grid with the active speaker highlighted, a shared screen shown large, emoji reactions. DM huddles ring (incoming-call card, push when the app is closed), never during Do Not Disturb. Each huddle posts a message — "A huddle happened · 3 participants · 25 min" afterwards — whose thread is the huddle chat. Microphone/camera/speaker pickers and a noise-suppression switch.
 - **Clips:** record a short video or audio message (up to 5 minutes) in the composer; it plays inline.
-- **Self-hosted:** media goes through the bundled LiveKit server (open source), not a third party. Admins turn huddles on/off and cap their size; platform admins manage the LiveKit connection in the console. Mobile huddles need a development build (not Expo Go).
+- **Self-hosted:** media goes through the bundled LiveKit server (open source), not a third party. Admins turn huddles on/off and cap their size; platform admins manage the LiveKit connection in the console. Mobile huddles need a native build (Xcode on a Mac, or an EAS development build; not Expo Go).
 **Apps & API** (developer platform — see [docs/api.md](docs/api.md) and `/developers`)
 - **Build an app:** a bot user, client/signing secrets, scoped bot tokens (`hdb_…`), an OAuth 2.0 install flow with optional admin approval, and a delivery log. People add the bot to the conversations it may see.
 - **Public REST API v1:** Slack-style methods (`chat.postMessage`, `conversations.history`, `users.list`, `files.upload`, `search.messages`…) with plain JSON, cursors, tiered rate limits, idempotency keys and an OpenAPI 3.1 document. Personal tokens (`hdp_…`) for scripts: scoped, expiring, revocable.
@@ -147,8 +147,13 @@ pnpm dev:web       # http://localhost:5173
 ```
 
 ```bash
-pnpm dev:mobile    # Expo — scan the QR code with Expo Go (see apps/mobile/README.md)
+pnpm dev:mobile    # Expo dev server (see apps/mobile/README.md)
 ```
+
+**iOS app on your Mac (Xcode, no Expo Go or EAS):** the Xcode project is committed in
+`apps/mobile/ios`. `./scripts/ios-setup.sh` installs everything and points the app at your Huddle
+server, then `pnpm ios:build` (Simulator), `pnpm ios:build --device` (your iPhone) or
+`pnpm ios:build --archive` (TestFlight). See [apps/mobile/README.md → iOS app](apps/mobile/README.md#ios-app-xcode-on-your-mac).
 
 Tests (need a `huddle_test` database, or set `TEST_DATABASE_URL`):
 

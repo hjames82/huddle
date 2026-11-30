@@ -13,7 +13,7 @@ import { emit, onlineIn, rooms } from '../../realtime';
 import { decide, EMAIL_REASONS, type Decision, type MessageFacts, type RecipientFacts } from './decide';
 import { fallbackPrefs, toPrefs, badgeCount } from './prefs';
 import { hasForegroundMobile, hasOpenWebTab, isViewing, userClients } from './presence';
-import { sendExpoPush, type ExpoMessage } from './expo';
+import { mobileDevices, sendMobilePush } from './mobile';
 import { sendWebPush } from './webpush';
 
 // ---------------------------------------------------------------- queue
@@ -123,11 +123,10 @@ export async function deliver(
   let web = 0;
   // Phones only get a push while the app isn't open in the foreground (it shows its own banner then).
   if (prefs.mobilePush && (opts.force || !hasForegroundMobile(clients))) {
-    const tokens = await q<{ token: string }>(`SELECT token FROM push_devices WHERE user_id=$1`, [userId]);
-    if (tokens.length) {
+    const devices = await mobileDevices(userId);
+    if (devices.length) {
       const badge = await badgeCount(userId);
-      const msgs: ExpoMessage[] = tokens.map((t) => ({
-        to: t.token,
+      mobile = await sendMobilePush(devices, {
         title: payload.title,
         body: payload.body,
         sound: payload.sound ? 'default' : null,
@@ -143,8 +142,7 @@ export async function deliver(
           parentId: payload.parentId,
           id: payload.id,
         },
-      }));
-      mobile = await sendExpoPush(msgs);
+      });
     }
   }
   // Browsers get a push only when no Huddle tab is open (an open tab shows the in-tab notification).

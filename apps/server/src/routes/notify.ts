@@ -9,6 +9,7 @@ import { parse, z } from '../lib/validate';
 import { emit, rooms } from '../realtime';
 import { badgeCount, deliver, loadPrefs, savePrefs, vapidKeys, verifyUnsubscribeToken } from '../lib/notify';
 import { EXPO_TOKEN_RE } from '../lib/notify/expo';
+import { APNS_TOKEN_RE } from '../lib/notify/apns';
 import { allowedEndpoint } from '../lib/notify/webpush';
 import { notifyConfig } from '../lib/notify/config';
 
@@ -53,14 +54,27 @@ export async function notifyRoutes(app: FastifyInstance) {
   app.post('/notify/push-tokens', async (req, reply) => {
     const uid = requireUser(req);
     const b = parse(
-      z.object({ token: z.string().max(260).regex(EXPO_TOKEN_RE, 'not an Expo push token'), platform: z.enum(['ios', 'android', 'web', 'unknown']).default('unknown') }).strict(),
+      z
+        .object({
+          token: z.string().trim().max(260),
+          platform: z.enum(['ios', 'android', 'web', 'unknown']).default('unknown'),
+          // ios: 'apns' = a native APNs device token (hex) from an app built without Expo's services.
+          kind: z.enum(['expo', 'apns']).default('expo'),
+        })
+        .strict()
+        .superRefine((v, ctx) => {
+          if (v.kind === 'expo' && !EXPO_TOKEN_RE.test(v.token)) ctx.addIssue({ code: 'custom', path: ['token'], message: 'not an Expo push token' });
+          if (v.kind === 'apns' && !APNS_TOKEN_RE.test(v.token.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['token'], message: 'not an APNs device token' });
+          if (v.kind === 'apns' && v.platform !== 'ios') ctx.addIssue({ code: 'custom', path: ['platform'], message: 'APNs tokens are for iOS' });
+        }),
       req.body,
     );
+    const token = b.kind === 'apns' ? b.token.toLowerCase() : b.token;
     // A device belongs to whoever signed in on it most recently.
     await q(
-      `INSERT INTO push_devices (user_id, token, platform) VALUES ($1,$2,$3)
-       ON CONFLICT (token) DO UPDATE SET user_id=EXCLUDED.user_id, platform=EXCLUDED.platform, created_at=CASE WHEN push_devices.user_id = EXCLUDED.user_id THEN push_devices.created_at ELSE now() END`,
-      [uid, b.token, b.platform],
+      `INSERT INTO push_devices (user_id, token, platform, kind) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (token) DO UPDATE SET user_id=EXCLUDED.user_id, platform=EXCLUDED.platform, kind=EXCLUDED.kind, created_at=CASE WHEN push_devices.user_id = EXCLUDED.user_id THEN push_devices.created_at ELSE now() END`,
+      [uid, token, b.platform, b.kind],
     );
     await capDevices('push_devices', uid);
     reply.code(204);
@@ -69,7 +83,7 @@ export async function notifyRoutes(app: FastifyInstance) {
   app.delete('/notify/push-tokens', async (req, reply) => {
     const uid = requireUser(req);
     const b = parse(z.object({ token: z.string().max(260) }), req.body);
-    await q(`DELETE FROM push_devices WHERE user_id=$1 AND token=$2`, [uid, b.token]);
+    await q(`DELETE FROM push_devices WHERE user_id=$1 AND (token=$2 OR (kind='apns' AND token=lower($2)))`, [uid, b.token]);
     reply.code(204);
   });
 

@@ -54,6 +54,7 @@ import { normalizeApplePrivateKey } from '../lib/apple';
 import {
   allowServerAnthropicKey,
   appleRuntime,
+  apnsRuntime,
   giphyRuntime,
   googleRuntime,
   mailRuntime,
@@ -263,6 +264,7 @@ async function integrations(): Promise<Integrations> {
       configured: goo.configured,
     },
     apple: appleIntegration(st.get('apple.privateKey')),
+    apns: await apnsIntegration(st.get('apns.privateKey')),
     ai: { allowServerKey: allowServerAnthropicKey(), serverKeyPresent: serverAnthropicKeyPresent() },
   };
 }
@@ -291,6 +293,24 @@ function appleIntegration(keyStatus: SecretStatus | undefined): Integrations['ap
     })(),
     configured: a.configured,
     nativeConfigured: a.nativeConfigured,
+  };
+}
+
+/** ios: direct APNs push card. The .p8 key is write-only, like Sign in with Apple's. */
+async function apnsIntegration(keyStatus: SecretStatus | undefined): Promise<Integrations['apns']> {
+  const a = apnsRuntime();
+  const key = withSource(keyStatus, !!process.env.APNS_PRIVATE_KEY);
+  const r = await one(`SELECT count(*)::int AS n FROM push_devices WHERE kind='apns'`);
+  return {
+    teamId: a.teamId.value,
+    teamIdSource: a.teamId.source,
+    keyId: a.keyId.value,
+    keyIdSource: a.keyId.source,
+    bundleId: a.bundleId.value,
+    bundleIdSource: a.bundleId.source,
+    privateKey: { ...key, last4: null },
+    configured: a.configured,
+    devices: r?.n ?? 0,
   };
 }
 
@@ -344,6 +364,15 @@ const IntegrationsPatch = z
         keyId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Key ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
         privateKey: z.string().max(5000).nullable().optional(),
         bundleIds: z.array(z.string().trim().regex(APPLE_ID_PATTERN, 'That doesn’t look like a bundle ID (e.g. com.example.huddle)')).max(20).nullable().optional(),
+      })
+      .strict()
+      .optional(),
+    apns: z
+      .object({
+        teamId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Team ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
+        keyId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Key ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
+        bundleId: z.string().trim().regex(APPLE_ID_PATTERN, 'That doesn’t look like a bundle ID (e.g. com.example.huddle)').or(z.literal('')).nullable().optional(),
+        privateKey: z.string().max(5000).nullable().optional(),
       })
       .strict()
       .optional(),
@@ -780,6 +809,21 @@ export async function platformRoutes(app: FastifyInstance) {
             }
           }
           secret('apple.privateKey', key);
+        }
+        // ios: direct APNs push
+        setting('apns.teamId', b.apns?.teamId, 'apns.teamId');
+        setting('apns.keyId', b.apns?.keyId, 'apns.keyId');
+        setting('apns.bundleId', b.apns?.bundleId, 'apns.bundleId');
+        if (b.apns?.privateKey !== undefined) {
+          let key: string | null = null;
+          if (b.apns.privateKey?.trim()) {
+            try {
+              key = normalizeApplePrivateKey(b.apns.privateKey);
+            } catch (e: any) {
+              throw badRequest(e.message, 'validation');
+            }
+          }
+          secret('apns.privateKey', key);
         }
         setting('ai.allowServerKey', b.ai?.allowServerKey, 'ai.allowServerKey');
         if (Object.keys(secretPatch).length) await saveSecrets(secretPatch, req.auth!.userId);

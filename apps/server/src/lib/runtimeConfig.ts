@@ -23,7 +23,7 @@ import { clearPlatformSecret, loadPlatformSecrets, setPlatformSecret } from './s
  * poll as a safety net, e.g. if the listening connection drops).
  */
 
-export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret', 'apple.privateKey', 'livekit.apiSecret', 'storage.secretAccessKey'] as const;
+export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret', 'apple.privateKey', 'livekit.apiSecret', 'storage.secretAccessKey', 'apns.privateKey'] as const;
 export type SecretKey = (typeof SECRET_KEYS)[number];
 
 export interface SettingValues {
@@ -37,6 +37,10 @@ export interface SettingValues {
   'apple.keyId': string;
   'apple.bundleIds': string[];
   'ai.allowServerKey': boolean;
+  // ios: direct APNs push (the .p8 key is in SECRET_KEYS)
+  'apns.teamId': string;
+  'apns.keyId': string;
+  'apns.bundleId': string;
   // huddles: LiveKit (the API secret is in SECRET_KEYS)
   'livekit.url': string;
   'livekit.apiUrl': string;
@@ -285,6 +289,27 @@ export function livekitRuntime() {
   const apiUrlPick = pick(settings['livekit.apiUrl'], process.env.LIVEKIT_API_URL);
   const apiUrl = apiUrlPick.value ? apiUrlPick : { value: url.value.replace(/^ws(s?):/, 'http$1:'), source: 'none' as ValueSource };
   return { url, apiUrl, apiKey, apiSecret, configured: !!(url.value && apiKey.value && apiSecret.value) };
+}
+
+/**
+ * ios: Apple Push Notification service for iOS builds that register native device tokens.
+ * Console values win over APNS_* in the .env. APNS_HOST / APNS_SANDBOX_HOST exist for tests.
+ */
+export function apnsRuntime() {
+  // Read from process.env on every call (not at import) so tests can point it at a fake.
+  const teamId = pick(settings['apns.teamId'], process.env.APNS_TEAM_ID);
+  const keyId = pick(settings['apns.keyId'], process.env.APNS_KEY_ID);
+  const bundleId = pick(settings['apns.bundleId'], process.env.APNS_BUNDLE_ID);
+  const privateKey = pick(secret('apns.privateKey'), process.env.APNS_PRIVATE_KEY);
+  return {
+    teamId,
+    keyId,
+    bundleId,
+    privateKey,
+    host: process.env.APNS_HOST || 'https://api.push.apple.com',
+    sandboxHost: process.env.APNS_SANDBOX_HOST || 'https://api.sandbox.push.apple.com',
+    configured: !!(teamId.value && keyId.value && bundleId.value && privateKey.value),
+  };
 }
 
 /** scale: raw console values for lib/scale/storageConfig.ts (which applies the .env fallbacks). */

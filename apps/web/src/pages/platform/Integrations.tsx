@@ -28,6 +28,7 @@ export function PlatformIntegrations() {
       <GiphyCard i={data} save={save} />
       <GoogleCard i={data} save={save} />
       <AppleCard i={data} save={save} />
+      <ApnsCard i={data} save={save} />
       <AiCard i={data} save={save} />
       <LiveKitCard />
       <StorageCard />
@@ -334,6 +335,46 @@ function AppleCard({ i, save }: CardProps) {
           placeholder="com.example.huddle"
           validate={(v) => (v.split(',').map((x) => x.trim()).filter(Boolean).every((x) => APPLE_ID_PATTERN.test(x)) ? null : 'Use bundle IDs like com.example.huddle, separated by commas')}
           onSave={(v) => save({ apple: { bundleIds: v ? v.split(',').map((x) => x.trim()).filter(Boolean) : null } })}
+        />
+      </SettingRow>
+    </Card>
+  );
+}
+
+/** ios: push straight to Apple for iOS builds made in Xcode (phones with an Expo push token keep using Expo). */
+function ApnsCard({ i, save }: CardProps) {
+  const a = i.apns;
+  const tenChar = (what: string) => (v: string) => (APPLE_TEN_CHAR_PATTERN.test(v.toUpperCase()) ? null : `The ${what} is 10 letters and digits`);
+  const devices = `${a.devices} ${a.devices === 1 ? 'device' : 'devices'}`;
+  return (
+    <Card
+      icon="bell"
+      title="Push notifications (APNs)"
+      status={<Status ok={a.configured}>{a.configured ? `On · ${devices}` : a.devices ? `Not set up · ${devices} waiting` : 'Not set up'}</Status>}
+      hint={
+        <>
+          For the iOS app built in Xcode without Expo’s services: the server sends pushes straight to Apple. Needs an Apple Developer Program team and a key with the Apple Push Notifications service
+          (APNs) enabled (see apps/mobile/README.md → Push notifications). Phones that registered with Expo keep using Expo’s push service.
+        </>
+      }
+    >
+      <SettingRow title="Team ID" description="Top right of developer.apple.com, 10 characters.">
+        <TextSetting label="Team ID" value={a.teamId} source={a.teamIdSource} placeholder="A1B2C3D4E5" validate={tenChar('Team ID')} onSave={(v) => save({ apns: { teamId: v } })} />
+      </SettingRow>
+      <SettingRow title="Key ID" description="Certificates, IDs & Profiles → Keys → your key with Apple Push Notifications service (APNs).">
+        <TextSetting label="Key ID" value={a.keyId} source={a.keyIdSource} placeholder="ABC123DEFG" validate={tenChar('Key ID')} onSave={(v) => save({ apns: { keyId: v } })} />
+      </SettingRow>
+      <SettingRow title="Private key (.p8)" description="Paste the whole AuthKey_….p8 file. Stored encrypted; never shown again.">
+        <SecretField label="APNs private key" status={a.privateKey} placeholder="-----BEGIN PRIVATE KEY-----…" onSave={(v) => save({ apns: { privateKey: v } })} />
+      </SettingRow>
+      <SettingRow title="Bundle ID" description="The iOS app’s bundle identifier (the push topic), e.g. com.example.huddle">
+        <TextSetting
+          label="Bundle ID"
+          value={a.bundleId}
+          source={a.bundleIdSource}
+          placeholder="com.example.huddle"
+          validate={(v) => (APPLE_ID_PATTERN.test(v) ? null : 'Use a bundle ID like com.example.huddle')}
+          onSave={(v) => save({ apns: { bundleId: v } })}
         />
       </SettingRow>
     </Card>

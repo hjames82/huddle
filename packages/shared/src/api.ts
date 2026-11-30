@@ -596,7 +596,8 @@ export class ApiClient {
   sendTestNotification(wid: string) {
     return this.request<TestNotificationResult>('POST', `/w/${wid}/notify/test`);
   }
-  registerPushToken(b: { token: string; platform: 'ios' | 'android' | 'web' | 'unknown' }) {
+  /** `kind: 'apns'` registers a native APNs device token (hex) for direct delivery; the default is an Expo push token. */
+  registerPushToken(b: { token: string; platform: 'ios' | 'android' | 'web' | 'unknown'; kind?: 'expo' | 'apns' }) {
     return this.request<void>('POST', '/notify/push-tokens', b);
   }
   unregisterPushToken(token: string) {

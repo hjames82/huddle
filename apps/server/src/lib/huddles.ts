@@ -19,7 +19,8 @@ import { HttpError, notFound, forbidden } from './errors';
 import { livekitRuntime } from './runtimeConfig';
 import { hydrateMessages } from './serialize';
 import { addChannelMembers, loadChannel, type Tenant } from './tenant';
-import { badgeCount, loadPrefs, sendExpoPush, sendWebPush, userClients } from './notify';
+import { badgeCount, loadPrefs, sendWebPush, userClients } from './notify';
+import { mobileDevices, sendMobilePush } from './notify/mobile';
 import { isActiveSomewhere } from './notify/presence';
 
 /**
@@ -364,22 +365,19 @@ async function pushRing(userId: string, ring: HuddleRing, fromName: string, work
     sound: prefs.sounds,
   };
   if (prefs.mobilePush) {
-    const tokens = await q<{ token: string }>(`SELECT token FROM push_devices WHERE user_id=$1`, [userId]);
-    if (tokens.length) {
+    const devices = await mobileDevices(userId);
+    if (devices.length) {
       const badge = await badgeCount(userId);
-      await sendExpoPush(
-        tokens.map((tk) => ({
-          to: tk.token,
-          title: payload.title,
-          body: payload.body,
-          sound: payload.sound ? 'default' : null,
-          badge,
-          channelId: 'messages',
-          priority: 'high',
-          threadId: payload.channelId,
-          data: { url: `huddle:/${payload.path}`, workspaceId: payload.workspaceId, channelId: payload.channelId, huddleId: ring.huddle.id, id: payload.id },
-        })),
-      );
+      await sendMobilePush(devices, {
+        title: payload.title,
+        body: payload.body,
+        sound: payload.sound ? 'default' : null,
+        badge,
+        channelId: 'messages',
+        priority: 'high',
+        threadId: payload.channelId,
+        data: { url: `huddle:/${payload.path}`, workspaceId: payload.workspaceId, channelId: payload.channelId, huddleId: ring.huddle.id, id: payload.id },
+      });
     }
   }
   if (prefs.webPush) await sendWebPush(userId, payload);

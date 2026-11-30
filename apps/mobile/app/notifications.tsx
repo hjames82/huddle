@@ -51,7 +51,7 @@ export default function NotificationsScreen() {
         : registration === 'denied'
           ? 'Notifications are turned off for Huddle in your phone’s settings.'
           : registration === 'failed'
-            ? 'Couldn’t register this phone for push (simulators and some Expo Go builds can’t receive push).'
+            ? 'Couldn’t register this phone for push (simulators, Expo Go on Android and builds signed by a free Apple team can’t receive push).'
             : 'Get notified when the app is closed.';
 
   async function test() {

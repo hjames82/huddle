@@ -53,9 +53,13 @@ replace both `change-me` values with long random strings, then run `docker compo
 This adds an "Acme Inc" workspace. Sign in as `ada@acme.test` / `password123`.
 
 ### Using the mobile app against your local install
-Your phone must be on the same Wi-Fi. In `apps/mobile/.env`, set
-`EXPO_PUBLIC_API_URL=http://<your computer's LAN IP>:8080`, then run `pnpm dev:mobile`.
-`apps/mobile/README.md` has the details.
+Your phone must be on the same Wi-Fi. On a Mac, `./scripts/ios-setup.sh` builds the iOS app in Xcode
+and points it at `http://<your Mac's LAN IP>:8080` for you (no Expo Go, no Expo account); see
+`apps/mobile/README.md` → *iOS app (Xcode on your Mac)*. Otherwise set
+`EXPO_PUBLIC_API_URL=http://<your computer's LAN IP>:8080` in `apps/mobile/.env` and run `pnpm dev:mobile`.
+For links and huddles from the phone, also use the LAN address in this folder's `.env`:
+`APP_URL=http://<LAN IP>:8080`, `LIVEKIT_URL=ws://<LAN IP>:8080/livekit`, `LIVEKIT_NODE_IP=<LAN IP>`,
+then `docker compose up -d`. macOS may ask whether Docker may accept incoming connections: allow it.
 
 ---
 
@@ -215,7 +219,9 @@ flow can't be tested on `http://localhost` — see *Testing* below.
    details (10 characters, e.g. `A1B2C3D4E5`).
 2. **App ID (needed for the iOS app, and as the primary App ID for the web):** Certificates, IDs &
    Profiles → **Identifiers → +** → *App IDs* → *App*. Bundle ID e.g. `com.yourcompany.huddle` (the iOS
-   app's `ios.bundleIdentifier` in `apps/mobile/app.json`). Under *Capabilities* tick **Sign in with Apple**.
+   app's bundle identifier: `com.huddle.app`, or the one you gave `scripts/ios-setup.sh`). Under
+   *Capabilities* tick **Sign in with Apple** (and **Push Notifications** for direct APNs push). Building
+   the app in Xcode with automatic signing registers this App ID for you.
 3. **Services ID (the web "client ID"):** **Identifiers → +** → *Services IDs*. Identifier e.g.
    `com.yourcompany.huddle.web`. Save, open it, tick **Sign in with Apple → Configure**:
    - *Primary App ID*: the App ID from step 2.
@@ -422,10 +428,27 @@ notification schedule). One decision engine on the server drives every channel b
 | --- | --- | --- |
 | In-app / desktop (browser tab open) | Yes | Nothing. People allow notifications in their browser. |
 | Browser push (no tab open) | Yes, on `localhost` and HTTPS | Nothing required. Keys are generated on first start and stored in the database. Optional: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`) and `VAPID_SUBJECT` (`mailto:you@example.com`). Browsers only allow push over **HTTPS**. |
-| Mobile push (app closed) | Needs a build with an EAS project id | See *Mobile push* below. |
+| Mobile push (app closed) | Needs an APNs key (iOS app built in Xcode) or a build with an EAS project id | See *Mobile push* below. |
 | Missed-activity email | Logged to the server console until email is set up | Configure outgoing email (`BREVO_API_KEY`, see section 4 → *Email*). Until then, emails are only printed by `docker compose logs server`. |
 
-**Mobile push (Expo).** The server sends through Expo's push service
+**Mobile push, iOS app built in Xcode (APNs, no Expo services).** The app registers its native
+APNs device token and the server pushes straight to Apple (`api.push.apple.com`, HTTP/2, token-based
+auth). You need a paid Apple Developer Program team (free Personal Teams can't use push):
+1. [developer.apple.com](https://developer.apple.com/account) → Certificates, IDs & Profiles → **Keys → +**,
+   tick **Apple Push Notifications service (APNs)**, Register, note the **Key ID** and download the `.p8`
+   (once). One key works for all your apps; it can be the same key as Sign in with Apple's.
+2. **Platform admin → Integrations → Push notifications (APNs)**: Team ID, Key ID, the whole `.p8`
+   (stored encrypted, never shown again) and the app's **bundle ID** (`com.huddle.app`, or the one you
+   gave `scripts/ios-setup.sh`). Or set `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_BUNDLE_ID` and
+   `APNS_PRIVATE_KEY` in `.env`.
+3. Build the app with a paid team (`./scripts/ios-setup.sh --paid-team`), open it on an iPhone and allow
+   notifications. **You → Notification preferences → Send a test notification** checks it end to end.
+Builds run from Xcode use Apple's *sandbox* and TestFlight / App Store builds *production*; the server
+tries production first and remembers which one accepts each phone. Phones Apple reports as gone are
+removed automatically. The iOS Simulator can't receive remote push. If the app was built with an EAS
+project id (below), it registers an Expo token instead and uses Expo's service.
+
+**Mobile push (Expo).** For Android, and iOS builds made with an EAS project id, the server sends through Expo's push service
 (`https://exp.host/--/api/v2/push/send`) — no server-side credentials are needed, and nothing is
 sent until a phone registers. The app needs an EAS project id to get a push token:
 1. `cd apps/mobile && npx eas init` (free Expo account) — it prints the project id.
@@ -593,8 +616,9 @@ TLS-passthrough proxy; see LiveKit's self-hosting docs.
 sets the most people in one huddle (default 50). DM huddles ring the other person; nobody is
 rung during Do Not Disturb or outside their notification hours.
 
-**Mobile.** Huddles on iOS/Android need a development or store build (EAS) because they use
-native WebRTC; in Expo Go the app works with huddles hidden. See `apps/mobile/README.md` → Huddles.
+**Mobile.** Huddles on iOS/Android need a native build because they use WebRTC: on a Mac, build the
+iOS app in Xcode (`./scripts/ios-setup.sh`), or make a development/store build with EAS. In Expo Go
+the app works with huddles hidden. See `apps/mobile/README.md` → Huddles.
 ## 6d. Import, export, email into channels and RSS feeds
 
 Everything here runs on your own server; none of it needs an outside service except inbound email.
@@ -899,7 +923,7 @@ console for any platform admin without 2FA until they set it up.
 | **Overview** | Totals (workspaces, people, active in 7 days, messages in 24 h / 7 days), storage used by uploads, the running version (`GIT_COMMIT` if you set it, else the package version), and health: database, applied migrations, when each background job last ran, email / GIF / Google status and live realtime connections. |
 | **Workspaces** | Search all workspaces (members, owners, created, last activity, status). Open one for its file storage use and **quota**, a read-only settings summary and its members, then **suspend / unsuspend** (with a reason), **transfer ownership** to a member, or **delete** it (type its name to confirm). Suspended workspaces are blocked for everyone — web, mobile, API and realtime — with “This workspace is suspended”; nothing is deleted. The console never shows message content. |
 | **Users** | Search every account. Open one to see memberships and roles, sessions, 2FA and email status, then **disable / enable** (disabled = can't sign in; all sessions end and live connections drop at once), **sign out everywhere**, **reset 2FA** (lost phone), **confirm the email** or resend the link, **grant / revoke platform admin**, or **delete** the account (type the email to confirm; blocked while they are the only owner of a workspace). |
-| **Integrations** | Email (Brevo API, SMTP, or off = log only; Brevo key; SMTP URL; sender; *Send test email* shows the provider's error if it fails), GIFs (GIPHY key, on/off for the whole server, rating for new workspaces, *Test search*), Google sign-in (client ID and secret, plus the redirect URI to copy), whether workspaces without their own Anthropic key may use `ANTHROPIC_API_KEY`, and **File storage** (local disk or an S3-compatible bucket, default workspace quota, *Test bucket*). Each value says where it comes from: **Set here**, **From .env** or **Not set**. |
+| **Integrations** | Email (Brevo API, SMTP, or off = log only; Brevo key; SMTP URL; sender; *Send test email* shows the provider's error if it fails), GIFs (GIPHY key, on/off for the whole server, rating for new workspaces, *Test search*), Google sign-in (client ID and secret, plus the redirect URI to copy), Sign in with Apple, **Push notifications (APNs)** for the Xcode-built iOS app (Team ID, Key ID, `.p8`, bundle ID, registered devices), whether workspaces without their own Anthropic key may use `ANTHROPIC_API_KEY`, and **File storage** (local disk or an S3-compatible bucket, default workspace quota, *Test bucket*). Each value says where it comes from: **Set here**, **From .env** or **Not set**. |
 | **Platform policies** | Who can create workspaces (anyone / platform admins only), open sign-up (off = only people with an invite can register), an announcement banner shown to everyone signed in on web and mobile (dismissible per person until you change it), the maximum upload size no workspace can exceed, and *Require 2FA for platform admins*. |
 | **Audit log** | Every change made in the console — who, what, when, from which IP — filterable by action, person and target. |
 
@@ -908,8 +932,8 @@ pick them up within seconds (Postgres `LISTEN/NOTIFY`, with a 30-second check as
 
 ### Secrets and `SECRETS_KEY`
 
-Keys entered in the console (Brevo, SMTP URL, GIPHY, Google secret, and each workspace's Anthropic
-key) are **write-only**: the API only ever returns whether one is set, its last four characters, when
+Keys entered in the console (Brevo, SMTP URL, GIPHY, Google secret, Apple and APNs `.p8` keys, and
+each workspace's Anthropic key) are **write-only**: the API only ever returns whether one is set, its last four characters, when
 and by whom. They are stored encrypted (AES-256-GCM) in the database. The encryption key is
 `SECRETS_KEY` from `.env` (at least 32 characters; `./scripts/setup.sh` generates one), or — if
 `SECRETS_KEY` is empty — a key derived from `JWT_SECRET`, the same way two-factor secrets are protected.

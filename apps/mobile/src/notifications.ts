@@ -8,8 +8,10 @@ import { api } from './api';
 
 /**
  * Device notifications.
- *  - Remote push (app closed / in the background) comes from the server via the Expo push
- *    service; this module registers the device's Expo push token (see `registerPushToken`).
+ *  - Remote push (app closed / in the background) comes from the server, either through the
+ *    Expo push service (builds with an EAS project id register an Expo push token) or, on iOS
+ *    builds made in Xcode without one, straight from Apple: the app registers its native APNs
+ *    device token and the server sends with its APNs key (see `registerPushToken`).
  *  - While the app is open, the server's `notification` socket event is shown as a local
  *    banner instead (src/notify.tsx), and the server doesn't push to a phone in the foreground.
  * Tapping either opens the conversation (switching workspace when needed).
@@ -78,20 +80,32 @@ export async function setupNotifications() {
 
 export type PushRegistration = 'registered' | 'not-configured' | 'denied' | 'unsupported' | 'failed';
 
-/** Get this device's Expo push token and register it for the signed-in account. */
+/**
+ * Register this device for push for the signed-in account: an Expo push token when the build has
+ * an EAS project id, otherwise (iOS) the native APNs device token, which the server pushes to
+ * directly once a platform admin adds an APNs key (Platform admin → Integrations).
+ */
 export async function registerPushToken(): Promise<PushRegistration> {
   if (Platform.OS === 'web') return 'unsupported';
   const projectId = easProjectId();
-  if (!projectId) return 'not-configured';
+  if (!projectId && Platform.OS !== 'ios') return 'not-configured';
   try {
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return 'denied';
-    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
-    await api.registerPushToken({ token: data, platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'unknown' });
-    pushToken = data;
+    if (projectId) {
+      const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+      await api.registerPushToken({ token: data, platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'unknown' });
+      pushToken = data;
+    } else {
+      // Fails without the Push Notifications entitlement (free Apple teams) and on some simulators.
+      const { data } = await Notifications.getDevicePushTokenAsync();
+      if (typeof data !== 'string' || !data) return 'failed';
+      await api.registerPushToken({ token: data, platform: 'ios', kind: 'apns' });
+      pushToken = data;
+    }
     return 'registered';
   } catch {
-    // e.g. simulators, Expo Go on Android, or no network.
+    // e.g. simulators, Expo Go on Android, a build without the push entitlement, or no network.
     return 'failed';
   }
 }
