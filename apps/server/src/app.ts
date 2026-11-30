@@ -48,7 +48,6 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     // Invalid uuid text in a query → treat as not found rather than 500.
     if ((err as any).code === '22P02') return reply.code(404).send({ code: 'not_found', message: 'Not found' });
     app.log.error(err);
-    if (process.env.DEBUG_500) console.error(err);
     return reply.code(500).send({ code: 'internal', message: 'Something went wrong' });
   });
 

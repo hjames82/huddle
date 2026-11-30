@@ -348,7 +348,7 @@ export function ClientChannelSettings({ channel, userIds, onChanged, onError }: 
 
 /** Admin → Clients: every client, grouped by company, with their channels and company label. */
 export function ClientsAdmin() {
-  const { wid, me, channels } = useWorkspace();
+  const { wid, me, channels, workspace, refreshWorkspace } = useWorkspace();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof api.listClients>>['companies'] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -367,6 +367,17 @@ export function ClientsAdmin() {
         <button className="btn primary sm" onClick={() => setInviting(true)}>
           <Icon name="userPlus" size={14} /> Invite a client
         </button>
+      </div>
+      <div className="setting-row">
+        <div>
+          <b>Clients from the same company can see each other</b>
+          <div className="hint">Off: every client only sees your team and themselves.</div>
+        </div>
+        <Switch
+          label="Clients from the same company can see each other"
+          on={workspace.settings.clientsSeeSameCompany}
+          onChange={(v) => api.updateWorkspace(wid, { settings: { clientsSeeSameCompany: v } }).then(refreshWorkspace, (e) => setErr(errMsg(e)))}
+        />
       </div>
       {err && <div className="error-box">{err}</div>}
       {rows && groups.length === 0 && <p className="muted">No clients yet.</p>}

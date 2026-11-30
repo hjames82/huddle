@@ -289,6 +289,13 @@ describe('client isolation over REST', () => {
     expect(viewA.mentions).toEqual([a.userId]);
     const viewB = (await b.ok('GET', `/w/${w}/channels/${proj.id}/messages`)).messages.find((x: any) => x.id === s.id);
     expect(viewB.body).toBe(`<@${b.userId}> please review with @a guest`);
+    // Clients can't assign action items to people they may not see.
+    const assign = await a.req('POST', `/w/${w}/channels/${proj.id}/messages`, { body: 'do this', intent: 'action', assigneeIds: [b.userId] });
+    expect(assign.status).toBe(400);
+    // Staff sharing B's message: A's Today never previews it.
+    const bMsg = await post(b, w, proj.id, 'Globex private numbers');
+    await post(owner, w, proj.id, `<@${a.userId}>`, { sharedMessageId: bMsg.id });
+    expect(JSON.stringify(await a.ok('GET', `/w/${w}/inbox`))).not.toContain('Globex private numbers');
   });
 
   it('search, saved, pins, activity, unreads, Today and thread counts only count what a client may see', async () => {

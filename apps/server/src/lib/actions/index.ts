@@ -3,7 +3,7 @@
  *
  * `listOpenActionItemsForUser` is the entry point other features (e.g. the Today inbox) use.
  */
-import { redactMessages } from '../clients/scope';
+import { messageSeesSql, redactMessages, visibleAmong } from '../clients/scope';
 import {
   defaultIntentTargets,
   extractMentions,
@@ -94,7 +94,7 @@ export async function prepareMessageMeta(
   let targets: string[] = [];
   if (kind === 'action' && input?.assigneeIds) {
     const wanted = [...new Set(input.assigneeIds)];
-    targets = await whoCanSee(t.workspace.id, channel, wanted);
+    targets = await visibleAmong(t.workspace.id, t.userId, await whoCanSee(t.workspace.id, channel, wanted)); // clients
     if (targets.length !== wanted.length) throw badRequest("Some assignees can't see this conversation", 'invalid_assignees');
   } else if (kind !== 'fyi') {
     // Keep the order people were mentioned in (group members after direct mentions).
@@ -102,7 +102,7 @@ export async function prepareMessageMeta(
     const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
     const ordered = [...mentions].sort((x, y) => rank(x) - rank(y));
     const base = defaultIntentTargets(t.userId, ordered, { kind: channel.kind, memberIds: await dmMemberIds(channel) });
-    targets = await whoCanSee(t.workspace.id, channel, base);
+    targets = await visibleAmong(t.workspace.id, t.userId, await whoCanSee(t.workspace.id, channel, base)); // clients
   }
   const dueAt = kind === 'action' && input?.dueAt ? new Date(input.dueAt).toISOString() : null;
   return { intent: { kind, dueAt, targets: targets.slice(0, MAX_ASSIGNEES) }, receipts, automatic };
@@ -258,7 +258,7 @@ export async function listOpenActionItemsForUser(
      JOIN channels c ON c.id = m.channel_id
      JOIN workspace_members wm ON wm.workspace_id = tg.workspace_id AND wm.user_id = tg.user_id AND wm.deactivated_at IS NULL
      WHERE tg.workspace_id=$1 AND tg.user_id=$2 AND tg.done_at IS NULL AND i.closed_at IS NULL
-       AND i.kind = ANY($3) AND m.user_id <> $2 AND ${VISIBLE}
+       AND i.kind = ANY($3) AND m.user_id <> $2 AND ${VISIBLE} AND ${messageSeesSql('m', '$1', '$2')}
      ORDER BY i.due_at ASC NULLS LAST, m.created_at DESC LIMIT $4`,
     [workspaceId, userId, opts.includeReplies ? ['action', 'reply'] : ['action'], opts.limit ?? 200],
   );

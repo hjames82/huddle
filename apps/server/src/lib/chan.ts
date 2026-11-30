@@ -1,4 +1,5 @@
 import { canAddGuestsToChannel, type Channel, type InboxItem } from '@huddle/shared';
+import { messageSeesSql } from './clients/scope';
 import { one, q, type Queryable } from '../db';
 import { badRequest, HttpError } from './errors';
 import { z } from './validate';
@@ -139,7 +140,7 @@ export async function fillSharedPreviews(t: Tenant, items: InboxItem[]): Promise
     `SELECT m.id, o.body FROM messages m
      JOIN messages o ON o.id = m.shared_message_id AND o.workspace_id = m.workspace_id AND o.deleted_at IS NULL
      JOIN channels c ON c.id = o.channel_id
-     WHERE m.workspace_id = $1 AND m.id = ANY($4) AND ${VISIBLE_TO}`,
+     WHERE m.workspace_id = $1 AND m.id = ANY($4) AND ${VISIBLE_TO} AND ${messageSeesSql('o', '$1', '$2')}`, // clients
     [t.workspace.id, t.userId, t.role, want],
   );
   const shared = new Map(rows.map((r) => [r.id as string, r.body as string]));
