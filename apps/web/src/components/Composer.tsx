@@ -509,7 +509,7 @@ export function Composer({
         {act.chip}
         {showFmt && <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} />}
         {!showFmt && linkOpen && <FormatToolbar onFormat={format} linkOpen={linkOpen} setLinkOpen={setLinkOpen} linkOnly />}
-        {files.length > 0 && (
+        {(files.length > 0 || uploading > 0) && (
           <div className="composer-files">
             {files.map((f) => {
               const b = fileBadge(f.filename, f.mimeType);

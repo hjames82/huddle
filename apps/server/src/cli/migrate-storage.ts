@@ -69,7 +69,7 @@ async function run() {
       if (!force && Date.now() - last < 1000) return;
       last = Date.now();
       const done = copied + skipped + failed;
-      console.log(`  [${done}/${all.length}] ${Math.round((done / Math.max(1, all.length)) * 100)}% · copied ${copied} (${fmt(bytes)}) · already there ${skipped} · failed ${failed}`);
+      console.log(`  [${done}/${all.length}] ${Math.round((done / Math.max(1, all.length)) * 100)}% · ${dryRun ? 'would copy' : 'copied'} ${copied} (${fmt(bytes)}) · already there ${skipped} · failed ${failed}`);
     };
     const worker = async () => {
       for (;;) {
@@ -82,7 +82,10 @@ async function run() {
             await src.remote.put(f.key, createReadStream(src.local.pathFor(f.key)));
             copied++;
             bytes += f.size;
-          } else copied++;
+          } else {
+            copied++;
+            bytes += f.size;
+          }
         } catch (e: any) {
           failed++;
           console.error(`  ! ${f.key}: ${e?.message ?? e}`);

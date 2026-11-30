@@ -380,7 +380,7 @@ export async function scaleTenantRoutes(app: FastifyInstance) {
       [t.workspace.id, b.name, b.description, [...new Set(b.userIds)], [...new Set(b.channelIds)], b.startsAt ?? null, b.endsAt ?? null, t.userId],
     );
     await audit(t.workspace.id, t.userId, 'legal_hold.created', { type: 'legal_hold', id: row.id }, {
-      name: b.name,
+      hold: b.name,
       users: b.userIds.length,
       channels: b.channelIds.length,
       startsAt: b.startsAt ?? null,
@@ -420,7 +420,7 @@ export async function scaleTenantRoutes(app: FastifyInstance) {
       next.startsAt,
       next.endsAt,
     ]);
-    await audit(t.workspace.id, t.userId, 'legal_hold.updated', { type: 'legal_hold', id: h.id }, { name: next.name, users: next.userIds.length, channels: next.channelIds.length });
+    await audit(t.workspace.id, t.userId, 'legal_hold.updated', { type: 'legal_hold', id: h.id }, { hold: next.name, users: next.userIds.length, channels: next.channelIds.length });
     return { hold: toHold(await loadHold(t, h.id)) };
   });
 
@@ -431,7 +431,7 @@ export async function scaleTenantRoutes(app: FastifyInstance) {
     if (h.released_at) throw badRequest('This hold was already released', 'released');
     const r = await releaseHold(t.workspace.id, h.id, t.userId);
     if (!r) throw new HttpError(409, 'conflict', 'This hold was just released');
-    await audit(t.workspace.id, t.userId, 'legal_hold.released', { type: 'legal_hold', id: h.id }, { name: h.name, removedCopies: r.removed });
+    await audit(t.workspace.id, t.userId, 'legal_hold.released', { type: 'legal_hold', id: h.id }, { hold: h.name, removedCopies: r.removed });
     return { hold: toHold(await loadHold(t, h.id)), removedCopies: r.removed };
   });
 
@@ -454,7 +454,7 @@ export async function scaleTenantRoutes(app: FastifyInstance) {
     const t = req.tenant;
     requireOwner(t, 'export legal holds');
     const h = await loadHold(t, (req.params as any).id);
-    await audit(t.workspace.id, t.userId, 'legal_hold.exported', { type: 'legal_hold', id: h.id }, { name: h.name });
+    await audit(t.workspace.id, t.userId, 'legal_hold.exported', { type: 'legal_hold', id: h.id }, { hold: h.name });
     const safe = String(h.name).replace(/[^\w.-]+/g, '-').slice(0, 60) || 'hold';
     return reply
       .header('Content-Type', 'application/json; charset=utf-8')

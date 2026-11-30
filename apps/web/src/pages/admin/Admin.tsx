@@ -827,11 +827,11 @@ function Audit() {
   }
 
   if (!entries) return <p className="muted">Loading…</p>;
-  if (entries.length === 0) return <Empty icon="scroll" title="No activity yet" />;
   return (
     <>
       <p className="muted">Who changed what, and when. Kept for the life of the workspace.</p>
       <AuditExportBar />
+      {entries.length === 0 && <Empty icon="scroll" title="No activity yet" />}
       <ul className="audit-list">
         {entries.map((e) => (
           <li key={e.id}>
