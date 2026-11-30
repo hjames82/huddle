@@ -129,7 +129,7 @@ Slack's own direction changed what parity means:
 | GIFs (GIPHY) | Done | Server-side key, rating, reduced motion. |
 | Slash commands (built-in) | Done | `/remind`, `/status`, `/dnd`, `/invite`, `/msg`, `/shrug`, `/giphy`, `/fyi`, `/ask`, `/action`… |
 | App slash commands | In progress | |
-| Edit history / "edited" log for admins | Missing | `edited_at` only. Nothing is retained for compliance. |
+| Edit history / "edited" log for admins | Done | chan (P1-4): `message_edits` keeps every earlier version; "(edited)" opens the history for the author and admins (workspace setting `whoCanViewEditHistory`: author & admins / everyone / admins); retention prunes old versions; owner exports add `edit_history.json`. |
 | "This message was deleted" tombstones | Missing | Hard delete. Deleting a thread root cascades to every reply (`migrations/001_init.sql:89`). |
 | Message translation | Missing | |
 | Voice and video messages (clips) | Missing | |
@@ -146,18 +146,18 @@ Slack's own direction changed what parity means:
 | Topic, description, channel icon | Done | |
 | Archive / unarchive | Done | Archived channels are read-only: no posts, edits, reactions, pins or topic changes (P0-12). |
 | Rename channel | Done | |
-| Convert public to private (and back, for admins) | Missing | `PATCH /channels/:cid` has no `kind` field. |
+| Convert public to private (and back, for admins) | Done | chan (P1-6): `POST /channels/:cid/convert`. Public → private by managers and admins (non-members lose access live); private → public by admins only; default channels stay public. Group DM → private channel in place (members and history kept). Audited. |
 | Default channels | Done | |
 | Posting permissions (admins only) | Done | `postingPolicy`. |
 | Posting permissions (threads-only, specific people) | Missing | |
-| Channel managers role | Partial | Only the "creator" can manage (`permissions.ts:86-93`). Managers can't be assigned or transferred. |
+| Channel managers role | Done | chan (P1-5): `channel_members.role`; the creator is the first manager; admins and managers assign managers from the Members tab; managers rename, edit the description, set posting permission and the bookmarks policy, remove people and archive. Not yet: automatic transfer when the last manager is deactivated (admins can always manage). |
 | Per-channel retention | Done | `channels.retention_days`. |
 | Channel bookmarks / tabs | Missing | |
 | Channel canvases | In progress | |
 | Channel templates | Missing | |
 | Move a channel between workspaces | Missing | Enterprise. |
 | Shared channels (Slack Connect) | Missing | |
-| Channel member list / add / remove | Done | Members can add guests. See loopholes. |
+| Channel member list / add / remove | Done | Guests can only be added by admins (or managers, by setting). Manager and guest-type tags in the member list. |
 | Leave channel | Done | You can leave a default channel, but you can't be removed from one. Inconsistent. |
 | Channel analytics | Missing | Workspace-level stats only. |
 | Email into channel / RSS | In progress | |
@@ -248,7 +248,7 @@ Slack's own direction changed what parity means:
 | Quick switcher (Cmd/Ctrl+K) | Done | |
 | Activity view | Done | |
 | Home / DMs / Activity / Later / More tabs (mobile) | Done | Tabs: Home, DMs, Today, Activity, You. |
-| "All unreads" view | Partial | Today inbox covers DMs, mentions and threads, but not a channel-by-channel unread stream. |
+| "All unreads" view | Done | chan (P1-14): `GET /unreads`, sidebar item, Mark as read per conversation, keyboard (↑/↓, Enter, M); web and mobile. Muted conversations are left out. |
 | History back/forward, previous-unread navigation | Missing | No Alt+Up, Alt+Shift+Up or Ctrl+[. |
 | Multiple workspaces with a switcher | Done | |
 | Announcement banner | Done | Platform-level. |
@@ -312,7 +312,7 @@ Slack's own direction changed what parity means:
 | --- | --- | --- |
 | Roles: owner, admin, member, guest | Done | |
 | Primary owner, channel managers, custom roles / admin-role delegation | Missing | |
-| Multi-channel and single-channel guests, guest expiry | Partial | One guest type. Expiry works. Guest restrictions are leaky (see loopholes). |
+| Multi-channel and single-channel guests, guest expiry | Done | chan (P1-8): `guest_kind` on the membership and invite; single-channel guests are refused a second public/private channel by every route (`addChannelMembers`); admins switch the type. Expiry works. |
 | Invite controls, domain allowlist, auto-join by domain | Partial | Auto-join doesn't require a verified email by default. |
 | Approval requests for channels and invites | Done (beyond Slack) | |
 | Sign-in method policy, required 2FA | Done | |
@@ -375,9 +375,9 @@ Slack's own direction changed what parity means:
 | Esc mark read, Shift+Esc mark all read | Done | |
 | Up arrow to edit last message | Done | |
 | Cmd/Ctrl+B / I / Shift+X / Shift+U formatting | Done | |
-| Cmd/Ctrl+Shift+A all unreads | Missing | |
-| Cmd/Ctrl+Shift+T threads, Cmd/Ctrl+Shift+M activity, Cmd/Ctrl+Shift+K DMs | Missing | |
-| Alt+Up/Down previous/next conversation, Alt+Shift+Up/Down unread | Missing | |
+| Cmd/Ctrl+Shift+A all unreads | Done | chan |
+| Cmd/Ctrl+Shift+T threads, Cmd/Ctrl+Shift+M activity, Cmd/Ctrl+Shift+K DMs | Done | chan. Browsers keep some (e.g. Chrome's Ctrl+Shift+T reopens a tab) in a normal tab; they work in an installed/standalone window. |
+| Alt+Up/Down previous/next conversation, Alt+Shift+Up/Down unread | Done | chan: sidebar order, skips muted for "unread"; not while typing in a non-empty field. Also F6 focus regions and Cmd/Ctrl+Shift+\ react to the last message. Single registry (`SHORTCUTS`) for bindings and the help dialog. |
 | Cmd/Ctrl+[ / ] history back/forward | Missing | |
 | Cmd/Ctrl+N new message, Cmd/Ctrl+Shift+L browse channels | Missing | |
 | Message shortcuts with a message focused (E edit, R react, T thread, P pin, A save, M remind, Del) | Missing | |
@@ -521,7 +521,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     all still work in an archived channel.
     **Fix:** a single `assertWritable(channel)` helper in `loadChannel` for mutation routes.
 
-16. **Members can add guests to channels.**
+16. **[Done — P1-7]** **Members can add guests to channels.**
     `POST /channels/:cid/members` (`routes/channels.ts:226-238`) accepts any active workspace member, including guests. Any
     channel member can therefore widen a guest's access to more public or private channels. Slack reserves guests' public-channel
     access for owners and admins.
@@ -625,17 +625,17 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | P1-1 | **Done** — Configurable `trustProxy` | Done (harden): `TRUST_PROXY` (false by default; `true`, a hop count, or addresses/CIDRs). docker-compose sets `1` for Caddy; DEPLOY.md covers load balancers. |
 | P1-2 | Cursor pagination for members, profiles, browse, channel members, saved, activity and search | A shared `(created_at, id)` keyset helper. Add `nextCursor` to the shared API client. |
 | P1-3 | Better search | A `pg_trgm` index on `messages.body` and `attachments.filename`. Remove the legacy `/search`. Sort by relevance or date. Extract text from PDF/DOCX on upload. Optionally a Meilisearch adapter. |
-| P1-4 | Edit history (compliance) | A `message_edits(message_id, body, edited_at)` table, visible to admins and in exports. Optionally show the edit history to everyone. |
-| P1-5 | Channel managers | A `channel_members.role ('member','manager')`. `canManageChannel` checks for manager. Assign managers from channel details. Transfer on creator deactivation. |
-| P1-6 | Convert public and private channels, and group DM to private channel | `POST /channels/:cid/convert`, admin-only for private→public. Group DM → private channel creates a new channel and copies history (as Slack does). |
-| P1-7 | Restrict who can add guests to channels | `POST /channels/:cid/members` requires an admin when a target is a guest. Otherwise route it through an approval request. |
-| P1-8 | Single-channel guests | Add a `guest_kind ('multi','single')` with a one-channel limit enforced in `addChannelMembers`. Billing parity isn't needed. |
+| P1-4 | **Done** — Edit history (compliance) | A `message_edits(message_id, body, edited_at)` table, visible to admins and in exports. Optionally show the edit history to everyone. |
+| P1-5 | **Done** — Channel managers | A `channel_members.role ('member','manager')`. `canManageChannel` checks for manager. Assign managers from channel details. Transfer on creator deactivation. |
+| P1-6 | **Done** — Convert public and private channels, and group DM to private channel | `POST /channels/:cid/convert`, admin-only for private→public. Group DM → private channel creates a new channel and copies history (as Slack does). |
+| P1-7 | **Done** — Restrict who can add guests to channels | Done (chan): adding a guest to a channel (members tab, channel creation, group DM conversion) needs an admin, or a channel manager when `whoCanAddGuestsToChannels` is `admins_and_managers` (`guest_needs_admin`). Guest *invites* still follow `whoCanInvite` (with approval requests) and P0-1. Tests: `chan.test.ts`. |
+| P1-8 | **Done** — Single-channel guests | Done (chan): `workspace_members.guest_kind` / `invites.guest_kind`, one-channel limit in `addChannelMembers` (`single_channel_guest`), `PUT /members/:uid/guest-kind` for admins; shown in member lists and Admin → Members on web and mobile. Tests: `chan.test.ts`. |
 | P1-9 | Audit Logs API, audit export and anomaly events | A token-scoped `GET /api/audit` with cursor and filters, and CSV export. Emit anomaly events (new country, mass download, export). Extend audit coverage to exports, sign-ins and file downloads by admins. |
 | P1-10 | Legal holds | A `legal_holds(user_ids, channel_ids, from, to)` table. Retention, soft delete and user delete skip held rows. Hold-aware export. |
 | P1-11 | Channel bookmarks / tabs | A `channel_bookmarks(channel_id, title, url, emoji, position)` table, shown on the channel header bar on web and mobile. It's a natural place for canvases and lists later. |
 | P1-12 | Mobile admin parity and export | Port the Emoji, Profile fields, Channels and Notifications admin pages. Add export download through a signed URL. |
-| P1-13 | Keyboard shortcut parity | Add Cmd/Ctrl+Shift+A/T/M/K, Alt+Up/Down (and Alt+Shift+Up/Down for unread), Cmd/Ctrl+[ ], Cmd/Ctrl+N, Cmd/Ctrl+Shift+L, Cmd/Ctrl+F in conversation, and focused-message keys (E/R/T/P/A/M/Del). Move them into a single registry that the help modal also uses. |
-| P1-14 | "All unreads" view | `GET /unreads` groups unread channel messages by channel, with "mark channel read". Web and mobile. |
+| P1-13 | **Mostly done** — Keyboard shortcut parity | Done (chan): Cmd/Ctrl+Shift+A/T/M/K, Alt(+Shift)+Up/Down, F6, Cmd/Ctrl+Shift+\\, one `SHORTCUTS` registry used by the help dialog. Still open: Cmd/Ctrl+[ ], Cmd/Ctrl+N, Cmd/Ctrl+Shift+L, focused-message keys. Original sketch: add Cmd/Ctrl+Shift+A/T/M/K, Alt+Up/Down (and Alt+Shift+Up/Down for unread), Cmd/Ctrl+[ ], Cmd/Ctrl+N, Cmd/Ctrl+Shift+L, Cmd/Ctrl+F in conversation, and focused-message keys (E/R/T/P/A/M/Del). Move them into a single registry that the help modal also uses. |
+| P1-14 | **Done** — "All unreads" view | `GET /unreads` groups unread channel messages by channel, with "mark channel read". Web and mobile. |
 | P1-15 | Session policy | Workspace settings for session lifetime and idle timeout, plus "sign out on mobile after N days". Enforce them in `authenticateToken` and `resolveTenant`. |
 | P1-16 | MCP server, Workflow Builder, canvases, polls | In progress. MCP should mirror Slack's RTS scopes: public, private, DM and group DM separately. |
 | P1-17 | Socket Mode-style app connections | Apps open an outbound WebSocket authenticated with an app-level token and receive Events and interactivity over it. Suits self-hosted bots behind NAT. |

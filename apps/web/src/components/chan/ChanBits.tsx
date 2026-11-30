@@ -46,7 +46,7 @@ export function EditedLabel({ m, canView }: { m: Message; canView: boolean }) {
         (edited)
       </button>
       {open && (
-        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        <div onClick={(e) => e.stopPropagation()}>
           <EditHistoryDialog messageId={m.id} onClose={() => setOpen(false)} />
         </div>
       )}
