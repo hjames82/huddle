@@ -29,7 +29,6 @@
     },
     "android": {
       "package": "com.huddle.app",
-      "edgeToEdgeEnabled": true,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -88,7 +87,8 @@
         }
       ],
       "expo-dev-client",
-      "./plugins/withHuddleIos"
+      "./plugins/withHuddleIos",
+      "./plugins/withHuddleAndroid"
     ],
     "experiments": {
       "typedRoutes": false

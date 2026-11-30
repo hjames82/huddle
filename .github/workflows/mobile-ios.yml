@@ -1,0 +1,318 @@
+# Builds the Huddle iOS app (apps/mobile/ios) on a GitHub-hosted Mac. No Expo/EAS services.
+#
+#   lane=simulator   Release build for the iOS Simulator, no signing (always runs; artifact: .app zip)
+#   lane=testflight  also archives with automatic signing through an App Store Connect API key,
+#                    exports an App Store IPA and uploads it to TestFlight
+#
+# Run it: Actions → mobile-ios → Run workflow, or
+#   gh workflow run mobile-ios.yml -f lane=testflight -f api_url=https://chat.example.com
+# Setup (secrets and variables): apps/mobile/README.md → "Builds in GitHub Actions".
+# Only manual runs: macOS minutes count 10x against a private repository's free minutes.
+name: mobile-ios
+
+on:
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: "simulator = unsigned Simulator build; testflight = also sign and upload to TestFlight"
+        type: choice
+        options: [simulator, testflight]
+        default: simulator
+      api_url:
+        description: "Huddle server URL baked into the app (empty = repository variable HUDDLE_API_URL)"
+        type: string
+        required: false
+        default: ""
+      xcode:
+        description: "Xcode version on the runner (newest installed 26.x by default; or exact, e.g. 26.1)"
+        type: string
+        required: false
+        default: "26"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}-${{ inputs.lane }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: iOS ${{ inputs.lane }}
+    runs-on: macos-latest
+    timeout-minutes: 150
+    env:
+      LANE: ${{ inputs.lane || 'simulator' }}
+      XCODE_WANT: ${{ inputs.xcode || '26' }}
+      API_URL_INPUT: ${{ inputs.api_url }}
+      API_URL_VAR: ${{ vars.HUDDLE_API_URL }}
+      WEB_URL_VAR: ${{ vars.HUDDLE_WEB_URL }}
+      BUILD_NUMBER_OFFSET: ${{ vars.HUDDLE_BUILD_NUMBER_OFFSET }}
+      IOS_DIR: apps/mobile/ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        id: xcode
+        run: |
+          set -euo pipefail
+          pick=""
+          if [ -d "/Applications/Xcode_${XCODE_WANT}.app" ]; then
+            pick="/Applications/Xcode_${XCODE_WANT}.app"
+          else
+            # Newest stable Xcode_<want>.x (no betas / release candidates).
+            pick=$(find /Applications -maxdepth 1 -name "Xcode_${XCODE_WANT}*.app" ! -iname '*beta*' ! -iname '*release_candidate*' ! -iname '*_rc*' 2>/dev/null | sort -V | tail -n 1)
+          fi
+          if [ -z "$pick" ]; then
+            echo "::error::No Xcode ${XCODE_WANT} on this runner. Installed:"; ls -d /Applications/Xcode*.app; exit 1
+          fi
+          sudo xcode-select -s "$pick/Contents/Developer"
+          xcodebuild -version
+          echo "version=$(xcodebuild -version | head -n 1 | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure the build
+        id: cfg
+        run: |
+          set -euo pipefail
+          url="${API_URL_INPUT:-${API_URL_VAR:-}}"
+          if [ -z "$url" ]; then
+            url="https://set-HUDDLE_API_URL.invalid"
+            echo "::warning title=No server URL::Set the repository variable HUDDLE_API_URL (or the api_url input). This build points at $url and can't sign in."
+          fi
+          url="${url%/}"
+          case "$url" in
+            https://*) ;;
+            http://*) echo "::warning title=http:// server::iOS only allows plain http:// to local-network addresses (App Transport Security). Use https:// for TestFlight." ;;
+            *) echo "::error::api_url must start with http:// or https:// (got: $url)"; exit 1 ;;
+          esac
+          # Baked into main.jsbundle by the "Bundle React Native code and images" build phase.
+          {
+            echo "EXPO_PUBLIC_API_URL=$url"
+            if [ -n "${WEB_URL_VAR:-}" ]; then echo "EXPO_PUBLIC_WEB_URL=${WEB_URL_VAR%/}"; fi
+          } > apps/mobile/.env
+          # Xcode's build phases find node through this file.
+          echo "export NODE_BINARY=$(command -v node)" > "$IOS_DIR/.xcode.env.local"
+          build=$(( GITHUB_RUN_NUMBER + ${BUILD_NUMBER_OFFSET:-0} ))
+          version=$(node -p "require('./apps/mobile/app.json').expo.version")
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build" "$IOS_DIR/Huddle/Info.plist"
+          {
+            echo "api_url=$url"
+            echo "version=$version"
+            echo "build=$build"
+          } >> "$GITHUB_OUTPUT"
+          echo "Server: $url  version $version ($build)  lane $LANE"
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ runner.arch }}-xcode${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/mobile/ios/Podfile', 'apps/mobile/ios/Podfile.properties.json', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            pods-${{ runner.os }}-${{ runner.arch }}-xcode${{ steps.xcode.outputs.version }}-
+
+      - name: pod install
+        working-directory: apps/mobile/ios
+        run: |
+          pod --version
+          pod install || pod install --repo-update
+
+      - name: Build for the Simulator (Release, unsigned)
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          fmt() { if command -v xcbeautify >/dev/null; then xcbeautify --renderer github-actions; else cat; fi; }
+          xcodebuild -workspace Huddle.xcworkspace -scheme Huddle -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | tee "$RUNNER_TEMP/xcodebuild-simulator.log" | fmt
+          app=build/sim/Build/Products/Release-iphonesimulator/Huddle.app
+          test -f "$app/main.jsbundle" || { echo "::error::main.jsbundle missing from $app"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$GITHUB_WORKSPACE/dist/Huddle-simulator.zip"
+
+      - name: Upload Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: huddle-ios-${{ steps.cfg.outputs.version }}-${{ steps.cfg.outputs.build }}-simulator
+          path: dist/Huddle-simulator.zip
+          retention-days: 7
+          if-no-files-found: error
+
+      # ---------------------------------------------------------------- TestFlight
+      - name: Check App Store Connect secrets
+        if: env.LANE == 'testflight'
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
+        run: |
+          missing=()
+          [ -n "${KEY_ID:-}" ] || missing+=(APP_STORE_CONNECT_KEY_ID)
+          [ -n "${ISSUER_ID:-}" ] || missing+=(APP_STORE_CONNECT_ISSUER_ID)
+          [ -n "${KEY_P8:-}" ] || missing+=(APP_STORE_CONNECT_KEY_P8)
+          [ -n "${TEAM_ID:-}" ] || missing+=(APPLE_TEAM_ID)
+          [ -n "${BUNDLE_ID:-}" ] || missing+=(IOS_BUNDLE_ID)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error title=TestFlight not configured::Missing repository secrets: ${missing[*]}. See apps/mobile/README.md → Builds in GitHub Actions. (The Simulator build above succeeded.)"
+            exit 1
+          fi
+
+      - name: Prepare signing (API key, keychain, bundle id)
+        if: env.LANE == 'testflight'
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          # The .p8 private key: a file only this user can read, deleted in the last step.
+          keydir="$RUNNER_TEMP/asc"
+          (umask 077; mkdir -p "$keydir"; printf '%s\n' "$KEY_P8" > "$keydir/AuthKey_${KEY_ID}.p8")
+          echo "ASC_KEY_PATH=$keydir/AuthKey_${KEY_ID}.p8" >> "$GITHUB_ENV"
+          echo "API_PRIVATE_KEYS_DIR=$keydir" >> "$GITHUB_ENV"
+          # A throwaway keychain for the signing certificate Xcode fetches/creates.
+          kc="$RUNNER_TEMP/huddle-signing.keychain-db"
+          kcpw=$(uuidgen)
+          echo "::add-mask::$kcpw"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          existing=()
+          while IFS= read -r line; do existing+=("$(echo "$line" | tr -d '"' | xargs)"); done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$kc" "${existing[@]}"
+          security default-keychain -s "$kc"
+          echo "SIGNING_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+          # Signing.xcconfig includes this file (gitignored): team and bundle id for every config.
+          cat > "$IOS_DIR/Signing.local.xcconfig" <<EOF
+          PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID
+          DEVELOPMENT_TEAM = $TEAM_ID
+          CODE_SIGN_STYLE = Automatic
+          EOF
+
+      - name: Archive (automatic signing)
+        if: env.LANE == 'testflight'
+        working-directory: apps/mobile/ios
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          # On the command line too, so Pods resource bundles that need a team get one
+          # (the bundle id stays in Signing.local.xcconfig: it must not apply to the Pods).
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          fmt() { if command -v xcbeautify >/dev/null; then xcbeautify --renderer github-actions; else cat; fi; }
+          xcodebuild -workspace Huddle.xcworkspace -scheme Huddle -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Huddle.xcarchive" -derivedDataPath build/device \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" COMPILER_INDEX_STORE_ENABLE=NO archive 2>&1 | tee "$RUNNER_TEMP/xcodebuild-archive.log" | fmt
+
+      - name: Export the App Store IPA
+        if: env.LANE == 'testflight'
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          opts="$RUNNER_TEMP/ExportOptions.plist"
+          cat > "$opts" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Huddle.xcarchive" \
+            -exportOptionsPlist "$opts" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild-export.log"
+          ipa=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name '*.ipa' | head -n 1)
+          test -n "$ipa" || { echo "::error::No .ipa exported"; exit 1; }
+          echo "IPA=$ipa" >> "$GITHUB_ENV"
+
+      - name: Upload to TestFlight
+        if: env.LANE == 'testflight'
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          # altool reads the key from API_PRIVATE_KEYS_DIR/AuthKey_<id>.p8.
+          if xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"; then
+            exit 0
+          fi
+          echo "::warning::altool upload failed; trying xcodebuild -exportArchive with destination=upload."
+          opts="$RUNNER_TEMP/UploadOptions.plist"
+          sed 's|<string>export</string>|<string>upload</string>|' "$RUNNER_TEMP/ExportOptions.plist" > "$opts"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Huddle.xcarchive" \
+            -exportOptionsPlist "$opts" -exportPath "$RUNNER_TEMP/upload" -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+
+      - name: Upload xcodebuild logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs-${{ github.run_number }}
+          path: ${{ runner.temp }}/xcodebuild-*.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/asc" "$IOS_DIR/Signing.local.xcconfig"
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$SIGNING_KEYCHAIN" || true
+            security default-keychain -s "$HOME/Library/Keychains/login.keychain-db" || true
+          fi
+
+      - name: Summary
+        if: success()
+        env:
+          API_URL: ${{ steps.cfg.outputs.api_url }}
+          VERSION: ${{ steps.cfg.outputs.version }}
+          BUILD: ${{ steps.cfg.outputs.build }}
+          XCODE: ${{ steps.xcode.outputs.version }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "## Huddle for iOS ${VERSION} (${BUILD}), ${LANE}"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Server baked in | \`${API_URL}\` |"
+            echo "| Xcode | ${XCODE} |"
+            echo "| Build number (CFBundleVersion) | ${BUILD} |"
+            echo
+            echo "**Simulator app:** ${RUN_URL} → Artifacts → *huddle-ios-${VERSION}-${BUILD}-simulator*. Unzip, then \`xcrun simctl install booted Huddle.app\` (or drag it onto a running Simulator)."
+            if [ "$LANE" = testflight ]; then
+              echo
+              echo "**TestFlight:** uploaded ${BUNDLE_ID:+\`$BUNDLE_ID\` }build ${BUILD}. It appears in App Store Connect → your app → TestFlight after Apple processes it (usually 5–30 minutes); internal testers get it automatically once they're in a testing group, external testers after Beta App Review."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,247 @@
+# Builds the Huddle Android app (apps/mobile/android) with Gradle and uploads the APK (and an
+# AAB for Google Play when a release keystore is configured). No Expo/EAS services are used.
+#
+# Run it: Actions → mobile-android → Run workflow, or
+#   gh workflow run mobile-android.yml -f build_type=release -f api_url=https://chat.example.com
+# Setup (secrets and variables): apps/mobile/README.md → "Builds in GitHub Actions".
+name: mobile-android
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "release = standalone app with the JavaScript inside (install on a phone); debug = development client that loads JavaScript from Metro"
+        type: choice
+        options: [release, debug]
+        default: release
+      api_url:
+        description: "Huddle server URL baked into the app (empty = repository variable HUDDLE_API_URL)"
+        type: string
+        required: false
+        default: ""
+      allow_cleartext:
+        description: "Let a release build use a plain http:// server (testing on a LAN only)"
+        type: boolean
+        default: false
+      abis:
+        description: "CPU architectures (comma separated)"
+        type: string
+        required: false
+        default: "armeabi-v7a,arm64-v8a,x86_64"
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/mobile-android.yml"
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/mobile-android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Android ${{ inputs.build_type || 'release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'release' }}
+      # Pull requests build one architecture only, to keep them quick.
+      ABIS: ${{ inputs.abis || (github.event_name == 'pull_request' && 'arm64-v8a') || 'armeabi-v7a,arm64-v8a,x86_64' }}
+      API_URL_INPUT: ${{ inputs.api_url }}
+      API_URL_VAR: ${{ vars.HUDDLE_API_URL }}
+      WEB_URL_VAR: ${{ vars.HUDDLE_WEB_URL }}
+      ALLOW_CLEARTEXT_INPUT: ${{ inputs.allow_cleartext && 'true' || 'false' }}
+      BUILD_NUMBER_OFFSET: ${{ vars.HUDDLE_BUILD_NUMBER_OFFSET }}
+      HUDDLE_ANDROID_APPLICATION_ID: ${{ vars.HUDDLE_ANDROID_APPLICATION_ID }}
+      HUDDLE_APP_NAME: ${{ vars.HUDDLE_APP_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure the build
+        id: cfg
+        run: |
+          set -euo pipefail
+          url="${API_URL_INPUT:-${API_URL_VAR:-}}"
+          if [ -z "$url" ]; then
+            url="https://set-HUDDLE_API_URL.invalid"
+            echo "::warning title=No server URL::Set the repository variable HUDDLE_API_URL (or the api_url input). This build points at $url and can't sign in."
+          fi
+          url="${url%/}"
+          case "$url" in
+            http://*|https://*) ;;
+            *) echo "::error::api_url must start with http:// or https:// (got: $url)"; exit 1 ;;
+          esac
+          cleartext="$ALLOW_CLEARTEXT_INPUT"
+          if [ "$BUILD_TYPE" = release ] && [ "${url#http://}" != "$url" ] && [ "$cleartext" != true ]; then
+            echo "::warning title=http:// server in a release build::Release builds only allow https. Re-run with allow_cleartext=true to test against $url, or use an https:// server."
+          fi
+          # Baked into the JavaScript bundle by `expo export:embed` (run by Gradle).
+          {
+            echo "EXPO_PUBLIC_API_URL=$url"
+            if [ -n "${WEB_URL_VAR:-}" ]; then echo "EXPO_PUBLIC_WEB_URL=${WEB_URL_VAR%/}"; fi
+          } > apps/mobile/.env
+          code=$(( GITHUB_RUN_NUMBER + ${BUILD_NUMBER_OFFSET:-0} ))
+          version=$(node -p "require('./apps/mobile/app.json').expo.version")
+          {
+            echo "HUDDLE_ANDROID_VERSION_CODE=$code"
+            echo "HUDDLE_ANDROID_VERSION_NAME=$version"
+            echo "HUDDLE_ANDROID_ALLOW_CLEARTEXT=$cleartext"
+          } >> "$GITHUB_ENV"
+          {
+            echo "api_url=$url"
+            echo "version=$version"
+            echo "code=$code"
+            echo "cleartext=$cleartext"
+          } >> "$GITHUB_OUTPUT"
+          echo "Server: $url  version $version ($code)  type $BUILD_TYPE  ABIs $ABIS"
+
+      - name: Accept Android SDK licenses
+        run: |
+          sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$sdkm" ]; then yes | "$sdkm" --licenses >/dev/null || true; fi
+
+      # Release keystore from secrets. Never on pull requests (forks get no secrets anyway).
+      - name: Release keystore
+        id: keystore
+        if: github.event_name != 'pull_request' && env.BUILD_TYPE == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HUDDLE_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.HUDDLE_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HUDDLE_ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "No HUDDLE_ANDROID_KEYSTORE_BASE64 secret: the release APK is signed with the debug key (fine for testing, not for Google Play); no AAB."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "${KEYSTORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ]; then
+            echo "::error::HUDDLE_ANDROID_KEYSTORE_BASE64 is set but HUDDLE_ANDROID_KEYSTORE_PASSWORD or HUDDLE_ANDROID_KEY_ALIAS is missing."
+            exit 1
+          fi
+          file="$RUNNER_TEMP/huddle-release.keystore"
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$file")
+          echo "HUDDLE_ANDROID_KEYSTORE_FILE=$file" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Gradle build
+        working-directory: apps/mobile/android
+        env:
+          HUDDLE_ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.HUDDLE_ANDROID_KEYSTORE_PASSWORD || '' }}
+          HUDDLE_ANDROID_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.HUDDLE_ANDROID_KEY_ALIAS || '' }}
+          # Many keystores use the store password for the key too.
+          HUDDLE_ANDROID_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && (secrets.HUDDLE_ANDROID_KEY_PASSWORD || secrets.HUDDLE_ANDROID_KEYSTORE_PASSWORD) || '' }}
+          SIGNED: ${{ steps.keystore.outputs.signed || 'false' }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.gradle
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError' 'kotlin.daemon.jvmargs=-Xmx2g' >> ~/.gradle/gradle.properties
+          if [ "$BUILD_TYPE" = release ]; then
+            tasks=(assembleRelease)
+            if [ "$SIGNED" = true ]; then tasks+=(bundleRelease); fi
+          else
+            tasks=(assembleDebug)
+          fi
+          ./gradlew "${tasks[@]}" -PreactNativeArchitectures="$ABIS" --stacktrace
+
+      - name: Collect outputs
+        id: out
+        env:
+          VERSION: ${{ steps.cfg.outputs.version }}
+          CODE: ${{ steps.cfg.outputs.code }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          base="huddle-android-${VERSION}-${CODE}-${BUILD_TYPE}"
+          cp "apps/mobile/android/app/build/outputs/apk/${BUILD_TYPE}/app-${BUILD_TYPE}.apk" "dist/${base}.apk"
+          aab="apps/mobile/android/app/build/outputs/bundle/release/app-release.aab"
+          if [ -f "$aab" ]; then cp "$aab" "dist/${base}.aab"; echo "aab=dist/${base}.aab" >> "$GITHUB_OUTPUT"; fi
+          echo "apk=dist/${base}.apk" >> "$GITHUB_OUTPUT"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
+          ls -la dist
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.out.outputs.base }}-apk
+          path: ${{ steps.out.outputs.apk }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload AAB (Google Play)
+        if: steps.out.outputs.aab != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.out.outputs.base }}-aab
+          path: ${{ steps.out.outputs.aab }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Summary
+        if: success()
+        env:
+          API_URL: ${{ steps.cfg.outputs.api_url }}
+          VERSION: ${{ steps.cfg.outputs.version }}
+          CODE: ${{ steps.cfg.outputs.code }}
+          CLEARTEXT: ${{ steps.cfg.outputs.cleartext }}
+          SIGNED: ${{ steps.keystore.outputs.signed || 'false' }}
+          BASE: ${{ steps.out.outputs.base }}
+          AAB: ${{ steps.out.outputs.aab }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "## Huddle for Android ${VERSION} (${CODE}), ${BUILD_TYPE}"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Server baked in | \`${API_URL}\` |"
+            echo "| Application id | \`${HUDDLE_ANDROID_APPLICATION_ID:-com.huddle.app}\` |"
+            echo "| Signed with | $([ "$SIGNED" = true ] && echo 'release keystore' || echo 'debug key (testing only)') |"
+            echo "| Plain http allowed | $([ "$BUILD_TYPE" = debug ] || [ "$CLEARTEXT" = true ] && echo yes || echo 'no (https only)') |"
+            echo "| Architectures | ${ABIS} |"
+            echo
+            echo "### Install on an Android phone"
+            echo "1. Open this run: ${RUN_URL} → **Artifacts** → download **${BASE}-apk** (a zip with the .apk inside; artifacts need a signed-in GitHub account)."
+            echo "2. On the phone: open the .apk (Files app) and allow **Install unknown apps** for that app when asked."
+            echo "   Or from a computer with USB debugging on: \`adb install -r ${BASE}.apk\`."
+            echo "3. Updating: builds signed with the same key install over each other. Switching between debug-key and release-key builds needs an uninstall first."
+            if [ "$BUILD_TYPE" = debug ]; then
+              echo
+              echo "> This is a **debug** (development client) build: it loads JavaScript from Metro (\`pnpm --filter @huddle/mobile start:dev\`). For a standalone app, run with build_type=release."
+            fi
+            if [ -n "$AAB" ]; then
+              echo
+              echo "**Google Play:** download **${BASE}-aab** and upload it in Play Console → your app → Testing/Production → Create release."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

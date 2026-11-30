@@ -10,6 +10,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "ios:prebuild": "expo prebuild --platform ios --clean --no-install",
+    "android:prebuild": "expo prebuild --platform android --clean --no-install",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit"
