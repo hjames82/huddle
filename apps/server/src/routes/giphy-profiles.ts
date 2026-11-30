@@ -24,6 +24,8 @@ import { requireAdmin, type Tenant } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { storage } from '../lib/storage';
 import { emit, rooms } from '../realtime';
+import { pageReq } from '../lib/scale/paginate';
+import { pageArray } from '../lib/scale/lists';
 
 const UUID = /^[0-9a-f-]{36}$/;
 const MAX_BANNER = 2 * 1024 * 1024;
@@ -177,7 +179,11 @@ export async function profileRoutes(app: FastifyInstance) {
     // harden: guests only see profiles of people they share a conversation with.
     const vis = await visiblePeople(req.tenant);
     const all = await profilesFor(req.tenant);
-    return { profiles: vis ? all.filter((p) => vis.has(p.userId)) : all };
+    const list = vis ? all.filter((p) => vis.has(p.userId)) : all;
+    const pg = pageReq(req.query, 1); // scale (P1-2): ?limit=&cursor= pages by user id; without limit all, as before
+    if (!pg.limit) return { profiles: list };
+    const page = pageArray(list, pg, (p) => p.userId);
+    return { profiles: page.items, nextCursor: page.nextCursor };
   });
 
   app.get('/profiles/:uid', async (req) => {

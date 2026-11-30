@@ -25,17 +25,17 @@ describe('files', () => {
     expect(up.statusCode).toBe(200);
     const att = up.json().attachment;
     // b can't fetch an unattached upload
-    expect((await app.inject({ url: `${att.url}?token=${b.token}` })).statusCode).toBe(404);
+    expect((await app.inject({ url: `${att.url}`, headers: { authorization: `Bearer ${b.token}` } })).statusCode).toBe(404);
     const gen = (await a.ok('GET', `/w/${w}/channels`)).channels.find((c: any) => c.name === 'general');
     // b can't attach a's upload
     expect((await b.req('POST', `/w/${w}/channels/${gen.id}/messages`, { body: 'x', attachmentIds: [att.id] })).status).toBe(400);
     const { message } = await a.ok('POST', `/w/${w}/channels/${gen.id}/messages`, { body: '', attachmentIds: [att.id] });
     expect(message.attachments[0].filename).toBe('note.txt');
-    const dl = await app.inject({ url: `${att.url}?token=${b.token}` });
+    const dl = await app.inject({ url: `${att.url}`, headers: { authorization: `Bearer ${b.token}` } });
     expect(dl.statusCode).toBe(200);
     expect(dl.body).toBe('hello file');
     expect(dl.headers['content-disposition']).toMatch(/^attachment/);
-    expect((await app.inject({ url: `${att.url}?token=${out.token}` })).statusCode).toBe(404);
+    expect((await app.inject({ url: `${att.url}`, headers: { authorization: `Bearer ${out.token}` } })).statusCode).toBe(404);
 
     await a.ok('PATCH', `/w/${w}`, { settings: { maxFileSizeMb: 1 } });
     const big = multipart('big.bin', 'application/octet-stream', 'x'.repeat(1024 * 1024 + 10));

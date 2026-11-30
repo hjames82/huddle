@@ -194,6 +194,7 @@ describe('tokens', () => {
       'pins.add': { messageId: message.id },
       'pins.remove': { messageId: message.id },
       'pins.list': { channel: gen.id },
+      'audit.logs': {}, // scale
     };
     const scoped = METHODS.filter((m) => m.scopes.length && m.name !== 'team.info');
     expect(scoped.map((m) => m.name).sort()).toEqual(Object.keys(args).sort());

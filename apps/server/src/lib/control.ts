@@ -1,3 +1,4 @@
+import { storageLocation } from './scale/quota';
 import path from 'node:path';
 import { emitMemberUpdated } from './harden/people';
 import {
@@ -423,7 +424,7 @@ export async function dataSummary(t: Tenant): Promise<DataSummary> {
   return {
     selfHosted: true,
     database: { engine: 'PostgreSQL', ...databaseLocation() },
-    files: { storage: 'Local disk on the server', location: path.resolve(config.uploadDir), count: files.n, bytes: Number(files.bytes) },
+    files: storageLocation(files.n, Number(files.bytes)), // scale: disk or S3-compatible bucket
     counts: { members: members.n, channels: channels.n, messages: messages.n },
     oldestMessageAt: messages.oldest ?? null,
     retention: {

@@ -7,6 +7,7 @@ import { allowThirdPartyApps } from '../runtimeConfig';
 import { kickFromWorkspace } from '../../realtime';
 import { addBotToWorkspace, INSTALL_SELECT, toInstallation } from './model';
 import { issueBotToken } from './tokens';
+import { OWNER_ONLY_SCOPES } from '@huddle/shared';
 
 /**
  * Installing an app in a workspace — one path for "Install to workspace" in the app's settings and
@@ -27,6 +28,12 @@ export interface Installer {
 
 export type InstallResult = { status: 'active'; installation: ReturnType<typeof toInstallation>; botToken: string; installationRow: any } | { status: 'pending'; installation: ReturnType<typeof toInstallation> };
 
+/** scale: owner-only scopes (OWNER_ONLY_SCOPES) can't be granted — or requested for approval — by anyone else. */
+export function assertOwnerOnlyScopes(role: string | null | undefined, scopes: readonly string[], right: string) {
+  const owner = scopes.filter((s) => (OWNER_ONLY_SCOPES as readonly string[]).includes(s));
+  if (owner.length && role !== 'owner' && right !== 'request') throw forbidden(`Only a workspace owner can grant ${owner.join(', ')}`);
+}
+
 export function assertInstallable(app: any, workspaceId: string) {
   if (app.workspace_id === workspaceId) return;
   if (!app.distributed) throw notFound('App not found');
@@ -38,6 +45,7 @@ export async function installApp(who: Installer, app: any, requested: Scope[], o
   const scopes = normalizeScopes(requested);
   const right = installRight(who.role, who.settings);
   if (right === 'no') throw forbidden('Only admins can install apps in this workspace');
+  assertOwnerOnlyScopes(who.role, scopes, right); // scale: auditlogs:read needs an owner
   const existing = await one(`SELECT * FROM app_installations WHERE app_id=$1 AND workspace_id=$2`, [app.id, who.workspaceId]);
   if (existing?.status === 'disabled' && !isAdmin(who.role)) throw forbidden('An admin turned this app off in this workspace');
   const covered = existing?.status === 'active' && scopes.every((s) => existing.scopes.includes(s));
@@ -78,6 +86,9 @@ export async function installApp(who: Installer, app: any, requested: Scope[], o
 
 /** Admin approves a pending request: the app becomes active (the requester then installs it to get a token). */
 export async function approveInstall(workspaceId: string, adminId: string, installationId: string) {
+  // scale: only an owner may approve an app asking for owner-only scopes (auditlogs:read).
+  const pending = await one(`SELECT i.scopes, wm.role FROM app_installations i LEFT JOIN workspace_members wm ON wm.workspace_id=i.workspace_id AND wm.user_id=$3 WHERE i.id=$1 AND i.workspace_id=$2`, [installationId, workspaceId, adminId]);
+  if (pending) assertOwnerOnlyScopes(pending.role, pending.scopes ?? [], 'yes');
   const row = await one(`UPDATE app_installations SET status='active', approved_by=$3, updated_at=now() WHERE id=$1 AND workspace_id=$2 AND status IN ('pending','disabled') RETURNING *`, [installationId, workspaceId, adminId]);
   if (!row) throw notFound('Request not found');
   const app = await one(`SELECT * FROM apps WHERE id=$1`, [row.app_id]);

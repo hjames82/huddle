@@ -22,7 +22,7 @@ import { toChannel } from '../serialize';
 import { uploadCapMb } from '../platform';
 import { mergeSettings, DEFAULT_WORKSPACE_SETTINGS } from '@huddle/shared';
 import { ZipReader } from './zip';
-import { checkCancel, dataioConfig, emitJob, jobPath, progressReporter } from './core';
+import { checkCancel, dataioConfig, emitJob, localJobFile, progressReporter } from './core';
 
 /**
  * Slack export → Huddle.
@@ -222,7 +222,7 @@ function plannedChannel(c: Conversation, taken: Map<string, { kind: string; id: 
 export async function analyzeImport(job: any): Promise<ImportPreview> {
   const progress = progressReporter(job.id);
   await progress.set('Reading the archive', 0, 1, true);
-  const x = await openSlackExport(jobPath(job.file_key));
+  const x = await openSlackExport(await localJobFile(job.file_key));
   try {
     const w = job.workspace_id as string;
     const [emails, userMap, botMap, chMap, taken] = await Promise.all([
@@ -661,7 +661,7 @@ export function emptyImportReport(): ImportReport {
 export async function runImport(job: any): Promise<ImportReport> {
   const progress = progressReporter(job.id);
   await progress.set('Reading the archive', 0, 1, true);
-  const x = await openSlackExport(jobPath(job.file_key));
+  const x = await openSlackExport(await localJobFile(job.file_key));
   const w = job.workspace_id as string;
   try {
     const ws = await one(`SELECT settings FROM workspaces WHERE id=$1`, [w]);

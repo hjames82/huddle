@@ -43,7 +43,7 @@ import { hydrateMessages } from '../lib/serialize';
 import { loadChannel, loadMessage, type Tenant } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { callAs } from '../lib/internal';
-import { storage } from '../lib/storage';
+import { sendStored } from '../lib/scale/signed';
 import { emit, rooms } from '../realtime';
 import { registerCommand } from '../commands/registry';
 import { pollsFor } from '../lib/collab/polls';
@@ -551,13 +551,7 @@ export async function collabRoutes(app: FastifyInstance) {
       [row.id, (req.params as any).fid, t.workspace.id],
     );
     if (!a) throw notFound('File not found');
-    reply
-      .header('Content-Type', a.mime_type)
-      .header('Content-Disposition', `inline; filename="${encodeURIComponent(a.filename)}"`)
-      .header('Cache-Control', 'private, max-age=3600')
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'");
-    return reply.send(storage.stream(a.storage_key));
+    return sendStored(req, reply, { key: a.storage_key, mime: a.mime_type, filename: a.filename, inline: true, csp: "default-src 'none'; img-src 'self'" }); // scale
   });
 
   /** Raw Yjs state (debugging/export tooling; same access as opening the canvas). */

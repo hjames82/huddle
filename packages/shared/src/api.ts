@@ -26,6 +26,8 @@ import type { NotificationPrefs, PushStatus, TestNotificationResult } from './no
 import type { ApprovalRequest, ChannelRetention, DataSummary, HealthFixAction, HealthReport, NewApprovalRequest, PresetId, SettingChange } from './control';
 import type { ActionListItem, IntentKind, MessageMetaInput, ReceiptDetail, ReceiptSummary } from './actions';
 import type { AiCapability, InboxResponse, SnoozePreset, SummaryResult, SummaryScope } from './inbox';
+import { signFileUrl, type FileKey } from './scale';
+import type * as Scale from './scale';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -250,9 +252,14 @@ export class ApiClient {
   uploadFile(wid: string, form: FormData) {
     return this.request<{ attachment: Attachment }>('POST', `/w/${wid}/files`, form);
   }
-  /** Absolute URL for an attachment (append token for <img> tags that can't send headers). */
-  fileUrl(a: Pick<Attachment, 'url'>, token?: string | null) {
-    return `${this.opts.baseUrl}${a.url}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  /**
+   * Absolute URL for an attachment (or any /api file route) for <img>/<a> tags that can't send headers.
+   * scale: signed with the short-lived file key (see startFileKeys); the session token never goes in a URL.
+   * The second argument is ignored (kept so older callers compile).
+   */
+  fileUrl(a: Pick<Attachment, 'url'>, _legacyToken?: string | null) {
+    if (/^[a-z]+:/i.test(a.url)) return a.url;
+    return `${this.opts.baseUrl}${signFileUrl(this.currentFileKey(), a.url)}`;
   }
 
   // ---- discovery
@@ -448,11 +455,11 @@ export class ApiClient {
   removeAvatar() {
     return this.request<{ user: User }>('DELETE', '/me/avatar');
   }
-  /** Absolute avatar URL; uploaded photos need the token appended for <img> tags. */
-  avatarSrc(url: string | null | undefined, token?: string | null) {
+  /** Absolute avatar / banner URL; uploaded photos are signed like fileUrl (scale). */
+  avatarSrc(url: string | null | undefined, _legacyToken?: string | null) {
     if (!url) return null;
     if (!url.startsWith('/api/')) return url;
-    return `${this.opts.baseUrl}${url}${token ? `${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : ''}`;
+    return `${this.opts.baseUrl}${signFileUrl(this.currentFileKey(), url)}`;
   }
   // search (Slack-style modifiers are parsed on the server too)
   searchAll<T extends SearchTab>(wid: string, tab: T, q: string, opts: { tz?: string } = {}) {
@@ -1419,6 +1426,187 @@ export class ApiClient {
   }
   revokeScimToken(wid: string, id: string) {
     return this.request<void>('DELETE', `/w/${wid}/sso/scim-tokens/${id}`);
+  }
+
+  // ---- scale
+  private fileKey: FileKey | null = null;
+  private fileKeyAt = 0;
+  private fileKeyTimer: ReturnType<typeof setTimeout> | null = null;
+  private fileKeyLoading: Promise<FileKey | null> | null = null;
+  private fileKeyListeners = new Set<() => void>();
+  private fileKeyVersion = 0;
+  /** The file key, if it's still valid (null → file URLs aren't signed yet). */
+  currentFileKey(): FileKey | null {
+    const k = this.fileKey;
+    if (!k) return null;
+    // Local clock: expire it ttl seconds after it was fetched (the server's clock may differ).
+    if (Date.now() - this.fileKeyAt > k.ttl * 1000 - 5000) {
+      void this.refreshFileKey();
+      return k;
+    }
+    return k;
+  }
+  /** Fetch a fresh file key (GET /files/key); listeners re-render images with new URLs. */
+  refreshFileKey(): Promise<FileKey | null> {
+    if (this.fileKeyLoading) return this.fileKeyLoading;
+    this.fileKeyLoading = this.request<{ fileKey: FileKey }>('GET', '/files/key')
+      .then(({ fileKey }) => {
+        this.fileKey = fileKey;
+        this.fileKeyAt = Date.now();
+        this.fileKeyVersion++;
+        this.fileKeyListeners.forEach((fn) => fn());
+        this.scheduleFileKey(fileKey.ttl);
+        return fileKey;
+      })
+      .catch(() => {
+        this.scheduleFileKey(60); // offline / signed out: try again in a minute
+        return null;
+      })
+      .finally(() => {
+        this.fileKeyLoading = null;
+      });
+    return this.fileKeyLoading;
+  }
+  private scheduleFileKey(ttl: number) {
+    if (this.fileKeyTimer) clearTimeout(this.fileKeyTimer);
+    // Renew at ~70% of the lifetime, so every URL on screen is still valid for a few minutes.
+    this.fileKeyTimer = setTimeout(() => void this.refreshFileKey(), Math.max(15, ttl * 0.7) * 1000);
+  }
+  /** Start signing file URLs (after sign-in). Resolves once the first key is in. */
+  startFileKeys(): Promise<FileKey | null> {
+    return this.refreshFileKey();
+  }
+  /** Forget the key (sign-out). */
+  stopFileKeys() {
+    if (this.fileKeyTimer) clearTimeout(this.fileKeyTimer);
+    this.fileKeyTimer = null;
+    this.fileKey = null;
+    this.fileKeyVersion++;
+    this.fileKeyListeners.forEach((fn) => fn());
+  }
+  /** Subscribe to key changes (for useSyncExternalStore); returns an unsubscribe function. */
+  onFileKeyChange(fn: () => void): () => void {
+    this.fileKeyListeners.add(fn);
+    return () => {
+      this.fileKeyListeners.delete(fn);
+    };
+  }
+  fileKeySnapshot = () => this.fileKeyVersion;
+
+  /** Upload with progress (XMLHttpRequest: browsers and React Native). Falls back to uploadFile without XHR. */
+  async uploadFileProgress(wid: string, form: FormData, onProgress?: (sent: number, total: number) => void, signal?: AbortSignal): Promise<{ attachment: Attachment }> {
+    if (typeof XMLHttpRequest === 'undefined') return this.uploadFile(wid, form);
+    const token = await this.opts.getToken();
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${this.opts.baseUrl}/api/w/${wid}/files`);
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.upload.onprogress = (e) => onProgress?.(e.loaded, e.lengthComputable ? e.total : 0);
+      xhr.onload = () => {
+        let data: any = {};
+        try {
+          data = JSON.parse(xhr.responseText || '{}');
+        } catch {
+          /* not JSON */
+        }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new ApiError(xhr.status, data.code ?? 'error', data.message ?? (xhr.status === 413 ? 'The file is too large' : 'Upload failed')));
+      };
+      xhr.onerror = () => reject(new ApiError(0, 'network', 'The upload failed. Check your connection and try again.'));
+      xhr.onabort = () => reject(new ApiError(0, 'aborted', 'Upload canceled'));
+      signal?.addEventListener('abort', () => xhr.abort());
+      xhr.send(form);
+    });
+  }
+  storageUsage(wid: string) {
+    return this.request<{ usage: Scale.StorageUsage }>('GET', `/w/${wid}/storage`);
+  }
+  platformStorage() {
+    return this.request<Scale.StorageIntegration>('GET', '/platform/storage');
+  }
+  platformUpdateStorage(b: Scale.StorageIntegrationPatch) {
+    return this.request<Scale.StorageIntegration>('PATCH', '/platform/storage', b as Json);
+  }
+  platformTestStorage() {
+    return this.request<Scale.StorageTestResult>('POST', '/platform/storage/test');
+  }
+  platformSetWorkspaceQuota(workspaceId: string, quotaMb: number | null) {
+    return this.request<{ usage: Scale.StorageUsage; quotaMb: number | null }>('PUT', `/platform/workspaces/${workspaceId}/storage-quota`, { quotaMb });
+  }
+  platformWorkspaceStorage(workspaceId: string) {
+    return this.request<{ usage: Scale.StorageUsage; quotaMb: number | null }>('GET', `/platform/workspaces/${workspaceId}/storage-quota`);
+  }
+  // pagination: pages of lists that used to come back whole
+  membersPage(wid: string, p: Scale.PageParams & { q?: string } = {}) {
+    return this.request<{ members: Member[] } & Scale.Paged>('GET', `/w/${wid}/members${qs({ limit: p.limit ?? 50, cursor: p.cursor, q: p.q })}`);
+  }
+  profilesPage(wid: string, p: Scale.PageParams = {}) {
+    return this.request<{ profiles: import('./giphy').MemberProfile[] } & Scale.Paged>('GET', `/w/${wid}/profiles${qs({ limit: p.limit ?? 50, cursor: p.cursor })}`);
+  }
+  browseChannelsPage(wid: string, p: Scale.PageParams & { q?: string } = {}) {
+    return this.request<{ channels: Channel[] } & Scale.Paged>('GET', `/w/${wid}/channels/browse${qs({ limit: p.limit ?? 50, cursor: p.cursor, q: p.q })}`);
+  }
+  channelMembersPage(wid: string, cid: string, p: Scale.PageParams = {}) {
+    return this.request<{ userIds: string[] } & Scale.Paged>('GET', `/w/${wid}/channels/${cid}/members${qs({ limit: p.limit ?? 100, cursor: p.cursor })}`);
+  }
+  savedPage(wid: string, p: Scale.PageParams = {}) {
+    return this.request<{ items: SearchResult[] } & Scale.Paged>('GET', `/w/${wid}/saved${qs({ limit: p.limit ?? 30, cursor: p.cursor })}`);
+  }
+  activityPage(wid: string, p: Scale.PageParams = {}) {
+    return this.request<{ items: ActivityItem[] } & Scale.Paged>('GET', `/w/${wid}/activity${qs({ limit: p.limit ?? 30, cursor: p.cursor })}`);
+  }
+  searchPage<T extends SearchTab>(wid: string, tab: T, q: string, p: Scale.PageParams & { tz?: string; sort?: Scale.SearchSort } = {}) {
+    return this.request<
+      (T extends 'messages'
+        ? { results: SearchResult[]; terms: string[]; invalid: string[] }
+        : T extends 'files'
+          ? { files: (FileItem & { textMatch?: Scale.FileTextMatch | null })[]; terms: string[]; invalid: string[] }
+          : T extends 'channels'
+            ? { channels: Channel[] }
+            : { members: Member[] }) &
+        Scale.Paged
+    >('GET', `/w/${wid}/search/${tab}${qs({ q, tz: p.tz, sort: p.sort, limit: p.limit ?? 30, cursor: p.cursor })}`);
+  }
+  filesPage(wid: string, f: { scope?: 'all' | 'mine'; channelId?: string; type?: FileTypeFilter; q?: string } & Scale.PageParams = {}) {
+    return this.request<{ files: FileItem[]; hasMore: boolean } & Scale.Paged>(
+      'GET',
+      `/w/${wid}/files${qs({ scope: f.scope, channelId: f.channelId, type: f.type, q: f.q, limit: f.limit ?? 50, cursor: f.cursor })}`,
+    );
+  }
+  auditLogPage(wid: string, p: Scale.PageParams & { action?: string; from?: string; to?: string } = {}) {
+    return this.request<{ entries: AuditEntry[] } & Scale.Paged>('GET', `/w/${wid}/audit-log${qs({ limit: p.limit ?? 50, cursor: p.cursor, action: p.action, from: p.from, to: p.to })}`);
+  }
+  /** Audit log export (owners): fetch with the bearer token, then save the blob. */
+  async auditLogExport(wid: string, o: { format: Scale.AuditExportFormat; from?: string; to?: string }): Promise<Blob> {
+    const token = await this.opts.getToken();
+    const res = await this.f(`${this.opts.baseUrl}/api/w/${wid}/audit-log/export${qs(o)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) {
+      const data: any = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, data.code ?? 'error', data.message ?? res.statusText);
+    }
+    return res.blob();
+  }
+  legalHolds(wid: string) {
+    return this.request<{ holds: Scale.LegalHold[] }>('GET', `/w/${wid}/legal-holds`);
+  }
+  createLegalHold(wid: string, b: Scale.LegalHoldInput) {
+    return this.request<{ hold: Scale.LegalHold }>('POST', `/w/${wid}/legal-holds`, b as unknown as Json);
+  }
+  updateLegalHold(wid: string, id: string, b: Partial<Scale.LegalHoldInput>) {
+    return this.request<{ hold: Scale.LegalHold }>('PATCH', `/w/${wid}/legal-holds/${id}`, b as unknown as Json);
+  }
+  releaseLegalHold(wid: string, id: string) {
+    return this.request<{ hold: Scale.LegalHold; removedCopies: number }>('POST', `/w/${wid}/legal-holds/${id}/release`);
+  }
+  legalHoldItems(wid: string, id: string, p: Scale.PageParams = {}) {
+    return this.request<{ items: Scale.LegalHoldItem[] } & Scale.Paged>('GET', `/w/${wid}/legal-holds/${id}/items${qs({ limit: p.limit ?? 50, cursor: p.cursor })}`);
+  }
+  /** Everything a hold covers, as JSON (owners). */
+  async legalHoldExport(wid: string, id: string): Promise<Blob> {
+    const token = await this.opts.getToken();
+    const res = await this.f(`${this.opts.baseUrl}/api/w/${wid}/legal-holds/${id}/export`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new ApiError(res.status, 'error', res.statusText);
+    return res.blob();
   }
 }
 

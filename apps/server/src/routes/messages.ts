@@ -6,7 +6,8 @@ import { parse, z } from '../lib/validate';
 import { hydrateMessages, reactionsFor, toAttachment } from '../lib/serialize';
 import { addChannelMembers, loadChannel, loadMessage, requireFeature, type Tenant } from '../lib/tenant';
 import { audit } from '../lib/audit';
-import { storage } from '../lib/storage';
+import { sendStored } from '../lib/scale/signed';
+import { streamUpload } from '../lib/scale/upload';
 import { emit, rooms } from '../realtime';
 import { afterPost, channelPage, emitRefs, withRefs } from './threads';
 import { resolveMentions } from '../lib/groups';
@@ -18,6 +19,9 @@ import { uploadCapMb } from '../lib/platform';
 import { assertWritable, guestDmChannelBlocked, removeMessage } from '../lib/harden';
 import { isAdmin } from '@huddle/shared';
 import { appMessageShape, prepareAppMessage, saveAppMessage } from '../lib/apps/messages';
+import { pageReq } from '../lib/scale/paginate';
+import { activityPage, savedPage } from '../lib/scale/lists';
+import { searchMessagesFor } from './people';
 
 const MAX_BODY = 40_000;
 
@@ -276,6 +280,8 @@ export async function messageRoutes(app: FastifyInstance) {
   });
   app.get('/saved', async (req) => {
     const t = req.tenant;
+    const pg = pageReq(req.query, 2); // scale (P1-2): ?limit=&cursor=; without limit the latest 200, as before
+    if (pg.limit) return savedPage(t, pg);
     const rows = await q(
       `SELECT m.*, c.name AS channel_name FROM saved_items s
        JOIN messages m ON m.id=s.message_id JOIN channels c ON c.id=m.channel_id
@@ -286,29 +292,28 @@ export async function messageRoutes(app: FastifyInstance) {
     return { items: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })) };
   });
 
-  // ---- search
+  // ---- search: the legacy endpoint (still used by the /api/v1 search.messages method) is a thin shim
+  // over the search engine behind /search/messages (scale, P1-3): trigram partial matches, sort, cursor.
   app.get('/search', async (req) => {
-    const t = req.tenant;
     const b = parse(
-      z.object({ q: z.string().trim().min(1).max(200), channelId: z.string().uuid().optional(), userId: z.string().uuid().optional() }),
+      z.object({
+        q: z.string().trim().min(1).max(200),
+        channelId: z.string().uuid().optional(),
+        userId: z.string().uuid().optional(),
+        sort: z.enum(['relevance', 'newest', 'oldest']).optional(),
+      }),
       req.query,
     );
-    const rows = await q(
-      `SELECT m.*, c.name AS channel_name, ts_rank(m.search, query) AS rank
-       FROM messages m JOIN channels c ON c.id=m.channel_id, websearch_to_tsquery('english', $4) query
-       WHERE m.workspace_id=$1 AND ${VISIBLE}
-         AND (m.search @@ query OR m.body ILIKE '%' || $4 || '%')
-         AND ($5::uuid IS NULL OR m.channel_id=$5) AND ($6::uuid IS NULL OR m.user_id=$6)
-       ORDER BY rank DESC, m.created_at DESC LIMIT 50`,
-      [t.workspace.id, t.userId, t.role, b.q.replace(/[%_\\]/g, ''), b.channelId ?? null, b.userId ?? null],
-    );
-    const msgs = await hydrateMessages(rows, t.userId);
-    return { results: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })) };
+    const pg = pageReq(req.query, 3);
+    const r = await searchMessagesFor(req.tenant, { q: b.q, channelId: b.channelId, userId: b.userId, sort: b.sort, limit: pg.limit ?? 50, cursor: pg.cursor });
+    return { results: r.results, nextCursor: r.nextCursor };
   });
 
   /** "Activity": mentions of me + replies in threads I'm part of. */
   app.get('/activity', async (req) => {
     const t = req.tenant;
+    const pg = pageReq(req.query, 2); // scale (P1-2): ?limit=&cursor=; without limit the latest 50, as before
+    if (pg.limit) return activityPage(t, pg);
     const rows = await q(
       `SELECT m.*, c.name AS channel_name,
          CASE WHEN $2 = ANY(m.mentions) OR m.broadcast THEN 'mention' ELSE 'thread_reply' END AS activity_kind
@@ -332,18 +337,8 @@ export async function messageRoutes(app: FastifyInstance) {
     const t = req.tenant;
     requireFeature(t, 'fileUploads');
     const maxMb = Math.min(t.settings.maxFileSizeMb, uploadCapMb()); // platform: install-wide cap
-    const file = await req.file({ limits: { fileSize: maxMb * 1024 * 1024 } });
-    if (!file) throw badRequest('No file');
-    const buf = await file.toBuffer().catch(() => {
-      throw badRequest(`Files must be smaller than ${maxMb} MB`, 'file_too_large');
-    });
-    if (file.file.truncated) throw badRequest(`Files must be smaller than ${maxMb} MB`, 'file_too_large');
-    const key = await storage.put(t.workspace.id, buf);
-    const row = await one(
-      `INSERT INTO attachments (workspace_id, uploader_id, filename, mime_type, size, storage_key) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [t.workspace.id, t.userId, file.filename.slice(0, 255), file.mimetype || 'application/octet-stream', buf.length, key],
-    );
-    return { attachment: toAttachment(row) };
+    // scale (P0-13): streamed to storage (never buffered), within the file limit and the workspace quota.
+    return { attachment: toAttachment(await streamUpload(req, t, maxMb)) };
   });
 
   app.get('/files/:fid', async (req, reply) => {
@@ -353,14 +348,7 @@ export async function messageRoutes(app: FastifyInstance) {
     if (!a) throw notFound('File not found');
     if (a.message_id) await loadMessage(t, a.message_id);
     else if (a.uploader_id !== t.userId) throw notFound('File not found');
-    // SVG/HTML could run script on our origin, so only known-safe types render inline.
-    const inline = /^(image\/(png|jpe?g|gif|webp)|video\/|audio\/)/.test(a.mime_type) || a.mime_type === 'application/pdf';
-    reply
-      .header('Content-Type', a.mime_type)
-      .header('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(a.filename)}"`)
-      .header('Cache-Control', 'private, max-age=3600')
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'");
-    return reply.send(storage.stream(a.storage_key));
+    // SVG/HTML could run script on our origin, so only known-safe types render inline (scale: sendStored).
+    return sendStored(req, reply, { key: a.storage_key, mime: a.mime_type, filename: a.filename });
   });
 }

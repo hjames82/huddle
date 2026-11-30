@@ -20,6 +20,9 @@ import { demoteToGuest, emitMemberUpdated, memberFor, offerableChannels, refresh
 import { appsSettingsShape } from '../lib/apps/settings';
 import { mcpSettingsShape } from '../lib/mcp/settings';
 import { workflowsSettingsShape } from '../lib/workflows/settings';
+import { pageReq } from '../lib/scale/paginate';
+import { auditPage, membersPage } from '../lib/scale/lists';
+import { assertNoActiveHolds } from '../lib/scale/holds';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -101,6 +104,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
   app.delete('/', async (req, reply) => {
     const t = req.tenant;
     if (t.role !== 'owner') throw forbidden('Only the workspace owner can delete it');
+    await assertNoActiveHolds(t.workspace.id); // scale: content under legal hold can't be deleted
     await q(`DELETE FROM workspaces WHERE id=$1`, [t.workspace.id]);
     await removeWorkspaceFiles(t.workspace.id); // harden: rows' files are queued by triggers; drop the folder too
     reply.code(204);
@@ -109,9 +113,16 @@ export async function workspaceRoutes(app: FastifyInstance) {
   // ---- members
   app.get('/members', async (req) => {
     const t = req.tenant;
+    const isAdmin = t.role === 'owner' || t.role === 'admin';
+    // scale (P1-2): ?limit=&cursor= (&q=) pages by name; without limit the whole list, as before.
+    const pg = pageReq(req.query, 2);
+    if (pg.limit) {
+      const qText = String((req.query as any)?.q ?? '').trim().slice(0, 100);
+      const page = await membersPage(t, pg, qText, isAdmin);
+      return { members: page.members, nextCursor: page.nextCursor };
+    }
     const rows = await q(`${MEMBER_SELECT} WHERE wm.workspace_id=$1 ORDER BY u.display_name`, [t.workspace.id]);
     const online = new Set(onlineIn(t.workspace.id));
-    const isAdmin = t.role === 'owner' || t.role === 'admin';
     // harden: guests only see people they share a conversation with; email/phone per showEmailTo.
     const members = await visibleMembers(
       t,
@@ -256,6 +267,9 @@ export async function workspaceRoutes(app: FastifyInstance) {
   app.get('/audit-log', async (req) => {
     const t = req.tenant;
     requireAdmin(t);
+    // scale (P1-2): ?limit=&cursor= (&action=&from=&to=) pages; ?before= (100 at a time) as before.
+    const pg = pageReq(req.query, 2);
+    if (pg.limit) return auditPage(t.workspace.id, pg, req.query);
     const { before } = req.query as { before?: string };
     const rows = await q(
       `SELECT a.*, u.display_name AS actor_name FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id

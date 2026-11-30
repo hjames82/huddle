@@ -1,4 +1,5 @@
 import type { Tier } from './api';
+import { redisConfigured, redisHit } from '../scale/redis';
 
 /**
  * Per-token rate limits for /api/v1, tiered like Slack's (requests per minute, per method):
@@ -24,6 +25,17 @@ export function take(key: string, max: number, now = Date.now()): number {
   b.count++;
   if (buckets.size > 100_000) for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
   return b.count > max ? Math.max(1, Math.ceil((b.resetAt - now) / 1000)) : 0;
+}
+
+/**
+ * scale: like take(), plus the shared count in Redis when REDIS_URL is set (all instances agree).
+ * Returns seconds to wait when over the limit, else 0.
+ */
+export async function takeShared(key: string, max: number, now = Date.now()): Promise<number> {
+  const local = take(key, max, now);
+  if (local || !redisConfigured()) return local;
+  const r = await redisHit(`api:${key}`, WINDOW_MS);
+  return r && r.count > max ? Math.max(1, Math.ceil(r.resetMs / 1000)) : 0;
 }
 
 /** Tests only. */

@@ -136,7 +136,7 @@ export async function loadUser(uid: string) {
 /** Password confirmation for sensitive changes (skipped for accounts that have no password, e.g. Google-only). */
 export async function confirmPassword(user: any, password: string | undefined) {
   if (!user.password_hash) return;
-  hit(`confirm:${user.id}`, LIMITS.loginPerAccount);
+  await hit(`confirm:${user.id}`, LIMITS.loginPerAccount);
   if (!password || !(await checkPassword(password, user.password_hash))) throw new HttpError(403, 'wrong_password', 'Your current password is wrong');
 }
 
@@ -286,9 +286,9 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/login', async (req) => {
     const b = parse(z.object({ email: Email, password: z.string().max(200), device: Device }), req.body);
     assertMethodEnabled('password'); // signin
-    hit(`login:ip:${req.ip}`, LIMITS.loginPerIp);
+    await hit(`login:ip:${req.ip}`, LIMITS.loginPerIp);
     const key = `login:${req.ip}:${b.email}`;
-    hit(key, LIMITS.loginPerAccount);
+    await hit(key, LIMITS.loginPerAccount);
     await guardAccount('login', { email: b.email }); // harden: per account, whatever the IP
     const row = await one(`SELECT * FROM users WHERE email=$1 AND NOT is_bot`, [b.email]);
     const ok = await bcrypt.compare(b.password, row?.password_hash ?? DUMMY_HASH);
@@ -303,7 +303,7 @@ export async function authRoutes(app: FastifyInstance) {
     const b = parse(z.object({ pendingToken: z.string().max(2000), code: z.string().max(40), device: Device }), req.body);
     const p = verifyPendingTwoFactor(b.pendingToken);
     if (!p) throw unauthorized('Your sign-in expired. Please start again.');
-    hit(`2fa:${req.ip}:${p.userId}`, LIMITS.twoFactorPerAccount);
+    await hit(`2fa:${req.ip}:${p.userId}`, LIMITS.twoFactorPerAccount);
     await guardAccount('two_factor', { userId: p.userId }); // harden: per account, whatever the IP
     if (!(await checkSecondFactor(p.userId, b.code))) throw new HttpError(401, 'invalid_code', 'That code didn’t work. Check your authenticator app and try again.');
     clear(`2fa:${req.ip}:${p.userId}`);
@@ -404,8 +404,8 @@ export async function authRoutes(app: FastifyInstance) {
   /** Always answers the same way, whether or not the email has an account. */
   app.post('/auth/password/forgot', async (req) => {
     const b = parse(z.object({ email: Email }), req.body);
-    hit(`reset:ip:${req.ip}`, LIMITS.resetPerIp);
-    hit(`reset:${req.ip}:${b.email}`, LIMITS.resetPerAccount);
+    await hit(`reset:ip:${req.ip}`, LIMITS.resetPerIp);
+    await hit(`reset:${req.ip}:${b.email}`, LIMITS.resetPerAccount);
     await guardAccount('password_reset', { email: b.email }); // harden: per account, whatever the IP
     const u = await one(`SELECT * FROM users WHERE email=$1 AND NOT is_bot`, [b.email]);
     if (u) {
@@ -425,7 +425,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/auth/password/reset', async (req) => {
     const b = parse(z.object({ token: z.string().min(10).max(200), password: NewPassword }), req.body);
-    hit(`resetuse:ip:${req.ip}`, LIMITS.loginPerIp);
+    await hit(`resetuse:ip:${req.ip}`, LIMITS.loginPerIp);
     const hash = await hashPassword(b.password);
     const uid = await tx(async (c) => {
       const t = await one(
@@ -448,14 +448,14 @@ export async function authRoutes(app: FastifyInstance) {
   // ---- email verification & change
   app.post('/auth/email/verify/send', async (req) => {
     const u = await loadUser(requireUser(req));
-    hit(`verify:${u.id}`, LIMITS.emailPerAccount);
+    await hit(`verify:${u.id}`, LIMITS.emailPerAccount);
     if (!u.email_verified_at) await sendVerification(u, u.email);
     return { ok: true };
   });
 
   app.post('/auth/email/verify', async (req) => {
     const b = parse(z.object({ token: z.string().min(10).max(200) }), req.body);
-    hit(`verifyuse:ip:${req.ip}`, LIMITS.loginPerIp);
+    await hit(`verifyuse:ip:${req.ip}`, LIMITS.loginPerIp);
     const r = await tx(async (c) => {
       const t = await one(
         `UPDATE email_tokens SET used_at=now() WHERE token_hash=$1 AND kind='verify_email' AND used_at IS NULL AND expires_at > now()
@@ -493,7 +493,7 @@ export async function authRoutes(app: FastifyInstance) {
     await confirmPassword(u, b.password);
     if (b.email === u.email) throw badRequest('That’s already your email address');
     if (isReservedEmail(b.email)) throw badRequest('That email address can’t be used', 'reserved_email'); // harden
-    hit(`verify:${u.id}`, LIMITS.emailPerAccount);
+    await hit(`verify:${u.id}`, LIMITS.emailPerAccount);
     if (await one(`SELECT 1 FROM users WHERE email=$1`, [b.email])) throw conflict('An account with that email already exists');
     await sendVerification(u, b.email, true);
     return { ok: true };
@@ -512,7 +512,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/2fa/enable', async (req) => {
     const s = requireSession(req);
     const b = parse(z.object({ code: z.string().max(20) }), req.body);
-    hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
+    await hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
     const u = await loadUser(s.userId);
     if (u.totp_enabled_at) throw badRequest('Two-factor authentication is already on');
     const secret = u.totp_pending_secret ? openSecret(u.totp_pending_secret) : null;
@@ -535,7 +535,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/2fa/disable', async (req) => {
     const s = requireSession(req);
     const b = parse(z.object({ password: z.string().max(200).optional(), code: z.string().max(40) }), req.body);
-    hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
+    await hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
     await guardAccount('two_factor', { userId: s.userId }); // harden
     const u = await loadUser(s.userId);
     if (!u.totp_enabled_at) throw badRequest('Two-factor authentication is already off');
@@ -552,7 +552,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/2fa/recovery-codes', async (req) => {
     const s = requireSession(req);
     const b = parse(z.object({ code: z.string().max(40) }), req.body);
-    hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
+    await hit(`2fa:${req.ip}:${s.userId}`, LIMITS.twoFactorPerAccount);
     await guardAccount('two_factor', { userId: s.userId }); // harden
     const u = await loadUser(s.userId);
     if (!u.totp_enabled_at) throw badRequest('Turn on two-factor authentication first');

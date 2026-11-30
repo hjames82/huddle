@@ -23,7 +23,7 @@ import { callAs } from '../lib/internal';
 import { loadChannel, requireAdmin } from '../lib/tenant';
 import { toWorkspace } from '../lib/serialize';
 import { ApiError } from '../lib/apps/api';
-import { take } from '../lib/apps/ratelimit';
+import { takeShared } from '../lib/apps/ratelimit';
 import type { ApiCaller } from '../lib/apps/tokens';
 import { registerCommandProvider, type CommandDef } from '../commands/registry';
 import { setClaudeClient } from '../lib/ai/claude';
@@ -137,7 +137,7 @@ export async function mcpRoutes(app: FastifyInstance) {
   // ---- dynamic client registration (RFC 7591)
   app.post('/api/mcp/oauth/register', async (req, reply) => {
     try {
-      hit(`mcp-dcr:${req.ip}`, { max: 30, windowMs: 3600_000 });
+      await hit(`mcp-dcr:${req.ip}`, { max: 30, windowMs: 3600_000 });
       const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
       return reply.code(201).header('Cache-Control', 'no-store').send(await registerClient(body, req.ip ?? ''));
     } catch (e) {
@@ -204,7 +204,7 @@ export async function mcpRoutes(app: FastifyInstance) {
 
   app.post('/api/mcp/oauth/token', async (req, reply) => {
     try {
-      hit(`mcp-token:${req.ip}`, { max: 120, windowMs: 60_000 });
+      await hit(`mcp-token:${req.ip}`, { max: 120, windowMs: 60_000 });
       const raw = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
       const r = await exchangeToken(raw);
       return reply.header('Cache-Control', 'no-store').header('Pragma', 'no-cache').send(r);
@@ -251,7 +251,7 @@ async function handleMcp(app: FastifyInstance, req: FastifyRequest, reply: Fasti
   if (!m) return deny(401, 'invalid_token', 'The account behind this token is no longer in the workspace');
   if (!canUseMcp(m.role, toWorkspace(m).settings))
     return deny(403, 'mcp_disabled', mcpAccessOf(toWorkspace(m).settings) === 'off' ? 'MCP is turned off in this workspace' : 'Guests can’t use MCP in this workspace');
-  const wait = take(`mcp:${caller.tokenId}`, MCP_REQUESTS_PER_MINUTE);
+  const wait = await takeShared(`mcp:${caller.tokenId}`, MCP_REQUESTS_PER_MINUTE); // scale: shared with Redis
   if (wait) {
     reply.header('Retry-After', String(wait));
     return reply.code(429).send({ error: 'ratelimited', error_description: `Too many requests. Try again in ${wait} seconds.` });
