@@ -160,7 +160,7 @@ export default function ThreadScreen() {
                   style={[s.also, { borderTopColor: t.border }]}
                 >
                   <View style={[s.box, { borderColor: alsoSend ? t.accent : t.inputBorder, backgroundColor: alsoSend ? t.accent : 'transparent' }]}>
-                    {alsoSend ? <Icon name="check" size={13} color="#FFFFFF" /> : null}
+                    {alsoSend ? <Icon name="check" size={13} color={t.onAccent} /> : null}
                   </View>
                   <Text style={{ color: t.text, fontSize: 14 }}>{alsoLabel}</Text>
                 </Pressable>

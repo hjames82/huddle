@@ -98,7 +98,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
       {list.map((e) => (
         <View key={e.id} style={[s.eph, { backgroundColor: t.surface, borderTopColor: t.border }]}>
           <View style={[s.bot, { backgroundColor: t.accent }]}>
-            <Icon name="zap" size={18} color="#FFFFFF" />
+            <Icon name="zap" size={18} color={t.onAccent} />
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

@@ -301,11 +301,11 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   const canSchedule = extras.enabled && canSend && !text.trim().startsWith('/');
 
   return (
-    <View style={[s.wrap, { borderTopColor: t.border, backgroundColor: t.bg }]}>
+    <View style={s.wrap}>
       <ConnectionNotice />
       {/* One popover at a time: / commands, then @mentions, then #channel / :emoji:. */}
       {!slashOpen && suggestions.length > 0 ? (
-        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.borderStrong }]} accessibilityRole="menu">
+        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.line }]} accessibilityRole="menu">
           {suggestions.map((sg) => (
             <Pressable
               key={sg.key}
@@ -315,7 +315,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
               style={({ pressed }) => [s.suggestRow, pressed && { backgroundColor: t.surface }]}
             >
               <Avatar name={sg.label.replace('@', '')} url={state.members[sg.key]?.avatarUrl} size={24} />
-              <Text style={{ marginLeft: 10, fontWeight: '900', fontSize: 15 }}>{sg.label}</Text>
+              <Text style={{ marginLeft: 10, fontWeight: '700', fontSize: 15 }}>{sg.label}</Text>
               <Text numberOfLines={1} style={{ color: t.muted, marginLeft: 8, flex: 1, fontSize: 13 }}>
                 {sg.sub}
               </Text>
@@ -337,7 +337,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         </View>
       ) : null}
       {!slashOpen && autoItems.length > 0 ? (
-        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.borderStrong }]} accessibilityRole="menu">
+        <View style={[s.suggest, { backgroundColor: t.card, borderColor: t.line }]} accessibilityRole="menu">
           {autoItems.map((sg) => (
             <Pressable
               key={sg.key}
@@ -394,10 +394,12 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           </Pressable>
         </View>
       ) : null}
+      {/* v2: floating rounded composer with a circular accent Send. */}
+      <View style={[s.box, { backgroundColor: t.field, borderColor: t.line, shadowColor: t.shadow, shadowOpacity: t.dark ? 0.4 : 0.07 }]}>
       {files.length > 0 || uploading ? (
-        <ScrollView horizontal style={{ marginBottom: 6, flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
+        <ScrollView horizontal style={{ marginBottom: 6, marginTop: 4, flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
           {files.map((f) => (
-            <View key={f.id} style={[s.file, { backgroundColor: t.card, borderColor: t.borderStrong }]}>
+            <View key={f.id} style={[s.file, { backgroundColor: t.surface, borderColor: t.line }]}>
               <FileTile filename={f.filename} mimeType={f.mimeType} size={28} />
               <Text numberOfLines={1} style={{ maxWidth: 140, fontSize: 14, fontWeight: '700' }}>
                 {f.filename}
@@ -438,7 +440,7 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
         {!editing ? (
           <Pressable
             onPress={() => setAttachOpen(true)}
-            style={({ pressed }) => [s.attach, { backgroundColor: pressed ? t.borderStrong : t.chip }]}
+            style={({ pressed }) => [s.attach, { backgroundColor: pressed ? t.navActive : t.chip }]}
             accessibilityRole="button"
             accessibilityLabel={uploadsOn ? 'Attach or create a poll' : 'Create a poll'}
           >
@@ -468,20 +470,21 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
           onLongPress={canSchedule ? () => setScheduleOpen(true) : undefined}
           delayLongPress={350}
           disabled={!canSend}
-          style={({ pressed }) => [s.send, { backgroundColor: canSend ? t.accent : t.chip, opacity: pressed ? 0.85 : 1 }]}
+          style={({ pressed }) => [s.send, { backgroundColor: canSend ? t.accent : t.chip, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
           accessibilityRole="button"
           accessibilityLabel={editing ? 'Save edit' : 'Send'}
           accessibilityHint={canSchedule ? 'Long-press to schedule' : undefined}
           accessibilityState={{ disabled: !canSend, busy: sending }}
         >
           {sending ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={t.onAccent} />
           ) : editing ? (
-            <Icon name="check" size={18} color={canSend ? '#FFFFFF' : t.faint} />
+            <Icon name="check" size={18} color={canSend ? t.onAccent : t.faint} />
           ) : (
-            <SendGlyph color={canSend ? '#FFFFFF' : t.faint} />
+            <SendGlyph color={canSend ? t.onAccent : t.faint} />
           )}
         </Pressable>
+      </View>
       </View>
       {act.sheets}
       <EmojiPickerSheet visible={emojiOpen} onClose={() => setEmojiOpen(false)} onPick={insertEmoji} />
@@ -507,22 +510,33 @@ export function Composer({ channel, parentId, placeholder, editing, onDoneEditin
   );
 }
 
-/** Filled paper plane, as in the mockup (Feather's is outline-only). */
+/** Up arrow in the round Send button (v2 mockup). */
 function SendGlyph({ color }: { color: string }) {
-  return <Icon name="send" size={18} color={color} style={{ marginLeft: -2, marginTop: 1 }} />;
+  return <Icon name="arrow-up" size={20} color={color} />;
 }
 
 const s = StyleSheet.create({
-  wrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
-  input: { fontSize: 16, lineHeight: 22, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 6, minHeight: 34, maxHeight: 140 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 2 },
-  attach: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  tool: { minWidth: 36, height: 36, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  send: { width: 44, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  suggest: { borderWidth: 1, borderRadius: 10, marginBottom: 8, overflow: 'hidden' },
+  wrap: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6 },
+  box: {
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingLeft: 8,
+    paddingRight: 6,
+    paddingTop: 4,
+    paddingBottom: 6,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
+  },
+  input: { fontSize: 16, lineHeight: 22, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 6, minHeight: 36, maxHeight: 140 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  attach: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  tool: { minWidth: 34, height: 34, borderRadius: 17, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  suggest: { borderWidth: 1, borderRadius: 16, marginBottom: 8, overflow: 'hidden' },
   suggestRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 44 },
-  file: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingLeft: 6, paddingRight: 10, height: 40 },
-  editBar: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 6 },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, marginBottom: 6 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 14, paddingLeft: 6, paddingRight: 10, height: 40 },
+  editBar: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 6 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, marginBottom: 6 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingBottom: 6 },
 });

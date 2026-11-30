@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "15.0.2",
-    "@expo-google-fonts/lato": "^0.4.1",
+    "@expo-google-fonts/manrope": "^0.4.3",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.1.1",
     "@huddle/shared": "workspace:*",

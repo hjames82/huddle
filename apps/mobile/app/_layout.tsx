@@ -26,7 +26,7 @@ function ThemedApp() {
     <NavThemeProvider
       value={{
         ...base,
-        colors: { ...base.colors, primary: t.accent, background: t.bg, card: t.frame, text: t.onFrame, border: t.border, notification: t.badge },
+        colors: { ...base.colors, primary: t.accent, background: t.bg, card: t.bg, text: t.text, border: t.border, notification: t.badge },
       }}
     >
       <StoreBound />
@@ -46,14 +46,16 @@ function StoreBound() {
             <InboxProvider>
             <HuddleProvider>
             <HuddleFrame>
-            <StatusBar style="light" />
+            <StatusBar style={t.dark ? 'light' : 'dark'} />
             <OutboxHost />
             <Stack
               screenOptions={{
                 headerBackTitle: 'Back',
-                headerTintColor: t.onFrame,
-                headerStyle: { backgroundColor: t.frame },
-                headerTitleStyle: { color: t.onFrame, fontFamily: fonts.black, fontSize: 17 },
+                // v2: light surface headers, text-coloured back arrow (the accent stays for actions).
+                headerTintColor: t.text,
+                headerStyle: { backgroundColor: t.bg },
+                headerTitleStyle: { color: t.text, fontFamily: fonts.black, fontSize: 17 },
+                headerBackTitleStyle: { fontFamily: fonts.semibold },
                 headerShadowVisible: false,
                 contentStyle: { backgroundColor: t.bg },
                 ...(reduceMotion ? { animation: 'none' as const } : {}),

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandMark } from '../src/components/Brand';
 import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -314,18 +314,18 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ backgroundColor: t.frame, paddingTop: insets.top + 28, paddingBottom: 28, paddingHorizontal: 24 }}>
+      <View style={{ backgroundColor: t.canvas, paddingTop: insets.top + 36, paddingBottom: 28, paddingHorizontal: 24, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <BrandMark />
-          <Text style={{ color: t.onFrame, fontSize: 28, fontWeight: '900' }}>Huddle</Text>
+          <BrandMark size={46} />
+          <Text style={{ color: t.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.6 }}>Huddle</Text>
         </View>
-        <Text style={{ color: t.onFrameMuted, fontSize: 16, marginTop: 12, lineHeight: 22 }}>Where your team talks, decides and gets things done.</Text>
+        <Text style={{ color: t.muted, fontSize: 16, marginTop: 14, lineHeight: 23 }}>See what needs you, decide together, get things done.</Text>
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           {joining ? (
-            <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.accentSoft, marginBottom: 20 }} accessibilityRole="text">
-              <Icon name="users" size={16} color={t.accentInk} />
+            <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 14, backgroundColor: t.accentSoft, marginBottom: 20 }} accessibilityRole="text">
+              <Icon name="users" size={16} color={t.accentText} />
               <Text style={{ flex: 1, lineHeight: 20 }}>
                 You’re joining <Text style={{ fontWeight: '700' }}>{joining}</Text>. Sign in or create an account to accept the invitation.
               </Text>

@@ -47,7 +47,7 @@ function CountSquare({ n, size, ring }: { n: number; size: number; ring?: string
       style={{
         width: size,
         height: size,
-        borderRadius: Math.round(size * 0.25),
+        borderRadius: size / 2,
         backgroundColor: t.muted,
         borderWidth: 2,
         borderColor: ring ?? t.bg,
@@ -55,16 +55,28 @@ function CountSquare({ n, size, ring }: { n: number; size: number; ring?: string
         justifyContent: 'center',
       }}
     >
-      <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.5), fontWeight: '900' }}>{n}</Text>
+      <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.46), fontWeight: '800' }}>{n}</Text>
     </View>
   );
 }
 
 /**
- * One conversation in the Home list: channel icon (emoji square or #) or DM avatar, name in
- * bold when unread, a red mention pill, and draft / muted markers.
+ * One conversation in the Conversations list (v2): a coloured emoji tile for spaces or a round
+ * avatar for people, the name (bold when unread), an optional last-message line, and a hot
+ * count pill or dot, plus draft / muted / huddle markers.
  */
-export function ConversationRow({ channel: c, onPress, onLongPress }: { channel: Channel; onPress: () => void; onLongPress?: () => void }) {
+export function ConversationRow({
+  channel: c,
+  onPress,
+  onLongPress,
+  preview,
+}: {
+  channel: Channel;
+  onPress: () => void;
+  onLongPress?: () => void;
+  /** Last message line (People rows). */
+  preview?: string | null;
+}) {
   const t = useTheme();
   const { state } = useStore();
   const cx = useCommands();
@@ -74,9 +86,10 @@ export function ConversationRow({ channel: c, onPress, onLongPress }: { channel:
   const mentions = c.muted ? 0 : dm ? Math.max(c.mentionCount ?? 0, c.unreadCount ?? 0) : (c.mentionCount ?? 0);
   const label = channelLabel(c, state.members, meId);
   const hasDraft = cx.drafts.has(draftKey(c.id));
-  const a11y = `${dm ? 'Direct message with ' : c.kind === 'private' ? 'Private channel ' : 'Channel '}${label}${
+  const a11y = `${dm ? 'Direct message with ' : c.kind === 'private' ? 'Private space ' : 'Space '}${label}${
     mentions ? `, ${mentions} ${dm ? 'unread' : mentions === 1 ? 'mention' : 'mentions'}` : unread ? ', unread' : ''
-  }${c.muted ? ', muted' : ''}${hasDraft ? ', draft' : ''}`;
+  }${c.muted ? ', muted' : ''}${hasDraft ? ', draft' : ''}${preview ? `. ${preview}` : ''}`;
+  const size = preview ? 40 : 32;
   return (
     <Pressable
       onPress={onPress}
@@ -85,24 +98,28 @@ export function ConversationRow({ channel: c, onPress, onLongPress }: { channel:
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityHint={onLongPress ? 'Long-press for options' : undefined}
-      style={({ pressed }) => [s.row, { minHeight: dm ? t.rowHeight + 4 : t.rowHeight }, pressed && { backgroundColor: t.surface }]}
+      style={({ pressed }) => [s.row, { minHeight: preview ? 60 : t.rowHeight }, pressed && { backgroundColor: t.surface }]}
     >
-      <View style={[s.lead, { width: dm ? 28 : 22 }]}>{dm ? <DmAvatar channel={c} size={28} /> : <ChannelIcon channel={c} size={22} strong={unread} />}</View>
-      <Text
-        numberOfLines={1}
-        style={{ flex: 1, fontSize: 16, color: c.muted ? t.faint : t.text, fontWeight: unread ? '900' : '400' }}
-      >
-        {label}
-      </Text>
+      {dm ? <DmAvatar channel={c} size={size} /> : <ChannelIcon channel={c} size={size} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: 16, color: c.muted ? t.faint : t.text, fontWeight: unread ? '800' : '500' }}>
+          {label}
+        </Text>
+        {preview ? (
+          <Text numberOfLines={1} style={{ fontSize: 13, color: unread ? t.text : t.muted, marginTop: 1 }}>
+            {preview}
+          </Text>
+        ) : null}
+      </View>
       {hasDraft ? <Icon name="edit-2" size={15} color={t.muted} /> : null}
       {c.muted ? <Icon name="bell-off" size={15} color={t.faint} /> : null}
       <HuddleRowBadge channelId={c.id} />
-      <Badge count={mentions} />
+      {mentions ? <Badge count={mentions} /> : unread ? <View style={[s.dot, { backgroundColor: t.hot }]} accessibilityElementsHidden /> : null}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
-  lead: { alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, marginHorizontal: 8, borderRadius: 14 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
 });

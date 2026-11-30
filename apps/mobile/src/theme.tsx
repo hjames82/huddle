@@ -1,85 +1,26 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, useColorScheme } from 'react-native';
-import { DEFAULT_UI_PREFS, mergeUiPrefs, THEMES, type UiPrefs } from '@huddle/shared';
+import { DEFAULT_UI_PREFS, mergeUiPrefs, paletteFor, type UiPrefs } from '@huddle/shared';
 import { api } from './api';
 import { kv } from './storage';
 import { useStore } from './store';
 
 /**
- * Design tokens (docs/design/README.md). One palette per light/dark mode, with the
- * selected theme (Indigo, Ocean, …) supplying the frame (headers) and accent colours.
+ * Design tokens, v2 (packages/shared/src/design.ts, docs/design/v2): light warm surfaces,
+ * round avatars, Manrope, and one signature accent per look (Calm, Sand, Ocean, Mono).
+ * Each look has a light and a dark palette from `paletteFor`; the names below are the
+ * semantic tokens every screen uses (older names are kept so all screens keep working).
  */
-const LIGHT = {
-  bg: '#FFFFFF',
-  /** Grouped backgrounds, inputs, pressed rows. */
-  surface: '#F8F8F8',
-  /** Sheets, popovers, cards. */
-  card: '#FFFFFF',
-  border: '#E2E2E2',
-  borderStrong: '#DDDDDD',
-  inputBorder: '#BBBBBB',
-  text: '#1D1C1D',
-  /** Secondary text. */
-  muted: '#616061',
-  /** Tertiary text and placeholder glyphs. */
-  faint: '#868686', // polish: 3.6:1 on white (placeholders, chevrons)
-  chip: '#F2F2F2',
-  link: '#1264A3',
-  danger: '#D93036', // polish: 4.7:1 on white (was #E5484D, 3.9:1)
-  /** Red badges, mention pills and the "New" line. */
-  badge: '#D93036',
-  success: '#1F7A5C', // polish: readable as text and under white text
-  /** Fills that carry white text or icons (huddle pills, call bar). */
-  successFill: '#1F7A5C',
-  online: '#2BAC76',
-  away: '#9A9A9A',
-  mention: '#FCEFC7',
-  mentionText: '#1264A3',
-  ownReactionBorder: '#1D9BD1',
-  ownReactionBg: '#E8F5FA',
-  ownReactionText: '#1264A3',
-  code: '#F7F7F9',
-  codeText: '#C01343',
-  warningBg: '#FFF6E0',
-  backdrop: 'rgba(0,0,0,0.4)',
-};
-type Palette = typeof LIGHT;
-const DARK: Palette = {
-  bg: '#1A1D21',
-  surface: '#222529',
-  card: '#222529',
-  border: '#35373B',
-  borderStrong: '#424448',
-  inputBorder: '#565856',
-  text: '#D1D2D3',
-  muted: '#ABABAD',
-  faint: '#7C7C7E',
-  chip: '#2C2F33',
-  link: '#1D9BD1',
-  danger: '#F2555A',
-  badge: '#E5484D',
-  success: '#2BAC76',
-  successFill: '#1F7A5C',
-  online: '#2BAC76',
-  away: '#7C7C7E',
-  mention: '#4A3E17',
-  mentionText: '#F2C744',
-  ownReactionBorder: '#1D9BD1',
-  ownReactionBg: '#13303D',
-  ownReactionText: '#5DBEEB',
-  code: '#2C2F33',
-  codeText: '#E8912D',
-  warningBg: '#3A3018',
-  backdrop: 'rgba(0,0,0,0.6)',
-};
-
 export const fonts = {
-  regular: 'Lato_400Regular',
-  bold: 'Lato_700Bold',
-  black: 'Lato_900Black',
-  italic: 'Lato_400Regular_Italic',
-  boldItalic: 'Lato_700Bold_Italic',
-  blackItalic: 'Lato_900Black_Italic',
+  regular: 'Manrope_400Regular',
+  medium: 'Manrope_500Medium',
+  semibold: 'Manrope_600SemiBold',
+  bold: 'Manrope_700Bold',
+  black: 'Manrope_800ExtraBold',
+  // Manrope has no italic faces: italic text keeps the upright face plus fontStyle (web/iOS slant it).
+  italic: 'Manrope_400Regular',
+  boldItalic: 'Manrope_700Bold',
+  blackItalic: 'Manrope_800ExtraBold',
   mono: Platform.select({ ios: 'Menlo', default: 'monospace' }) as string,
 };
 
@@ -102,39 +43,93 @@ function luminance(c: string) {
   });
   return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
 }
-/** polish: darken a fill until white text on it reaches WCAG AA (4.5:1), e.g. dark-mode Ocean/Forest buttons. */
+/** Contrast ratio of two colours. */
+export function contrast(a: string, b: string) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+/** Text colour for a fill: white when it reads (≥ 4.5:1), otherwise near-black. */
+export function onColor(fill: string) {
+  return contrast('#FFFFFF', fill) >= 4.5 ? '#FFFFFF' : '#0F1216';
+}
+/** Darken a fill until white text on it reaches 4.5:1 (badges keep white numbers). */
 function withWhiteText(c: string) {
   let out = c;
-  for (let i = 0; i < 12 && 1.05 / (luminance(out) + 0.05) < 4.5; i++) out = mix(out, '#000000', 0.94);
+  for (let i = 0; i < 14 && contrast('#FFFFFF', out) < 4.5; i++) out = mix(out, '#000000', 0.93);
   return out;
 }
 
 function buildTokens(prefs: UiPrefs, dark: boolean) {
-  const theme = THEMES[prefs.theme];
-  const p = dark ? DARK : LIGHT;
+  const P = paletteFor(prefs.theme, dark);
   const compact = prefs.density === 'compact';
   return {
-    ...p,
     dark,
     themeName: prefs.theme,
     density: prefs.density,
-    /** Header / top bar colour (the theme's frame). */
-    frame: theme.frame,
-    sidebar: theme.sidebar,
-    active: theme.active,
-    /** Primary buttons, Send, the FAB, selected controls. */
-    accent: withWhiteText(dark ? mix(theme.accent, '#FFFFFF', 0.86) : theme.accent),
-    accentText: '#FFFFFF',
-    accentSoft: dark ? mix(theme.accent, p.bg, 0.28) : mix(theme.accent, '#FFFFFF', 0.1),
-    /** Accent used as text on the page background (stays readable in dark mode). */
-    accentInk: dark ? mix(theme.accent, '#FFFFFF', 0.45) : theme.accent,
-    onFrame: '#FFFFFF',
-    onFrameMuted: 'rgba(255,255,255,0.75)',
-    frameField: 'rgba(255,255,255,0.16)',
+    // ---- v2 palette (see Palette in shared/design.ts)
+    palette: P,
+    /** Screens and lists. */
+    bg: P.surface,
+    /** Behind cards and grouped settings; pressed rows. */
+    canvas: P.bg,
+    /** Pressed rows, grouped backgrounds, subtle fills. */
+    surface: mix(P.chip, P.surface, 0.6),
+    /** Sheets, popovers, cards. */
+    card: P.surface,
+    line: P.line,
+    border: P.line,
+    borderStrong: mix(P.text, P.line, dark ? 0.12 : 0.1),
+    inputBorder: mix(P.text, P.line, 0.3),
+    text: P.text,
+    muted: P.muted,
+    faint: mix(P.muted, P.surface, 0.72),
+    chip: P.chip,
+    field: P.field,
+    nav: P.nav,
+    navActive: P.navActive,
+    /** Signature accent (primary buttons, Send, own reactions, selected controls). */
+    accent: P.accent,
+    /** Text / icons on an accent fill. */
+    onAccent: onColor(P.accent),
+    accentSoft: P.accentSoft,
+    /** Accent as text on accentSoft. */
+    accentText: P.accentText,
+    /** Accent used as text on the page (links, ghost buttons). */
+    accentInk: dark ? P.accentText : P.accent,
+    /** "Needs you": unread badges, action tags, due dates. */
+    hot: P.hot,
+    hotSoft: P.hotSoft,
+    hotText: P.hotText,
+    link: dark ? P.accentText : P.accentText,
+    danger: dark ? '#F2555A' : '#C8302F',
+    /** Count badges (white numbers). */
+    badge: withWhiteText(P.hot),
+    success: dark ? '#3DBE8B' : '#1F7A5C',
+    successFill: '#1F7A5C',
+    online: '#22A06B',
+    away: dark ? '#7C838C' : '#9A9FA5',
+    mention: P.hotSoft,
+    mentionText: P.hotText,
+    ownReactionBorder: P.accent,
+    ownReactionBg: P.accentSoft,
+    ownReactionText: P.accentText,
+    code: P.chip,
+    codeText: P.hotText,
+    warningBg: dark ? '#3A3018' : '#FFF4D6',
+    backdrop: dark ? 'rgba(0,0,0,0.6)' : 'rgba(20,22,26,0.36)',
+    shadow: dark ? '#000000' : '#0F1419',
+    // ---- v1 names: headers are light surfaces now (no coloured frame).
+    frame: P.surface,
+    sidebar: P.nav,
+    active: P.navActive,
+    onFrame: P.text,
+    onFrameMuted: P.muted,
+    frameField: P.chip,
     /** Spacing that follows the density preference. */
-    rowHeight: compact ? 38 : 44,
+    rowHeight: compact ? 40 : 46,
     msgPad: compact ? 4 : 8,
-    avatarSize: compact ? 28 : 36,
+    avatarSize: compact ? 30 : 36,
+    radius: { card: 16, row: 14, field: 12, pill: 999 },
     fonts,
   };
 }

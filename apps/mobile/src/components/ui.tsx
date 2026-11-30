@@ -13,10 +13,14 @@ export {
   ErrorText,
   IconButton,
   initialsOf,
+  ListGroup,
   ListRow,
   ListRow as Row,
   Loading,
   Notice,
+  Pill,
+  PillButton,
+  Tile,
   SearchField,
   SectionHeader,
   SectionHeader as SectionTitle,
@@ -32,5 +36,5 @@ export { Text, TextInput } from '../ui/Text';
 export { Icon, type IconName } from '../ui/Icon';
 export { Sheet, ActionSheet, type SheetAction } from '../ui/Sheet';
 export { useToast } from '../ui/Toast';
-export { AppHeader, TabHeader } from '../ui/Header';
+export { AppHeader, BackLink, JumpField, TabHeader } from '../ui/Header';
 export { ChannelIcon } from '../ui/ChannelIcon';

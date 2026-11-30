@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import type { WorkflowShortcut, WorkflowStartResult } from '@huddle/shared';
 import { api, errorMessage } from './api';
 import { ActionSheet } from './ui/Sheet';
-import { IconButton } from './ui/primitives';
+import { IconButton, PillButton } from './ui/primitives';
 import { useToast } from './ui/Toast';
 
 /** workflows (mobile): open a workflow form screen, run shortcuts, and the ⚡ button in a channel header. */
@@ -28,7 +28,7 @@ export function useHandleStart() {
 }
 
 /** ⚡ in a channel header: the shortcuts added to this channel. */
-export function WorkflowShortcutsAction({ workspaceId, channelId }: { workspaceId: string; channelId: string }) {
+export function WorkflowShortcutsAction({ workspaceId, channelId, variant }: { workspaceId: string; channelId: string; variant?: 'pill' }) {
   const toast = useToast();
   const handle = useHandleStart();
   const [items, setItems] = useState<WorkflowShortcut[] | null>(null);
@@ -52,7 +52,7 @@ export function WorkflowShortcutsAction({ workspaceId, channelId }: { workspaceI
   };
   return (
     <>
-      <IconButton icon="zap" tone="frame" accessibilityLabel="Workflows" onPress={show} />
+      {variant === 'pill' ? <PillButton icon="play-circle" label="Workflows" onPress={show} /> : <IconButton icon="zap" tone="frame" accessibilityLabel="Workflows" onPress={show} />}
       <ActionSheet
         visible={open}
         onClose={() => setOpen(false)}

@@ -101,7 +101,7 @@ export function PollCard({ m }: { m: Message }) {
             >
               <View style={[StyleSheet.absoluteFill, { width: `${pct}%`, backgroundColor: t.accentSoft }]} />
               <View style={[s.check, poll.multiple && { borderRadius: 4 }, { borderColor: chosen ? t.accent : t.inputBorder, backgroundColor: chosen ? t.accent : 'transparent' }]}>
-                {chosen ? <Icon name="check" size={12} color="#fff" /> : null}
+                {chosen ? <Icon name="check" size={12} color={t.onAccent} /> : null}
               </View>
               <Text style={{ flex: 1, color: t.text, fontSize: 15 }}>{o.text}</Text>
               <Text style={{ color: t.muted, fontSize: 13 }}>
@@ -178,8 +178,11 @@ export function CollabEmbeds({ m }: { m: Message }) {
 
 // ======================================================================== bookmarks row
 
-/** Under the channel header: the channel's Canvas, then its bookmarks (folders open a sheet). */
-export function BookmarksRow({ channel }: { channel: Channel }) {
+/**
+ * Under the channel header: a row of pills — `leading` (Huddle, Summarize, Workflows), the
+ * channel's Canvas, then its bookmarks (folders open a sheet).
+ */
+export function BookmarksRow({ channel, leading }: { channel: Channel; leading?: React.ReactNode }) {
   const t = useTheme();
   const { state } = useStore();
   const wid = state.workspace?.id ?? '';
@@ -218,8 +221,9 @@ export function BookmarksRow({ channel }: { channel: Channel }) {
   };
   const top = st?.bookmarks.filter((b) => !b.parentId) ?? [];
   return (
-    <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border, backgroundColor: t.bg }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6, gap: 6 }}>
+    <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line, backgroundColor: t.bg }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 10, paddingTop: 2, gap: 8, alignItems: 'center' }}>
+        {leading}
         <BookmarkPill t={t} icon="file-text" label="Canvas" onPress={openCanvas} />
         {top.map((b) => (
           <BookmarkPill key={b.id} t={t} emoji={b.emoji} icon={b.kind === 'folder' ? 'folder' : b.kind === 'canvas' ? 'file-text' : b.kind === 'list' ? 'list' : 'link'} label={b.title} onPress={() => open(b)} />
@@ -231,8 +235,8 @@ export function BookmarksRow({ channel }: { channel: Channel }) {
 
 function BookmarkPill({ t, icon, emoji, label, onPress }: { t: Theme; icon: React.ComponentProps<typeof Icon>['name']; emoji?: string | null; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [s.pill, { backgroundColor: pressed ? t.surface : t.chip }]}>
-      {emoji ? <Text style={{ fontSize: 13 }}>{emoji}</Text> : <Icon name={icon} size={13} color={t.muted} />}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [s.pill, { borderColor: t.line, backgroundColor: pressed ? t.chip : 'transparent' }]}>
+      {emoji ? <Text style={{ fontSize: 13 }}>{emoji}</Text> : <Icon name={icon} size={14} color={t.text} />}
       <Text style={{ fontSize: 13, color: t.text, fontWeight: '700', maxWidth: 160 }} numberOfLines={1}>
         {label}
       </Text>
@@ -330,7 +334,7 @@ export function CanvasDocView({ doc, members, onToggleTask }: { doc: CanvasNode;
                     onPress={() => onToggleTask?.(index, !checked)}
                     style={[s.task, { borderColor: checked ? t.accent : t.inputBorder, backgroundColor: checked ? t.accent : 'transparent' }]}
                   >
-                    {checked ? <Icon name="check" size={13} color="#fff" /> : null}
+                    {checked ? <Icon name="check" size={13} color={t.onAccent} /> : null}
                   </Pressable>
                   <View style={{ flex: 1, opacity: checked ? 0.6 : 1 }}>{(li.content ?? []).map((c, j) => block(c, j, depth + 1))}</View>
                 </View>
@@ -383,7 +387,7 @@ const s = StyleSheet.create({
   pollIcon: { width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
   check: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28, borderRadius: 14 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1 },
   task: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   imagePh: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 8 },
 });

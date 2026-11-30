@@ -39,10 +39,10 @@ export function OnboardingChecklist() {
     id === 'mobile' ? 'You’re on it. It ticks itself once notifications are on.' : id === 'today' ? 'This tab: DMs, mentions and reminders that need you. Swipe to triage.' : id === 'email' ? 'Ask whoever runs your server to connect email (Platform → Integrations).' : h;
 
   return (
-    <View style={{ margin: 16, marginBottom: 4, borderWidth: 1, borderColor: t.border, borderRadius: 12, backgroundColor: t.card, paddingVertical: 10 }} accessibilityLabel="Setup checklist">
+    <View style={{ margin: 16, marginBottom: 4, borderWidth: 1, borderColor: t.line, borderRadius: 16, backgroundColor: t.card, paddingVertical: 10 }} accessibilityLabel="Setup checklist">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 4 }}>
         <Icon name="flag" size={16} color={t.accentInk} />
-        <Text style={{ fontWeight: '900', fontSize: 16, flex: 1 }} accessibilityRole="header">
+        <Text style={{ fontWeight: '800', fontSize: 16, flex: 1 }} accessibilityRole="header">
           Get {ws.name} ready · {done.size}/{ONBOARDING_STEPS.length}
         </Text>
         <IconButton icon="x" accessibilityLabel="Dismiss checklist" onPress={() => void set({ dismissed: true })} />

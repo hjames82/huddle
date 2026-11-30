@@ -169,7 +169,7 @@ function AudioClip({ uri, name }: { uri: string; name: string }) {
         accessibilityLabel={`${st.playing ? 'Pause' : 'Play'} ${name}`}
         style={[s.play, { backgroundColor: t.accent }]}
       >
-        <Icon name={st.playing ? 'pause' : 'play'} size={16} color="#FFFFFF" />
+        <Icon name={st.playing ? 'pause' : 'play'} size={16} color={t.onAccent} />
       </Pressable>
       <View style={[s.track, { backgroundColor: t.chip }]}>
         <View style={{ width: `${st.duration ? Math.min(100, (st.currentTime / st.duration) * 100) : 0}%`, height: '100%', backgroundColor: t.accent, borderRadius: 2 }} />
