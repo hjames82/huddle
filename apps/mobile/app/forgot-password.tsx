@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ScrollView } from 'react-native';
+
 import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '../src/api';
 import { useTheme } from '../src/theme';
 import { Button, ErrorText, Field } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 /** Ask for a password reset link (the link opens the web app to choose a new password). */
 export default function ForgotPassword() {
@@ -29,7 +30,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
       {sent ? (
         <>
           <Text style={{ color: t.text, fontSize: 16, marginBottom: 12 }}>
@@ -46,6 +47,6 @@ export default function ForgotPassword() {
           <Button title="Send reset link" onPress={submit} loading={busy} disabled={!email.trim()} />
         </>
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { WorkspaceIcon } from '../src/components/WorkspaceSwitcher';
 import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
@@ -8,6 +8,7 @@ import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { api, errorMessage } from '../src/api';
 import { Avatar, Button, ErrorText, Field, Icon, Row, SectionTitle } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 /** Extract the token from a pasted invite link (…/invite/<token>) or a bare token. */
 function inviteToken(input: string): string {
@@ -86,7 +87,7 @@ export default function Workspaces() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <View style={{ paddingHorizontal: 16, paddingTop: error ? 12 : 0 }}>
         <ErrorText>{error}</ErrorText>
       </View>
@@ -124,6 +125,6 @@ export default function Workspaces() {
         <View style={{ height: 24 }} />
         <Button kind="ghost" icon="log-out" title="Sign out" onPress={() => actions.signOut().then(() => router.replace('/sign-in'))} />
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, Share, View } from 'react-native';
+import { Alert, Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { canInvite, canRequestInvite, type Role } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
@@ -7,6 +7,7 @@ import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { Button, Chip, Field, Loading, Notice, Segmented, Text, useToast } from '../src/components/ui';
 import { GuestExpiryChooser, guestExpiryIso } from '../src/components/ControlBits';
+import { FormScroll } from '../src/ui/keyboard';
 
 /** Invite someone — or, where admins approve invites, ask an admin to. */
 export default function InvitePeopleScreen() {
@@ -57,7 +58,7 @@ function InvitePeople() {
 
   if (roles.length === 0) return <Notice>Only admins can invite people to this workspace.</Notice>;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 4 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 4 }} keyboardShouldPersistTaps="handled">
       <Field
         label="Email"
         value={email}
@@ -111,6 +112,6 @@ function InvitePeople() {
         loading={busy}
         disabled={(asRequest && !email.trim()) || (role === 'guest' && channels.length === 0)}
       />
-    </ScrollView>
+    </FormScroll>
   );
 }

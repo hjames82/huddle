@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { BrandMark } from '../src/components/Brand';
 import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -15,6 +15,7 @@ import { ServerAddress } from '../src/components/ServerAddress';
 import { serverMissing } from '../src/config';
 import { AppleButton, GoogleButton, NameStep, OrDivider, useNativeApple } from '../src/components/SignInBits';
 import { signInWithSso } from '../src/sso';
+import { FormScroll } from '../src/ui/keyboard';
 
 type Step = 'email' | 'choose' | 'sent' | 'signup' | 'sso';
 
@@ -333,8 +334,8 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
         </View>
         <Text style={{ color: t.muted, fontSize: 16, marginTop: 14, lineHeight: 23 }}>See what needs you, decide together, get things done.</Text>
       </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <View style={{ flex: 1 }}>
+        <FormScroll contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           {joining ? (
             <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 14, backgroundColor: t.accentSoft, marginBottom: 20 }} accessibilityRole="text">
               <Icon name="users" size={16} color={t.accentText} />
@@ -344,8 +345,8 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
             </View>
           ) : null}
           {body}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </FormScroll>
+      </View>
     </View>
   );
 }

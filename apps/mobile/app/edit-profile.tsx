@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { detectTimeZone, isValidTimeZone, PRONOUN_PRESETS } from '@huddle/shared';
@@ -8,6 +8,7 @@ import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { Avatar, Button, Chip, Field, Icon, Text } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 /** Name, photo, title, pronouns, phone and time zone. */
 export default function EditProfile() {
@@ -98,8 +99,8 @@ export default function EditProfile() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <FormScroll contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', marginBottom: 20 }}>
           <Pressable onPress={pickPhoto} accessibilityRole="button" accessibilityLabel="Change profile photo">
             <Avatar name={user.displayName} url={user.avatarUrl} size={88} />
@@ -133,7 +134,7 @@ export default function EditProfile() {
         <Button kind="secondary" size="sm" icon="map-pin" title="Use this device’s time zone" style={{ alignSelf: 'flex-start', marginBottom: 20 }} onPress={() => setTimezone(detectTimeZone() ?? '')} />
         <Button title="Save changes" onPress={save} loading={busy} />
         <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center', marginTop: 12 }}>{user.email}</Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScroll>
+    </View>
   );
 }

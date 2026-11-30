@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, View, StyleSheet } from 'react-native';
+import { Alert, Pressable, RefreshControl, View, StyleSheet } from 'react-native';
 import { Text, TextInput } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { describeRecurrence, formatWhen, parseWhen, SNOOZE_PRESETS, type Reminder } from '@huddle/shared';
@@ -11,6 +11,7 @@ import { relative } from '../src/time';
 import { ActionSheet, type SheetAction } from '../src/components/ActionSheet';
 import { afterSheet, WhenModal } from '../src/components/CommandBits';
 import { Button, Empty, SectionTitle } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 export default function RemindersScreen() {
   const t = useTheme();
@@ -96,7 +97,7 @@ export default function RemindersScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView
+      <FormScroll
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -138,7 +139,7 @@ export default function RemindersScreen() {
         {upcoming.map(row)}
         {done.length ? <SectionTitle>Completed</SectionTitle> : null}
         {done.map(row)}
-      </ScrollView>
+      </FormScroll>
       <ActionSheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.text} actions={sheetActions} />
       <WhenModal
         visible={!!custom}

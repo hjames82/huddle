@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FormScroll, KeyboardAvoid } from './keyboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Text } from './Text';
@@ -48,11 +49,11 @@ export function Sheet({
   if (!mounted) return null;
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [420, 0] });
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.backdrop, opacity: anim }]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
       </Animated.View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.dock} pointerEvents="box-none">
+      <KeyboardAvoid style={s.dock} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
           style={[s.sheet, { backgroundColor: t.card, maxHeight: height * maxHeight, paddingBottom: insets.bottom + 8, transform: [{ translateY }] }]}
@@ -64,15 +65,15 @@ export function Sheet({
             </Text>
           ) : null}
           {scroll ? (
-            <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+            <FormScroll bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
               {children}
-            </ScrollView>
+            </FormScroll>
           ) : (
             children
           )}
           {footer}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Modal>
   );
 }

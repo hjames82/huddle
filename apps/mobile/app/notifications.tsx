@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Switch } from '../src/ui/primitives';
 import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import { channelLabel, useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { useNotify } from '../src/notify';
 import { Button, Field, Row, SectionTitle, Segmented } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 const LEVEL_OPTIONS: { label: string; value: NotifyLevel }[] = [
   { label: 'Everything', value: 'all' },
@@ -80,7 +81,7 @@ export default function NotificationsScreen() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {isDndActive(state.me) ? (
         <Row icon="bell-off" iconColor={t.accentInk} title="Notifications are paused" subtitle="Tap to resume or change your schedule" onPress={() => router.push('/availability')} />
       ) : null}
@@ -150,6 +151,6 @@ export default function NotificationsScreen() {
       <View style={{ padding: 16 }}>
         <Button kind="secondary" icon="bell" title={busy ? 'Sending…' : 'Send test notification'} onPress={test} />
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { groupHandleProblem, normalizeGroupHandle } from '@huddle/shared';
@@ -8,6 +8,7 @@ import { useStore } from '../src/store';
 import { usePeople } from '../src/people';
 import { useTheme } from '../src/theme';
 import { Avatar, Button, ChannelIcon, ErrorText, Field, Icon, SearchField, SectionTitle } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 /** Create (no id) or edit (?id=) a user group. */
 export default function GroupEdit() {
@@ -55,7 +56,7 @@ export default function GroupEdit() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <Field
         label="Name"
         value={name}
@@ -113,6 +114,6 @@ export default function GroupEdit() {
       <View style={{ height: 16 }} />
       <ErrorText>{problem}</ErrorText>
       <Button title={g ? 'Save changes' : 'Create group'} onPress={save} loading={busy} disabled={!name.trim() || !h || !!problem} />
-    </ScrollView>
+    </FormScroll>
   );
 }

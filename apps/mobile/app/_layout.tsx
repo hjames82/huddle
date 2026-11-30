@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import { THEMES } from '@huddle/shared';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { StoreProvider } from '../src/store';
 import { CommandsProvider } from '../src/commands';
 import { PeopleProvider } from '../src/people';
@@ -22,6 +24,11 @@ import { useReducedMotion } from '../src/ui/motion';
 function ThemedApp() {
   const t = useTheme();
   const base = t.dark ? DarkTheme : DefaultTheme;
+  // The root view shows behind the keyboard and during transitions: keep it on the theme colour
+  // so dark mode never flashes white.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(t.bg).catch(() => {});
+  }, [t.bg]);
   return (
     <NavThemeProvider
       value={{
@@ -140,9 +147,11 @@ export default function RootLayout() {
   }, []);
   return (
     <SafeAreaProvider>
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
         <StoreProvider>
           <ThemeProvider>{fontsReady ? <ThemedApp /> : <View style={{ flex: 1, backgroundColor: THEMES.calm.light.bg }} />}</ThemeProvider>
         </StoreProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

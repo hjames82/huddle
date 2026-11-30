@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { Alert, FlatList, View } from 'react-native';
 import { ASK_MAX_QUESTION, type AskRun, type AssistantInfo } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
@@ -7,6 +7,7 @@ import { useTheme } from '../src/theme';
 import { subscribe } from '../src/bus';
 import { ActionSheet, Button, Empty, ErrorText, Icon, Text, TextInput } from '../src/components/ui';
 import { MessageBody } from '../src/components/MessageBody';
+import { KeyboardAvoid } from '../src/ui/keyboard';
 
 const TOOL_LABELS: Record<string, string> = {
   search_messages: 'Searched messages',
@@ -74,7 +75,7 @@ export default function AskScreen() {
     );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoid style={{ flex: 1, backgroundColor: t.bg }}>
       <FlatList
         ref={list}
         data={runs ?? []}
@@ -150,6 +151,6 @@ export default function AskScreen() {
           },
         }))}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAvoid>
   );
 }

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { errorMessage } from '../src/api';
 import { usePeople } from '../src/people';
 import { useTheme } from '../src/theme';
 import { Button, Empty, Field, IconButton, SectionTitle } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 /** Create, rename, reorder and delete your sidebar sections. With ?channel=, the new section receives that conversation. */
 export default function SidebarSectionsScreen() {
@@ -32,7 +33,7 @@ export default function SidebarSectionsScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Field label={channel ? 'New section for this conversation' : 'New section'} value={name} onChangeText={setName} placeholder="e.g. Projects" onSubmitEditing={create} returnKeyType="done" autoFocus={!!channel} />
       <Button title="Create section" onPress={create} disabled={!name.trim()} />
       <SectionTitle style={{ paddingHorizontal: 0 }}>Your sections</SectionTitle>
@@ -63,6 +64,6 @@ export default function SidebarSectionsScreen() {
           />
         </View>
       ))}
-    </ScrollView>
+    </FormScroll>
   );
 }

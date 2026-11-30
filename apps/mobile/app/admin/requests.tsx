@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, RefreshControl, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { describeRequest, type ApprovalRequest, type ChannelRequestDetails, type InviteRequestDetails } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
@@ -7,6 +7,7 @@ import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { Avatar, Button, Empty, Field, Segmented, Sheet, Tag, Text, useToast } from '../../src/components/ui';
+import { FormScroll } from '../../src/ui/keyboard';
 
 const STATUS: Record<ApprovalRequest['status'], { label: string; tone: 'muted' | 'accent' | 'danger' }> = {
   pending: { label: 'Waiting', tone: 'accent' },
@@ -59,7 +60,7 @@ function Requests() {
   const channelName = (id: string) => state.channels.find((c) => c.id === id)?.name ?? 'a channel';
   return (
     <>
-      <ScrollView
+      <FormScroll
         style={{ flex: 1, backgroundColor: t.bg }}
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
@@ -114,7 +115,7 @@ function Requests() {
             </View>
           );
         })}
-      </ScrollView>
+      </FormScroll>
       <Sheet visible={!!denying} onClose={() => setDenying(null)} title="Deny request">
         <View style={{ padding: 16 }}>
           <Text style={{ color: t.muted, marginBottom: 10 }}>{denying ? describeRequest(denying) : ''}</Text>

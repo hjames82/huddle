@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { validateFormValues, type FormField, type WorkflowFormRequest } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
@@ -8,6 +8,7 @@ import { useTheme } from '../src/theme';
 import { ActionSheet, Button, Chip, ErrorText, Loading, TextField, useToast } from '../src/components/ui';
 import { Text } from '../src/ui/Text';
 import { openWorkflowForm } from '../src/workflows';
+import { FormScroll } from '../src/ui/keyboard';
 
 /** Fill in a workflow's form (from a "Fill out" button, a shortcut, or Workflows → Waiting for you). */
 export default function WorkflowFormScreen() {
@@ -60,7 +61,7 @@ export default function WorkflowFormScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Stack.Screen options={{ title: form?.title ?? 'Form' }} />
       {!form ? (
         error ? (
@@ -71,7 +72,7 @@ export default function WorkflowFormScreen() {
           <Loading />
         )
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <FormScroll contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: t.muted }}>
             {form.workflowEmoji ?? '⚡'} {form.workflowName}
             {form.previous ? ' · sending again updates your answer' : ''}
@@ -81,9 +82,9 @@ export default function WorkflowFormScreen() {
           ))}
           {error ? <ErrorText>{error}</ErrorText> : null}
           <Button title={busy ? 'Sending…' : form.submitLabel} onPress={submit} loading={busy} />
-        </ScrollView>
+        </FormScroll>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -25,6 +25,8 @@ import { useGiphy } from '../src/giphy';
 import { ProfileBannerView } from '../src/components/ProfileExtras';
 import { Sheet } from '../src/ui/Sheet';
 import { Button, Chip, Field, Icon, IconButton, ListRow, SectionHeader, Switch, Text } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -55,7 +57,7 @@ export default function ProfileDetails() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState<null | 'manager' | { field: string }>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scroll = useRef<KeyboardAwareScrollViewRef>(null);
   const offsets = useRef<Record<string, number>>({});
 
   useEffect(() => {
@@ -149,8 +151,8 @@ export default function ProfileDetails() {
 
   const manager = managerId ? state.members[managerId] : undefined;
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <FormScroll ref={scroll} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {!self ? <Text style={{ color: t.muted, padding: 16, paddingBottom: 0 }}>As an admin you can set {person.displayName}’s manager, start date and profile fields.</Text> : null}
         {self ? (
           <>
@@ -281,7 +283,7 @@ export default function ProfileDetails() {
         <View style={{ padding: 16 }}>
           <Button title="Save" onPress={save} loading={busy === 'save'} disabled={!p} />
         </View>
-      </ScrollView>
+      </FormScroll>
 
       <Sheet visible={picking === 'manager'} onClose={() => setPicking(null)} title="Manager">
         <ListRow title="No manager" icon="slash" onPress={() => (setManagerId(''), setPicking(null))} right={!managerId ? <Icon name="check" size={18} color={t.accentInk} /> : undefined} />
@@ -312,7 +314,7 @@ export default function ProfileDetails() {
           ))}
         </Sheet>
       ) : null}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

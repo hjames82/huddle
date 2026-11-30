@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Switch } from '../../src/ui/primitives';
 import { useInbox } from '../../src/inbox';
 import { Text } from '../../src/ui/Text';
@@ -24,6 +24,7 @@ import { SecurityPolicySection } from '../../src/components/SecurityPolicies';
 import { AiKeySection } from '../../src/components/AiKeySection';
 import { OwnerLocked, OwnerOnlyBanner, OwnerOnlyLabel } from '../../src/components/HardenBits';
 import { EMAIL_VISIBILITY_LABELS, type EmailVisibility } from '@huddle/shared';
+import { FormScroll } from '../../src/ui/keyboard';
 
 /** Presets keep choices simple; a custom server value still shows up as its own option. */
 function withCurrent<T extends number | null>(presets: { label: string; value: T }[], current: T, fmt: (v: T) => string) {
@@ -136,7 +137,7 @@ function Policies() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       {locked ? <OwnerOnlyBanner /> : null}
       <Pressable
         onPress={() => router.push('/admin/presets')}
@@ -338,7 +339,7 @@ function Policies() {
       <View style={{ padding: 16 }}>
         <Button title="Save policies" onPress={save} loading={busy} />
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

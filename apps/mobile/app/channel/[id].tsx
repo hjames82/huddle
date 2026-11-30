@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import { EphemeralNotes } from '../../src/components/CommandBits';
 import { localTimeText, useNow } from '../../src/components/PeopleUI';
 import { HuddleHeaderAction } from '../../src/huddles/ui';
 import { BookmarksRow } from '../../src/collab';
+import { KeyboardAvoid } from '../../src/ui/keyboard';
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -213,7 +214,7 @@ export default function ChannelScreen() {
           </>
         }
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={{ flex: 1 }}>
         {missing ? (
           <Text style={{ color: t.muted, fontSize: 13, padding: 10, textAlign: 'center' }}>That message isn’t available. It may have been deleted.</Text>
         ) : null}
@@ -292,7 +293,7 @@ export default function ChannelScreen() {
             />
           )}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
       {ma.sheet}
     </View>
   );

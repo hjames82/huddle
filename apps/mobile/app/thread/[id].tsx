@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { NewLine, useFocusScroll } from '../../src/components/UnreadBits';
 import { AppHeader, ChannelIcon, Empty, Icon, IconButton, Loading, Tile } from '../../src/components/ui';
 import { SummarizeAction } from '../../src/components/AiSummary';
 import { EphemeralNotes } from '../../src/components/CommandBits';
+import { KeyboardAvoid } from '../../src/ui/keyboard';
 
 export default function ThreadScreen() {
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
@@ -112,7 +113,7 @@ export default function ThreadScreen() {
           </>
         }
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={{ flex: 1 }}>
         <FlatList
           ref={listRef}
           data={items}
@@ -184,7 +185,7 @@ export default function ThreadScreen() {
             <Text style={{ color: t.muted, textAlign: 'center', padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }}>Join the channel to reply.</Text>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
       {ma.sheet}
     </View>
   );

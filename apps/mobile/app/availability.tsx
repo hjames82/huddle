@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { Switch } from '../src/ui/primitives';
 import { Text, TextInput } from '../src/ui/Text';
 import { DND_PRESETS, formatWhen, isDndActive, type DndSchedule } from '@huddle/shared';
@@ -9,6 +9,7 @@ import { useCommands } from '../src/commands';
 import { useTheme } from '../src/theme';
 import { WhenModal } from '../src/components/CommandBits';
 import { Button, Row, SectionTitle } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -50,7 +51,7 @@ export default function AvailabilityScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <SectionTitle>Availability</SectionTitle>
       <Row
         title="Set yourself as away"
@@ -116,6 +117,6 @@ export default function AvailabilityScreen() {
         <Button title="Save schedule" onPress={saveSchedule} loading={busy} />
       </View>
       <WhenModal visible={custom} title="Pause notifications until…" confirmLabel="Pause" onPick={(d) => update({ dndUntil: d.toISOString() })} onClose={() => setCustom(false)} />
-    </ScrollView>
+    </FormScroll>
   );
 }

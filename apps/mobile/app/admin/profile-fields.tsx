@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { PROFILE_FIELD_TYPES, PROFILE_LIMITS, type ProfileField, type ProfileFieldType } from '@huddle/shared';
 import { api, errorMessage } from '../../src/api';
 import { useStore } from '../../src/store';
@@ -7,6 +7,7 @@ import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { Button, Chip, Empty, ErrorText, Field, IconButton, Notice, SectionTitle, Sheet, SwitchRow, Text } from '../../src/components/ui';
 import { useLoad } from '../../src/polish/bits';
+import { FormScroll } from '../../src/ui/keyboard';
 
 type Draft = { id: string | null; name: string; type: ProfileFieldType; options: string; visibility: 'everyone' | 'admins'; required: boolean };
 const blank: Draft = { id: null, name: '', type: 'text', options: '', visibility: 'everyone', required: false };
@@ -64,7 +65,7 @@ function ProfileFieldsAdmin() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
       <Notice icon="user">Fields like Team, Office or On-call show on everyone’s profile. People fill them in themselves; admins can edit them for anyone.</Notice>
       <View style={{ paddingHorizontal: 16 }}>
         <ErrorText>{draft ? null : error}</ErrorText>
@@ -118,7 +119,7 @@ function ProfileFieldsAdmin() {
           </>
         ) : null}
       </Sheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

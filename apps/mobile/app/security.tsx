@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Text } from '../src/ui/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { PASSWORD_MIN_LENGTH, SIGN_IN_METHOD_LABELS, type AccountSecurity, type SessionInfo } from '@huddle/shared';
@@ -10,6 +10,7 @@ import { relative } from '../src/time';
 import { Button, ErrorText, Field, Row, SectionTitle } from '../src/components/ui';
 import { RecoveryCodesView } from '../src/components/AuthBits';
 import { SignInMethodsList } from '../src/components/SignInMethodsList';
+import { FormScroll } from '../src/ui/keyboard';
 
 type Panel = null | 'email' | 'password' | 'disable2fa' | 'codes';
 
@@ -68,9 +69,9 @@ export default function Security() {
   if (!s) return <View style={{ flex: 1, backgroundColor: t.bg }}>{error ? <ErrorText>{error}</ErrorText> : null}</View>;
   if (codes)
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16 }}>
+      <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16 }}>
         <RecoveryCodesView codes={codes} onDone={() => setCodes(null)} />
-      </ScrollView>
+      </FormScroll>
     );
 
   const others = sessions.filter((x) => !x.current);
@@ -83,7 +84,7 @@ export default function Security() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <SectionTitle>Email</SectionTitle>
       <Row
         icon="mail"
@@ -187,6 +188,6 @@ export default function Security() {
         ) : null}
         <Button kind="ghost" title="Sign out of this device" onPress={() => actions.signOut().then(() => router.replace('/sign-in'))} />
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }

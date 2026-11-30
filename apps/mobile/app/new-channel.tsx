@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '../src/ui/Text';
 import { router } from 'expo-router';
 import { canCreateChannel, canRequestChannel, normalizeChannelName } from '@huddle/shared';
@@ -8,6 +8,7 @@ import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { Button, ErrorText, Field, Loading, Notice, Segmented, useToast } from '../src/components/ui';
 import { ChannelIconPicker, type IconValue } from '../src/components/ChannelIconPicker';
+import { FormScroll } from '../src/ui/keyboard';
 
 export default function NewChannelScreen() {
   const { state } = useStore();
@@ -56,7 +57,7 @@ function NewChannel() {
 
   const normalized = normalizeChannelName(name);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
       <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. marketing" autoCapitalize="none" hint={normalized ? `Will be created as #${normalized}` : 'Lowercase letters, numbers, - and _'} />
       <Field label={asRequest ? 'What’s it for?' : 'Topic (optional)'} value={topic} onChangeText={setTopic} placeholder="What’s it for?" />
       {canPublic && canPrivate ? (
@@ -85,6 +86,6 @@ function NewChannel() {
       ) : null}
       <ErrorText>{error}</ErrorText>
       <Button title={asRequest ? 'Send request' : 'Create channel'} onPress={create} loading={busy} disabled={!normalized} />
-    </ScrollView>
+    </FormScroll>
   );
 }

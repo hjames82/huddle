@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { canManageChannel, isAdmin, type Message, type NotifyLevel } from '@huddle/shared';
@@ -14,6 +14,7 @@ import { DmAvatar } from '../../src/components/ConversationRow';
 import { RetentionRow } from '../../src/components/ControlBits';
 import { ConvertButtons, memberChanTags, memberSheetActions } from '../../src/chan';
 import { ActionSheet } from '../../src/ui/Sheet';
+import { FormScroll } from '../../src/ui/keyboard';
 
 export default function ChannelInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -68,7 +69,7 @@ export default function ChannelInfo() {
     );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: isDm ? 'Conversation details' : 'Channel details' }} />
       <View style={[s.hero, { borderBottomColor: t.border }]}>
         {isDm ? <DmAvatar channel={channel} size={56} /> : <ChannelIcon channel={channel} size={56} strong />}
@@ -229,7 +230,7 @@ export default function ChannelInfo() {
         ) : null}
         {isDm ? <Text style={{ color: t.muted, textAlign: 'center' }}>{channelLabel(channel, state.members, meId)}</Text> : null}
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

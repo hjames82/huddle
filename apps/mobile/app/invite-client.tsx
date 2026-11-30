@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, Share, View } from 'react-native';
+import { Alert, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CLIENT_EXPIRY_PRESETS, canManageClientChannel, clientExpiryFromPreset, type ClientInviteResult } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { Button, Chip, Field, Loading, Notice, Text } from '../src/components/ui';
+import { FormScroll } from '../src/ui/keyboard';
 
 /**
  * clients: "Invite a client" — emails, the client's company, the client channels they get and
@@ -45,7 +46,7 @@ function InviteClient() {
 
   if (ws.role === 'guest') return <Notice>Only your team can invite clients.</Notice>;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 4 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 4 }} keyboardShouldPersistTaps="handled">
       <Notice>Clients only see the client channels you pick, and only messages from your team and their own company.</Notice>
       <Field label="Email addresses" value={emails} onChangeText={setEmails} placeholder="jane@client.com, sam@client.com" autoCapitalize="none" keyboardType="email-address" multiline />
       <Field label="Client company" value={company} onChangeText={setCompany} placeholder="e.g. Globex" hint="Shown as “Client · Company”" />
@@ -79,6 +80,6 @@ function InviteClient() {
       ) : null}
       <View style={{ height: 12 }} />
       {result ? <Button title="Done" onPress={() => router.back()} /> : <Button title={list.length > 1 ? `Invite ${list.length} clients` : 'Invite client'} onPress={go} loading={busy} disabled={!list.length || !channels.length} />}
-    </ScrollView>
+    </FormScroll>
   );
 }
