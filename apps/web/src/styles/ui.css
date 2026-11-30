@@ -395,7 +395,7 @@ button.chip:hover {
 .menu-item:focus-visible .menu-hint,
 .menu-item:hover .menu-icon,
 .menu-item:focus-visible .menu-icon {
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--accent-text) 85%, transparent);
 }
 .menu-item.danger {
   color: var(--danger-text);
@@ -518,7 +518,7 @@ button.chip:hover {
 }
 .modal-backdrop.top {
   align-items: flex-start;
-  padding-top: 12vh;
+  padding-top: 12dvh;
 }
 .modal {
   background: var(--surface);
@@ -526,7 +526,7 @@ button.chip:hover {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-modal);
   width: min(520px, 100%);
-  max-height: min(88vh, 860px);
+  max-height: min(88dvh, 860px);
   display: flex;
   flex-direction: column;
   outline: none;
@@ -938,7 +938,7 @@ label.check input {
 }
 .toast-x:hover {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 @keyframes toast-in {
   from {
@@ -1083,7 +1083,7 @@ label.check input {
   border-radius: 0;
 }
 .pick-list li > button:hover .muted {
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--accent-text) 85%, transparent);
 }
 .pick-list li.muted {
   padding: 6px 12px;

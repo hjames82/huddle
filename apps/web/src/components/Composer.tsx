@@ -160,8 +160,14 @@ export function Composer({
   useEffect(() => {
     const el = ta.current;
     if (!el) return;
+    // Grow with the text up to the CSS max-height (smaller while a phone keyboard is open), then
+    // scroll inside — keeping the caret line in view (resetting the height loses scrollTop).
+    const keep = el.scrollTop;
+    const max = parseFloat(getComputedStyle(el).maxHeight) || 240;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 240) + 'px';
+    el.style.height = Math.min(el.scrollHeight, max) + 'px';
+    el.scrollTop = keep;
+    if (el.scrollHeight > el.clientHeight && document.activeElement === el && el.selectionEnd === el.value.length) el.scrollTop = el.scrollHeight;
   }, [text]);
 
   // People first, then user groups (e.g. @design), like Slack.

@@ -242,7 +242,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--on-frame-2);
   background: var(--frame);
   font-weight: 700;
 }

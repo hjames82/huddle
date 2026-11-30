@@ -660,7 +660,7 @@
 .versions-list {
   border-right: 1px solid var(--border);
   padding-right: 8px;
-  max-height: 60vh;
+  max-height: 60dvh;
   overflow-y: auto;
 }
 .versions-list button {
@@ -684,7 +684,7 @@
   background: var(--accent-soft);
 }
 .versions-preview {
-  max-height: 60vh;
+  max-height: 60dvh;
   overflow-y: auto;
   padding: 0 8px;
 }

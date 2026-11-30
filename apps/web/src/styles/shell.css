@@ -701,7 +701,7 @@
 
 /* ---- Command palette ("Jump to anything") */
 .palette-backdrop {
-  padding-top: 12vh;
+  padding-top: 12dvh;
 }
 .palette.switcher {
   width: min(640px, calc(100vw - 32px));
@@ -710,7 +710,7 @@
   flex: none;
 }
 .palette ul {
-  max-height: min(56vh, 520px);
+  max-height: min(56dvh, 520px);
 }
 .cp-li {
   list-style: none;

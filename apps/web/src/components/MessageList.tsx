@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Message } from '@huddle/shared';
 import { dayKey, dayLabel } from '../lib/time';
 import { MessageItem } from './MessageItem';
@@ -74,6 +74,17 @@ export function MessageList(p: Props) {
     target.classList.add('flash');
     window.setTimeout(() => target.classList.remove('flash'), 2600);
   });
+
+  // The list gets shorter when the composer grows or a phone keyboard opens: stay on the latest.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   function onScroll() {
     const el = ref.current!;

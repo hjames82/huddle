@@ -436,7 +436,7 @@ mark.keyword {
 }
 .file-preview img {
   max-width: 100%;
-  max-height: 70vh;
+  max-height: 70dvh;
   border-radius: var(--radius-md);
 }
 
@@ -994,7 +994,7 @@ button.person:hover {
   list-style: none;
   margin: 0;
   padding: 8px 0;
-  max-height: 50vh;
+  max-height: 50dvh;
   overflow-y: auto;
 }
 .switcher li {
@@ -1011,7 +1011,7 @@ button.person:hover {
 }
 .switcher li.sel .muted,
 .switcher li.sel .sw-icon {
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--accent-text) 85%, transparent);
 }
 .switcher-foot {
   padding: 8px 18px;
@@ -1030,7 +1030,8 @@ button.person:hover {
 .prefs {
   display: flex;
   flex: 1;
-  min-height: min(560px, 70vh);
+  min-width: 0;
+  min-height: min(560px, 70dvh);
   border-top: 1px solid var(--border);
 }
 .prefs-nav {
