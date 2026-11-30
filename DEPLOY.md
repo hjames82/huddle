@@ -129,8 +129,8 @@ This setup runs on one server.
 | Need | DigitalOcean product | Change |
 | --- | --- | --- |
 | Hands-off database, automatic backups, failover | Managed PostgreSQL | Set the server's `DATABASE_URL` to the managed connection string (with `?sslmode=require`) and delete the `db` service from the compose file. |
-| More than one API server | Managed Redis/Valkey + a Load Balancer | Set `REDIS_URL`; realtime events then reach every server instance. Run several Droplets behind the Load Balancer. Set `TRUST_PROXY=2` (load balancer + Caddy), or list the trusted proxy addresses (Docker network and load balancer CIDRs, e.g. `172.16.0.0/12,10.10.0.0/16`), so rate limits see real client IPs. Never trust more hops than you have: clients could then spoof their IP. |
-| File storage that isn't tied to one Droplet | Spaces (S3-compatible) | Replace `apps/server/src/lib/storage.ts` with an S3 client. Storage keys are already namespaced per workspace. |
+| More than one API server | Managed Redis/Valkey + a Load Balancer | Set `REDIS_URL`; realtime events, rate limits, account lockouts and presence are then shared by every server instance (see [6f](#6f-several-server-instances-redis)). Run several Droplets behind the Load Balancer, with files in Spaces. Set `TRUST_PROXY=2` (load balancer + Caddy), or list the trusted proxy addresses (Docker network and load balancer CIDRs, e.g. `172.16.0.0/12,10.10.0.0/16`), so rate limits see real client IPs. Never trust more hops than you have: clients could then spoof their IP. |
+| File storage that isn't tied to one Droplet | Spaces (S3-compatible) | Platform admin → Integrations → **File storage**, then `./scripts/migrate-storage.sh --switch` (see [6e](#6e-file-storage-digitalocean-spaces--s3-and-quotas)). |
 | No servers to manage | App Platform | Deploy `apps/server/Dockerfile` as a service and the web build as a static site. Needs Managed PostgreSQL and Spaces, because App Platform disks are temporary. |
 
 ---
@@ -308,8 +308,8 @@ server log.
   password, email link, Google, Apple), require two-factor authentication, and require a confirmed email to join. Every
   change, and every 2FA or password change by a member, is recorded in the audit log.
 - Sign-in, password reset and 2FA attempts are rate-limited per IP address and account. The counters
-  are kept in memory, which is right for one server. If you run several API servers behind a load
-  balancer, each counts separately; move the counters to Redis (`apps/server/src/lib/ratelimit.ts`).
+  are kept in memory on one server; with `REDIS_URL` set they are shared by every API server
+  (see [6f](#6f-several-server-instances-redis)).
 - Moving to a new `JWT_SECRET` signs everyone out (it also protects stored 2FA secrets, so people
   with 2FA would need to set it up again). Keep the same `JWT_SECRET` when you move servers.
 
@@ -736,6 +736,133 @@ curl -X POST http://localhost:4000/api/inbound/email/dev-secret-dev-secret \
   -H 'Content-Type: message/rfc822' --data-binary @message.eml
 ```
 
+## 6e. File storage (DigitalOcean Spaces / S3) and quotas
+
+Out of the box, uploads (files, images, clips, avatars, profile banners, custom emoji, canvas images)
+and import/export ZIPs live on the server's disk (the `uploads` Docker volume, `UPLOAD_DIR`). That's
+fine for one Droplet. A bucket is better when you want file storage that outlives the Droplet, or
+several API servers: every server then reads and writes the same files.
+
+Huddle speaks the S3 API (AWS SDK v3), so **DigitalOcean Spaces**, **AWS S3** and **MinIO** all work.
+Files are never public: the bucket stays private and every download goes through Huddle's permission
+checks (optionally followed by a 5-minute presigned link straight to the bucket).
+
+### Step by step: DigitalOcean Spaces
+
+1. **Create the Space.** DigitalOcean → *Spaces Object Storage* → *Create a Spaces Bucket*. Pick the
+   same region as your Droplet (e.g. `nyc3`), a name such as `acme-huddle-files`, and leave **File
+   listing: Restricted** (private). Don't turn on the CDN.
+2. **Create a key.** *Spaces Object Storage* → *Access Keys* → *Create Access Key*. Choose **Limited
+   access**, select only your new bucket with **Read/Write/Delete**, and copy the *Access Key ID* and
+   *Secret Key* (the secret is shown once).
+3. **Enter it in Huddle.** Open **`/platform` → Integrations → File storage** as a platform admin and
+   click **Fill in for: DigitalOcean Spaces**. Then set:
+   - **Endpoint**: `https://<region>.digitaloceanspaces.com` (e.g. `https://nyc3.digitaloceanspaces.com`)
+   - **Region**: the same region (`nyc3`)
+   - **Bucket**: `acme-huddle-files`
+   - **Access key ID** and **Secret access key** (stored encrypted, never shown again)
+   - **Path prefix** (optional): e.g. `huddle/` if the bucket is shared with something else
+
+   Click **Test bucket**: it writes, reads back and deletes a small probe object, and tells you which
+   step failed if one does (wrong key → `AccessDenied`/`SignatureDoesNotMatch`, wrong region or
+   endpoint → a connection or redirect error).
+4. **Copy existing files and switch.** On the Droplet:
+   ```bash
+   ./scripts/migrate-storage.sh --dry-run    # how many files and bytes would be copied
+   ./scripts/migrate-storage.sh --switch     # copy everything, then send new files to the bucket
+   ```
+   It shows progress, skips files already in the bucket (same size), so it's safe to stop and run
+   again, and never deletes local files. Until a file has been copied it is still served from disk, so
+   nothing breaks during the copy. Run it once more a few minutes after switching to pick up anything
+   uploaded meanwhile. When you're happy, you can remove the old files from the `uploads` volume.
+   (Instead of `--switch` you can flip **Driver → S3-compatible** in the console.)
+5. *(Optional)* **Downloads straight from the bucket.** Turn on *Downloads straight from the bucket* to
+   send browsers a 5-minute presigned link after Huddle has checked access, instead of streaming the
+   bytes through the server. Apps and API tokens always get the bytes from Huddle.
+
+Spaces costs a flat monthly fee for 250 GB plus transfer; check *Spaces → Settings* for the current
+price. Spaces doesn't need CORS rules for Huddle (browsers never upload to it directly).
+
+**The same settings in `.env`** (console values win over these):
+
+```bash
+STORAGE_DRIVER=s3
+S3_ENDPOINT=https://nyc3.digitaloceanspaces.com
+S3_REGION=nyc3
+S3_BUCKET=acme-huddle-files
+S3_ACCESS_KEY_ID=DO00…
+S3_SECRET_ACCESS_KEY=…
+S3_PREFIX=                  # optional, e.g. huddle/
+S3_FORCE_PATH_STYLE=        # 1 for MinIO; Spaces/AWS don't need it
+S3_PRESIGNED_DOWNLOADS=     # 1 to redirect downloads to presigned bucket links
+STORAGE_DEFAULT_QUOTA_MB=   # default per-workspace quota (empty/0 = unlimited)
+```
+
+**AWS S3**: leave the endpoint empty and set the bucket's region. **MinIO** (to try the S3 driver
+locally): `docker compose --profile s3 up -d` starts MinIO and creates the bucket; set
+`S3_ENDPOINT=http://minio:9000`, `S3_BUCKET=huddle`, `S3_ACCESS_KEY_ID=huddle`,
+`S3_SECRET_ACCESS_KEY=huddle-minio-secret` (or your `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`) and
+`S3_FORCE_PATH_STYLE=1`. MinIO's console is at `http://localhost:9001`.
+
+**Backups.** The database backup (`scripts/backup.sh`) doesn't include the bucket. Spaces is
+replicated within its region; for an off-site copy, sync the bucket to another region or provider
+from time to time (e.g. `rclone sync`).
+
+### Uploads, quotas and file links
+
+- **Uploads are streamed** to disk or the bucket while they arrive (never held in memory), and the
+  size limit (Admin → Policies → Files, capped by the platform maximum) is enforced mid-stream. An
+  upload that is too large, goes over the quota or is interrupted leaves nothing behind. The stored
+  content type comes from the file's first bytes, so a file that claims to be an image but isn't is
+  only ever downloaded, never shown inline. Each person can upload 60 files a minute.
+- **Quotas.** Each workspace's file usage (files + custom emoji) is tracked as files come and go. Set a
+  default in **Integrations → File storage → Default workspace quota** (or `STORAGE_DEFAULT_QUOTA_MB`)
+  and override it per workspace in **Workspaces → a workspace → File storage** (0 = unlimited).
+  Workspace admins see usage under **Admin → Overview → File storage**. When the quota is used up,
+  uploads fail with *"This workspace has used its … of file storage"* until files are deleted or the
+  limit is raised.
+- **File links never contain your session.** Images, files, avatars, banners, emoji and clips load
+  through short-lived signed links (`?fk=…`, about 10 minutes, per person and per file); the apps
+  renew them automatically. Session tokens never appear in URLs, server logs or `Referer` headers.
+- **Search inside files.** Text in PDF, Word (.docx), text and Markdown attachments is extracted in
+  the background (files up to `FILE_TEXT_MAX_MB`, default 25; 30 s per file) and found by search,
+  with the same visibility as the message the file was shared in.
+
+## 6f. Several server instances (Redis)
+
+One API server keeps rate limits, account lockouts and "who's online" in memory. To run several
+(behind a DigitalOcean Load Balancer), give them a shared Redis:
+
+1. Create a **DigitalOcean Managed Caching** (Valkey/Redis) cluster in the same region and VPC,
+   and add your Droplets as trusted sources.
+2. Set `REDIS_URL` in `.env` to its connection string (`rediss://default:…@…:25061`) on every
+   server and restart them (`docker compose up -d`).
+3. Put **files in Spaces** (6e): servers can't see each other's disks.
+4. Set `TRUST_PROXY=2` (Load Balancer + Caddy) so rate limits see real client IPs.
+
+With `REDIS_URL` set, Huddle shares realtime events (Socket.IO adapter), rate limits (sign-in,
+password reset, 2FA, uploads, the public API and MCP), account lockouts and presence across every
+instance. If Redis is unreachable, each server falls back to its own memory and keeps working; it
+reconnects on its own. To try it locally: `docker compose --profile redis up -d` and
+`REDIS_URL=redis://redis:6379`.
+
+## 6g. Compliance: audit log export, Audit Logs API and legal holds
+
+- **Audit log export.** Workspace owners: **Admin → Audit log → Export** (CSV or JSON, optional date
+  range; the export itself is recorded). Platform admins can export any workspace's log with
+  `GET /api/platform/workspaces/<id>/audit-log/export?format=csv&from=2026-01-01&to=2026-03-31`.
+- **Audit Logs API.** For SIEM tools: an API token with the **`auditlogs:read`** permission calls
+  `GET /api/v1/audit.logs?limit=100&cursor=…&action=member.&oldest=…&latest=…`. Only a workspace owner
+  can grant that permission (a personal token, or approving an app that asks for it), and the token
+  stops working if that person stops being an owner.
+- **Legal holds.** Owners: **Admin → Legal holds → Place a hold**, naming people and/or channels (and
+  optionally a date range). While a hold is active, retention skips the held content, every edit and
+  deletion keeps an unchangeable copy of the earlier version (with the file bytes, which storage
+  cleanup leaves alone), and the workspace can't be deleted. *Preserved copies* lists them; *Export
+  JSON* downloads the held messages plus every copy. Holds can be widened, not narrowed; **Release**
+  removes the copies no other hold covers. Placing, widening, exporting and releasing are all in the
+  audit log.
+
 ## 7. Platform admin console
 
 Workspace admins run *their* workspace (Admin in the app). **Platform admins** run the whole install:
@@ -770,9 +897,9 @@ console for any platform admin without 2FA until they set it up.
 | Page | What it's for |
 | --- | --- |
 | **Overview** | Totals (workspaces, people, active in 7 days, messages in 24 h / 7 days), storage used by uploads, the running version (`GIT_COMMIT` if you set it, else the package version), and health: database, applied migrations, when each background job last ran, email / GIF / Google status and live realtime connections. |
-| **Workspaces** | Search all workspaces (members, owners, created, last activity, status). Open one for a read-only settings summary and its members, then **suspend / unsuspend** (with a reason), **transfer ownership** to a member, or **delete** it (type its name to confirm). Suspended workspaces are blocked for everyone — web, mobile, API and realtime — with “This workspace is suspended”; nothing is deleted. The console never shows message content. |
+| **Workspaces** | Search all workspaces (members, owners, created, last activity, status). Open one for its file storage use and **quota**, a read-only settings summary and its members, then **suspend / unsuspend** (with a reason), **transfer ownership** to a member, or **delete** it (type its name to confirm). Suspended workspaces are blocked for everyone — web, mobile, API and realtime — with “This workspace is suspended”; nothing is deleted. The console never shows message content. |
 | **Users** | Search every account. Open one to see memberships and roles, sessions, 2FA and email status, then **disable / enable** (disabled = can't sign in; all sessions end and live connections drop at once), **sign out everywhere**, **reset 2FA** (lost phone), **confirm the email** or resend the link, **grant / revoke platform admin**, or **delete** the account (type the email to confirm; blocked while they are the only owner of a workspace). |
-| **Integrations** | Email (Brevo API, SMTP, or off = log only; Brevo key; SMTP URL; sender; *Send test email* shows the provider's error if it fails), GIFs (GIPHY key, on/off for the whole server, rating for new workspaces, *Test search*), Google sign-in (client ID and secret, plus the redirect URI to copy), and whether workspaces without their own Anthropic key may use `ANTHROPIC_API_KEY`. Each value says where it comes from: **Set here**, **From .env** or **Not set**. |
+| **Integrations** | Email (Brevo API, SMTP, or off = log only; Brevo key; SMTP URL; sender; *Send test email* shows the provider's error if it fails), GIFs (GIPHY key, on/off for the whole server, rating for new workspaces, *Test search*), Google sign-in (client ID and secret, plus the redirect URI to copy), whether workspaces without their own Anthropic key may use `ANTHROPIC_API_KEY`, and **File storage** (local disk or an S3-compatible bucket, default workspace quota, *Test bucket*). Each value says where it comes from: **Set here**, **From .env** or **Not set**. |
 | **Platform policies** | Who can create workspaces (anyone / platform admins only), open sign-up (off = only people with an invite can register), an announcement banner shown to everyone signed in on web and mobile (dismissible per person until you change it), the maximum upload size no workspace can exceed, and *Require 2FA for platform admins*. |
 | **Audit log** | Every change made in the console — who, what, when, from which IP — filterable by action, person and target. |
 

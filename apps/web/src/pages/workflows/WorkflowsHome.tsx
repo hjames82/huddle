@@ -4,7 +4,7 @@ import { WORKFLOW_TEMPLATES, type WorkflowFormRequest, type WorkflowSummary, typ
 import { api, errMsg } from '../../lib/api';
 import { relLabel } from '../../lib/time';
 import { useWorkspace } from '../../state/workspace';
-import { PageHead } from '../Discover';
+import { PageHead } from '../PageHead';
 import { Empty } from '../../components/Empty';
 import { Modal } from '../../components/Modal';
 import { Button } from '../../components/ui/Button';

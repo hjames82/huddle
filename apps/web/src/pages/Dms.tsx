@@ -11,7 +11,7 @@ import { useSocketEvent } from '../state/socket';
 import { ChannelGlyph } from '../components/shell/ChannelGlyph';
 import { Empty } from '../components/Empty';
 import { Icon } from '../components/ui/Icon';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 
 /** Plain one-line preview of a message body (mentions as names, markup stripped). */
 function preview(m: Message, members: Parameters<typeof decodeMentions>[1], groups: Parameters<typeof decodeMentions>[2]) {

@@ -8,7 +8,7 @@ import { useOnReconnect } from '../lib/useReconnect';
 import { MessageItem } from '../components/MessageItem';
 import { Empty } from '../components/Empty';
 import { Tabs } from '../components/ui/Tabs';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 
 type Tab = 'assigned' | 'waiting';
 

@@ -1,6 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { pipeline } from 'node:stream/promises';
 import jwt from 'jsonwebtoken';
 import {
   canExportChannel,
@@ -31,7 +29,8 @@ import { audit } from '../lib/audit';
 import { toChannel } from '../lib/serialize';
 import { registerCommand, type CommandContext } from '../commands/registry';
 import { BUILTIN_COMMANDS } from '@huddle/shared';
-import { canSeeJob, dataioConfig, emailInAvailable, emitJob, fileSize, JOB_SELECT, jobPath, loadJob, newJobFile, removeJobFile, toJob } from '../lib/dataio/core';
+import { canSeeJob, dataioConfig, dataioStore, emailInAvailable, emitJob, fileSize, JOB_SELECT, loadJob, newJobFile, openJobFile, removeJobFile, toJob } from '../lib/dataio/core';
+import { StorageLimitError } from '../lib/scale/drivers';
 import { kickDataio } from '../lib/dataio/runner';
 import { claimPlaceholder, listPlaceholders } from '../lib/dataio/claim';
 import { FeedError, pollFeed, toFeed } from '../lib/dataio/feeds';
@@ -131,16 +130,14 @@ export async function dataioRoutes(app: FastifyInstance) {
     );
     const key = await newJobFile('imports', t.workspace.id, job.id);
     try {
-      await pipeline(file.file, createWriteStream(jobPath(key)));
-    } catch {
+      // scale: streamed straight to storage (disk or bucket), stopping at the size limit.
+      await dataioStore().put(key, file.file, { maxBytes: max, contentType: 'application/zip' });
+      if (file.file.truncated) throw new StorageLimitError(max);
+    } catch (e) {
       await removeJobFile(key);
       await q(`DELETE FROM dataio_jobs WHERE id=$1`, [job.id]);
+      if (e instanceof StorageLimitError) throw badRequest(`Exports must be smaller than ${dataioConfig.maxUploadMb} MB`, 'file_too_large');
       throw badRequest('The upload failed. Try again.');
-    }
-    if (file.file.truncated) {
-      await removeJobFile(key);
-      await q(`DELETE FROM dataio_jobs WHERE id=$1`, [job.id]);
-      throw badRequest(`Exports must be smaller than ${dataioConfig.maxUploadMb} MB`, 'file_too_large');
     }
     await q(`UPDATE dataio_jobs SET status='pending_analysis', file_key=$2, file_size=$3 WHERE id=$1`, [job.id, key, await fileSize(key)]);
     await audit(t.workspace.id, t.userId, 'dataio.import.uploaded', { type: 'import', id: job.id }, { filename: file.filename });
@@ -242,7 +239,7 @@ export async function dataioRoutes(app: FastifyInstance) {
     if (job.kind === 'personal_export' && job.created_by !== t.userId) throw notFound('Not found');
     if (job.status !== 'done' || !job.file_key || (job.expires_at && Date.parse(job.expires_at) < Date.now())) throw badRequest('This download has expired', 'expired');
     const token = jwt.sign({ p: 'dataio-dl', j: job.id, u: t.userId, w: t.workspace.id }, config.jwtSecret, { expiresIn: DOWNLOAD_TTL });
-    return { url: `${config.apiPublicUrl}/api/dataio/download?token=${encodeURIComponent(token)}`, expiresAt: new Date(Date.now() + DOWNLOAD_TTL * 1000).toISOString() };
+    return { url: `${config.apiPublicUrl}/api/dataio/download?dl=${encodeURIComponent(token)}`, expiresAt: new Date(Date.now() + DOWNLOAD_TTL * 1000).toISOString() };
   });
 
   // ---------------------------------------------------------------- placeholders
@@ -390,7 +387,8 @@ export async function dataioRoutes(app: FastifyInstance) {
 /** Routes outside /w/:wid: signed downloads and the inbound email webhook. */
 export async function dataioPublicRoutes(app: FastifyInstance) {
   app.get('/dataio/download', async (req, reply) => {
-    const { token } = parse(z.object({ token: z.string().min(10).max(2000) }), req.query);
+    // wave7: a purpose-bound download JWT in ?dl= (no "?token=" in any URL since scale's signed file links).
+    const { dl: token } = parse(z.object({ dl: z.string().min(10).max(2000) }), req.query);
     let claims: any;
     try {
       claims = jwt.verify(token, config.jwtSecret);
@@ -415,7 +413,7 @@ export async function dataioPublicRoutes(app: FastifyInstance) {
       .header('Content-Disposition', `attachment; filename="${name}"`)
       .header('Cache-Control', 'private, no-store')
       .header('X-Content-Type-Options', 'nosniff');
-    return reply.send(createReadStream(jobPath(job.file_key)));
+    return reply.send(await openJobFile(job.file_key));
   });
 
   // Inbound email: raw MIME (message/rfc822, text/plain) as well as JSON (Brevo, generic).

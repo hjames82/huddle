@@ -550,7 +550,7 @@ export async function scimRoutes(app: FastifyInstance) {
     if (!t) throw new ScimError(401, 'A valid SCIM bearer token is required');
     if (t.suspended_at) throw new ScimError(403, 'This workspace is suspended');
     try {
-      hit(`scim:${t.id}`, SCIM_LIMIT);
+      await hit(`scim:${t.id}`, SCIM_LIMIT);
     } catch {
       throw new ScimError(429, 'Too many requests. Slow down and retry.');
     }

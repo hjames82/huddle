@@ -12,9 +12,10 @@ import {
 } from 'react-native';
 import { CHANNEL_COLORS } from '@huddle/shared';
 import { useTheme } from '../theme';
-import { api, getToken } from '../api';
+import { api } from '../api';
 import { Text, TextInput } from './Text';
 import { Icon, type IconName } from './Icon';
+import { useFileKey } from '../useFileKey';
 
 // ---------------------------------------------------------------- buttons
 
@@ -248,7 +249,8 @@ export function Avatar({
   ring?: string;
 }) {
   const t = useTheme();
-  const src = api.avatarSrc(url, getToken());
+  useFileKey(); // scale: signed avatar URLs
+  const src = api.avatarSrc(url);
   const radius = Math.max(4, Math.round(size * 0.235));
   const dot = size >= 32 ? 12 : 10;
   const ringColor = ring ?? t.bg;

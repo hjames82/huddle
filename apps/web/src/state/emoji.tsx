@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { pushRecentEmoji, type CustomEmoji } from '@huddle/shared';
-import { api, tokenStore } from '../lib/api';
+import { api } from '../lib/api';
 import { useSocketEvent } from './socket';
+import { useFileKey } from '../lib/useFileKey';
 
 const RECENT_KEY = 'huddle.emoji.recent';
 
@@ -21,7 +22,7 @@ const empty: EmojiState = {
   recent: [],
   noteUsed: () => {},
   refresh: async () => {},
-  imageUrl: (e) => api.customEmojiUrl(e, tokenStore.get()),
+  imageUrl: (e) => api.customEmojiUrl(e),
 };
 
 const Ctx = createContext<EmojiState>(empty);
@@ -66,6 +67,7 @@ export function EmojiProvider({ wid, children }: { wid: string; children: ReactN
     });
   }, []);
 
+  const fileKey = useFileKey(); // scale: custom emoji images are signed URLs
   const value = useMemo<EmojiState>(
     () => ({
       custom,
@@ -73,9 +75,10 @@ export function EmojiProvider({ wid, children }: { wid: string; children: ReactN
       recent,
       noteUsed,
       refresh,
-      imageUrl: (e) => api.customEmojiUrl(e, tokenStore.get()),
+      imageUrl: (e) => api.customEmojiUrl(e),
     }),
-    [custom, recent, noteUsed, refresh],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [custom, recent, noteUsed, refresh, fileKey],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

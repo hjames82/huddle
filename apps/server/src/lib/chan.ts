@@ -93,6 +93,8 @@ export async function pruneEditHistory(): Promise<number> {
                             ELSE c.retention_days END AS days) r
      WHERE e.channel_id = c.id AND e.workspace_id = w.id AND r.days IS NOT NULL
        AND e.replaced_at < now() - make_interval(days => r.days)
+       -- scale: content under an active legal hold keeps its edit history
+       AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.id = e.message_id AND huddle_held(m.workspace_id, m.channel_id, m.user_id, m.created_at))
      RETURNING e.id`,
   );
   return rows.length;

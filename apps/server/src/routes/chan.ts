@@ -21,6 +21,7 @@ import { assertWritable, emitMemberUpdated } from '../lib/harden';
 import { assertCanAddGuests, assertGuestChannelSlots } from '../lib/chan';
 import { broadcastChannel, SIDEBAR_SQL } from './channels';
 import { withRefs } from './threads';
+import { encodeCursor, pageReq } from '../lib/scale/paginate';
 
 /**
  * chan: channel managers (P1-5), converting channels (P1-6), guest types (P1-8), message
@@ -152,8 +153,11 @@ export async function chanRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- all unreads
 
   /** Unread timeline messages in your conversations (not muted), grouped by conversation, newest activity first. */
-  app.get('/unreads', async (req): Promise<{ groups: UnreadGroup[] }> => {
+  app.get('/unreads', async (req): Promise<{ groups: UnreadGroup[]; nextCursor?: string | null }> => {
     const t = req.tenant;
+    // scale (P1-2): ?limit=&cursor= pages the conversation groups (newest activity first); without a
+    // limit everything comes back, as before.
+    const pg = pageReq(req.query, 2, 50);
     const rows = await q(`${SIDEBAR_SQL} AND NOT c.is_archived AND NOT cm.muted`, [t.workspace.id, t.userId]);
     const unread = rows.filter((r) => Number(r.unread_count) > 0).slice(0, 200);
     if (!unread.length) return { groups: [] };
@@ -177,7 +181,13 @@ export async function chanRoutes(app: FastifyInstance) {
         return { channel: toChannel(r), messages: list, unreadCount: Number(r.unread_count) };
       })
       .filter((g) => g.messages.length > 0)
-      .sort((a, b) => +new Date(b.messages.at(-1)!.createdAt) - +new Date(a.messages.at(-1)!.createdAt));
-    return { groups };
+      .sort((a, b) => +new Date(b.messages.at(-1)!.createdAt) - +new Date(a.messages.at(-1)!.createdAt) || (a.channel.id < b.channel.id ? 1 : -1));
+    if (!pg.limit) return { groups };
+    const key = (g: UnreadGroup) => [String(g.messages.at(-1)!.createdAt), g.channel.id] as const;
+    const after = pg.cursor as [string, string] | null;
+    const rest = after ? groups.filter((g) => { const [at, id] = key(g); return at < after[0] || (at === after[0] && id < after[1]); }) : groups;
+    const page = rest.slice(0, pg.limit);
+    const last = page.at(-1);
+    return { groups: page, nextCursor: rest.length > pg.limit && last ? encodeCursor([...key(last)]) : null };
   });
 }

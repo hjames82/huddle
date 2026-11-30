@@ -13,12 +13,13 @@ import {
   type FileItem,
   type Member,
 } from '@huddle/shared';
-import { api, errorMessage, getToken } from '../api';
+import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { relative } from '../time';
 import { Icon } from '../ui/Icon';
 import { FileTile } from './MessageItem';
+import { useFileKey } from '../useFileKey';
 
 export function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => new Date());
@@ -66,7 +67,8 @@ export function FileRow({ file: f, terms = [], onDeleted }: { file: FileItem; te
   const ws = state.workspace!;
   const meId = state.user?.id ?? '';
   const a = f.attachment;
-  const url = api.fileUrl(a, getToken());
+  useFileKey(); // scale
+  const url = api.fileUrl(a);
   const uploader = f.uploaderId ? state.members[f.uploaderId] : undefined;
   const where = f.channelKind === 'public' || f.channelKind === 'private' ? `#${f.channelName}` : 'Direct message';
 

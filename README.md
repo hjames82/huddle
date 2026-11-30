@@ -172,7 +172,7 @@ full guide, including moving to DigitalOcean.
 
 ## Production notes / next steps
 
-- **Files** are stored on local disk (`apps/server/src/lib/storage.ts`). Swap in S3/GCS; keys are already namespaced per workspace.
+- **Files** are stored on local disk or an S3-compatible bucket (DigitalOcean Spaces, AWS S3, MinIO) — Platform admin → Integrations → File storage; `scripts/migrate-storage.sh` moves existing files (DEPLOY.md → 6e). File links are short-lived signed URLs; per-workspace quotas apply.
 - **Email**: invites return a shareable link. Plug an email provider into `POST /w/:wid/invites` to send them.
 - **Stronger isolation**: add Postgres row-level security keyed on `workspace_id` as defence in depth, or move large tenants to their own database.
 - **Roadmap**:

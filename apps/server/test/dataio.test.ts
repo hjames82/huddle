@@ -527,7 +527,7 @@ describe('Slack import', () => {
       await z.close();
 
       // Signed links stop working when tampered with, and audit entries are written.
-      expect((await app.inject({ method: 'GET', url: '/api/dataio/download?token=abc.def.ghi' })).statusCode).toBe(404);
+      expect((await app.inject({ method: 'GET', url: '/api/dataio/download?dl=abc.def.ghi' })).statusCode).toBe(404);
       const acts = (await pool.query(`SELECT action FROM audit_log WHERE workspace_id=$1 AND action LIKE 'dataio.export%'`, [wid])).rows.map((r) => r.action);
       expect(acts).toEqual(expect.arrayContaining(['dataio.export.requested', 'dataio.export.completed', 'dataio.export.downloaded']));
     });

@@ -1,4 +1,6 @@
 import { removeWorkspaceFiles } from '../lib/harden/storage';
+import { activeDriver } from '../lib/storage';
+import { assertNoActiveHolds } from '../lib/scale/holds';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -138,7 +140,11 @@ async function dirSize(dir: string, budget = { files: 200_000 }): Promise<number
 let storageCache: { at: number; bytes: number } | null = null;
 async function storageBytes() {
   if (storageCache && Date.now() - storageCache.at < 5 * 60_000) return storageCache.bytes;
-  const bytes = await dirSize(path.resolve(config.uploadDir));
+  // scale: with a bucket, the tracked per-workspace usage (listing a bucket is slow and costs requests).
+  const bytes =
+    activeDriver().name === 's3'
+      ? Number((await one(`SELECT COALESCE(sum(storage_bytes),0)::bigint AS b FROM workspaces`))?.b ?? 0)
+      : await dirSize(path.resolve(config.uploadDir));
   storageCache = { at: Date.now(), bytes };
   return bytes;
 }
@@ -542,6 +548,7 @@ export async function platformRoutes(app: FastifyInstance) {
         const b = parse(z.object({ confirmName: z.string().max(200) }).strict(), req.body);
         const w = await loadWorkspace(id);
         if (b.confirmName.trim() !== w.name) throw badRequest('Type the workspace’s exact name to delete it', 'confirm_mismatch');
+        await assertNoActiveHolds(id); // scale: content under legal hold can't be deleted
         emit()?.to(rooms.ws(id)).emit('workspace.suspended', { workspaceId: id });
         await evictWorkspace(id);
         await q(`DELETE FROM workspaces WHERE id=$1`, [id]);

@@ -36,10 +36,11 @@ import { authenticateApiToken, createPersonalToken, issueBotToken, toTokenInfo, 
 import { approveInstall, assertInstallable, installApp, uninstallApp } from '../lib/apps/install';
 import { ApiError, downloadAs, METHOD_MAP, runMethod } from '../lib/apps/api';
 import { openApiDocument } from '../lib/apps/openapi';
-import { take, TIER_LIMITS } from '../lib/apps/ratelimit';
+import { takeShared, TIER_LIMITS } from '../lib/apps/ratelimit';
 import { checkAppUrl, AppUrlError } from '../lib/apps/http';
 import { redeliver, sendOnce, toDelivery, kickDeliveries } from '../lib/apps/deliveries';
 import { applyAppResponse, consumeResponseUrl, handleBlockAction, parseAppResponse, registerAppCommands } from '../lib/apps/interact';
+import { assertOwnerOnlyScopes } from '../lib/apps/install';
 
 export { installAppEventTaps } from '../lib/apps/taps';
 
@@ -389,6 +390,7 @@ export async function appsTenantRoutes(app: FastifyInstance) {
     );
     const scopes = b.scopes.filter((s) => !BOT_ONLY_SCOPES.includes(s));
     if (!scopes.length) throw badRequest('Pick at least one permission');
+    assertOwnerOnlyScopes(t.role, scopes, 'yes'); // scale: auditlogs:read is for owners
     const n = await one(`SELECT count(*)::int AS n FROM api_tokens WHERE workspace_id=$1 AND user_id=$2 AND kind='user' AND revoked_at IS NULL`, [t.workspace.id, t.userId]);
     if (n.n >= 50) throw badRequest('You can have up to 50 tokens; revoke some first');
     const r = await createPersonalToken(t.workspace.id, t.userId, b.name, scopes, b.expiresInDays);
@@ -484,8 +486,8 @@ export async function callerFrom(req: FastifyRequest, audience: 'api' | 'mcp' = 
   return caller;
 }
 
-function rateLimit(reply: FastifyReply, key: string, max: number) {
-  const wait = take(`api:${key}`, max); // own bucket map and prefix: never shares keys with lib/ratelimit (harden's acct:* lockouts)
+async function rateLimit(reply: FastifyReply, key: string, max: number) {
+  const wait = await takeShared(`api:${key}`, max); // scale: shared across instances with Redis // own bucket map and prefix: never shares keys with lib/ratelimit (harden's acct:* lockouts)
   if (wait) {
     reply.header('Retry-After', String(wait));
     throw new ApiError(429, 'ratelimited', `Too many requests. Try again in ${wait} second${wait === 1 ? '' : 's'}.`);
@@ -508,7 +510,7 @@ export async function appsPublicRoutes(app: FastifyInstance) {
     try {
       const caller = await callerFrom(req);
       if (!caller.scopes.includes('files:read')) throw new ApiError(403, 'missing_scope', 'This token needs the files:read scope');
-      rateLimit(reply, `${caller.tokenId}:files.download`, TIER_LIMITS[3]);
+      await rateLimit(reply, `${caller.tokenId}:files.download`, TIER_LIMITS[3]);
       const id = String((req.query as any)?.file ?? '');
       if (!UUID.test(id)) throw new ApiError(404, 'file_not_found', 'File not found');
       const res = await downloadAs(app, caller, id);
@@ -541,8 +543,8 @@ export async function appsPublicRoutes(app: FastifyInstance) {
           }
         } else if (req.body && typeof req.body === 'object') params = { ...params, ...(req.body as object) };
         const channel = typeof params.channel === 'string' ? params.channel : '';
-        if (def.tier === 'post') rateLimit(reply, `${caller.tokenId}:${name}:${channel}`, TIER_LIMITS.post);
-        else rateLimit(reply, `${caller.tokenId}:${name}`, TIER_LIMITS[def.tier]);
+        if (def.tier === 'post') await rateLimit(reply, `${caller.tokenId}:${name}:${channel}`, TIER_LIMITS.post);
+        else await rateLimit(reply, `${caller.tokenId}:${name}`, TIER_LIMITS[def.tier]);
 
         const idemKey = def.write ? String(req.headers['idempotency-key'] ?? '').trim() : '';
         if (idemKey) {
@@ -599,7 +601,7 @@ export async function appsPublicRoutes(app: FastifyInstance) {
         [hashSecret(token)],
       );
       if (!w || w.inst_status !== 'active' || w.suspended_at || (w.app_workspace_id !== w.workspace_id && !allowThirdPartyApps())) throw new ApiError(404, 'no_service', 'Unknown webhook');
-      rateLimit(reply, `webhook:${w.id}`, TIER_LIMITS.webhook);
+      await rateLimit(reply, `webhook:${w.id}`, TIER_LIMITS.webhook);
       const b = parse(
         z.object({
           text: z.string().trim().min(1).max(40_000),

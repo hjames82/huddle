@@ -33,6 +33,7 @@ import { CollabEmbeds } from './collab/CollabEmbeds';
 import { EditedLabel } from './chan/ChanBits';
 import { useRetagItems } from './chan/Retag';
 import { PendingStatus } from './polish/PendingStatus';
+import { useFileKey } from '../lib/useFileKey';
 
 const DEFAULT_QUICK = ['✅', '👀', '🙌'];
 
@@ -57,6 +58,7 @@ export function MessageItem({ message: m, compact, interactive, inThread, editin
   const { wid, workspace, me, memberMap } = useWorkspace();
   const { groupMap, openProfile } = usePeople();
   const { recent } = useEmoji();
+  useFileKey(); // scale: re-sign attachment URLs when the file key rotates
   const toast = useToast();
   const links = useMessageLinkActions();
   const remind = useRemindItems(m);

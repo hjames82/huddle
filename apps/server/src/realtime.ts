@@ -9,6 +9,7 @@ import { emitPresence, roleRooms, sharedPeople } from './lib/harden/people';
 import { sessionEnded } from './lib/harden/sessions';
 import { dropCollabRooms, recheckCollabRooms, registerCollabSocket } from './lib/collab/socket';
 import { workspaceAccessFor } from './lib/sso/access';
+import { dropWorkspacePresence, remoteOnline, sharedPresenceChange, startPresenceSync, stopPresenceSync } from './lib/scale/presence';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 let io: IO | null = null;
@@ -47,7 +48,16 @@ function bump(wid: string, uid: string, d: number): boolean {
 }
 
 export function onlineIn(wid: string): string[] {
-  return [...(presence.get(wid)?.keys() ?? [])];
+  const here = [...(presence.get(wid)?.keys() ?? [])];
+  const there = remoteOnline(wid); // scale: other instances (REDIS_URL)
+  return there?.size ? [...new Set([...here, ...there])] : here;
+}
+
+/** scale: tell the workspace only when this changes the person's presence across all instances. */
+function presenceChanged(wid: string, uid: string, online: boolean) {
+  void sharedPresenceChange(wid, uid, online).then((tell) => {
+    if (tell) void emitPresence(wid, uid, online);
+  });
 }
 
 export async function attachRealtime(server: HttpServer) {
@@ -62,6 +72,7 @@ export async function attachRealtime(server: HttpServer) {
     const sub = pub.duplicate();
     await Promise.all([pub.connect(), sub.connect()]);
     io.adapter(createAdapter(pub, sub));
+    startPresenceSync(() => presence, (wid, uid, online) => void emitPresence(wid, uid, online)); // scale
   }
 
   io.use((socket, next) => {
@@ -103,7 +114,7 @@ export async function attachRealtime(server: HttpServer) {
         socket.join([rooms.ws(workspaceId), rooms.member(workspaceId, uid), ...roleRooms(workspaceId, m.role), ...chans.map((c) => rooms.ch(c.channel_id))]);
         if (!socket.data.workspaces.has(workspaceId)) {
           socket.data.workspaces.add(workspaceId);
-          if (bump(workspaceId, uid, 1)) void emitPresence(workspaceId, uid, true);
+          if (bump(workspaceId, uid, 1)) presenceChanged(workspaceId, uid, true);
         }
         await q(`UPDATE workspace_members SET last_seen_at=now() WHERE workspace_id=$1 AND user_id=$2`, [workspaceId, uid]);
         // harden: guests only learn who's online among people they share a conversation with.
@@ -125,7 +136,7 @@ export async function attachRealtime(server: HttpServer) {
 
     socket.on('disconnect', () => {
       for (const wid of socket.data.workspaces as Set<string>) {
-        if (bump(wid, uid, -1)) void emitPresence(wid, uid, false);
+        if (bump(wid, uid, -1)) presenceChanged(wid, uid, false);
       }
     });
   });
@@ -184,6 +195,7 @@ export async function evictWorkspace(workspaceId: string) {
   io.in(rooms.ws(workspaceId)).socketsLeave(rooms.ws(workspaceId));
   dropCollabRooms(sockets, workspaceId); // collab: suspended/deleted → no canvas or list rooms
   presence.delete(workspaceId);
+  void dropWorkspacePresence(workspaceId); // scale
 }
 
 /** Live socket connections on this instance (platform overview). */
@@ -192,6 +204,7 @@ export function connectionCount(): number {
 }
 
 export function closeRealtime() {
+  void stopPresenceSync(); // scale
   io?.close();
   io = null;
 }

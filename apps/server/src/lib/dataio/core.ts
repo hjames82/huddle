@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { mkdir, rm, stat } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import type { DataioJob, DataioJobKind } from '@huddle/shared';
 import { canSeeDataioJob, type Role } from '@huddle/shared';
 import { one, q, type Queryable } from '../../db';
@@ -7,6 +9,9 @@ import { config } from '../../config';
 import { emit, rooms } from '../../realtime';
 import { adminIds } from '../control';
 import { DEFAULT_ZIP_LIMITS, type ZipLimits } from './zip';
+import { LocalDriver, type StorageDriver } from '../scale/drivers';
+import { activeDriver, s3DriverFor } from '../storage';
+import { storageRuntime } from '../scale/storageConfig';
 
 /** dataio settings from the environment (read on use so tests can change them). */
 export const dataioConfig = {
@@ -50,18 +55,63 @@ export async function newJobFile(kind: 'imports' | 'exports', workspaceId: strin
   return key;
 }
 
+/**
+ * scale: where finished job files live. Local disk: DATAIO_DIR. With an S3 bucket: "<prefix>dataio/<key>",
+ * so any instance can serve a download or run an import. Jobs still work on a local copy (ZIPs need
+ * random access); persistJobFile() moves a finished file to the bucket and localJobFile() fetches it back.
+ */
+export function dataioStore(): StorageDriver {
+  return activeDriver().name === 's3' ? s3DriverFor(storageRuntime().s3, 'dataio/') : new LocalDriver(dataioConfig.dir);
+}
+const remoteStore = () => (activeDriver().name === 's3' ? dataioStore() : null);
+
+/** Move a job file written locally to the bucket (no-op on local disk). */
+export async function persistJobFile(key: string) {
+  const remote = remoteStore();
+  if (!remote) return;
+  await remote.put(key, createReadStream(jobPath(key)), { contentType: 'application/zip' });
+  await rm(jobPath(key), { force: true }).catch(() => {});
+}
+
+/** A local path for the job file, downloading it from the bucket when it isn't on this instance. */
+export async function localJobFile(key: string): Promise<string> {
+  const p = jobPath(key);
+  if (await stat(p).catch(() => null)) return p;
+  const remote = remoteStore();
+  if (!remote) return p;
+  await mkdir(path.dirname(p), { recursive: true });
+  await pipeline(await remote.get(key), createWriteStream(p));
+  return p;
+}
+
+/** Stream a job file (download route). */
+export async function openJobFile(key: string) {
+  const p = jobPath(key);
+  if (await stat(p).catch(() => null)) return createReadStream(p);
+  return dataioStore().get(key);
+}
+
 export async function removeJobFile(key: string | null) {
-  if (key) await rm(jobPath(key), { force: true }).catch(() => {});
+  if (!key) return;
+  await rm(jobPath(key), { force: true }).catch(() => {});
+  await remoteStore()?.remove(key).catch(() => {});
 }
 
 /** A deleted workspace's import uploads and export ZIPs (<DATAIO_DIR>/{imports,exports}/<workspace id>/). */
 export async function removeWorkspaceDataioFiles(workspaceId: string) {
   if (!/^[0-9a-f-]{36}$/.test(workspaceId)) return;
-  for (const kind of ['imports', 'exports']) await rm(path.join(dataioConfig.dir, kind, workspaceId), { recursive: true, force: true }).catch(() => {});
+  for (const kind of ['imports', 'exports']) {
+    await rm(path.join(dataioConfig.dir, kind, workspaceId), { recursive: true, force: true }).catch(() => {});
+    await remoteStore()?.removePrefix(`${kind}/${workspaceId}/`).catch(() => {});
+  }
 }
 
 export async function fileSize(key: string) {
-  return (await stat(jobPath(key))).size;
+  const st = await stat(jobPath(key)).catch(() => null);
+  if (st) return st.size;
+  const h = await remoteStore()?.head(key);
+  if (!h) throw new Error(`job file ${key} not found`);
+  return h.size;
 }
 
 export const JOB_SELECT = `SELECT j.*, u.display_name AS created_by_name FROM dataio_jobs j LEFT JOIN users u ON u.id = j.created_by`;

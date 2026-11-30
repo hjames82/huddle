@@ -31,10 +31,27 @@ function Members() {
     return d && (GUEST_EXPIRY_PRESETS as readonly number[]).includes(d) ? d : null;
   });
 
+  // scale: people come in pages (bots left out by the server), more as you scroll.
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   async function load() {
-    const [m, i] = await Promise.all([api.listMembers(ws.id), api.listInvites(ws.id)]);
+    const [m, i] = await Promise.all([api.membersPage(ws.id, { limit: 50, bots: false }), api.listInvites(ws.id)]);
     setMembers(m.members);
+    setCursor(m.nextCursor ?? null);
     setInvites(i.invites);
+  }
+  async function loadMore() {
+    if (!cursor || more) return;
+    setMore(true);
+    try {
+      const m = await api.membersPage(ws.id, { limit: 50, bots: false, cursor });
+      setMembers((list) => [...list, ...m.members.filter((x) => !list.some((y) => y.userId === x.userId))]);
+      setCursor(m.nextCursor ?? null);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
+    } finally {
+      setMore(false);
+    }
   }
   useEffect(() => {
     load().catch((e) => Alert.alert('Error', errorMessage(e)));
@@ -156,6 +173,8 @@ function Members() {
       keyExtractor={(m) => m.userId}
       initialNumToRender={20}
       windowSize={9}
+      onEndReached={() => void loadMore()}
+      onEndReachedThreshold={0.5}
       renderItem={({ item: m }) => (
         <Row
           title={m.userId === meId ? `${m.displayName} (you)` : m.displayName}

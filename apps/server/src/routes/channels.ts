@@ -9,6 +9,8 @@ import { audit } from '../lib/audit';
 import { emit, joinChannelRoom, leaveChannelRoom, rooms } from '../realtime';
 import { assertWritable, guestDmBlocked } from '../lib/harden';
 import { assertCanAddGuests, MANAGER_IDS_SQL } from '../lib/chan';
+import { pageReq } from '../lib/scale/paginate';
+import { browsePage, channelMembersPage } from '../lib/scale/lists';
 
 const IconEmoji = z.string().trim().min(1).max(16).refine((v) => !/[<>&"']/.test(v), 'invalid emoji');
 const IconColor = z.string().refine((v) => (CHANNEL_COLORS as readonly string[]).includes(v), 'unsupported colour');
@@ -50,7 +52,10 @@ export async function channelRoutes(app: FastifyInstance) {
   /** Public channels anyone (except guests) can browse and join, plus archived ones. */
   app.get('/channels/browse', async (req) => {
     const t = req.tenant;
-    if (t.role === 'guest') return { channels: [] };
+    if (t.role === 'guest') return { channels: [], nextCursor: null };
+    // scale (P1-2): ?limit=&cursor= (&q=) pages; without limit the whole list, as before.
+    const pg = pageReq(req.query, 3);
+    if (pg.limit) return browsePage(t, pg, String((req.query as any)?.q ?? '').trim().slice(0, 100));
     const rows = await q(
       `SELECT c.*, EXISTS(SELECT 1 FROM channel_members x WHERE x.channel_id=c.id AND x.user_id=$2) AS is_member,
          (SELECT count(*) FROM channel_members x WHERE x.channel_id=c.id) AS member_count
@@ -230,6 +235,8 @@ export async function channelRoutes(app: FastifyInstance) {
     const t = req.tenant;
     const { cid } = req.params as { cid: string };
     await loadChannel(t, cid);
+    const pg = pageReq(req.query, 2); // scale (P1-2)
+    if (pg.limit) return channelMembersPage(cid, pg);
     const rows = await q(`SELECT user_id FROM channel_members WHERE channel_id=$1 ORDER BY joined_at`, [cid]);
     return { userIds: rows.map((r) => r.user_id) };
   });

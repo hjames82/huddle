@@ -23,7 +23,7 @@ import { clearPlatformSecret, loadPlatformSecrets, setPlatformSecret } from './s
  * poll as a safety net, e.g. if the listening connection drops).
  */
 
-export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret', 'apple.privateKey', 'livekit.apiSecret'] as const;
+export const SECRET_KEYS = ['email.brevoApiKey', 'email.smtpUrl', 'giphy.apiKey', 'google.clientSecret', 'apple.privateKey', 'livekit.apiSecret', 'storage.secretAccessKey'] as const;
 export type SecretKey = (typeof SECRET_KEYS)[number];
 
 export interface SettingValues {
@@ -43,6 +43,16 @@ export interface SettingValues {
   'livekit.apiKey': string;
   /** apps: apps built in one workspace may be installed in others (OAuth). */
   'apps.allowThirdParty': boolean;
+  // scale: file storage (S3-compatible) and quotas; the secret access key is in SECRET_KEYS (see lib/scale/storageConfig.ts)
+  'storage.driver': 'local' | 's3';
+  'storage.endpoint': string;
+  'storage.region': string;
+  'storage.bucket': string;
+  'storage.accessKeyId': string;
+  'storage.prefix': string;
+  'storage.forcePathStyle': boolean;
+  'storage.presignedDownloads': boolean;
+  'storage.defaultQuotaMb': number;
   policies: Partial<PlatformPolicies>;
 }
 export type SettingKey = keyof SettingValues;
@@ -276,6 +286,10 @@ export function livekitRuntime() {
   const apiUrl = apiUrlPick.value ? apiUrlPick : { value: url.value.replace(/^ws(s?):/, 'http$1:'), source: 'none' as ValueSource };
   return { url, apiUrl, apiKey, apiSecret, configured: !!(url.value && apiKey.value && apiSecret.value) };
 }
+
+/** scale: raw console values for lib/scale/storageConfig.ts (which applies the .env fallbacks). */
+export const settingValue = <K extends SettingKey>(k: K): SettingValues[K] | undefined => settings[k] as SettingValues[K] | undefined;
+export const secretValue = (k: SecretKey): string | undefined => secret(k);
 
 /** Tests only: forget everything loaded from the database. */
 export function resetRuntimeConfigForTests() {

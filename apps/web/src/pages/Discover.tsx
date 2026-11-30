@@ -11,42 +11,11 @@ import { useCommands } from '../state/commands';
 import { ChannelGlyph } from '../components/shell/ChannelGlyph';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
+import { LoadMore, usePaged } from '../lib/usePaged';
 
-export function PageHead({ title, icon, children }: { title: string; icon?: IconName; children?: ReactNode }) {
-  return (
-    <header className="page-head">
-      {icon && (
-        <span className="page-head-icon" aria-hidden>
-          <Icon name={icon} size={18} />
-        </span>
-      )}
-      <h1>{title}</h1>
-      <div className="grow" />
-      {children}
-    </header>
-  );
-}
+import { LaterTabs, PageHead } from './PageHead';
 
-/** Later = Saved items + Reminders, as two tabs under one header. */
-export function LaterTabs({ current }: { current: 'saved' | 'reminders' }) {
-  const { wid } = useWorkspace();
-  const nav = useNavigate();
-  const { reminders } = useCommands();
-  const due = reminders.filter((r) => r.status === 'fired').length;
-  return (
-    <div className="page-sub">
-      <Tabs<'saved' | 'reminders'>
-        label="Later"
-        value={current}
-        onChange={(v) => nav(`/w/${wid}/${v}`)}
-        items={[
-          { id: 'saved', label: 'Saved', icon: 'bookmark' },
-          { id: 'reminders', label: 'Reminders', icon: 'alarm', count: due },
-        ]}
-      />
-    </div>
-  );
-}
+export { LaterTabs, PageHead };
 
 /** Shared list for search / saved / activity: message with a "#channel" context line, click to open. */
 function ResultList({ items, onChange }: { items: { message: Message; context: string }[]; onChange: (m: Message) => void }) {
@@ -84,10 +53,8 @@ function ctx(name: string, kind: string | undefined, m: Message) {
 
 export function SavedPage() {
   const { wid, channels } = useWorkspace();
-  const [items, setItems] = useState<SearchResult[] | null>(null);
-  useEffect(() => {
-    api.listSaved(wid).then((r) => setItems(r.items));
-  }, [wid]);
+  // scale: cursor pages with infinite scroll
+  const { items, setItems, hasMore, loadMore, loading } = usePaged<SearchResult>((cursor) => api.savedPage(wid, { cursor, limit: 30 }), [wid]);
   const kindOf = (id: string) => channels.find((c) => c.id === id)?.kind;
   return (
     <div className="pane page">
@@ -106,6 +73,7 @@ export function SavedPage() {
             onChange={(m) => setItems((l) => (m.saved ? l!.map((x) => (x.message.id === m.id ? { ...x, message: m } : x)) : l!.filter((x) => x.message.id !== m.id)))}
           />
         )}
+        <LoadMore hasMore={hasMore} loading={loading} onMore={loadMore} />
       </div>
     </div>
   );
@@ -113,11 +81,8 @@ export function SavedPage() {
 
 export function ActivityPage() {
   const { wid, channels } = useWorkspace();
-  const [items, setItems] = useState<ActivityItem[] | null>(null);
+  const { items, setItems, hasMore, loadMore, loading } = usePaged<ActivityItem>((cursor) => api.activityPage(wid, { cursor, limit: 30 }), [wid]); // scale
   const [filter, setFilter] = useState<'all' | 'mention' | 'thread_reply'>('all');
-  useEffect(() => {
-    api.activity(wid).then((r) => setItems(r.items));
-  }, [wid]);
   const kindOf = (id: string) => channels.find((c) => c.id === id)?.kind;
   const shown = (items ?? []).filter((i) => filter === 'all' || i.kind === filter);
   return (
@@ -151,6 +116,7 @@ export function ActivityPage() {
             onChange={(m) => setItems((l) => l!.map((x) => (x.message.id === m.id ? { ...x, message: m } : x)))}
           />
         )}
+        <LoadMore hasMore={hasMore} loading={loading} onMore={loadMore} />
       </div>
     </div>
   );
@@ -159,14 +125,17 @@ export function ActivityPage() {
 export function BrowsePage() {
   const { wid, me, workspace, upsertChannel } = useWorkspace();
   const nav = useNavigate();
-  const [list, setList] = useState<Channel[] | null>(null);
   const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [creating, setCreating] = useState(false);
+  // scale: pages from the server (search there too, so it covers channels not loaded yet)
   useEffect(() => {
-    api.browseChannels(wid).then((r) => setList(r.channels));
-  }, [wid]);
-  const shown = (list ?? []).filter((c) => (showArchived || !c.isArchived) && (c.name.includes(q.toLowerCase()) || c.description.toLowerCase().includes(q.toLowerCase())));
+    const id = window.setTimeout(() => setQuery(q.trim()), 250);
+    return () => window.clearTimeout(id);
+  }, [q]);
+  const { items: list, setItems: setList, hasMore, loadMore, loading } = usePaged<Channel>((cursor) => api.browseChannelsPage(wid, { cursor, limit: 50, q: query || undefined }).then((r) => ({ items: r.channels, nextCursor: r.nextCursor })), [wid, query]);
+  const shown = (list ?? []).filter((c) => showArchived || !c.isArchived);
   const canNew = canCreateOrRequestChannel(me.role, workspace.settings);
   return (
     <div className="pane page">
@@ -216,7 +185,7 @@ export function BrowsePage() {
                       e.stopPropagation();
                       const r = await api.joinChannel(wid, c.id);
                       if (r.channel) upsertChannel(r.channel);
-                      setList((l) => l!.map((x) => (x.id === c.id ? { ...x, isMember: true, memberCount: (x.memberCount ?? 0) + 1 } : x)));
+                      setList((l) => l && l.map((x) => (x.id === c.id ? { ...x, isMember: true, memberCount: (x.memberCount ?? 0) + 1 } : x)));
                     }}
                   >
                     Join
@@ -226,6 +195,7 @@ export function BrowsePage() {
             ))}
           </ul>
         )}
+        <LoadMore hasMore={hasMore} loading={loading} onMore={loadMore} label="More channels" />
       </div>
       {creating && <NewChannelModal onClose={() => setCreating(false)} />}
     </div>

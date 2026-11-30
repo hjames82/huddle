@@ -11,7 +11,7 @@ import { Tabs } from '../components/ui/Tabs';
 import { useToast } from '../components/ui/Toast';
 import { CanvasById } from '../components/collab/CanvasPane';
 import { ListById } from '../components/collab/ListView';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 
 export function CanvasPage() {
   const { id = '' } = useParams();

@@ -75,6 +75,8 @@ export const SCOPES = {
   'today:read': 'View your Today inbox and action items',
   'reminders:write': 'Create reminders for you',
   'users.profile:write': 'Set your status',
+  // ---- scale (P1-9): compliance; only a workspace owner can grant it
+  'auditlogs:read': 'Read the workspace audit log (an owner must approve)',
 } as const;
 export type Scope = keyof typeof SCOPES;
 export const SCOPE_LIST = Object.keys(SCOPES) as Scope[];
@@ -90,7 +92,11 @@ export const SCOPE_GROUPS: { label: string; scopes: Scope[] }[] = [
   { label: 'Files & search', scopes: ['files:read', 'files:write', 'search:read'] },
   { label: 'Workspace & integrations', scopes: ['team:read', 'commands', 'incoming-webhook'] },
   { label: 'You', scopes: ['today:read', 'reminders:write', 'users.profile:write'] }, // mcp
+  { label: 'Compliance (owners only)', scopes: ['auditlogs:read'] }, // scale
 ];
+
+/** scale: scopes only a workspace owner may grant (install, approve, personal tokens). */
+export const OWNER_ONLY_SCOPES: Scope[] = ['auditlogs:read'];
 
 /** Scopes that only make sense for an app's bot (not for personal tokens). */
 export const BOT_ONLY_SCOPES: Scope[] = ['commands', 'incoming-webhook', 'chat:write.customize'];

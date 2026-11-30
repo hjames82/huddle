@@ -14,6 +14,7 @@ import { parse, z } from '../lib/validate';
 import { loadMessage } from '../lib/tenant';
 import { audit } from '../lib/audit';
 import { storage } from '../lib/storage';
+import { sendStored } from '../lib/scale/signed';
 import { broadcastMessage } from '../lib/unfurl';
 import { emit, rooms } from '../realtime';
 
@@ -99,13 +100,7 @@ export async function composerRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const row = await one(`SELECT * FROM custom_emoji WHERE id=$1 AND workspace_id=$2`, [id, t.workspace.id]);
     if (!row) throw notFound('Emoji not found');
-    reply
-      .header('Content-Type', row.mime_type)
-      .header('Content-Disposition', `inline; filename="${row.name}"`)
-      .header('Cache-Control', 'private, max-age=86400, immutable')
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('Content-Security-Policy', "default-src 'none'");
-    return reply.send(storage.stream(row.storage_key));
+    return sendStored(req, reply, { key: row.storage_key, mime: row.mime_type, filename: row.name, inline: true, cache: 'private, max-age=86400, immutable', csp: "default-src 'none'" }); // scale
   });
 
   // ---- link previews

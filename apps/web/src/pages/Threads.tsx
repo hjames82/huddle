@@ -11,7 +11,7 @@ import { Composer } from '../components/Composer';
 import { Empty } from '../components/Empty';
 import { MessageMenuProvider } from '../components/MessageMenu';
 import { Icon } from '../components/ui/Icon';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 
 type Patch = (id: string, fn: (t: ThreadSummary) => ThreadSummary | null) => void;
 

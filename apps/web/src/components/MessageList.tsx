@@ -90,7 +90,16 @@ export function MessageList(p: Props) {
   let lastDay = '';
   return (
     <LightboxProvider images={images}>
-    <div className="msg-list" ref={ref} onScroll={onScroll}>
+    <div
+      className="msg-list"
+      ref={ref}
+      onScroll={onScroll}
+      // Images (signed file URLs) load after the first layout: stay pinned to the bottom when they do.
+      onLoadCapture={() => {
+        const el = ref.current;
+        if (el && stick.current) el.scrollTop = el.scrollHeight;
+      }}
+    >
       {p.hasMore ? (
         <div className="load-older">{p.loadingOlder ? 'Loading older messages…' : <button className="btn ghost sm" onClick={p.onLoadOlder}>Load older messages</button>}</div>
       ) : (

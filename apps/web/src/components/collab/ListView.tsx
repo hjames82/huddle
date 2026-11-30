@@ -17,7 +17,7 @@ import {
   type ListValue,
   personName,
 } from '@huddle/shared';
-import { api, errMsg, tokenStore } from '../../lib/api';
+import { api, errMsg } from '../../lib/api';
 import { useWorkspace } from '../../state/workspace';
 import { useSocket, useSocketEvent } from '../../state/socket';
 import { relLabel } from '../../lib/time';
@@ -142,7 +142,7 @@ export function ListById({ id }: { id: string }) {
   };
   const menu: MenuEntry[] = [
     ...(canEdit ? [{ label: 'Edit columns…', icon: 'sliders' as const, onSelect: () => setModal('columns') }] : []),
-    { label: 'Export CSV', icon: 'download', onSelect: () => window.open(api.listCsvUrl(wid, id, tokenStore.get()), '_blank') },
+    { label: 'Export CSV', icon: 'download', onSelect: () => window.open(api.listCsvUrl(wid, id), '_blank') },
     ...(list.canManage
       ? [
           'sep' as const,

@@ -159,7 +159,7 @@ describe('profiles', () => {
     expect(ok.statusCode).toBe(200);
     const url: string = ok.json().user.avatarUrl;
     expect(url).toMatch(new RegExp(`^/api/avatars/${a.userId}\\?v=`));
-    const get = (c: Client) => app.inject({ url: `${url}&token=${c.token}` });
+    const get = (c: Client) => app.inject({ url: `${url}`, headers: { authorization: `Bearer ${c.token}` } });
     const mine = await get(b);
     expect(mine.statusCode).toBe(200);
     expect(mine.headers['content-type']).toBe('image/png');
@@ -275,6 +275,6 @@ describe('files browser', () => {
     await owner.ok('DELETE', `/w/${w}/files/${img.id}`);
     expect((await mem.ok('GET', `/w/${w}/channels/${gen.id}/messages`)).messages.some((m: any) => m.id === onlyImg.id)).toBe(false);
     expect((await owner.ok('GET', `/w/${w}/audit-log`)).entries[0].action).toBe('file.deleted_by_admin');
-    expect((await app.inject({ url: `${img.url}?token=${owner.token}` })).statusCode).toBe(404);
+    expect((await app.inject({ url: `${img.url}`, headers: { authorization: `Bearer ${owner.token}` } })).statusCode).toBe(404);
   });
 });

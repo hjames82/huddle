@@ -293,12 +293,12 @@ describe('custom emoji', () => {
     expect(list.emoji.map((x: any) => x.name)).toEqual(['party-parrot']);
     expect((await out.ok('GET', `/w/${wo}/custom-emoji`)).emoji).toEqual([]);
 
-    const img = await app.inject({ url: `${e.url}?token=${other.token}` });
+    const img = await app.inject({ url: `${e.url}`, headers: { authorization: `Bearer ${other.token}` } });
     expect(img.statusCode).toBe(200);
     expect(img.headers['content-type']).toBe('image/png');
     expect(img.headers['x-content-type-options']).toBe('nosniff');
-    expect((await app.inject({ url: `${e.url}?token=${out.token}` })).statusCode).toBe(404);
-    expect((await app.inject({ url: `/api/w/${wo}/custom-emoji/${e.id}/image?token=${out.token}` })).statusCode).toBe(404);
+    expect((await app.inject({ url: `${e.url}`, headers: { authorization: `Bearer ${out.token}` } })).statusCode).toBe(404);
+    expect((await app.inject({ url: `/api/w/${wo}/custom-emoji/${e.id}/image`, headers: { authorization: `Bearer ${out.token}` } })).statusCode).toBe(404);
 
     // react with it
     const gen = await general(owner, w);

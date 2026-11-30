@@ -238,7 +238,7 @@ export async function signinRoutes(app: FastifyInstance) {
   // ---- Sign in with Apple (native iOS)
   app.post('/auth/apple/nonce', async (req) => {
     if (!signInMethodEnabled('apple') || !appleRuntime().nativeConfigured) throw notFound('Sign in with Apple is not set up on this server');
-    hit(`applenonce:ip:${req.ip}`, LIMITS.noncePerIp);
+    await hit(`applenonce:ip:${req.ip}`, LIMITS.noncePerIp);
     const nonce = randomToken();
     await q(
       `INSERT INTO oauth_states (state_hash, provider, code_verifier, platform, redirect, expires_at)
@@ -258,7 +258,7 @@ export async function signinRoutes(app: FastifyInstance) {
       }),
       req.body,
     );
-    hit(`applenative:ip:${req.ip}`, LIMITS.verifyPerIp);
+    await hit(`applenative:ip:${req.ip}`, LIMITS.verifyPerIp);
     // The identity token is verified against Apple's keys; the authorization code isn't needed for sign-in.
     const claims = await verifyNative(b);
     const { user, created } = await upsertExternalUser(appleIdentity(claims, appleDisplayName(b.fullName), b.inviteToken ?? null));
@@ -285,7 +285,7 @@ export async function signinRoutes(app: FastifyInstance) {
     );
     const ready = provider === 'google' ? googleConfigured() : appleRuntime().configured;
     if (!signInMethodEnabled(provider) || !ready) throw notFound(`${PROVIDER_LABEL[provider]} sign-in is not set up on this server`);
-    hit(`link:${s.userId}`, { max: 20, windowMs: 15 * 60_000 });
+    await hit(`link:${s.userId}`, { max: 20, windowMs: 15 * 60_000 });
     // Adding a way in is sensitive: confirm the password when the account has one.
     await confirmPassword(await loadUser(s.userId), b.password);
     const ret = { ...oauthReturn(provider, b), inviteToken: null, linkUserId: s.userId };
@@ -330,8 +330,8 @@ export async function signinRoutes(app: FastifyInstance) {
       req.body,
     );
     assertMethodEnabled('email_link');
-    hit(`emaillink:ip:${req.ip}`, LIMITS.emailSendPerIp);
-    hit(`emaillink:${req.ip}:${b.email}`, LIMITS.emailSendPerAddress);
+    await hit(`emaillink:ip:${req.ip}`, LIMITS.emailSendPerIp);
+    await hit(`emaillink:${req.ip}:${b.email}`, LIMITS.emailSendPerAddress);
     if (isReservedEmail(b.email)) return { ok: true as const }; // harden: nothing is ever sent to bot addresses
     const u = await one(`SELECT id, display_name, is_bot, disabled_at FROM users WHERE email=$1`, [b.email]);
     if (u && (u.is_bot || u.disabled_at)) return { ok: true as const }; // nothing to send; same answer
@@ -375,7 +375,7 @@ export async function signinRoutes(app: FastifyInstance) {
       req.body,
     );
     assertMethodEnabled('email_link');
-    hit(`emaillinkuse:ip:${req.ip}`, LIMITS.verifyPerIp);
+    await hit(`emaillinkuse:ip:${req.ip}`, LIMITS.verifyPerIp);
     let row: any;
     if ('token' in b) {
       row = await one(
@@ -384,7 +384,7 @@ export async function signinRoutes(app: FastifyInstance) {
       );
       if (!row) throw INVALID_LINK();
     } else {
-      hit(`emailcode:${req.ip}:${b.email}`, LIMITS.emailVerifyPerAddress);
+      await hit(`emailcode:${req.ip}:${b.email}`, LIMITS.emailVerifyPerAddress);
       await guardAccount('email_code', { email: b.email }); // harden: per account, whatever the IP
       const code = normalizeEmailCode(b.code);
       const live = await one(

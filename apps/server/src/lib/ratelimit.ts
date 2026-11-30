@@ -1,9 +1,13 @@
 import { HttpError } from './errors';
+import { redisClear, redisConfigured, redisHit } from './scale/redis';
 
 /**
- * Fixed-window rate limits for sign-in, password reset and 2FA, kept in memory.
- * That is enough for one server instance; with several instances behind a load balancer
- * each one counts separately, so move this to Redis (INCR + EXPIRE on the same keys).
+ * Fixed-window rate limits for sign-in, password reset, 2FA, uploads and more.
+ *
+ * scale: with REDIS_URL set the windows are counted in Redis (SET NX PX + INCR on the same keys),
+ * so every server instance agrees. This instance's own count is still kept and checked first
+ * (synchronously), so a caller that doesn't await `hit` keeps the per-instance behaviour; callers
+ * that `await hit(...)` also get the shared count. If Redis is down, memory alone decides.
  */
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -23,25 +27,37 @@ export const LIMITS = {
   emailPerAccount: { max: 5, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
-/** Count one attempt against `key`; throws 429 once the limit is used up. */
-export function hit(key: string, limit: Limit, now = Date.now()) {
+const limited = (resetAt: number, now: number) => {
+  const mins = Math.max(1, Math.ceil((resetAt - now) / 60_000));
+  return new HttpError(429, 'rate_limited', `Too many attempts. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`);
+};
+
+/**
+ * Count one attempt against `key`; throws 429 once the limit is used up. Throws synchronously on
+ * this instance's count; the returned promise also rejects when the shared (Redis) count is over.
+ */
+export function hit(key: string, limit: Limit, now = Date.now()): Promise<void> {
   let b = buckets.get(key);
   if (!b || b.resetAt <= now) {
     b = { count: 0, resetAt: now + limit.windowMs };
     buckets.set(key, b);
   }
   b.count++;
-  if (b.count > limit.max) {
-    const mins = Math.max(1, Math.ceil((b.resetAt - now) / 60_000));
-    throw new HttpError(429, 'rate_limited', `Too many attempts. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`);
-  }
+  if (b.count > limit.max) throw limited(b.resetAt, now);
   // Opportunistic cleanup so the map can't grow without bound.
   if (buckets.size > 50_000) for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
+  if (!redisConfigured()) return Promise.resolve();
+  const shared = redisHit(key, limit.windowMs).then((r) => {
+    if (r && r.count > limit.max) throw limited(now + r.resetMs, now);
+  });
+  shared.catch(() => {}); // callers that don't await never see an unhandled rejection
+  return shared;
 }
 
 /** Forget attempts for a key (e.g. after a successful sign-in). */
-export function clear(key: string) {
+export function clear(key: string): Promise<void> {
   buckets.delete(key);
+  return redisConfigured() ? redisClear(key) : Promise.resolve();
 }
 
 /** Tests only. */

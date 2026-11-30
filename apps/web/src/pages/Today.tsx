@@ -14,7 +14,7 @@ import { Icon, type IconName } from '../components/ui/Icon';
 import { MenuPopup, type MenuEntry } from '../components/ui/Menu';
 import { Tabs } from '../components/ui/Tabs';
 import { listTime } from '../lib/time';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 import { OnboardingChecklist } from '../components/polish/OnboardingChecklist';
 
 const KIND_ICON: Record<string, IconName> = { dm: 'message', mention: 'at', thread: 'threads', reminder: 'alarm' };

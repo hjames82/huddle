@@ -3,8 +3,9 @@ import { FlatList, Image, Linking, Modal, Pressable, ScrollView, StatusBar, Styl
 import { Text } from '../ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Attachment } from '@huddle/shared';
-import { api, getToken } from '../api';
+import { api } from '../api';
 import { Icon } from '../ui/Icon';
+import { useFileKey } from '../useFileKey';
 
 /**
  * Full-screen image viewer. Swipe between images, pinch to zoom (iOS), tap ✕ to close.
@@ -15,6 +16,7 @@ export function ImageViewer({ images, index, onClose }: { images: Attachment[]; 
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(index ?? 0);
   const list = useRef<FlatList<Attachment>>(null);
+  useFileKey(); // scale
 
   useEffect(() => {
     if (index !== null) setCurrent(index);
@@ -45,7 +47,7 @@ export function ImageViewer({ images, index, onClose }: { images: Attachment[]; 
               showsHorizontalScrollIndicator={false}
               showsVerticalScrollIndicator={false}
             >
-              <Image source={{ uri: api.fileUrl(item, getToken()) }} style={{ width, height: height - insets.top - insets.bottom - 60 }} resizeMode="contain" accessibilityLabel={item.filename} />
+              <Image source={{ uri: api.fileUrl(item) }} style={{ width, height: height - insets.top - insets.bottom - 60 }} resizeMode="contain" accessibilityLabel={item.filename} />
             </ScrollView>
           )}
         />
@@ -64,7 +66,7 @@ export function ImageViewer({ images, index, onClose }: { images: Attachment[]; 
             ) : null}
           </View>
           {cur ? (
-            <Pressable onPress={() => Linking.openURL(api.fileUrl(cur, getToken()))} accessibilityRole="button" accessibilityLabel="Open or save image" hitSlop={12} style={s.btn}>
+            <Pressable onPress={() => Linking.openURL(api.fileUrl(cur))} accessibilityRole="button" accessibilityLabel="Open or save image" hitSlop={12} style={s.btn}>
               <Icon name="download" size={20} color="#FFFFFF" />
             </Pressable>
           ) : null}

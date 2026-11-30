@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { CLIP_MAX_SECONDS, clipFilename, clipTime, mediaKind, type Attachment } from '@huddle/shared';
-import { api, tokenStore } from '../lib/api';
+import { api } from '../lib/api';
 import { Modal } from './Modal';
 import { Button } from './ui/Button';
 import { Icon } from './ui/Icon';
 import { Segmented } from './ui/Tabs';
+import { useFileKey } from '../lib/useFileKey';
 
 /**
  * huddles: Clips — record a short audio or video message (up to 5 minutes) right in the composer.
@@ -188,7 +189,8 @@ export function ClipRecorder({ onClose, onDone }: { onClose: () => void; onDone:
 /** Inline player for audio/video attachments (clips and other media files). */
 export function MediaAttachment({ a }: { a: Attachment }) {
   const kind = mediaKind(a);
-  const src = api.fileUrl(a, tokenStore.get());
+  useFileKey(); // scale
+  const src = api.fileUrl(a);
   if (kind === 'video')
     return (
       <figure className="att-media video">

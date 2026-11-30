@@ -4,7 +4,7 @@ import { one, q } from '../../db';
 import { sharedPeople } from '../harden/people';
 import { callAs } from '../internal';
 import { ApiError, METHOD_MAP, runMethod, type Tier } from '../apps/api';
-import { take, TIER_LIMITS } from '../apps/ratelimit';
+import { takeShared, TIER_LIMITS } from '../apps/ratelimit';
 import type { ApiCaller } from '../apps/tokens';
 
 /**
@@ -28,9 +28,9 @@ export interface ToolCtx {
 export const MAX_TEXT = 2000;
 export const MAX_OUTPUT_CHARS = 60_000;
 
-function limit(ctx: ToolCtx, key: string, tier: Tier) {
+async function limit(ctx: ToolCtx, key: string, tier: Tier) {
   if (!ctx.rateLimit) return;
-  const wait = take(`api:${ctx.caller.tokenId}:${key}`, TIER_LIMITS[tier]); // same per-token budget as /api/v1
+  const wait = await takeShared(`api:${ctx.caller.tokenId}:${key}`, TIER_LIMITS[tier]); // same per-token budget as /api/v1
   if (wait) throw new ApiError(429, 'ratelimited', `Rate limited. Try again in ${wait} second${wait === 1 ? '' : 's'}.`, { retryAfter: wait });
 }
 
@@ -38,7 +38,7 @@ function limit(ctx: ToolCtx, key: string, tier: Tier) {
 export async function method(ctx: ToolCtx, name: string, params: Record<string, unknown>): Promise<any> {
   const def = METHOD_MAP.get(name);
   if (!def) throw new ApiError(500, 'internal', `Unknown method ${name}`);
-  limit(ctx, def.tier === 'post' ? `${name}:${String(params.channel ?? '')}` : name, def.tier);
+  await limit(ctx, def.tier === 'post' ? `${name}:${String(params.channel ?? '')}` : name, def.tier);
   return runMethod(ctx.app, ctx.caller, def, params);
 }
 
@@ -50,7 +50,7 @@ function need(ctx: ToolCtx, scope: Scope) {
 /** A workspace route as the token (for operations without an /api/v1 method). */
 async function route(ctx: ToolCtx, key: string, scope: Scope, verb: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<any> {
   need(ctx, scope);
-  limit(ctx, `mcp.${key}`, 3);
+  await limit(ctx, `mcp.${key}`, 3);
   const res = await callAs(ctx.app, ctx.caller.userId, verb, `/w/${ctx.caller.workspaceId}${path}`, body, ctx.caller.actor);
   if (!res.ok) throw new ApiError(res.status, res.body?.code ?? 'error', res.error);
   return res.body;

@@ -26,7 +26,7 @@ import { Modal } from '../components/Modal';
 import { PopMenu } from '../components/PopMenu';
 import { TimePickerModal } from '../components/TimePicker';
 import { relLabel } from '../lib/time';
-import { LaterTabs, PageHead } from './Discover';
+import { LaterTabs, PageHead } from './PageHead';
 import { Icon } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
 import { useConfirm } from '../components/ui/Confirm';

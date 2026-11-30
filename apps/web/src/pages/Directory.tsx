@@ -7,7 +7,7 @@ import { Avatar } from '../components/Avatar';
 import { Empty } from '../components/Empty';
 import { GroupEditor, GroupView } from '../components/GroupEditor';
 import { LocalTime } from '../components/LocalTime';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 import { Icon } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
 import { PeopleDirectory } from './PeopleDirectory';

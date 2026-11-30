@@ -341,7 +341,7 @@ export async function ssoPublicRoutes(app: FastifyInstance) {
   /** Email-first sign-in: does this address's domain sign in with SSO? */
   app.post('/auth/sso/discover', async (req): Promise<{ sso: SsoDiscovery | null }> => {
     const b = parse(z.object({ email: z.string().trim().toLowerCase().max(200) }), req.body);
-    hit(`sso:discover:${req.ip}`, LIMITS.discoverPerIp);
+    await hit(`sso:discover:${req.ip}`, LIMITS.discoverPerIp);
     if (!signInMethodEnabled('sso')) return { sso: null };
     const c = await connectionForEmail(b.email);
     return { sso: c ? { workspaceId: c.workspace_id, workspaceName: c.workspace_name, enforcement: c.enforcement, protocol: c.protocol } : null };
@@ -359,7 +359,7 @@ export async function ssoPublicRoutes(app: FastifyInstance) {
       }),
       req.query,
     );
-    hit(`sso:start:${req.ip}`, LIMITS.startPerIp);
+    await hit(`sso:start:${req.ip}`, LIMITS.startPerIp);
     const redirect = flowReturn(qy.platform, qy.redirect);
     const next = safeNext(qy.next);
     const back = (error: string) => reply.redirect(withParams(qy.platform === 'mobile' ? redirect : `${config.appUrl}/signin`, { error, next, email: qy.email }));
@@ -394,7 +394,7 @@ export async function ssoPublicRoutes(app: FastifyInstance) {
 
   /** Assertion consumer service (HTTP-POST binding). */
   app.post('/auth/sso/saml/:cid/acs', async (req, reply) => {
-    hit(`sso:cb:${req.ip}`, LIMITS.callbackPerIp);
+    await hit(`sso:cb:${req.ip}`, LIMITS.callbackPerIp);
     const { cid } = req.params as { cid: string };
     const body = (req.body ?? {}) as Record<string, string>;
     const conn = UUID.test(cid) ? await one(`SELECT * FROM sso_connections WHERE id=$1 AND protocol='saml'`, [cid]) : null;
@@ -421,7 +421,7 @@ export async function ssoPublicRoutes(app: FastifyInstance) {
 
   /** OpenID Connect redirect URI. */
   app.get('/auth/sso/oidc/callback', async (req, reply) => {
-    hit(`sso:cb:${req.ip}`, LIMITS.callbackPerIp);
+    await hit(`sso:cb:${req.ip}`, LIMITS.callbackPerIp);
     const qy = req.query as Record<string, string | undefined>;
     const flow = typeof qy.state === 'string' && qy.state ? await takeFlow(qy.state) : null;
     if (!flow) return fail(reply, null, null, 'This sign-in expired. Please start again.');
@@ -741,7 +741,7 @@ export async function ssoTenantRoutes(app: FastifyInstance) {
     const d = await one(`SELECT * FROM sso_domains WHERE id=$1 AND workspace_id=$2`, [id, t.workspace.id]);
     if (!d) throw notFound('Domain not found');
     if (d.verified_at) return { domain: toDomain(d) };
-    hit(`sso:verify:${t.workspace.id}`, LIMITS.verifyPerWorkspace);
+    await hit(`sso:verify:${t.workspace.id}`, LIMITS.verifyPerWorkspace);
     const check = await checkDomainTxt(d.domain, d.token);
     if (!check.ok) {
       const row = await one(`UPDATE sso_domains SET last_checked_at=now(), last_check_error=$2 WHERE id=$1 RETURNING *`, [d.id, check.error]);

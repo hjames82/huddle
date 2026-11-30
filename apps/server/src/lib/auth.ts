@@ -7,6 +7,7 @@ import { one, q, type Queryable } from '../db';
 import { HttpError, unauthorized } from './errors';
 import { emit } from '../realtime';
 import { grantPlatformAdminsFromEnv } from './platform';
+import { authenticateSignedFile } from './scale/signed';
 
 /**
  * Sessions. A sign-in creates a row in `sessions`; the bearer token is a JWT that names the
@@ -117,8 +118,9 @@ export async function authenticateToken(token: string): Promise<AuthContext | nu
 
 function tokenFrom(req: FastifyRequest): string | null {
   const h = req.headers.authorization;
-  let token = h?.startsWith('Bearer ') ? h.slice(7) : null;
-  if (!token) token = (req.query as Record<string, string> | undefined)?.token ?? null;
+  // scale: no ?token= fallback any more: file links use short-lived signed URLs (lib/scale/signed.ts),
+  // so session tokens never end up in URLs, logs or Referer headers.
+  const token = h?.startsWith('Bearer ') ? h.slice(7) : null;
   return token || null;
 }
 
@@ -127,11 +129,11 @@ export function installAuth(app: FastifyInstance) {
   app.decorateRequest('auth', null);
   app.addHook('onRequest', async (req) => {
     const token = tokenFrom(req);
-    req.auth = token ? await authenticateToken(token) : null;
+    req.auth = token ? await authenticateToken(token) : await authenticateSignedFile(req); // scale: ?fk= signed file URLs
   });
 }
 
-/** The signed-in user's id (Authorization header, or ?token= for file downloads). */
+/** The signed-in user's id (Authorization header, or a signed file URL for file downloads). */
 export function requireUser(req: FastifyRequest): string {
   if (!req.auth) throw unauthorized();
   return req.auth.userId;

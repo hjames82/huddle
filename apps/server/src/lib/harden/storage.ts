@@ -1,7 +1,4 @@
-import { rm } from 'node:fs/promises';
-import path from 'node:path';
 import { q } from '../../db';
-import { config } from '../../config';
 import { storage } from '../storage';
 import { removeWorkspaceDataioFiles } from '../dataio/core';
 
@@ -34,7 +31,8 @@ export async function runStorageGc(opts: { log?: (msg: string) => void } = {}): 
          (EXISTS (SELECT 1 FROM attachments a WHERE a.storage_key = b.storage_key)
           OR EXISTS (SELECT 1 FROM custom_emoji e WHERE e.storage_key = b.storage_key)
           OR EXISTS (SELECT 1 FROM users u WHERE u.avatar_key = b.storage_key)
-          OR EXISTS (SELECT 1 FROM member_profiles p WHERE p.banner_key = b.storage_key)) AS referenced
+          OR EXISTS (SELECT 1 FROM member_profiles p WHERE p.banner_key = b.storage_key)
+          OR EXISTS (SELECT 1 FROM legal_hold_files l WHERE l.storage_key = b.storage_key)) AS referenced
        FROM batch b`,
       [BATCH, MAX_ATTEMPTS],
     );
@@ -106,6 +104,6 @@ export async function runFileCleanup() {
 /** Remove a deleted workspace's upload folder (local disk storage keeps files under <UPLOAD_DIR>/<workspace id>/). */
 export async function removeWorkspaceFiles(workspaceId: string) {
   if (!/^[0-9a-f-]{36}$/.test(workspaceId)) return;
-  await rm(path.join(path.resolve(config.uploadDir), workspaceId), { recursive: true, force: true }).catch(() => {});
+  await storage.removePrefix(`${workspaceId}/`).catch((e) => console.error(`storage: could not remove files of workspace ${workspaceId}`, e?.message ?? e)); // scale: disk or bucket
   await removeWorkspaceDataioFiles(workspaceId); // dataio: import uploads and export ZIPs live elsewhere (DATAIO_DIR)
 }

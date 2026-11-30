@@ -44,7 +44,7 @@ export async function guardAccount(kind: GuardKind, account: { email?: string | 
   const key = keyFor(kind, id);
   const limit = ACCOUNT_LIMITS[kind];
   try {
-    hit(key, limit);
+    await hit(key, limit);
   } catch (e) {
     if (!(e instanceof HttpError) || e.status !== 429) throw e;
     const now = Date.now();

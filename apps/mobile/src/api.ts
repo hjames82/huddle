@@ -6,11 +6,14 @@ let token: string | null = null;
 
 export async function loadToken() {
   token = await kv.get(KEYS.token);
+  if (token) await api.startFileKeys(); // scale: signed file URLs need the device's file key
   return token;
 }
 export async function setToken(t: string | null) {
   token = t;
   await kv.set(KEYS.token, t);
+  if (t) await api.startFileKeys();
+  else api.stopFileKeys();
 }
 export const getToken = () => token;
 

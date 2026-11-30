@@ -37,6 +37,7 @@ import { AppsAdmin } from './AppsAdmin';
 import { DataioAdmin, DATAIO_AUDIT_LABELS } from './DataioAdmin';
 import { WorkflowsAdmin } from './WorkflowsAdmin';
 import { SsoAdmin, SSO_AUDIT_LABELS } from './SsoAdmin';
+import { AuditExportBar, LegalHoldsAdmin, SCALE_AUDIT_LABELS, StorageUsagePanel } from './ScaleAdmin';
 
 const TABS: [string, string, IconName][] = [
   ['overview', 'Overview', 'chart'],
@@ -55,6 +56,7 @@ const TABS: [string, string, IconName][] = [
   ['dataio', 'Import & export', 'upload'],
   ['workflows', 'Workflows', 'flow'],
   ['audit', 'Audit log', 'scroll'],
+  ['legal-holds', 'Legal holds', 'lock'], // scale
   ['data', 'Your data', 'box'],
 ];
 
@@ -106,6 +108,7 @@ export function AdminPage() {
         {tab === 'data' && <DataPage />}
         {tab === 'dataio' && <DataioAdmin />}
         {tab === 'security' && <SsoAdmin />}
+        {tab === 'legal-holds' && <LegalHoldsAdmin />}
         </div>
       </div>
     </div>
@@ -129,6 +132,7 @@ function Overview() {
         <Stat label="Messages this week" value={stats.messages7d} />
       </div>
       <HealthPanel />
+      <StorageUsagePanel />
       <section className="card">
         <h3>Messages per day</h3>
         <p className="muted small">Last 14 days</p>
@@ -760,6 +764,7 @@ const ACTION_LABELS: Record<string, string> = {
   'workspace.exported': 'exported workspace data',
   ...DATAIO_AUDIT_LABELS,
   ...SSO_AUDIT_LABELS,
+  ...SCALE_AUDIT_LABELS,
   'member.joined': 'joined',
   'member.left': 'left the workspace',
   'member.role_changed': 'changed a role',
@@ -809,11 +814,13 @@ const ACTION_LABELS: Record<string, string> = {
 function Audit() {
   const { wid, memberMap } = useWorkspace();
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
-  const [more, setMore] = useState(true);
-  const load = async (before?: string) => {
-    const r = await api.auditLog(wid, before);
-    setEntries((l) => [...(before ? l ?? [] : []), ...r.entries]);
-    setMore(r.entries.length === 100);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const more = !!cursor;
+  // scale: cursor pages (stable while new entries arrive)
+  const load = async (after?: string | null) => {
+    const r = await api.auditLogPage(wid, { limit: 100, cursor: after ?? null });
+    setEntries((l) => [...(after ? l ?? [] : []), ...r.entries]);
+    setCursor(r.nextCursor);
   };
   useEffect(() => {
     load();
@@ -843,10 +850,11 @@ function Audit() {
   }
 
   if (!entries) return <p className="muted">Loading…</p>;
-  if (entries.length === 0) return <Empty icon="scroll" title="No activity yet" />;
   return (
     <>
       <p className="muted">Who changed what, and when. Kept for the life of the workspace.</p>
+      <AuditExportBar />
+      {entries.length === 0 && <Empty icon="scroll" title="No activity yet" />}
       <ul className="audit-list">
         {entries.map((e) => (
           <li key={e.id}>
@@ -861,7 +869,7 @@ function Audit() {
         ))}
       </ul>
       {more && (
-        <button className="btn" onClick={() => load(entries[entries.length - 1]?.createdAt)}>
+        <button className="btn" onClick={() => load(cursor)}>
           Load more
         </button>
       )}

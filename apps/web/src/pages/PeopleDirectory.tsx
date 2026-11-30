@@ -9,6 +9,9 @@ import { Empty } from '../components/Empty';
 import { LocalTime, useNow } from '../components/LocalTime';
 import { ProfileCompletenessCard } from '../components/FullProfile';
 import { Icon } from '../components/ui/Icon';
+import { LoadMore } from '../lib/usePaged';
+
+const PAGE = 60;
 
 const SORTS: [PeopleSort, string][] = [
   ['name', 'Name (A–Z)'],
@@ -53,6 +56,9 @@ export function PeopleDirectory() {
     const ids = new Set([...profiles.values()].map((p) => p.managerId).filter((x): x is string => !!x));
     return [...ids].map((id) => memberMap.get(id)).filter((m): m is Member => !!m && !m.deactivated).sort((a, b) => a.displayName.localeCompare(b.displayName));
   }, [profiles, memberMap]);
+  // scale: render in pages as you scroll (large workspaces have thousands of people)
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [q, expertise, managerId, workingNow, sort]);
   const shown = filterPeople(members, profiles, { q, expertise, managerId, fields: fieldFilters, workingNow, sort }, { online, now });
   const active = !!(expertise || managerId || workingNow || Object.keys(fieldFilters).length);
 
@@ -122,10 +128,11 @@ export function PeopleDirectory() {
           {shown.length} {shown.length === 1 ? 'person' : 'people'}
         </p>
         <ul className="people-grid">
-          {shown.map((m) => (
+          {shown.slice(0, limit).map((m) => (
             <DirectoryTile key={m.userId} m={m} p={profiles.get(m.userId)} online={online.has(m.userId)} now={now} onOpen={() => openProfile(m.userId)} />
           ))}
         </ul>
+        <LoadMore hasMore={shown.length > limit} loading={false} onMore={() => setLimit((n) => n + PAGE)} label="Show more people" />
         {shown.length === 0 && <Empty icon="user" title={active || q ? 'No one matches those filters' : 'No one here yet'} />}
       </div>
     </>

@@ -8,7 +8,7 @@ import { render } from '../emails/layout';
 import { ZipWriter } from './zip';
 import { addCollabToZip } from './collabExport';
 import { addEditHistoryToZip } from '../chan';
-import { checkCancel, dataioConfig, fileSize, jobPath, newJobFile, progressReporter } from './core';
+import { checkCancel, dataioConfig, fileSize, jobPath, newJobFile, persistJobFile, progressReporter } from './core';
 
 /**
  * Exports.
@@ -262,6 +262,7 @@ export async function runWorkspaceExport(job: any): Promise<ExportReport> {
     throw e;
   }
   report.bytes = await fileSize(key);
+  await persistJobFile(key); // scale: to the bucket when files live in S3
   await finishExport(job, key, report.bytes);
   await audit(w, job.created_by, 'dataio.export.completed', { type: 'export', id: job.id }, {
     channels: report.channels,
@@ -355,6 +356,7 @@ export async function runPersonalExport(job: any): Promise<ExportReport> {
     throw e;
   }
   report.bytes = await fileSize(key);
+  await persistJobFile(key); // scale: to the bucket when files live in S3
   await finishExport(job, key, report.bytes);
   await audit(w, uid, 'dataio.personal_export.completed', { type: 'user', id: uid }, { messages: report.messages, files: report.files });
   await notifyReady(job, ws?.name ?? 'your workspace', true);

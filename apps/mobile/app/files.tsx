@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import type { FileItem, FileTypeFilter } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
@@ -21,13 +21,15 @@ export default function FilesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [more, setMore] = useState(false);
 
+  const cursorRef = useRef<string | null>(null); // scale: keyset cursor
   const load = useCallback(
-    async (before?: string) => {
+    async (more?: boolean) => {
       if (!wid) return;
       try {
-        const r = await api.listFiles(wid, { scope, type, q: q.trim() || undefined, before });
-        setFiles((l) => (before && l ? [...l, ...r.files] : r.files));
-        setHasMore(r.hasMore);
+        const r = await api.filesPage(wid, { scope, type, q: q.trim() || undefined, cursor: more ? cursorRef.current : null });
+        setFiles((l) => (more && l ? [...l, ...r.files] : r.files));
+        cursorRef.current = r.nextCursor;
+        setHasMore(!!r.nextCursor);
         setError(null);
       } catch (e) {
         setError(errorMessage(e));
@@ -84,7 +86,7 @@ export default function FilesScreen() {
         onEndReached={async () => {
           if (!hasMore || more || !files?.length) return;
           setMore(true);
-          await load(files[files.length - 1].createdAt);
+          await load(true);
           setMore(false);
         }}
         ListEmptyComponent={files ? <Empty icon="file" title={scope === 'mine' ? "You haven't shared any files" : 'No files yet'} body="Files shared in conversations you can see show up here." /> : <ActivityIndicator style={{ margin: 24 }} color={t.accentInk} />}

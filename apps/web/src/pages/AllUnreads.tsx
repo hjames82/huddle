@@ -9,7 +9,7 @@ import { Empty } from '../components/Empty';
 import { ChannelGlyph } from '../components/shell/ChannelGlyph';
 import { Icon } from '../components/ui/Icon';
 import { useToast } from '../components/ui/Toast';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 
 /**
  * chan: "All unreads" — unread messages in every conversation you're in (not muted), grouped by
@@ -25,10 +25,18 @@ export function AllUnreadsPage() {
   const [err, setErr] = useState<string | null>(null);
   const refs = useRef<(HTMLElement | null)[]>([]);
 
+  // scale: a page of conversations at a time; "Show more" fetches the next.
+  const [cursor, setCursor] = useState<string | null>(null);
   const load = useCallback(() => {
     setFresh(false);
-    api.allUnreads(wid).then((r) => setGroups(r.groups), (e) => setErr(errMsg(e)));
+    api.unreadsPage(wid, { limit: 20 }).then((r) => (setGroups(r.groups), setCursor(r.nextCursor)), (e) => setErr(errMsg(e)));
   }, [wid]);
+  const loadMore = () =>
+    cursor &&
+    api.unreadsPage(wid, { limit: 20, cursor }).then(
+      (r) => (setGroups((l) => [...(l ?? []), ...r.groups.filter((g) => !l?.some((x) => x.channel.id === g.channel.id))]), setCursor(r.nextCursor)),
+      (e) => setErr(errMsg(e)),
+    );
   useEffect(load, [load]);
 
   // New messages arrive: offer to refresh rather than shifting the list under the reader.
@@ -141,6 +149,13 @@ export function AllUnreadsPage() {
                 </section>
               );
             })}
+            {cursor && (
+              <div className="load-older">
+                <button type="button" className="btn ghost sm" onClick={() => void loadMore()}>
+                  Show more conversations
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

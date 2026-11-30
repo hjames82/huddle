@@ -8,7 +8,10 @@ import {
   normalizeGroupHandle,
   parseSearchQuery,
   type FileItem,
+  type FileTextMatch,
   type ParsedSearch,
+  type SearchResult,
+  type SearchSort,
   type SidebarState,
 } from '@huddle/shared';
 import { one, pool, q, tx } from '../db';
@@ -24,6 +27,8 @@ import { GROUP_SELECT, toGroup } from '../lib/groups';
 import { emit, onlineIn, rooms } from '../realtime';
 import { emitMemberUpdated, visibleMembers } from '../lib/harden';
 import { canSeeContactDetails } from '@huddle/shared';
+import { encodeCursor, exactTs, pageOf, pageReq } from '../lib/scale/paginate';
+import { pageArray } from '../lib/scale/lists';
 
 const UUID = /^[0-9a-f-]{36}$/;
 const MAX_AVATAR = 2 * 1024 * 1024;
@@ -303,6 +308,61 @@ async function searchZone(t: Tenant, hint?: string) {
   return hint && isValidTimeZone(hint) ? hint : 'UTC';
 }
 
+// ======================================================================== search engine (scale, P1-3)
+
+/** Message search: full-text + trigram partial-word matches, sorted by relevance or date, keyset-paginated. */
+export async function searchMessagesFor(
+  t: Tenant,
+  o: { q: string; tz?: string; sort?: SearchSort; limit: number; cursor?: unknown[] | null; channelId?: string; userId?: string },
+): Promise<{ results: SearchResult[]; terms: string[]; invalid: string[]; nextCursor: string | null }> {
+  const tz = await searchZone(t, o.tz);
+  const ps = parseSearchQuery(o.q, new Date(), tz);
+  const none = { results: [], terms: ps.terms, invalid: ps.invalid, nextCursor: null };
+  if (!hasSearchCriteria(ps)) return none;
+  const w = new Where(t);
+  await applyModifiers(t, w, ps, tz);
+  if (o.channelId) w.add(`m.channel_id = ${w.p(o.channelId)}`);
+  if (o.userId) w.add(`m.user_id = ${w.p(o.userId)}`);
+  if (w.empty) return none;
+  w.add('m.deleted_at IS NULL');
+  const text = ps.text.trim();
+  let score = '0::bigint';
+  if (text) {
+    const tp = w.p(text);
+    const like = w.p(`%${escapeLike(text)}%`);
+    // Whole words (stemmed), any substring (pg_trgm index), or a close match for longer words (typos).
+    w.add(`(m.search @@ websearch_to_tsquery('english', ${tp}) OR m.body ILIKE ${like} OR (char_length(${tp}) >= 4 AND ${tp} <% m.body))`);
+    score = `((ts_rank(m.search, websearch_to_tsquery('english', ${tp})) + word_similarity(${tp}, m.body)) * 1000000)::bigint`;
+  }
+  const sort: SearchSort = o.sort === 'relevance' && !text ? 'newest' : o.sort ?? 'relevance';
+  const cur = o.cursor;
+  if (cur) {
+    if (sort === 'relevance') w.add(`(${score}, m.created_at, m.id) < (${w.p(Number(cur[0]))}::bigint, ${w.p(cur[1])}::timestamptz, ${w.p(cur[2])}::uuid)`);
+    else if (sort === 'newest') w.add(`(m.created_at, m.id) < (${w.p(cur[1])}::timestamptz, ${w.p(cur[2])}::uuid)`);
+    else w.add(`(m.created_at, m.id) > (${w.p(cur[1])}::timestamptz, ${w.p(cur[2])}::uuid)`);
+  }
+  const order = sort === 'relevance' ? `score DESC, m.created_at DESC, m.id DESC` : sort === 'newest' ? `m.created_at DESC, m.id DESC` : `m.created_at ASC, m.id ASC`;
+  const rows = await q(
+    `SELECT m.*, c.name AS channel_name, ${score} AS score, ${exactTs('m.created_at')} AS cur_at FROM messages m JOIN channels c ON c.id=m.channel_id
+     WHERE ${w.sql} ORDER BY ${order} LIMIT ${w.p(o.limit + 1)}`,
+    w.params,
+  );
+  const page = pageOf(rows, o.limit, (r) => [Number(r.score), r.cur_at, r.id]);
+  const msgs = await withRefs(t, await hydrateMessages(page.rows, t.userId)); // chan: shared quotes render in results
+  return { results: msgs.map((m, i) => ({ message: m, channelName: page.rows[i].channel_name })), terms: ps.terms, invalid: ps.invalid, nextCursor: page.nextCursor };
+}
+
+/** ~200 characters of extracted file text around the first match. */
+function snippetOf(content: string | null, text: string): FileTextMatch | null {
+  if (!content || !text) return null;
+  const i = content.toLowerCase().indexOf(text.toLowerCase());
+  const at = i === -1 ? 0 : i;
+  if (i === -1 && !content) return null;
+  const start = Math.max(0, at - 80);
+  const raw = content.slice(start, start + 200).replace(/\s+/g, ' ').trim();
+  return { snippet: `${start > 0 ? '…' : ''}${raw}${start + 200 < content.length ? '…' : ''}` };
+}
+
 // ======================================================================== files helpers
 
 const FILE_SELECT = `
@@ -542,7 +602,13 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- search
-  const SearchQ = z.object({ q: z.string().trim().min(1).max(300), tz: z.string().max(64).optional() });
+  const SearchQ = z.object({
+    q: z.string().trim().min(1).max(300),
+    tz: z.string().max(64).optional(),
+    sort: z.enum(['relevance', 'newest', 'oldest']).optional(), // scale
+    limit: z.coerce.number().optional(),
+    cursor: z.string().max(1000).optional(),
+  });
 
   app.get('/search/:tab', async (req: FastifyRequest) => {
     const t = req.tenant;
@@ -552,42 +618,57 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
     const ps = parseSearchQuery(b.q, new Date(), tz);
     const text = ps.text.replace(/[%_\\]/g, '');
 
+    const pg = pageReq(req.query, 3); // scale (P1-2): ?limit=&cursor=; default page size 50, as before
     if (tab === 'messages') {
-      if (!hasSearchCriteria(ps)) return { results: [], terms: ps.terms, invalid: ps.invalid };
-      const w = new Where(t);
-      await applyModifiers(t, w, ps, tz);
-      if (w.empty) return { results: [], terms: ps.terms, invalid: ps.invalid };
-      let rank = '0';
-      if (text) {
-        const tp = w.p(text);
-        w.add(`(m.search @@ websearch_to_tsquery('english', ${tp}) OR m.body ILIKE '%' || ${tp} || '%')`);
-        rank = `ts_rank(m.search, websearch_to_tsquery('english', ${tp}))`;
-      }
-      const rows = await q(
-        `SELECT m.*, c.name AS channel_name, ${rank} AS rank FROM messages m JOIN channels c ON c.id=m.channel_id
-         WHERE ${w.sql} ORDER BY rank DESC, m.created_at DESC LIMIT 50`,
-        w.params,
-      );
-      const msgs = await withRefs(t, await hydrateMessages(rows, t.userId)); // chan: shared quotes render
-      return { results: msgs.map((m, i) => ({ message: m, channelName: rows[i].channel_name })), terms: ps.terms, invalid: ps.invalid };
+      const r = await searchMessagesFor(t, { q: b.q, tz: b.tz, sort: b.sort, limit: pg.limit ?? 50, cursor: pg.cursor });
+      return { results: r.results, terms: r.terms, invalid: r.invalid, nextCursor: r.nextCursor };
     }
 
     if (tab === 'files') {
-      if (!hasSearchCriteria(ps)) return { files: [], terms: ps.terms, invalid: ps.invalid };
+      const none = { files: [], terms: ps.terms, invalid: ps.invalid, nextCursor: null };
+      if (!hasSearchCriteria(ps)) return none;
       const w = new Where(t);
       // For files, "from:" means who uploaded it, and has:image narrows to images.
       await applyModifiers(t, w, { ...ps, has: ps.has.filter((h) => h !== 'file' && h !== 'image') }, tz, { uploaderColumn: 'a.uploader_id' });
       if (ps.has.includes('image')) w.add(`a.mime_type LIKE 'image/%'`);
-      if (w.empty) return { files: [], terms: ps.terms, invalid: ps.invalid };
+      if (w.empty) return none;
+      let score = '0::bigint';
       if (text) {
         const tp = w.p(`%${escapeLike(ps.text)}%`);
-        w.add(`(a.filename ILIKE ${tp} OR m.body ILIKE ${tp})`);
+        const raw = w.p(ps.text);
+        // scale: file names, the message, and the text inside PDF/DOCX/TXT/MD files (same visibility as the message).
+        w.add(`(a.filename ILIKE ${tp} OR m.body ILIKE ${tp} OR (ft.status = 'done' AND (ft.search @@ websearch_to_tsquery('english', ${raw}) OR ft.content ILIKE ${tp})))`);
+        score = `((word_similarity(${raw}, a.filename) * 2 + COALESCE(ts_rank(ft.search, websearch_to_tsquery('english', ${raw})), 0)) * 1000000)::bigint`;
       }
-      const rows = await q(`${FILE_SELECT} WHERE ${w.sql} ORDER BY a.created_at DESC LIMIT 50`, w.params);
-      return { files: rows.map(toFileItem), terms: ps.terms, invalid: ps.invalid };
+      const sort: SearchSort = b.sort === 'relevance' && text ? 'relevance' : b.sort === 'oldest' ? 'oldest' : 'newest';
+      const cur = pg.cursor;
+      if (cur) {
+        if (sort === 'relevance') w.add(`(${score}, a.created_at, a.id) < (${w.p(Number(cur[0]))}::bigint, ${w.p(cur[1])}::timestamptz, ${w.p(cur[2])}::uuid)`);
+        else if (sort === 'newest') w.add(`(a.created_at, a.id) < (${w.p(cur[1])}::timestamptz, ${w.p(cur[2])}::uuid)`);
+        else w.add(`(a.created_at, a.id) > (${w.p(cur[1])}::timestamptz, ${w.p(cur[2])}::uuid)`);
+      }
+      const order = sort === 'relevance' ? `score DESC, a.created_at DESC, a.id DESC` : sort === 'newest' ? `a.created_at DESC, a.id DESC` : `a.created_at ASC, a.id ASC`;
+      const limit = pg.limit ?? 50;
+      const rows = await q(
+        `${FILE_SELECT.replace('SELECT a.*,', `SELECT a.*, ${exactTs('a.created_at')} AS cur_at, ft.content AS ft_content, ${score} AS score,`)}
+         LEFT JOIN attachment_texts ft ON ft.attachment_id = a.id
+         WHERE ${w.sql} ORDER BY ${order} LIMIT ${w.p(limit + 1)}`,
+        w.params,
+      );
+      const page = pageOf(rows, limit, (r) => [Number(r.score), r.cur_at, r.id]);
+      return {
+        files: page.rows.map((r) => ({ ...toFileItem(r), textMatch: text ? snippetOf(r.ft_content, ps.text) : null })),
+        terms: ps.terms,
+        invalid: ps.invalid,
+        nextCursor: page.nextCursor,
+      };
     }
 
     const like = `%${escapeLike(b.q)}%`;
+    // Channels and people are ranked by name match; their cursor is an offset (small, rarely-changing lists).
+    const off = Math.max(0, Math.min(10_000, Number(pg.cursor?.[0] ?? 0) || 0));
+    const lim = pg.limit ?? 50;
+    const more = <T,>(rows: T[]) => ({ rows: rows.slice(0, lim), nextCursor: rows.length > lim ? encodeCursor([off + lim, 0, 0]) : null });
     if (tab === 'channels') {
       const rows = await q(
         `SELECT c.*, EXISTS(SELECT 1 FROM channel_members x WHERE x.channel_id=c.id AND x.user_id=$2) AS is_member,
@@ -595,10 +676,11 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
          FROM channels c WHERE c.workspace_id=$1 AND c.kind IN ('public','private')
            AND (EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=$2) OR (c.kind='public' AND $3::text <> 'guest'))
            AND (c.name ILIKE $4 OR c.topic ILIKE $4 OR c.description ILIKE $4)
-         ORDER BY c.is_archived, (c.name ILIKE $5) DESC, c.name LIMIT 50`,
-        [t.workspace.id, t.userId, t.role, like, `${escapeLike(b.q.replace(/^#/, ''))}%`],
+         ORDER BY c.is_archived, (c.name ILIKE $5) DESC, c.name, c.id LIMIT $6 OFFSET $7`,
+        [t.workspace.id, t.userId, t.role, like, `${escapeLike(b.q.replace(/^#/, ''))}%`, lim + 1, off],
       );
-      return { channels: rows.map(toChannel) };
+      const pageRows = more(rows);
+      return { channels: pageRows.rows.map(toChannel), nextCursor: pageRows.nextCursor };
     }
 
     if (tab === 'people') {
@@ -608,12 +690,13 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
            AND (u.display_name ILIKE $2 OR ($3::boolean AND u.email ILIKE $2) OR wm.title ILIKE $2 OR u.pronouns ILIKE $2)
            AND ($4::text <> 'guest' OR EXISTS (SELECT 1 FROM channel_members a JOIN channel_members b ON b.channel_id = a.channel_id
                  WHERE a.workspace_id=$1 AND a.user_id=$5 AND b.user_id = wm.user_id) OR wm.user_id=$5)
-         ORDER BY u.display_name LIMIT 50`,
-        [t.workspace.id, `%${escapeLike(b.q.replace(/^@/, ''))}%`, canSeeContactDetails(t.role, t.settings), t.role, t.userId],
+         ORDER BY u.display_name, wm.user_id LIMIT $6 OFFSET $7`,
+        [t.workspace.id, `%${escapeLike(b.q.replace(/^@/, ''))}%`, canSeeContactDetails(t.role, t.settings), t.role, t.userId, lim + 1, off],
       );
+      const pageRows = more(rows);
       const online = new Set(onlineIn(t.workspace.id));
-      const members = await visibleMembers(t, rows.map((r) => toMember(r)));
-      return { members: members.map((m) => ({ ...m, online: online.has(m.userId) })) };
+      const members = await visibleMembers(t, pageRows.rows.map((r) => toMember(r)));
+      return { members: members.map((m) => ({ ...m, online: online.has(m.userId) })), nextCursor: pageRows.nextCursor };
     }
     throw notFound();
   });
@@ -629,9 +712,11 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
         q: z.string().trim().max(200).optional(),
         before: z.string().datetime({ offset: true }).optional(),
         limit: z.coerce.number().int().min(1).max(100).default(50),
+        cursor: z.string().max(500).optional(), // scale (P1-2): keyset cursor (stable when files are added)
       }),
       req.query,
     );
+    const cur = pageReq({ cursor: b.cursor }, 2).cursor;
     const w = new Where(t);
     if (b.scope === 'mine') w.add(`a.uploader_id = $2`);
     if (b.channelId) w.add(`m.channel_id = ${w.p(b.channelId)}`);
@@ -640,8 +725,13 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
     if (b.type === 'docs') w.add(`${DOC_MIME} AND NOT ${PDF_MIME}`);
     if (b.q) w.add(`a.filename ILIKE ${w.p(`%${escapeLike(b.q)}%`)}`);
     if (b.before) w.add(`a.created_at < ${w.p(b.before)}`);
-    const rows = await q(`${FILE_SELECT} WHERE ${w.sql} ORDER BY a.created_at DESC LIMIT ${w.p(b.limit + 1)}`, w.params);
-    return { files: rows.slice(0, b.limit).map(toFileItem), hasMore: rows.length > b.limit };
+    if (cur) w.add(`(a.created_at, a.id) < (${w.p(cur[0])}::timestamptz, ${w.p(cur[1])}::uuid)`);
+    const rows = await q(
+      `${FILE_SELECT.replace('SELECT a.*,', `SELECT a.*, ${exactTs('a.created_at')} AS cur_at,`)} WHERE ${w.sql} ORDER BY a.created_at DESC, a.id DESC LIMIT ${w.p(b.limit + 1)}`,
+      w.params,
+    );
+    const page = pageOf(rows, b.limit, (r) => [r.cur_at, r.id]);
+    return { files: page.rows.map(toFileItem), hasMore: rows.length > b.limit, nextCursor: page.nextCursor };
   });
 
   app.delete('/files/:fid', async (req, reply) => {

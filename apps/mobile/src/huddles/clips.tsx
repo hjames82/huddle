@@ -4,12 +4,13 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { CLIP_MAX_SECONDS, clipFilename, clipTime, mediaKind, type Attachment } from '@huddle/shared';
-import { api, errorMessage, getToken } from '../api';
+import { api, errorMessage } from '../api';
 import { useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
 import { Button, SegmentedControl } from '../ui/primitives';
+import { useFileKey } from '../useFileKey';
 
 /**
  * huddles: Clips on mobile — record a short video (expo-camera) or audio message (expo-audio),
@@ -140,7 +141,8 @@ export function ClipRecorderSheet({ visible, onClose, onRecorded }: { visible: b
 /** Inline player for audio/video attachments (clips and other media files). */
 export function MediaAttachment({ a }: { a: Attachment }) {
   const kind = mediaKind(a);
-  const uri = api.fileUrl(a, getToken());
+  useFileKey(); // scale
+  const uri = api.fileUrl(a);
   return kind === 'video' ? <VideoClip uri={uri} /> : <AudioClip uri={uri} name={a.filename} />;
 }
 

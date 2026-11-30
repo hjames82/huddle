@@ -6,7 +6,7 @@ import { useWorkspace } from '../state/workspace';
 import { useSocketEvent } from '../state/socket';
 import { Empty } from '../components/Empty';
 import { FileRow } from '../components/FileRow';
-import { PageHead } from './Discover';
+import { PageHead } from './PageHead';
 import { Icon } from '../components/ui/Icon';
 import { Tabs } from '../components/ui/Tabs';
 
@@ -38,11 +38,14 @@ export function FilesPage() {
     setParams(n, { replace: true });
   };
 
+  // scale: keyset cursor (stable while files are shared meanwhile)
+  const [cursor, setCursor] = useState<string | null>(null);
   const load = useCallback(
-    async (before?: string) => {
-      const r = await api.listFiles(wid, { scope, type, channelId: channelId || undefined, q: query || undefined, before });
-      setFiles((l) => (before && l ? [...l, ...r.files] : r.files));
-      setHasMore(r.hasMore);
+    async (after?: string | null) => {
+      const r = await api.filesPage(wid, { scope, type, channelId: channelId || undefined, q: query || undefined, cursor: after ?? null, limit: 50 });
+      setFiles((l) => (after && l ? [...l, ...r.files] : r.files));
+      setHasMore(!!r.nextCursor);
+      setCursor(r.nextCursor);
     },
     [wid, scope, type, channelId, query],
   );
@@ -125,7 +128,7 @@ export function FilesPage() {
                 disabled={loadingMore}
                 onClick={async () => {
                   setLoadingMore(true);
-                  await load(files[files.length - 1].createdAt).catch((e) => setErr(errMsg(e)));
+                  await load(cursor).catch((e) => setErr(errMsg(e)));
                   setLoadingMore(false);
                 }}
               >

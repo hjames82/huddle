@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { accessLabel, personName, type Canvas, type CanvasNode, type CanvasVersion } from '@huddle/shared';
-import { api, errMsg, tokenStore } from '../../lib/api';
+import { api, errMsg } from '../../lib/api';
 import { useWorkspace } from '../../state/workspace';
 import { useSocketEvent } from '../../state/socket';
 import { fullLabel, relLabel } from '../../lib/time';
@@ -130,7 +130,7 @@ export function CanvasPane({ initial, embedded }: { initial: Canvas; embedded?: 
   const menu: MenuEntry[] = [
     ...(!canvas.channelId && canvas.canManage ? [{ label: 'Share…', icon: 'userPlus' as const, onSelect: () => setModal('share') }] : []),
     { label: 'Version history', icon: 'history', onSelect: () => setModal('versions') },
-    { label: 'Download as Markdown', icon: 'download', onSelect: () => window.open(api.canvasMarkdownUrl(wid, canvas.id, tokenStore.get()), '_blank') },
+    { label: 'Download as Markdown', icon: 'download', onSelect: () => window.open(api.canvasMarkdownUrl(wid, canvas.id), '_blank') },
     ...(canvas.canManage
       ? [
           'sep' as const,

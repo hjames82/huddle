@@ -5,16 +5,19 @@ import { AuthProvider, useAuth } from './state/auth';
 import { SocketProvider } from './state/socket';
 import { WorkspaceHome, WorkspaceLayout } from './pages/WorkspaceLayout';
 import { ChannelView } from './pages/ChannelView';
-import { ActivityPage, BrowsePage, SavedPage } from './pages/Discover';
 import { DmsPage } from './pages/Dms';
 import { TodayPage } from './pages/Today';
-import { AllUnreadsPage } from './pages/AllUnreads';
 import { AppearanceProvider } from './state/appearance';
 import { ToastProvider } from './components/ui/Toast';
 import { TooltipLayer } from './components/ui/Tooltip';
 import { ConfirmProvider } from './components/ui/Confirm';
 
 // polish: heavy, rarely-first routes load on demand so the main bundle stays small.
+// wave7: Activity / Browse / Saved (scale's paged lists) and All unreads (chan) too — keeps index < 500 kB.
+const ActivityPage = lazyPage(() => import('./pages/Discover'), 'ActivityPage');
+const BrowsePage = lazyPage(() => import('./pages/Discover'), 'BrowsePage');
+const SavedPage = lazyPage(() => import('./pages/Discover'), 'SavedPage');
+const AllUnreadsPage = lazyPage(() => import('./pages/AllUnreads'), 'AllUnreadsPage');
 const AdminPage = lazyPage(() => import('./pages/admin/Admin'), 'AdminPage');
 const PlatformConsole = lazyPage(() => import('./pages/platform/PlatformConsole'), 'PlatformConsole');
 const AppsPage = lazyPage(() => import('./pages/apps/AppsHome'), 'AppsPage');

@@ -13,6 +13,7 @@ import { runAppDeliveries } from './lib/apps/deliveries';
 import { startDataio } from './lib/dataio/runner';
 import { runWorkflowJobs } from './lib/workflows';
 import { pruneEditHistory } from './lib/chan';
+import { runTextExtraction } from './lib/scale/extract';
 
 /**
  * Enforce message retention. Runs hourly. A channel's own retention (control: channels.retention_days,
@@ -28,6 +29,7 @@ export async function runRetention(): Promise<number> {
      WHERE m.channel_id = c.id AND m.workspace_id = w.id
        AND r.days IS NOT NULL
        AND m.created_at < now() - make_interval(days => r.days)
+       AND NOT huddle_held(m.workspace_id, m.channel_id, m.user_id, m.created_at) -- scale: legal holds keep content
      RETURNING m.id`,
   );
   return rows.length;
@@ -49,6 +51,7 @@ export async function runFrequent(app: FastifyInstance) {
   await tracked('storage_gc', () => runStorageGc()).catch((e) => console.error('storage gc job failed', e));
   await tracked('app_deliveries', () => runAppDeliveries()).catch((e) => console.error('app deliveries job failed', e));
   await tracked('workflows', runWorkflowJobs).catch((e) => console.error('workflows job failed', e));
+  await tracked('file_text', runTextExtraction).catch((e) => console.error('file text extraction failed', e)); // scale: search inside files
 }
 
 /** Starts background jobs; returns a function that stops them. Pass the app to enable the 15s tick. */
