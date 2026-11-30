@@ -32,12 +32,12 @@ export function seesSql(authorCol: string, wsExpr: string, viewerExpr: string): 
  * author (a reply in a thread a client can't see is hidden too, even when staff wrote it).
  */
 export function messageSeesSql(m: string, wsExpr: string, viewerExpr: string): string {
-  return `(${seesSql(`${m}.user_id`, wsExpr, viewerExpr)} AND (${m}.parent_id IS NULL OR ${seesSql(`(SELECT hp.user_id FROM messages hp WHERE hp.id = ${m}.parent_id)`, wsExpr, viewerExpr)}))`;
+  return `(${seesSql(`${m}.user_id`, wsExpr, viewerExpr)} AND ${seesSql(`${m}.on_behalf_of`, wsExpr, viewerExpr)} AND (${m}.parent_id IS NULL OR ${seesSql(`(SELECT hp.user_id FROM messages hp WHERE hp.id = ${m}.parent_id)`, wsExpr, viewerExpr)}))`;
 }
 
 /** Row-wise `messageSeesSql` for queries whose workspace isn't a parameter (uses `${m}.workspace_id`). */
 export function messageSeesRowSql(m: string, viewerExpr: string): string {
-  return `(huddle_client_sees(${m}.workspace_id, ${viewerExpr}::uuid, ${m}.user_id) AND (${m}.parent_id IS NULL OR huddle_client_sees(${m}.workspace_id, ${viewerExpr}::uuid, (SELECT hp.user_id FROM messages hp WHERE hp.id = ${m}.parent_id))))`;
+  return `(huddle_client_sees(${m}.workspace_id, ${viewerExpr}::uuid, ${m}.user_id) AND huddle_client_sees(${m}.workspace_id, ${viewerExpr}::uuid, ${m}.on_behalf_of) AND (${m}.parent_id IS NULL OR huddle_client_sees(${m}.workspace_id, ${viewerExpr}::uuid, (SELECT hp.user_id FROM messages hp WHERE hp.id = ${m}.parent_id))))`;
 }
 
 /** Row-wise form for queries that check many viewers at once (e.g. notification recipients). */
@@ -66,13 +66,13 @@ export async function visibleAmong(workspaceId: string, viewerId: string, userId
 }
 
 /** Of `userIds`, those who may see message `msg` (its author and its thread root's author). */
-export async function whoSees(workspaceId: string, msg: { id?: string; user_id: string | null; parent_id: string | null }, userIds: string[], db?: Queryable): Promise<Set<string>> {
+export async function whoSees(workspaceId: string, msg: { id?: string; user_id: string | null; parent_id: string | null; on_behalf_of?: string | null }, userIds: string[], db?: Queryable): Promise<Set<string>> {
   if (!userIds.length) return new Set();
   const rows = await q<{ u: string }>(
     `SELECT u FROM unnest($2::uuid[]) u
-     WHERE huddle_client_sees($1, u, $3::uuid)
+     WHERE huddle_client_sees($1, u, $3::uuid) AND huddle_client_sees($1, u, $5::uuid)
        AND ($4::uuid IS NULL OR huddle_client_sees($1, u, (SELECT p.user_id FROM messages p WHERE p.id = $4)))`,
-    [workspaceId, userIds, msg.user_id, msg.parent_id],
+    [workspaceId, userIds, msg.user_id, msg.parent_id, msg.on_behalf_of ?? null],
     db,
   );
   return new Set(rows.map((r) => r.u));
@@ -149,7 +149,8 @@ export async function redactMessages(msgs: Message[], viewerId: string, db?: Que
   const parents = parentIds.length ? await q<{ id: string; user_id: string | null }>(`SELECT id, user_id FROM messages WHERE id = ANY($1)`, [parentIds], db) : [];
   const hiddenThreads = new Set(parents.filter((p) => p.user_id && hidden.has(p.user_id)).map((p) => p.id));
   return msgs.map((m) => {
-    if (hidden.has(m.userId) || (m.parentId && hiddenThreads.has(m.parentId))) return unavailable(m);
+    const behalf = (m as { onBehalfOf?: string }).onBehalfOf;
+    if (hidden.has(m.userId) || (behalf && hidden.has(behalf)) || (m.parentId && hiddenThreads.has(m.parentId))) return unavailable(m);
     const out: Message = {
       ...m,
       body: redactMentions(m.body, hidden),

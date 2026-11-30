@@ -807,14 +807,16 @@ export async function collabRoutes(app: FastifyInstance) {
     const { row } = await loadList(t, (req.params as any).id);
     const it = await one(`SELECT id FROM list_items WHERE id=$1 AND list_id=$2`, [(req.params as any).iid, row.id]);
     if (!it) throw notFound('Item not found');
-    const rows = await q(`SELECT * FROM list_item_comments WHERE item_id=$1 ORDER BY created_at LIMIT 500`, [it.id]);
+    const rows = await q(`SELECT * FROM list_item_comments WHERE item_id=$1 AND huddle_client_sees($2, $3, user_id) ORDER BY created_at LIMIT 500`, [it.id, t.workspace.id, t.userId]); // clients
     return { comments: rows.map(toComment) };
   });
 
   /** Anyone who can open the list can comment on its items. */
   app.post('/lists/:id/items/:iid/comments', async (req) => {
     const t = req.tenant;
-    const { row } = await loadList(t, (req.params as any).id);
+    const { row, access } = await loadList(t, (req.params as any).id);
+    // clients: comments on shared lists would reach other clients live; clients comment on their own lists only.
+    if (t.isClient && access.level !== 'edit') throw forbidden('Clients can only comment on lists they can edit');
     const { body } = parse(z.object({ body: z.string().trim().min(1).max(4000) }).strict(), req.body);
     const it = await one(`SELECT id FROM list_items WHERE id=$1 AND list_id=$2`, [(req.params as any).iid, row.id]);
     if (!it) throw notFound('Item not found');

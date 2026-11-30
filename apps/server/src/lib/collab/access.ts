@@ -1,4 +1,5 @@
 import { isAdmin, isChannelManager, levelRank, MAX_SHARES, type CollabKind, type CollabLevel, type CollabShare, type Role } from '@huddle/shared';
+import { clientSees } from '../clients/scope';
 import { one, q, type Queryable } from '../../db';
 import { badRequest, notFound } from '../errors';
 import { sharedPeople } from '../harden/people';
@@ -26,7 +27,8 @@ export function visibleSql(kind: CollabKind, alias: string, uid: string, role: s
       SELECT 1 FROM collab_access a WHERE a.object_type='${kind}' AND a.object_id=${alias}.id AND (
         (a.principal_type='user' AND a.principal_id=${uid})
         OR (a.principal_type='workspace' AND ${role}::text <> 'guest')
-        OR (a.principal_type='channel' AND EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=a.principal_id AND cm.user_id=${uid})))))`;
+        OR (a.principal_type='channel' AND EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=a.principal_id AND cm.user_id=${uid})
+            AND huddle_client_sees(a.workspace_id, ${uid}::uuid, ${alias}.created_by)))))`; // clients: not through a channel when made by someone hidden
   if (kind === 'list') return shared;
   return `(CASE WHEN ${alias}.channel_id IS NOT NULL THEN
       EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=${alias}.channel_id AND cm.user_id=${uid})
@@ -50,7 +52,7 @@ async function sharedAccess(w: Who, kind: CollabKind, row: { id: string; created
     if (r.principal_type === 'user' && r.principal_id === w.userId) l = r.level;
     else if (r.principal_type === 'workspace' && w.role !== 'guest') l = r.level;
     // Guests reach shared things through a channel they're in, read-only.
-    else if (r.principal_type === 'channel' && r.member) l = w.role === 'guest' ? 'view' : r.level;
+    else if (r.principal_type === 'channel' && r.member) l = w.role === 'guest' ? ((await clientSees(w.workspace.id, w.userId, row.created_by, db)) ? 'view' : null) : r.level; // clients
     if (levelRank(l) > levelRank(best)) best = l;
   }
   if (!best) return null;

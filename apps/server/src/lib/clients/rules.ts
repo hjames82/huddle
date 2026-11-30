@@ -27,8 +27,9 @@ export async function assertClientChannels(db: Queryable, workspaceId: string, c
 }
 
 /** Is this message (row with user_id, parent_id) visible to `viewerId`? Also checks its thread's root. */
-export async function messageVisible(workspaceId: string, viewerId: string, msg: { user_id: string | null; parent_id: string | null }, db?: Queryable): Promise<boolean> {
+export async function messageVisible(workspaceId: string, viewerId: string, msg: { user_id: string | null; parent_id: string | null; on_behalf_of?: string | null }, db?: Queryable): Promise<boolean> {
   if (!(await clientSees(workspaceId, viewerId, msg.user_id, db))) return false;
+  if (msg.on_behalf_of && !(await clientSees(workspaceId, viewerId, msg.on_behalf_of, db))) return false;
   if (!msg.parent_id) return true;
   const root = await one<{ user_id: string | null }>(`SELECT user_id FROM messages WHERE id=$1`, [msg.parent_id], db);
   return clientSees(workspaceId, viewerId, root?.user_id ?? null, db);

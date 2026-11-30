@@ -68,6 +68,13 @@ export async function publisherChannel(pub: Tenant, raw: string, opts: { post?: 
   return ch;
 }
 
+/** `{ onBehalfOf }` when the person is a guest (their input must not reach people who may not see them). */
+async function guestBehalf(workspaceId: string, userId: string | null | undefined): Promise<{ onBehalfOf?: string }> {
+  if (!userId) return {};
+  const g = await one(`SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 AND role='guest'`, [workspaceId, userId]);
+  return g ? { onBehalfOf: userId } : {};
+}
+
 const profile = (x: ExecContext) => ({ username: x.workflow.name.slice(0, 80), ...(x.workflow.icon_emoji && !/[<>&"']/.test(x.workflow.icon_emoji) ? { iconEmoji: x.workflow.icon_emoji } : {}) });
 
 /** Post as the workflow (idempotent per run + step + kind). Returns the message id. */
@@ -76,7 +83,7 @@ export async function postAsWorkflow(
   stepId: string,
   channelId: string,
   body: string,
-  opts: { parentId?: string | null; blocks?: MessageBlock[]; kind?: string; meta?: Record<string, unknown> } = {},
+  opts: { parentId?: string | null; blocks?: MessageBlock[]; kind?: string; meta?: Record<string, unknown>; onBehalfOf?: string | null } = {},
 ): Promise<string> {
   const kind = opts.kind ?? 'message';
   const done = await one(`SELECT message_id FROM workflow_messages WHERE run_id=$1 AND step_id=$2 AND kind=$3`, [x.run.id, stepId, kind]);
@@ -87,6 +94,8 @@ export async function postAsWorkflow(
     ...(opts.blocks ? { blocks: opts.blocks } : {}),
     ...(opts.meta ?? {}),
     appProfile: profile(x),
+    // clients: what a guest put into this run is only as visible as that guest.
+    ...(await guestBehalf(x.run.workspace_id, opts.onBehalfOf ?? x.run.triggered_by)),
   });
   if (!res.ok) throw new StepError(res.error);
   const id = res.body.message.id as string;

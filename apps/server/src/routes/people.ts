@@ -26,7 +26,7 @@ import { audit } from '../lib/audit';
 import { storage } from '../lib/storage';
 import { GROUP_SELECT, toGroup } from '../lib/groups';
 import { emit, onlineIn, rooms } from '../realtime';
-import { emitMemberUpdated, visibleMembers } from '../lib/harden';
+import { emitMemberUpdated, visibleMembers, visiblePeople } from '../lib/harden';
 import { canSeeContactDetails } from '@huddle/shared';
 import { encodeCursor, exactTs, pageOf, pageReq } from '../lib/scale/paginate';
 import { pageArray } from '../lib/scale/lists';
@@ -393,7 +393,11 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
   app.get('/groups', async (req) => {
     const t = req.tenant;
     const rows = await q(`${GROUP_SELECT} WHERE g.workspace_id=$1 ORDER BY g.handle`, [t.workspace.id]);
-    return { groups: rows.map(toGroup) };
+    const groups = rows.map(toGroup);
+    if (t.role !== 'guest') return { groups };
+    // harden/clients: guests only see the members they may see.
+    const vis = await visiblePeople(t);
+    return { groups: groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((u) => !vis || vis.has(u)) })) };
   });
 
   app.post('/groups', async (req) => {

@@ -45,3 +45,7 @@ LANGUAGE sql STABLE AS $$
     AND EXISTS (SELECT 1 FROM workspace_members v WHERE v.workspace_id = ws AND v.user_id = viewer AND v.role = 'guest')
     AND NOT huddle_client_sees(ws, viewer, a.user_id)
 $$;
+
+-- Content a bot posts for someone (a workflow form response, a run a guest started) is only as
+-- visible as that person: clients who may not see them don't see it either.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS on_behalf_of uuid REFERENCES users(id) ON DELETE SET NULL;

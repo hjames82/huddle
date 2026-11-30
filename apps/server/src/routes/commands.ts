@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { messageVisible } from '../lib/clients/rules';
 import { randomUUID } from 'node:crypto';
 import {
   canPostInChannel,
@@ -46,8 +47,9 @@ const VISIBLE = `(EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id=c
 /** Thread parent must be a top-level message in that channel. */
 async function checkParent(t: Tenant, channelId: string, parentId: string | null | undefined) {
   if (!parentId) return;
-  const p = await one(`SELECT parent_id FROM messages WHERE id=$1 AND channel_id=$2 AND workspace_id=$3`, [parentId, channelId, t.workspace.id]);
+  const p = await one(`SELECT parent_id, user_id FROM messages WHERE id=$1 AND channel_id=$2 AND workspace_id=$3`, [parentId, channelId, t.workspace.id]);
   if (!p || p.parent_id) throw notFound('Thread not found');
+  if (t.role === 'guest' && !(await messageVisible(t.workspace.id, t.userId, p))) throw notFound('Thread not found'); // clients
 }
 
 function sendAtOk(iso: string) {

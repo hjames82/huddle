@@ -73,6 +73,7 @@ export async function messageRoutes(app: FastifyInstance) {
         gif: z.unknown().optional(),
         ...appMessageShape, // apps: blocks + name/icon override (API tokens only)
         clientMsgId: z.string().uuid().optional(), // polish: retried sends post once
+        onBehalfOf: z.string().uuid().optional(), // clients: bots posting for a person (workflow form responses)
       }),
       req.body,
     );
@@ -116,6 +117,8 @@ export async function messageRoutes(app: FastifyInstance) {
     if (b.alsoInChannel && !canAlsoSendToChannel(t.role, channel)) throw forbidden('Only admins can post in this channel');
     await checkBroadcast(t, channel, body);
 
+    // clients: only bots may post on someone's behalf (the message is then only as visible as that person).
+    const onBehalfOf = b.onBehalfOf && t.app?.bot ? b.onBehalfOf : null;
     // Only keep mentions of people who are actually in this workspace (user groups expand to their members).
     let { mentions, groupMentions } = await resolveMentions(t.workspace.id, body);
     // clients: nobody mentions (or notifies) people they may not see — those mentions are stripped.
@@ -132,9 +135,9 @@ export async function messageRoutes(app: FastifyInstance) {
     try {
     id = await tx(async (c) => {
       const row = await one(
-        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel, group_mentions, gif, client_msg_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id, created_at`,
-        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel, groupMentions, gif ? JSON.stringify(gif) : null, b.clientMsgId ?? null],
+        `INSERT INTO messages (workspace_id, channel_id, user_id, parent_id, body, mentions, broadcast, shared_message_id, also_in_channel, group_mentions, gif, client_msg_id, on_behalf_of)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id, created_at`,
+        [t.workspace.id, cid, t.userId, b.parentId ?? null, body, mentions, channel.kind !== 'dm' && hasBroadcast(body), b.sharedMessageId ?? null, b.alsoInChannel, groupMentions, gif ? JSON.stringify(gif) : null, b.clientMsgId ?? null, onBehalfOf],
         c,
       );
       if (b.attachmentIds.length) {

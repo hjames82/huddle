@@ -158,7 +158,7 @@ export async function submitForm(t: Tenant, runId: string, stepId: string, input
         const m = await formMessageChannel(runId, stepId);
         const target = step.postResponses === 'channel' && step.postChannelId ? (await publisherChannel(x.publisher, raw(x, step.postChannelId))).id : m!.channel_id;
         await botJoin(x.bot, run.workspace_id, target);
-        messageId = await postAsWorkflow(x, stepId, target, summary, { kind: `response:${t.userId}`, parentId: step.postResponses === 'thread' ? m!.id : null });
+        messageId = await postAsWorkflow(x, stepId, target, summary, { kind: `response:${t.userId}`, parentId: step.postResponses === 'thread' ? m!.id : null, onBehalfOf: t.userId });
       }
     } catch (e) {
       console.error('[workflows] posting form responses failed', (e as Error).message);

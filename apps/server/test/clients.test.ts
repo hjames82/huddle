@@ -436,6 +436,60 @@ describe('client isolation over REST', () => {
   });
 });
 
+describe('client isolation: canvases, lists, groups, huddles, bot posts', () => {
+  it('canvases and lists a client shares into the channel stay invisible to other companies', async () => {
+    const { owner, w, proj, a, b } = await world();
+    // Guests can't create canvases; even one that a client somehow made is never reachable through the channel.
+    expect((await b.req('POST', `/w/${w}/canvases`, { title: 'Globex plan' })).status).toBe(403);
+    const { canvas } = await owner.ok('POST', `/w/${w}/canvases`, { title: 'Globex plan', shares: [{ principalType: 'channel', principalId: proj.id, level: 'view' }] });
+    await q(`UPDATE canvases SET created_by=$2 WHERE id=$1`, [canvas.id, b.userId]);
+    expect((await owner.req('GET', `/w/${w}/canvases/${canvas.id}`)).status).toBe(200);
+    expect((await a.req('GET', `/w/${w}/canvases/${canvas.id}`)).status).toBe(404);
+    expect((await b.req('GET', `/w/${w}/canvases/${canvas.id}`)).status).toBe(200);
+    expect(JSON.stringify(await a.ok('GET', `/w/${w}/collab/library`))).not.toContain('Globex plan');
+    const { canvas: staffCanvas } = await owner.ok('POST', `/w/${w}/canvases`, { title: 'Staff plan', shares: [{ principalType: 'channel', principalId: proj.id, level: 'view' }] });
+    expect((await a.ok('GET', `/w/${w}/canvases/${staffCanvas.id}`)).canvas.level).toBe('view');
+  });
+
+  it('user groups only list the members a client may see', async () => {
+    const { owner, w, a, b, sam } = await world();
+    const { group } = await owner.ok('POST', `/w/${w}/groups`, { handle: `team${k}`, name: 'Team', memberIds: [sam.userId, a.userId, b.userId] });
+    const seen = (await a.ok('GET', `/w/${w}/groups`)).groups.find((g: any) => g.id === group.id);
+    expect(seen.memberIds.sort()).toEqual([sam.userId, a.userId].sort());
+    // A group mention by a client never notifies (or reaches) another company's client.
+    const m = await post(a, w, (await a.ok('GET', `/w/${w}/channels`)).channels[0].id, `<@&${group.id}> hello`);
+    expect(m.mentions).not.toContain(b.userId);
+  });
+
+  it('huddles: nobody shares a call with someone they may not see; participant lists are filtered', async () => {
+    process.env.LIVEKIT_URL = 'wss://media.example.test/livekit';
+    process.env.LIVEKIT_API_KEY = 'devkey';
+    process.env.LIVEKIT_API_SECRET = 'devsecret-devsecret-devsecret-devsecret';
+    const { owner, w, proj, a, b } = await world();
+    const started = await b.req('POST', `/w/${w}/channels/${proj.id}/huddle`);
+    expect(started.status).toBe(200);
+    await owner.ok('POST', `/w/${w}/channels/${proj.id}/huddle`);
+    const join = await a.req('POST', `/w/${w}/channels/${proj.id}/huddle`);
+    expect(join.status).toBe(409);
+    expect(join.body.code).toBe('huddle_unavailable');
+    const live = (await a.ok('GET', `/w/${w}/channels/${proj.id}/huddle`)).huddle;
+    expect(live.participants.map((p: any) => p.userId)).toEqual([owner.userId]);
+    expect(live.startedBy).toBeNull();
+    expect(JSON.stringify(await a.ok('GET', `/w/${w}/huddles`))).not.toContain(b.userId);
+  });
+
+  it('only bots may post on someone’s behalf, and such posts are only as visible as that person', async () => {
+    const { owner, w, proj, a, b } = await world();
+    const m = await post(owner, w, proj.id, 'not really for Bella', { onBehalfOf: b.userId });
+    expect((await q(`SELECT on_behalf_of FROM messages WHERE id=$1`, [m.id]))[0].on_behalf_of).toBeNull();
+    // A bot (workflow) post carrying B's form answers.
+    await q(`UPDATE messages SET on_behalf_of=$2 WHERE id=$1`, [m.id, b.userId]);
+    expect(bodies((await a.ok('GET', `/w/${w}/channels/${proj.id}/messages`)).messages)).not.toContain('not really for Bella');
+    expect((await a.req('GET', `/w/${w}/messages/${m.id}`)).status).toBe(404);
+    expect(bodies((await b.ok('GET', `/w/${w}/channels/${proj.id}/messages`)).messages)).toContain('not really for Bella');
+  });
+});
+
 // ======================================================================== realtime
 
 describe('client isolation over realtime', () => {
