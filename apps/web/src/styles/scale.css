@@ -251,10 +251,21 @@
   justify-content: center;
   padding: 12px 0 20px;
 }
+.search-tabs-row {
+  border-bottom: 1px solid var(--border);
+  align-items: flex-end;
+}
+.search-tabs-row .search-tabs.tabs {
+  border-bottom: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .search-sort {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 0 20px 6px 0;
+  flex: none;
 }
 .file-text-match {
   display: block;
@@ -267,6 +278,15 @@
 }
 
 @media (max-width: 720px) {
+  .search-tabs-row {
+    flex-wrap: wrap;
+  }
+  .search-tabs-row .search-tabs.tabs {
+    flex-basis: 100%;
+  }
+  .search-sort {
+    padding: 6px 12px;
+  }
   .hold-pickers,
   .hold-dates {
     grid-template-columns: 1fr;

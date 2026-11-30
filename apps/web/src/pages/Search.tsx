@@ -197,7 +197,7 @@ export function SearchPage() {
       </div>
 
       {term && (
-        <div className="spread-row">
+        <div className="spread-row search-tabs-row">
           <Tabs<Tab> label="Result types" className="search-tabs" value={tab} onChange={(k) => setParams({ q: term, tab: k, ...(sort !== 'relevance' ? { sort } : {}) })} items={TABS.map(([id, label]) => ({ id, label, icon: TAB_ICONS[id] }))} />
           {(tab === 'messages' || tab === 'files') && (
             <label className="search-sort muted small">
