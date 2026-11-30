@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { SummarizeButton } from '../components/AiSummary';
 import { WorkflowShortcutsButton } from '../components/workflows/WorkflowShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -16,7 +16,6 @@ import { WelcomeCard } from '../components/WelcomeCard';
 import { copyText, MessageMenuProvider } from '../components/MessageMenu';
 import type { DetailsTab } from '../components/ChannelDetails';
 import { lazyPage } from '../lib/lazyPage';
-import type { ComponentProps } from 'react';
 import { ChannelGlyph } from '../components/shell/ChannelGlyph';
 import { Icon } from '../components/ui/Icon';
 import { Menu, type MenuEntry } from '../components/ui/Menu';
@@ -24,6 +23,8 @@ import { Tabs } from '../components/ui/Tabs';
 import { useToast } from '../components/ui/Toast';
 import { UnreadBanner } from '../components/UnreadBanner';
 import { useChannelMessages } from '../state/useChannelMessages';
+import { sendQueued, useOutbox } from '../state/outbox';
+import { settlePending } from '@huddle/shared';
 import { useMarkAllRead } from '../lib/useMarkAllRead';
 import { EphemeralNotes } from '../components/CommandBits';
 import { LocalTime } from '../components/LocalTime';
@@ -58,6 +59,9 @@ export function ChannelView() {
   workspaceRef.current = workspace;
   const history = useChannelMessages(wid, cid, mid ?? null);
   const { messages, setMessages, hasMore, loadingOlder, loadOlder } = history;
+  // polish: optimistic sends ("Sending…", "Not sent · Retry") sit after the loaded messages.
+  const outgoing = useOutbox(wid, cid, null, messages);
+  const timeline = useMemo(() => (outgoing.length ? [...messages, ...outgoing] : messages), [messages, outgoing]);
   /** Message to scroll to: the permalink target, or its thread's root for replies. */
   const [focusId, setFocusId] = useState<string | null>(null);
   /** Snapshot of where you'd read up to when you opened the channel ("New" line + banner). */
@@ -376,7 +380,7 @@ export function ChannelView() {
         >
         <MessageList
           resetKey={`${cid}:${mid ?? ''}`}
-          messages={messages}
+          messages={timeline}
           hasMore={hasMore}
           loadingOlder={loadingOlder}
           onLoadOlder={loadOlder}
@@ -436,14 +440,16 @@ export function ChannelView() {
             if (mine) setEditingId(mine.id);
           }}
           onSend={async (body, attachmentIds, meta) => {
-            const r = await api.postMessage(wid, cid, { body, attachmentIds, ...meta });
             if (history.hasNewer) nav(`/w/${wid}/c/${cid}`);
-            else setMessages((l) => (l.some((x) => x.id === r.message.id) ? l : [...l, r.message]));
-            if (!channel.isMember) {
-              const c = await api.getChannel(wid, cid);
-              setChannel(c.channel);
-              ws.upsertChannel(c.channel);
-            }
+            const joining = !channel.isMember;
+            sendQueued(wid, me.userId, { channelId: cid, body, attachmentIds, meta }, async (m) => {
+              setMessages((l) => (m.channelId === cid ? settlePending(l, m) : l));
+              if (joining) {
+                const c = await api.getChannel(wid, cid);
+                setChannel(c.channel);
+                ws.upsertChannel(c.channel);
+              }
+            });
           }}
         />
           </>

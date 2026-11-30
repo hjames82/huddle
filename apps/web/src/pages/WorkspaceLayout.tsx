@@ -23,6 +23,7 @@ import { InboxProvider } from '../state/inbox';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { HuddleProvider } from '../state/huddles';
 import { HuddleLayer } from '../components/huddles/HuddleCall';
+import { ConnectionBanner } from '../components/polish/ConnectionBanner';
 import { IncomingHuddle } from '../components/huddles/HuddleBits';
 
 export function WorkspaceLayout() {
@@ -122,11 +123,7 @@ function ShellFrame({ workspaces, connected }: { workspaces: WorkspaceSummary[];
         </div>
         <div className="panel">
           <main className="content" id="main" tabIndex={-1}>
-            {!connected && (
-              <div className="conn-banner" role="status">
-                <Icon name="refresh" size={14} /> Reconnecting…
-              </div>
-            )}
+            <ConnectionBanner connected={connected} />
             <AnnouncementBanner />
             <VerifyEmailBanner />
             <QuietHoursNotice />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canAlsoSendToChannel, canPostInChannel, firstUnreadId, mergeMessage, type Channel, type Message, type ThreadState } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useOnReconnect } from '../lib/useReconnect';
@@ -6,6 +6,8 @@ import { useWorkspace } from '../state/workspace';
 import { useSocketEvent } from '../state/socket';
 import { MessageItem } from './MessageItem';
 import { MessageList } from './MessageList';
+import { sendQueued, useOutbox } from '../state/outbox';
+import { settlePending } from '@huddle/shared';
 import { Composer } from './Composer';
 import { TypingLine } from './TypingLine';
 import { MessageMenuProvider } from './MessageMenu';
@@ -30,6 +32,8 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
   const { wid, me, channelLabel } = useWorkspace();
   const [parent, setParent] = useState<Message | null>(null);
   const [replies, setReplies] = useState<Message[]>([]);
+  const outgoing = useOutbox(wid, channel.id, rootId, replies); // polish: optimistic replies
+  const timeline = useMemo(() => (outgoing.length ? [...replies, ...outgoing] : replies), [replies, outgoing]);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [state, setState] = useState<ThreadState | null>(null);
@@ -205,7 +209,7 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
           >
             <MessageList
               resetKey={rootId}
-              messages={replies}
+              messages={timeline}
               hasMore={false}
               loadingOlder={false}
               onLoadOlder={() => {}}
@@ -244,8 +248,9 @@ export function ThreadPanel({ channel, rootId, focusId, onClose }: { channel: Ch
               if (mine) setEditingId(mine.id);
             }}
             onSend={async (body, attachmentIds, meta) => {
-              const r = await api.postReply(wid, channel.id, { body, parentId: rootId, attachmentIds, alsoInChannel: alsoSend && canAlsoSend, ...meta });
-              setReplies((l) => (l.some((x) => x.id === r.message.id) ? l : [...l, r.message]));
+              sendQueued(wid, me.userId, { channelId: channel.id, body, parentId: rootId, attachmentIds, alsoInChannel: alsoSend && canAlsoSend, meta }, (m) =>
+                setReplies((l) => (m.parentId === rootId ? settlePending(l, m) : l)),
+              );
               setAlsoSend(false);
               holdRead.current = false;
               setSince(null);
