@@ -22,10 +22,9 @@ Everything the store listings and review forms ask for, written to match what th
 | Terms of Service (Apple "EULA": use the standard Apple EULA, or this) | https://broken.team/terms |
 | In-app deletion on the web (signed in) | https://broken.team/account?delete=1 |
 
-**Important:** while `COMING_SOON` is on (see `apps/server/src/lib/siteGate.ts` and `deploy/Caddyfile`),
-every website page, including `/privacy` and `/delete-account`, shows the Coming Soon page to reviewers.
-Turn it off (or otherwise open those pages) before you submit, or both stores will reject the listing for
-an unreachable privacy policy / deletion URL.
+**Note:** while the website is offline (Coming Soon; see DEPLOY.md → Coming Soon), `/privacy`, `/terms`,
+`/acceptable-use`, `/delete-account` and `/help` stay readable by everyone (reviewers included); the rest of
+the website shows Coming Soon. Check the URLs above in a private browser window before you submit.
 
 ## How the app handles the store rules (for reference)
 

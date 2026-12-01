@@ -1,6 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect, useState, type ReactNode } from 'react';
-import { API_URL } from './lib/api';
+import { useEffect, type ReactNode } from 'react';
 import { lazyPage } from './lib/lazyPage';
 import { isSitePath } from './lib/sitePaths';
 import { AuthProvider, useAuth } from './state/auth';
@@ -99,38 +98,6 @@ function Fallback() {
   );
 }
 
-/**
- * comingsoon: pages the Coming Soon gate leaves open (keep in step with @gated in deploy/Caddyfile). Caddy
- * checks every page load; this repeats the check for moves inside the app, so someone who signs in at
- * /signin (or is sent away from /platform) can't walk into the app without a pass. A closed gate reloads
- * the page, and the server answers with the Coming Soon page.
- */
-const GATE_OPEN = /^\/(platform(\/.*)?|signin|auth\/.*|forgot-password|reset-password|verify-email|oauth\/mcp)$/;
-let siteOpen = false;
-
-function ComingSoonGuard({ children }: { children: ReactNode }) {
-  const loc = useLocation();
-  const exempt = GATE_OPEN.test(loc.pathname);
-  const [open, setOpen] = useState(siteOpen);
-  useEffect(() => {
-    if (exempt || siteOpen) return;
-    let live = true;
-    const pass = () => {
-      siteOpen = true;
-      if (live) setOpen(true);
-    };
-    fetch(`${API_URL}/api/site-gate`, { credentials: 'same-origin', cache: 'no-store' }).then(
-      (r) => (r.status === 503 ? window.location.replace(window.location.href) : pass()),
-      pass, // a server without the gate (or a network blip) doesn't lock people out
-    );
-    return () => {
-      live = false;
-    };
-  }, [exempt, loc.pathname]);
-  if (!exempt && !open) return <Splash />;
-  return <>{children}</>;
-}
-
 function LastWorkspace() {
   let last: string | null = null;
   try {
@@ -149,7 +116,6 @@ export function App() {
       <ConfirmProvider>
       <SocketProvider>
         <BrowserRouter>
-          <ComingSoonGuard>
             <Routes>
               <Route path="/signin" element={<SignInPage />} />
               <Route path="/signup" element={<AuthPage mode="signup" />} />
@@ -217,7 +183,6 @@ export function App() {
               <Route path="/" element={<Home />} />
               <Route path="*" element={<Fallback />} />
             </Routes>
-          </ComingSoonGuard>
         </BrowserRouter>
         <TooltipLayer />
       </SocketProvider>

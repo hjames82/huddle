@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { isReservedEmail } from '@huddle/shared';
+import { isReservedEmail, SIGNUPS_CLOSED_CODE } from '@huddle/shared';
 import { clearAccount, guardAccount } from '../lib/harden';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import {
@@ -143,7 +143,7 @@ async function mayRegister(email: string, inviteToken: string | null) {
     await assertCanRegister(email, inviteToken);
     return true;
   } catch (e) {
-    if (e instanceof HttpError && e.code === 'signup_closed') return false;
+    if (e instanceof HttpError && (e.code === 'signup_closed' || e.code === SIGNUPS_CLOSED_CODE)) return false; // comingsoon too
     throw e;
   }
 }

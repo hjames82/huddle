@@ -35,7 +35,8 @@ import { ssoPublicRoutes, ssoTenantRoutes } from './routes/sso';
 import { scimRoutes } from './routes/scim';
 import { chanRoutes } from './routes/chan';
 import { polishRoutes } from './routes/polish';
-import { comingSoonPage, siteOpenFor } from './lib/siteGate';
+import { comingSoonPage, passCookie, siteGateFor, sitePassFor, siteStatusFor } from './lib/siteGate';
+import type { SiteGateStatus } from '@huddle/shared';
 import { scaleRoutes, scaleTenantRoutes } from './routes/scale';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
@@ -62,12 +63,26 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   installAuth(app); // every request: resolve the bearer token to a live session
   installAppEventTaps(app); // apps: turn successful API calls into Events API events
   app.get('/health', async () => ({ ok: true }));
-  // comingsoon: Caddy's forward_auth asks this before serving a page. 204 lets the page through; anything
-  // else is sent to the visitor as is, so they get the Coming Soon page and never the real one.
+  // comingsoon: Caddy's forward_auth asks this before serving a website page or file (lib/siteGate.ts). 204
+  // lets it through (with X-Site-Page: public, Caddy serves the legal/help page instead); anything else is
+  // sent to the visitor as is, so they get the Coming Soon page and never the real one.
   app.get('/api/site-gate', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
-    if (await siteOpenFor(req.headers.cookie)) return reply.code(204).send();
+    const d = await siteGateFor(req);
+    if (d === 'open') return reply.code(204).send();
+    if (d === 'public') return reply.code(204).header('X-Site-Page', 'public').send();
     return reply.code(503).header('Retry-After', '86400').type('text/html; charset=utf-8').send(comingSoonPage());
+  });
+  // comingsoon: the website's preview banner (shown to platform admins while the website is offline).
+  app.get('/api/site-gate/status', async (req, reply): Promise<SiteGateStatus> => {
+    reply.header('Cache-Control', 'no-store');
+    return siteStatusFor(req.headers.cookie);
+  });
+  // comingsoon: platform admins who sign in get a pass to preview the offline website (grantSitePass).
+  app.addHook('onSend', async (req, reply, payload) => {
+    const uid = sitePassFor(req);
+    if (uid && reply.statusCode < 300 && !reply.hasHeader('set-cookie')) reply.header('Set-Cookie', passCookie(uid));
+    return payload;
   });
   await app.register(mcpRoutes); // mcp: /mcp, /.well-known OAuth metadata, /api/mcp/oauth/*
 

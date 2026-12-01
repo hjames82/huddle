@@ -4,7 +4,7 @@ import { BrandMark } from '../src/components/Brand';
 import { Text } from '../src/ui/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EMAIL_SIGNIN_TTL_MINUTES, type LoginResult, type SsoDiscovery } from '@huddle/shared';
+import { EMAIL_SIGNIN_TTL_MINUTES, isSignupClosedError, type LoginResult, type SsoDiscovery } from '@huddle/shared';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { api, errorMessage } from '../src/api';
@@ -51,6 +51,7 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false); // comingsoon: sign-ups are invite-only right now
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [askName, setAskName] = useState(false);
@@ -70,11 +71,13 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
 
   async function run(fn: () => Promise<void>) {
     setError(null);
+    setClosed(false);
     setBusy(true);
     try {
       await fn();
     } catch (e) {
       setError(errorMessage(e));
+      setClosed(isSignupClosedError(e));
     } finally {
       setBusy(false);
     }
@@ -147,6 +150,7 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
 
   const back = (to: Step) => {
     setError(null);
+    setClosed(false);
     setPassword('');
     setStep(to);
   };
@@ -312,7 +316,20 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
         {passwordOn ? (
           <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" autoComplete="new-password" onSubmitEditing={signUp} />
         ) : null}
-        <ErrorText>{error}</ErrorText>
+        {closed && error ? (
+          <View
+            accessibilityRole="alert"
+            style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: t.accentSoft, marginBottom: 14, alignItems: 'flex-start' }}
+          >
+            <Icon name="mail" size={18} color={t.accentText} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.accentText, fontWeight: '800', fontSize: 15 }}>Invite only for now</Text>
+              <Text style={{ color: t.accentText, fontSize: 14, marginTop: 2, lineHeight: 20 }}>{error}</Text>
+            </View>
+          </View>
+        ) : (
+          <ErrorText>{error}</ErrorText>
+        )}
         {passwordOn ? <Button title="Create account" onPress={signUp} loading={busy} /> : null}
         {linkOn ? (
           <>

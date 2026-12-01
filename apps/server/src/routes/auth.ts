@@ -57,7 +57,7 @@ import { assertMethodEnabled, linkExternalIdentity, upsertExternalUser } from '.
 import { canActOnMember, isReservedEmail } from '@huddle/shared';
 import { clearAccount, guardAccount, revokeWorkspaceSessions, sessionEnded, sessionEndedProblem } from '../lib/harden';
 import { claimImportedForUser } from '../lib/dataio/claim';
-import { clearPassCookie } from '../lib/siteGate';
+import { clearPassCookie, grantSitePass } from '../lib/siteGate';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 const NewPassword = z.string().min(PASSWORD_MIN_LENGTH, `must be at least ${PASSWORD_MIN_LENGTH} characters`).max(200);
@@ -98,7 +98,9 @@ export async function finishSignIn(
   // sso: a workspace that trusts its identity provider's MFA skips Broken's own second step.
   if (user.totp_enabled_at && !(method === 'sso' && sso?.mfa)) return { twoFactorRequired: true, pendingToken: signPendingTwoFactor(user.id, method, sso) };
   const token = await createSession(user.id, method, req, device, undefined, sso);
-  const out: LoginResult = { token, user: toUser((await one(`SELECT * FROM users WHERE id=$1`, [user.id])) ?? user) };
+  const fresh = (await one(`SELECT * FROM users WHERE id=$1`, [user.id])) ?? user;
+  grantSitePass(req, fresh); // comingsoon: platform admins can preview the offline website
+  const out: LoginResult = { token, user: toUser(fresh) };
   if (newAccount) out.newAccount = true;
   return out;
 }
@@ -314,7 +316,9 @@ export async function authRoutes(app: FastifyInstance) {
     if (row.disabled_at) throw accountDisabled(); // platform
     assertMethodEnabled(p.method); // signin
     const token = await createSession(row.id, p.method, req, b.device, undefined, p.sso); // sso
-    return { token, user: toUser(await loadUser(row.id)) };
+    const fresh = await loadUser(row.id);
+    grantSitePass(req, fresh); // comingsoon
+    return { token, user: toUser(fresh) };
   });
 
   /** Trade the one-time code from an OAuth redirect for a session (or a 2FA step). */

@@ -946,19 +946,37 @@ How it works:
 
 ## 6j. Coming Soon (before launch)
 
-While `COMING_SOON=true` (the default in `docker-compose.yml`), everyone who visits the site gets a Coming Soon
-page instead of the website or the web app. The check runs on the server: Caddy asks the API before serving any
-page, so the real pages are never sent to visitors, and nothing in the browser (CSS, scripts, devtools) can
-uncover them.
+While the website is **offline** (`COMING_SOON=true`, the default in `docker-compose.yml`, or the switch in
+Platform → Overview → **Website**), visitors to the public website get a Coming Soon page instead. Only the
+website is masked: the web app, the mobile and desktop apps and the API work as usual, so your team keeps using
+Broken (and you keep editing the site) while it's offline.
 
-- **To see the real site:** go to `https://<your site>/platform` and sign in with a platform admin account
-  (section 7). Opening the console gives that browser a pass for 30 days, and then every page works as usual.
-  Signing out, or losing the platform admin role, ends it.
-- **Still open to everyone:** `/platform`, the sign-in pages, the MCP connect screen (`/oauth/mcp`), the API,
-  and the mobile and desktop apps. Moving around inside the web app is checked too, so signing in at `/signin`
-  without a pass lands on Coming Soon.
-  Invite and email links that open web pages show Coming Soon until launch.
-- **To launch:** set `COMING_SOON=false` in `.env` and run `docker compose up -d`.
+| Address | While offline, visitors get | Platform admins (with a pass) get |
+| --- | --- | --- |
+| Website pages: `/`, `/features`, `/pricing`, `/apps`, `/for-developers`, `/security`, `/docs`, `/download`, `/start`, `/checkout`, `/contact`, `/about` (and their sub-pages), the website's files (`/home/*`) and bundle (`/assets/home-*`) | Coming Soon (HTTP 503) | The real page, with a small "Preview" banner |
+| Legal and help: `/privacy`, `/terms`, `/acceptable-use`, `/delete-account`, `/help`, `/help/<article>` | The page itself (a separate small page that holds only these, so store reviewers can read them) | The real website page |
+| The web app: `/signin`, `/signup`, `/workspaces`, `/w/…`, `/invite/…`, `/account`, `/platform`, `/oauth/…` … | The app (it asks people to sign in) | The app |
+| API, sockets, LiveKit, MCP, the mobile apps | Unchanged | Unchanged |
+
+- **How it works:** Caddy asks the server (`GET /api/site-gate`) before it serves a website page or file
+  (`forward_auth` in `deploy/Caddyfile`, decided in `apps/server/src/lib/siteGate.ts`). The real pages are never
+  sent to visitors, so nothing in the browser (CSS, scripts, devtools) can uncover them. The Coming Soon page
+  has links to the privacy policy and terms, and a quiet *Team member? Sign in or open your workspace*.
+- **Turning it on and off:** Platform console → Overview → **Website**: a switch (takes effect at once, no
+  restart; audit-logged as *site.coming_soon_changed*) and **Preview website**. The switch is stored in the
+  database and wins over `COMING_SOON`; *Use the server default* hands control back to `COMING_SOON`.
+- **Previewing the offline website:** platform admins get a pass (an HttpOnly cookie, 30 days) whenever they sign
+  in, in the app or at `/platform`, and when they open the console. Then every website page works as usual, with
+  a banner *Preview — the website is offline to visitors · Turn on / Manage*. Signing out, or losing the platform
+  admin role, ends it.
+- **Sign-ups are invite-only while offline.** New accounts (password, Google, Apple and email-code sign-up) need
+  a live invite: an invite link (workspace or client invite) or an invite sent to that email. Everyone else gets
+  *"Broken isn't open for sign-ups yet. Ask your team for an invite."* (`403 signups_closed`). The first account
+  on a new install and the addresses in `PLATFORM_ADMIN_EMAILS` can always register; existing people sign in and
+  create workspaces as usual. People a workspace provisions through its own SSO (verified domain, just-in-time
+  provisioning) count as invited by that workspace.
+- **To launch:** switch the website online in the console, or set `COMING_SOON=false` in `.env` and run
+  `docker compose up -d` (the console's switch, if you used it, still wins).
 
 ## 7. Platform admin console
 

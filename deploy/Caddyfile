@@ -26,23 +26,38 @@
 		reverse_proxy server:4000
 	}
 
-	# comingsoon: while COMING_SOON is on (server env), every page and the website's bundle are checked by
-	# the server first. Visitors without a platform-admin pass get the Coming Soon page instead of the real
-	# one, so nothing in the browser can uncover it. Open: /platform and the sign-in pages (so admins can get
-	# a pass), the app's static files, and everything above (API, sockets, LiveKit, MCP). See lib/siteGate.ts.
-	@gated {
-		not path /platform /platform/* /signin /auth/* /forgot-password /reset-password /verify-email /oauth/mcp /assets/* /favicon.svg /favicon.ico /favicon-32.png /favicon-48.png /apple-touch-icon.png /icon-*.png /site.webmanifest /og-image.png /notify-sw.js /sounds/*
+	# The public website (apps/web/home, built to /home/index.html) owns these clean URLs; keep the list in
+	# step with packages/shared/src/site.ts (a test checks it). Everything else is the web app.
+	@site path / /features /features/* /pricing /apps /for-developers /security /docs /docs/* /help /help/* /download /start /checkout /checkout/* /contact /about /terms /privacy /acceptable-use /delete-account
+
+	# comingsoon: while the website is offline (COMING_SOON in the server env, or Platform → Overview → Website),
+	# the server decides what each website request gets (apps/server/src/lib/siteGate.ts). Caddy asks
+	# GET /api/site-gate before serving a website page (@site), the website's own files (/home/*) or its
+	# bundle (/assets/home-*); forward_auth passes the address asked for in X-Forwarded-Uri, and the cookies.
+	#  - 204: the real page (the website is online, or a platform admin's pass);
+	#  - 204 + X-Site-Page: public: a legal or Help Center page (/privacy, /terms, /acceptable-use,
+	#    /delete-account, /help, /help/*). Caddy serves /home/public.html, a separate small page holding only
+	#    those pages, with its own bundle (/assets/public-*), so nothing else of the website is sent;
+	#  - 503 + the Coming Soon page for everything else, which forward_auth hands to the visitor as is.
+	# Only the website is gated: the web app (/signin, /signup, /workspaces, /w/*, /invite/*, /account,
+	# /platform …), its files, the API, sockets, LiveKit and MCP are never asked about.
+	@siteFiles {
+		path /home /home/* /assets/home-*
+		not path /home/public.html
 	}
-	@siteBundle path_regexp ^/assets/home-
+	@publicPage header X-Site-Page public
 
 	handle {
 		# route keeps these in the order written, so the gate sees the path the visitor asked for.
 		route {
 			root * /srv
-			forward_auth @gated server:4000 {
+			# Only the gate's answer may pick the public page.
+			request_header -X-Site-Page
+			forward_auth @site server:4000 {
 				uri /api/site-gate
+				copy_headers X-Site-Page
 			}
-			forward_auth @siteBundle server:4000 {
+			forward_auth @siteFiles server:4000 {
 				uri /api/site-gate
 			}
 			# Hashed build assets can be cached forever; index.html never.
@@ -51,10 +66,9 @@
 			# Always re-check the app shell so updates show up immediately after a rebuild.
 			@shell not path /assets/*
 			header @shell Cache-Control "no-cache"
-			# The public website (apps/web/home, built to /home/index.html) owns these clean URLs; keep the list in
-			# step with apps/web/src/lib/sitePaths.ts. Signed-in visitors at / are sent on to their workspace by the
-			# page itself. Everything else is the web app.
-			@site path / /features /features/* /pricing /apps /for-developers /security /docs /docs/* /help /help/* /download /start /checkout /checkout/* /contact /about /terms /privacy /acceptable-use /delete-account
+			# comingsoon: a legal/help page while the website is offline (see above).
+			rewrite @publicPage /home/public.html
+			# The website's pages. Signed-in visitors at / are sent on to their workspace by the page itself.
 			rewrite @site /home/index.html
 			# Old website links (/home/, /home/#pricing) keep working; the page maps the #view to its clean URL.
 			@oldHome path /home /home/

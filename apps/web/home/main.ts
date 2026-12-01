@@ -16,6 +16,7 @@ import { cancelEntered, checkoutEntered, successEntered } from './checkout';
 import { SITE } from './config';
 import { currentUser } from './api';
 import { initDemos } from './demos.js';
+import { initPreviewBanner } from './preview';
 
 initAppearance();
 fillConfig();
@@ -56,3 +57,6 @@ initRouter({
 
 // The header says "Open Broken" only for a session that still works.
 if (document.documentElement.classList.contains('has-session')) void currentUser();
+
+// comingsoon: platform admins previewing the website while it's offline get a banner saying so.
+void initPreviewBanner();

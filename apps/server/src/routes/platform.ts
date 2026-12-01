@@ -28,6 +28,7 @@ import {
   type PlatformOverview,
   type PlatformPolicies,
   type PlatformSession,
+  type PlatformSiteStatus,
   type PlatformUserDetail,
   type PlatformUserRow,
   type PlatformWorkspaceDetail,
@@ -51,12 +52,13 @@ import { hit } from '../lib/ratelimit';
 import { connectionCount, emit, evictWorkspace, rooms } from '../realtime';
 import { jobStatuses } from '../lib/jobRuns';
 import { grantPlatformAdminsFromEnv, platformAudit } from '../lib/platform';
-import { comingSoonEnabled, passCookie } from '../lib/siteGate';
+import { passCookie } from '../lib/siteGate';
 import { normalizeApplePrivateKey } from '../lib/apple';
 import {
   allowServerAnthropicKey,
   appleRuntime,
   apnsRuntime,
+  comingSoonRuntime,
   giphyRuntime,
   googleRuntime,
   mailRuntime,
@@ -228,6 +230,11 @@ const soleOwnerOf = (uid: string) =>
 
 const activeAdminCount = async () =>
   (await one(`SELECT count(*)::int AS n FROM users WHERE is_platform_admin AND disabled_at IS NULL`)).n as number;
+
+function siteStatus(): PlatformSiteStatus {
+  const r = comingSoonRuntime();
+  return { offline: r.value, source: r.source, envDefault: config.comingSoon };
+}
 
 // ---------------------------------------------------------------- integrations
 
@@ -435,8 +442,9 @@ export async function platformRoutes(app: FastifyInstance) {
         const require2fa = platformPolicies().require2faForAdmins;
         const twoFactorEnabled = req.platformAdmin!.twoFactorEnabled;
         const blocked = require2fa && !twoFactorEnabled;
-        // comingsoon: opening the console gives this browser a pass through the Coming Soon page.
-        if (comingSoonEnabled() && !blocked) reply.header('Set-Cookie', passCookie(req.platformAdmin!.userId));
+        // comingsoon: opening the console gives this browser a pass to preview the website while it's offline
+        // (issued whether or not it is offline right now, so switching it off later keeps the preview).
+        if (!blocked) reply.header('Set-Cookie', passCookie(req.platformAdmin!.userId));
         return { twoFactorEnabled, require2fa, blocked };
       });
 
@@ -905,6 +913,23 @@ export async function platformRoutes(app: FastifyInstance) {
         await platformAudit(req, 'policies.updated', null, { changed });
         if (announcementChanged) emit()?.emit('platform.announcement', {});
         return platformPolicies();
+      });
+
+      // ---- website (comingsoon): Coming Soon on/off at runtime. The console's choice wins over COMING_SOON.
+      p.get('/site', async (): Promise<PlatformSiteStatus> => siteStatus());
+
+      p.put('/site', async (req, reply): Promise<PlatformSiteStatus> => {
+        // null: back to the server's COMING_SOON setting.
+        const b = parse(z.object({ offline: z.boolean().nullable() }).strict(), req.body);
+        const before = comingSoonRuntime();
+        await saveSettings({ 'site.comingSoon': b.offline }, req.auth!.userId);
+        const after = siteStatus();
+        await platformAudit(req, 'site.coming_soon_changed', null, {
+          from: { offline: before.value, source: before.source },
+          to: { offline: after.offline, source: after.source },
+        });
+        reply.header('Set-Cookie', passCookie(req.auth!.userId)); // this admin keeps previewing it
+        return after;
       });
 
       // ---- audit log

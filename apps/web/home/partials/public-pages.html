@@ -1,0 +1,234 @@
+<!--
+  comingsoon: the website pages that stay visible to everyone while the website is offline (Help Center,
+  legal pages, not found). Included in index.html (the whole website) and public.html (only these), by the
+  html-partials plugin in apps/web/vite.config.ts. Keep everything else of the website out of this file.
+-->
+<!-- ============================== HELP CENTER (/help, /help?q=…) ============================== -->
+<div class="view" data-view="help">
+  <div class="wrap help-hero">
+    <p class="eyebrow">Help Center</p>
+    <h1>How can we help?</h1>
+    <form class="search" role="search" id="helpForm" style="max-width:640px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <label class="sr-only" for="helpSearch">Search the Help Center</label>
+      <input id="helpSearch" type="search" placeholder="Search: invite, huddle, trial, iPhone, 2FA…" autocomplete="off">
+    </form>
+    <p class="help-count" id="helpCount" aria-live="polite"></p>
+  </div>
+  <div class="wrap help-layout">
+    <nav class="help-cats" id="helpCats" aria-label="Help topics"></nav>
+    <div id="helpGroups"></div>
+  </div>
+</div>
+
+<!-- ============================== HELP ARTICLE (/help/<slug>) ============================== -->
+<div class="view" data-view="article">
+  <div class="wrap article-wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/help">Help Center</a><span aria-hidden="true">›</span><span id="articleCat"></span></nav>
+    <article class="prose" id="articleBody"></article>
+    <div class="article-foot" style="max-width:72ch">
+      <span>Still stuck? <a class="textlink" href="/contact">Contact support</a></span>
+      <a class="textlink" href="/help">All help topics</a>
+    </div>
+    <div style="max-width:72ch"><h2 style="font-size:var(--step-1)">Related</h2><div class="related" id="articleRelated"></div></div>
+  </div>
+</div>
+
+<!-- ============================== TERMS ============================== -->
+<div class="view" data-view="terms">
+  <div class="wrap page-hero" style="padding-bottom:8px">
+    <p class="eyebrow">Legal</p>
+    <h1>Terms of Service</h1>
+    <p class="legal-meta">Last updated <span data-cfg="legalUpdated">December 1, 2026</span></p>
+    <div class="review-banner" role="note"><span aria-hidden="true">⚠︎</span><span><b>Draft for legal review.</b> This text is a sensible starting point written for Broken, not legal advice. The owner must have it reviewed by a lawyer and fill in the operator’s legal name, address and governing law before relying on it.</span></div>
+  </div>
+  <div class="wrap legal">
+    <nav class="legal-toc" aria-label="On this page"><b>On this page</b>
+      <a href="#t-accept">1. Agreement</a><a href="#t-accounts">2. Accounts and workspaces</a><a href="#t-content">3. Your content</a><a href="#t-use">4. Acceptable use</a><a href="#t-plans">5. Plans, trials and payment</a><a href="#t-cancel">6. Cancellation and deletion</a><a href="#t-third">7. Third-party services</a><a href="#t-avail">8. Availability and changes</a><a href="#t-warranty">9. Disclaimers and liability</a><a href="#t-end">10. Ending these terms</a><a href="#t-law">11. Law and contact</a>
+    </nav>
+    <div class="prose">
+      <p>These Terms of Service (“Terms”) are an agreement between you and <span data-cfg="company">the operator of Broken</span> (“Broken”, “we”, “us”) for your use of the Broken team chat service at <b>broken.team</b>, our mobile apps and related services (the “Service”).</p>
+      <h2 id="t-accept">1. Agreement</h2>
+      <p>By creating an account, joining a workspace or using the Service you agree to these Terms and to our <a href="/privacy">Privacy Policy</a> and <a href="/acceptable-use">Acceptable Use Policy</a>. If you use the Service for an organization, you agree on its behalf and confirm you’re allowed to. You must be at least 16 years old (or the age of digital consent where you live).</p>
+      <h2 id="t-accounts">2. Accounts and workspaces</h2>
+      <ul>
+        <li>You’re responsible for your sign-in details and for activity on your account. Turn on two-factor authentication and tell us promptly about any unauthorized use.</li>
+        <li>A <b>workspace</b> belongs to the organization or person that created it (the “Customer”). Its owners and admins control who can join, what members and guests can see, retention, exports and billing.</li>
+        <li>If you join a workspace with an email from an organization, that organization may control your account in that workspace, including deactivating it or exporting its content.</li>
+      </ul>
+      <h2 id="t-content">3. Your content</h2>
+      <p>You keep ownership of the messages, files and other content you put into Broken (“Content”). You give us permission to host, copy, process, transmit and display Content only as needed to run, secure and improve the Service for you, and as described in the Privacy Policy. We don’t sell Content and don’t use it to train AI models. AI features run only when your workspace turns them on, using the workspace’s own provider key.</p>
+      <p>Workspace owners decide what happens to Content in their workspace, including retention and exports. You confirm you have the rights needed to share the Content you post.</p>
+      <h2 id="t-use">4. Acceptable use</h2>
+      <p>You agree to follow the <a href="/acceptable-use">Acceptable Use Policy</a>. We may suspend content, accounts or workspaces that break it or the law, or that put the Service or other people at risk. Where reasonable we’ll tell you first and give you a chance to fix the problem.</p>
+      <h2 id="t-plans">5. Plans, trials and payment</h2>
+      <ul>
+        <li>Broken has a Free plan and paid plans billed per <b>billable member</b> (owners, admins and members who aren’t deactivated). Guests and bots are free. Current prices are on the <a href="/pricing">pricing page</a>.</li>
+        <li>Paid plans may start with a free trial the first time a workspace subscribes. Unless you cancel before the trial ends, the subscription starts and the card on file is charged.</li>
+        <li>Subscriptions renew automatically each month or year until canceled. Seat counts follow your workspace’s billable members and changes are prorated.</li>
+        <li>Payments are processed by <b>Stripe</b>. Prices exclude taxes unless stated; you’re responsible for applicable taxes. Fees already paid are non-refundable except where the law requires otherwise or we say so in writing.</li>
+        <li>If a payment fails we’ll email the workspace owners and Stripe will retry. A workspace that stays unpaid may be moved to the Free plan.</li>
+        <li>We may change prices with at least 30 days’ notice; changes apply from your next renewal.</li>
+      </ul>
+      <h2 id="t-cancel">6. Cancellation and deletion</h2>
+      <p>Owners can cancel a paid plan any time from Admin → Billing → Manage billing; it stays active until the end of the paid period. You can download your data any time (Preferences → Your data), and owners can export a workspace. To delete your account or a workspace, email <a data-mail="privacyEmail" href="mailto:privacy@broken.team">privacy@broken.team</a> from the address on the account; we confirm the request and complete it within 30 days. After deletion, data is removed from live systems promptly and from backups within 30 days, except where we must keep it by law (for example billing records).</p>
+      <h2 id="t-third">7. Third-party services</h2>
+      <p>The Service relies on providers such as DigitalOcean (hosting), Brevo (email) and Stripe (payments), and lets your workspace connect apps, integrations and AI providers it chooses. Your use of third-party apps is governed by their terms; workspace admins decide which apps are allowed.</p>
+      <h2 id="t-avail">8. Availability and changes</h2>
+      <p>We work to keep Broken available and secure but don’t promise it will be uninterrupted or error-free, except under a separate written service-level agreement. We may change or improve features; if we remove a significant paid feature we’ll give reasonable notice.</p>
+      <h2 id="t-warranty">9. Disclaimers and liability</h2>
+      <p>To the extent the law allows, the Service is provided “as is”, and our total liability for any claim relating to the Service is limited to the amount the Customer paid us for the Service in the 12 months before the claim. We aren’t liable for indirect or consequential losses. Nothing in these Terms limits liability that cannot be limited by law.</p>
+      <h2 id="t-end">10. Ending these terms</h2>
+      <p>You can stop using Broken at any time. We may suspend or end access for serious or repeated breaches of these Terms, non-payment, or where the law requires it. Sections that by their nature should survive (such as payment, disclaimers and liability) continue after these Terms end.</p>
+      <h2 id="t-law">11. Law, changes and contact</h2>
+      <p>These Terms are governed by the laws of <span class="draft">jurisdiction to be confirmed</span>. We may update these Terms; for material changes we’ll notify workspace owners by email or in the app at least 30 days before they take effect. Questions: <a data-mail="legalEmail" href="mailto:legal@broken.team">legal@broken.team</a>, <span data-cfg="companyAddress">postal address to be added</span>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== PRIVACY ============================== -->
+<div class="view" data-view="privacy">
+  <div class="wrap page-hero" style="padding-bottom:8px">
+    <p class="eyebrow">Legal</p>
+    <h1>Privacy Policy</h1>
+    <p class="legal-meta">Last updated <span data-cfg="legalUpdated">December 1, 2026</span></p>
+    <div class="review-banner" role="note"><span aria-hidden="true">⚠︎</span><span><b>Draft for legal review.</b> This policy describes how Broken actually handles data today, but the owner must have it reviewed (including GDPR/UK GDPR and CCPA wording, the operator’s legal name and the data-protection contact) before relying on it.</span></div>
+  </div>
+  <div class="wrap legal">
+    <nav class="legal-toc" aria-label="On this page"><b>On this page</b>
+      <a href="#p-who">Who we are</a><a href="#p-collect">What we collect</a><a href="#p-use">How we use it</a><a href="#p-roles">Workspaces and admins</a><a href="#p-share">Who we share it with</a><a href="#p-where">Where data is stored</a><a href="#p-keep">How long we keep it</a><a href="#p-rights">Your choices and rights</a><a href="#p-security">Security</a><a href="#p-children">Children</a><a href="#p-changes">Changes and contact</a>
+    </nav>
+    <div class="prose">
+      <p>This policy explains what information Broken collects when you use broken.team, the Broken mobile apps and related services, how we use it, and the choices you have. In short: we collect what’s needed to run your team chat, we don’t sell personal information, and we don’t use your messages to train AI models.</p>
+      <h2 id="p-who">Who we are</h2>
+      <p>Broken is operated by <span data-cfg="company">the operator of Broken</span>, <span data-cfg="companyAddress">postal address to be added</span>. For information inside a workspace, the organization that owns the workspace is usually the controller and we process it on its behalf; for account, billing and website information, we are the controller.</p>
+      <h2 id="p-collect">What we collect</h2>
+      <ul>
+        <li><b>Account information:</b> name, email address, password (stored only as a secure hash), profile photo, title, time zone, working hours and other profile fields you add. If you sign in with Google, Apple or your company’s single sign-on, we receive your name and email from them.</li>
+        <li><b>Workspace content:</b> messages, threads, files, canvases, lists, polls, reactions, huddle (call) metadata such as who joined and for how long, and anything else you or your teammates post. Huddle audio and video are relayed live and not recorded by us.</li>
+        <li><b>Usage and device information:</b> sign-in sessions and devices, IP address, browser and app version, push-notification tokens, notification settings and basic logs we need for security and troubleshooting.</li>
+        <li><b>Billing information:</b> for paid plans, the billing contact, plan and seat count. Card details are entered on Stripe’s pages and handled by Stripe; we never see or store full card numbers.</li>
+        <li><b>Communications:</b> messages you send to support, and emails we send you (for example invites, sign-in codes, receipts) and whether they were delivered.</li>
+      </ul>
+      <p>The website stores your sign-in session and display preferences (like light or dark mode) in your browser’s local storage. We don’t use advertising or cross-site tracking cookies.</p>
+      <h2 id="p-use">How we use it</h2>
+      <ul>
+        <li>To provide the Service: deliver messages and notifications, run huddles, search, sync across devices, and keep your workspace’s settings.</li>
+        <li>To keep it secure: authenticate you, detect abuse, enforce our policies and investigate problems.</li>
+        <li>To bill paid plans and send receipts and payment notices.</li>
+        <li>To communicate with you about your account, security and changes to the Service, and to answer support requests.</li>
+        <li>To improve the Service using aggregated, de-identified usage information.</li>
+      </ul>
+      <p>AI features (summaries, Ask Broken AI) run only when a workspace turns them on, only over content you can already see, and use the workspace’s own AI provider key.</p>
+      <h2 id="p-roles">Workspaces and admins</h2>
+      <p>Workspace owners and admins can manage members, see the audit log, set retention, export the workspace’s content (including messages in channels you belong to) and deactivate accounts. If you have questions about a workspace’s practices, ask its admins.</p>
+      <h2 id="p-share">Who we share it with</h2>
+      <p>We share information only with service providers that help us run Broken, under contracts that limit their use of it:</p>
+      <ul>
+        <li><b>DigitalOcean</b>: hosting of our servers, database and file storage.</li>
+        <li><b>Brevo</b>: sending email (invites, sign-in codes, notifications, receipts).</li>
+        <li><b>Stripe</b>: payment processing, invoices and the billing portal.</li>
+        <li><b>Apple and Google</b>: push notifications to the mobile apps, and sign-in if you choose it.</li>
+        <li><b>Apps and AI providers your workspace connects</b>, only as the workspace’s admins allow.</li>
+      </ul>
+      <p>We may also disclose information when the law requires it, to protect people’s safety or our rights, or as part of a merger or acquisition (with notice to you). We don’t sell or rent personal information.</p>
+      <h2 id="p-where">Where data is stored</h2>
+      <p>Broken’s cloud runs on DigitalOcean infrastructure. Our providers may process data in other countries; where required we use appropriate safeguards such as standard contractual clauses. <span class="draft">Confirm the hosting region</span></p>
+      <h2 id="p-keep">How long we keep it</h2>
+      <p>We keep information for as long as your account or workspace exists, or as the workspace’s retention settings say. When content or an account is deleted it’s removed from live systems promptly and from backups within 30 days. We keep billing records as long as tax law requires.</p>
+      <h2 id="p-rights">Your choices and rights</h2>
+      <ul>
+        <li><b>Access and export:</b> download your own data from Preferences → Your data; owners can export a whole workspace from Admin.</li>
+        <li><b>Correction:</b> edit your profile any time.</li>
+        <li><b>Deletion:</b> delete your account yourself, any time, in the app or on the web under Account &amp; security → Delete account (<a href="/delete-account">how to delete your account</a>). It takes effect immediately: you’re signed out everywhere and your profile, email address, sign-in methods and devices are removed. Messages and files you shared with others stay in their conversations as from “Deleted user”, under the workspace’s retention settings; content under a workspace’s legal hold is kept, without your name, until the hold ends. If you can’t sign in, email <a data-mail="privacyEmail" href="mailto:privacy@broken.team">privacy@broken.team</a> from your account’s address and we’ll do it for you within 30 days.</li>
+        <li><b>Notifications and email:</b> choose what reaches you in notification settings; every notification email has an unsubscribe link.</li>
+        <li>Depending on where you live you may have further rights (for example to object, restrict processing or complain to your data-protection authority). Contact us and we’ll help.</li>
+      </ul>
+      <h2 id="p-security">Security</h2>
+      <p>We encrypt data in transit, store passwords as salted hashes, encrypt stored secrets such as integration keys, isolate every workspace’s data, and offer two-factor authentication and single sign-on. No system is perfectly secure; please report concerns to <a data-mail="supportEmail" href="mailto:support@broken.team">support@broken.team</a>.</p>
+      <h2 id="p-children">Children</h2>
+      <p>Broken isn’t meant for children under 16, and we don’t knowingly collect their information.</p>
+      <h2 id="p-changes">Changes and contact</h2>
+      <p>We’ll post updates here and tell workspace owners about material changes before they take effect. Questions or requests: <a data-mail="privacyEmail" href="mailto:privacy@broken.team">privacy@broken.team</a>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== DELETE YOUR ACCOUNT (/delete-account; App Store and Google Play link here) ============================== -->
+<div class="view" data-view="delete-account">
+  <div class="wrap page-hero" style="padding-bottom:8px">
+    <p class="eyebrow">Your account</p>
+    <h1>Delete your Broken account</h1>
+    <p class="lede">You can delete your account yourself at any time, in the Broken app for iPhone and Android or on the web. It takes effect straight away.</p>
+  </div>
+  <div class="wrap" style="padding-bottom:96px">
+    <div class="prose">
+      <h2 id="del-web">On the web</h2>
+      <ol>
+        <li>Sign in at <a href="/account?delete=1">broken.team/account</a> (this opens <b>Account &amp; security</b> with the delete step ready), or in any workspace open the menu with your workspace and name at the top of the sidebar → <b>Preferences</b> → <b>Account &amp; security</b>.</li>
+        <li>Scroll to <b>Delete account</b> and choose <b>Delete account…</b>.</li>
+        <li>Confirm with your password (and your two-factor code if it’s on). If you sign in with Google, Apple, single sign-on or an email code, we email you a 6-digit code instead.</li>
+        <li>Type <b>DELETE</b> and choose <b>Permanently delete my account</b>.</li>
+      </ol>
+      <p><a class="btn btn-primary" href="/account?delete=1">Open Account &amp; security</a></p>
+      <h2 id="del-app">In the iPhone or Android app</h2>
+      <ol>
+        <li>Open the <b>You</b> tab → <b>Account &amp; security</b>.</li>
+        <li>Scroll to the bottom and tap <b>Delete account</b>.</li>
+        <li>Confirm it’s you (password, two-factor code or emailed code), type <b>DELETE</b>, tap <b>Delete my account</b> and confirm.</li>
+      </ol>
+      <h2 id="del-what">What is deleted</h2>
+      <ul>
+        <li>Your profile: name, photo, title, phone number, pronouns, time zone and other profile fields.</li>
+        <li>Your email address and every way to sign in: password, two-factor authentication, Google, Apple and single sign-on links.</li>
+        <li>Your devices: sign-in sessions everywhere, push-notification tokens, notification settings, API tokens and connected apps.</li>
+        <li>Your memberships in every workspace, and your drafts, reminders, scheduled messages, saved items and preferences.</li>
+      </ul>
+      <h2 id="del-kept">What is kept</h2>
+      <ul>
+        <li><b>Messages and files you shared with other people</b> stay in their conversations so their history still makes sense, shown as from “Deleted user” with nothing that identifies you. Each workspace’s retention settings still apply to them. Want a copy first? Download your data from <b>Preferences → Your data</b> before deleting.</li>
+        <li><b>Legal holds:</b> if a workspace you belong to has placed your messages under a legal hold, those messages are kept, without your name, until the hold is released. Everything else above is still deleted.</li>
+        <li><b>Billing records</b> for paid workspaces are kept as long as tax law requires.</li>
+        <li>Copies in our encrypted backups are removed within 30 days.</li>
+      </ul>
+      <h2 id="del-owner">If you own a workspace</h2>
+      <p>If you’re the only owner of a workspace, first make someone else an owner (Admin → Members), or choose to delete that workspace together with your account. Deleting a workspace removes all of its messages and files for everyone and cancels its paid plan, if it has one.</p>
+      <h2 id="del-help">Can’t sign in?</h2>
+      <p>Email <a data-mail="privacyEmail" data-subject="Delete my account" href="mailto:privacy@broken.team">privacy@broken.team</a> from the address on your account and ask us to delete it. We confirm the request comes from you and complete it within 30 days. See the <a href="/privacy">Privacy Policy</a> for more about your data.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== ACCEPTABLE USE ============================== -->
+<div class="view" data-view="aup">
+  <div class="wrap page-hero" style="padding-bottom:8px">
+    <p class="eyebrow">Legal</p>
+    <h1>Acceptable Use Policy</h1>
+    <p class="legal-meta">Last updated <span data-cfg="legalUpdated">December 1, 2026</span></p>
+    <div class="review-banner" role="note"><span aria-hidden="true">⚠︎</span><span><b>Draft for legal review.</b> Placeholder policy, to be reviewed by the owner’s lawyer.</span></div>
+  </div>
+  <div class="wrap" style="padding-bottom:96px">
+    <div class="prose">
+      <p>Broken is for teams to work together. To keep it safe and reliable for everyone, you agree not to use it to:</p>
+      <ul>
+        <li>Break the law, or help someone else do so, including infringing other people’s intellectual property or privacy.</li>
+        <li>Harass, threaten, abuse or discriminate against people, or post content that sexualizes minors or promotes violence or terrorism.</li>
+        <li>Send spam or unsolicited bulk messages or invites, or run phishing or fraud.</li>
+        <li>Upload malware, or try to break, probe, overload or get around the security of the Service or of other workspaces.</li>
+        <li>Access accounts, workspaces or data you aren’t authorized to, or scrape the Service except through our API within its limits.</li>
+        <li>Resell the Service or misrepresent your identity or affiliation.</li>
+      </ul>
+      <p>Workspace admins are expected to act on reports from their members. We may remove content or suspend accounts or workspaces that break this policy, as described in the <a href="/terms">Terms of Service</a>. To report abuse, email <a data-mail="supportEmail" data-subject="Abuse report" href="mailto:support@broken.team">support@broken.team</a>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== NOT FOUND ============================== -->
+<div class="view" data-view="notfound">
+  <div class="wrap notfound">
+    <p class="eyebrow">404</p>
+    <h1 style="font-size:var(--step-3)">We couldn’t find that page.</h1>
+    <p class="lede">It may have moved. Try the Help Center, or head back home.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-primary" href="/">Home</a><a class="btn btn-ghost" href="/help">Help Center</a></div>
+  </div>
+</div>

@@ -70,7 +70,14 @@ export function resolve(pathname: string, findArticle: (slug: string) => { title
 
 type Enter = (route: Route, params: URLSearchParams) => void;
 
-export function initRouter(opts: { findArticle: Parameters<typeof resolve>[1]; onEnter: Enter; afterRender?: () => void }) {
+export function initRouter(opts: {
+  findArticle: Parameters<typeof resolve>[1];
+  onEnter: Enter;
+  afterRender?: () => void;
+  /** Paths this page shows without a reload (default: every website path). public.html owns only its own. */
+  owns?: (pathname: string) => boolean;
+}) {
+  const owns = opts.owns ?? isSitePath;
   const header = document.querySelector<HTMLElement>('.site-header')!;
   const toggle = document.getElementById('navToggle')!;
   const main = document.getElementById('main')!;
@@ -151,7 +158,7 @@ export function initRouter(opts: { findArticle: Parameters<typeof resolve>[1]; o
       return;
     }
     const url = new URL(a.href, location.href);
-    if (url.origin !== location.origin || !isSitePath(url.pathname)) return; // the web app, or another site
+    if (url.origin !== location.origin || !owns(url.pathname)) return; // the web app, another page, or another site
     e.preventDefault();
     if (url.pathname === location.pathname && url.search === location.search && url.hash) {
       document.getElementById(url.hash.slice(1))?.scrollIntoView({ block: 'start' });

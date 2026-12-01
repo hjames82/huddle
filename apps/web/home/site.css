@@ -824,3 +824,18 @@ html.has-session .mobile-menu .signed-in { display: grid; }
 .foot-h { font: 800 13px/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
 .foot-grid li a { display: inline-block; padding-block: 2px; }
 .mode-pick { justify-self: start; }
+
+/* comingsoon: platform admins previewing the website while it's offline (preview.ts) */
+.preview-bar {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1000;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px;
+  max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 999px;
+  background: var(--p-text); color: var(--p-bg); font-size: 14px; line-height: 20px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+.preview-bar a, .preview-bar button {
+  color: inherit; font: inherit; font-weight: 700; background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.preview-bar button:disabled { opacity: 0.6; cursor: default; }
+.preview-sep { opacity: 0.6; }

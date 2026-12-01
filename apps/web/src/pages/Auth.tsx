@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import type { Workspace, WorkspaceSummary } from '@huddle/shared';
+import { isSignupClosedError, type Workspace, type WorkspaceSummary } from '@huddle/shared';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../state/auth';
 import { TwoFactorStep, useProviders } from './AuthExtras';
@@ -20,6 +20,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [err, setErr] = useState<string | null>(new URLSearchParams(loc.search).get('error'));
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false); // comingsoon: sign-ups are invite-only right now
   const providers = useProviders();
   if (user) return <Navigate to={next} replace />;
   if (pending)
@@ -32,6 +33,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
+    setClosed(false);
     setBusy(true);
     try {
       if (mode === 'signin') {
@@ -40,6 +42,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
       } else await signUp(email, password, name, /^\/invite\/([A-Za-z0-9_-]+)/.exec(next)?.[1]);
     } catch (e) {
       setErr(errMsg(e));
+      setClosed(isSignupClosedError(e));
     } finally {
       setBusy(false);
     }
@@ -79,7 +82,16 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
             </Link>
           )}
         </label>
-        {err && <div className="error-box">{err}</div>}
+        {err && closed ? (
+          <div className="hint-box signup-closed" role="alert">
+            <Icon name="mail" size={18} />
+            <span>
+              <b>Invite only for now.</b> {err} Already have an account? <Link to={`/signin${loc.search}`}>Sign in</Link>.
+            </span>
+          </div>
+        ) : (
+          err && <div className="error-box">{err}</div>
+        )}
         <button type="submit" className="btn primary block" disabled={busy}>
           {busy ? 'One moment…' : mode === 'signin' ? 'Sign in with email' : 'Create account'}
         </button>

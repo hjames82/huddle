@@ -814,6 +814,14 @@ export class ApiClient {
   platformSession() {
     return this.request<import('./platform').PlatformSession>('GET', '/platform/session');
   }
+  /** comingsoon: whether the public website is offline (Coming Soon), and where that comes from. */
+  platformSite() {
+    return this.request<import('./site').PlatformSiteStatus>('GET', '/platform/site');
+  }
+  /** comingsoon: take the website offline (true), put it online (false), or follow COMING_SOON again (null). */
+  platformSetSite(offline: boolean | null) {
+    return this.request<import('./site').PlatformSiteStatus>('PUT', '/platform/site', { offline });
+  }
   platformOverview() {
     return this.request<import('./platform').PlatformOverview>('GET', '/platform/overview');
   }

@@ -1,8 +1,8 @@
 import type { FastifyRequest } from 'fastify';
-import { DEFAULT_GIF_SETTINGS, DEFAULT_WORKSPACE_SETTINGS, effectiveUploadCap, mergeSettings, SUSPENDED_MESSAGE, type WorkspaceSettings } from '@huddle/shared';
+import { DEFAULT_GIF_SETTINGS, DEFAULT_WORKSPACE_SETTINGS, effectiveUploadCap, mergeSettings, SIGNUPS_CLOSED_CODE, SIGNUPS_CLOSED_MESSAGE, SUSPENDED_MESSAGE, type WorkspaceSettings } from '@huddle/shared';
 import { one, q, type Queryable } from '../db';
 import { HttpError } from './errors';
-import { giphyRuntime, platformPolicies } from './runtimeConfig';
+import { comingSoonRuntime, giphyRuntime, platformPolicies } from './runtimeConfig';
 
 /**
  * Platform administration helpers (the people who run this install, not workspace admins).
@@ -79,21 +79,31 @@ export async function assertCanCreateWorkspace(userId: string) {
  * always register so an install can't lock its own operators out.
  */
 export async function assertCanRegister(email: string, inviteToken?: string | null, db?: Queryable) {
-  if (platformPolicies().openSignup) return;
   const e = email.trim().toLowerCase();
-  if (envAdminEmails().includes(e)) return;
-  const live = `i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now() AND w.suspended_at IS NULL`;
-  const byEmail = await one(`SELECT 1 FROM invites i JOIN workspaces w ON w.id=i.workspace_id WHERE i.email=$1 AND ${live} LIMIT 1`, [e], db);
-  if (byEmail) return;
-  if (inviteToken) {
-    const byToken = await one(
-      `SELECT i.email FROM invites i JOIN workspaces w ON w.id=i.workspace_id WHERE i.token=$1 AND ${live}`,
-      [inviteToken],
-      db,
-    );
-    if (byToken && (!byToken.email || byToken.email === e)) return;
+  // comingsoon: while the website is offline, new accounts are invite-only whatever the policy says. The
+  // first account on a new install and the PLATFORM_ADMIN_EMAILS can always register.
+  if (comingSoonRuntime().value && !envAdminEmails().includes(e) && !(await hasLiveInvite(e, inviteToken, db))) {
+    const anyone = await one(`SELECT 1 FROM users WHERE NOT is_bot LIMIT 1`, [], db);
+    if (anyone) throw new HttpError(403, SIGNUPS_CLOSED_CODE, SIGNUPS_CLOSED_MESSAGE);
   }
+  if (platformPolicies().openSignup) return;
+  if (envAdminEmails().includes(e)) return;
+  if (await hasLiveInvite(e, inviteToken, db)) return;
   throw new HttpError(403, 'signup_closed', 'Sign-up on this server is by invitation only. Ask a workspace admin to invite you.');
+}
+
+/**
+ * A live invite for this person: one sent to their email, or the invite link (token) they're signing up
+ * from — a workspace invite or a client invite (both are rows in `invites`). A link meant for one address
+ * only counts for that address.
+ */
+async function hasLiveInvite(email: string, inviteToken: string | null | undefined, db?: Queryable): Promise<boolean> {
+  const live = `i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now() AND w.suspended_at IS NULL`;
+  const byEmail = await one(`SELECT 1 FROM invites i JOIN workspaces w ON w.id=i.workspace_id WHERE i.email=$1 AND ${live} LIMIT 1`, [email], db);
+  if (byEmail) return true;
+  if (!inviteToken) return false;
+  const byToken = await one(`SELECT i.email FROM invites i JOIN workspaces w ON w.id=i.workspace_id WHERE i.token=$1 AND ${live}`, [inviteToken], db);
+  return !!byToken && (!byToken.email || byToken.email === email);
 }
 
 export const accountDisabled = () => new HttpError(403, 'account_disabled', 'This account has been disabled. Contact the people who run this server.');

@@ -1,24 +1,37 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { FastifyRequest } from 'fastify';
+import { isPublicSitePath } from '@huddle/shared';
 import { config } from '../config';
 import { isPlatformAdmin } from './platform';
+import { comingSoonRuntime, platformPolicies } from './runtimeConfig';
 
 /**
- * comingsoon: while COMING_SOON is on, the web frontend (website and web app) is masked by a Coming Soon page.
- * The gate runs on the server: Caddy asks GET /api/site-gate before serving any page or the website's
- * bundle, and visitors without a pass get only the Coming Soon page. The real pages never reach them,
- * so no CSS, script or devtools trick can uncover them.
+ * comingsoon: while the website is offline (COMING_SOON in the server env, or the switch in Platform →
+ * Overview → Website, which wins), the public marketing website is masked by a Coming Soon page. Only the
+ * website: the web app (sign-in, /workspaces, /w/…, invites, account, admin, /platform), the API and the
+ * mobile apps are never gated, so teams keep working while the website is offline. New accounts need an
+ * invite meanwhile (lib/platform.ts, assertCanRegister).
  *
- * Platform admins get a pass by signing in at /platform: the console's session call sets an HttpOnly cookie
- * signed with the server secret. Each check also confirms the user is still an active platform admin, so
- * removing someone's admin role (or disabling them) closes the site to them at once. Signing out clears it.
- * The API, mobile apps, /platform and the sign-in pages stay open (see deploy/Caddyfile).
+ * The gate runs on the server. Caddy asks GET /api/site-gate before it serves a website page (the @site
+ * paths), the website's own files (/home/*) or its bundle (/assets/home-*), and passes the address asked
+ * for in X-Forwarded-Uri (forward_auth in deploy/Caddyfile). The answer is one of:
+ *  - 204: serve the real page (the website is online, or this browser holds a platform admin's pass);
+ *  - 204 + `X-Site-Page: public`: a legal or Help Center page (PUBLIC_SITE_PATHS). Caddy serves
+ *    /home/public.html instead: a separate small page with its own bundle that holds only those pages, so
+ *    store reviewers can read the privacy policy and the account-deletion page while nothing else of the
+ *    website is sent;
+ *  - 503 + the Coming Soon page, for everything else Caddy asks about. Unknown addresses fail closed.
+ *
+ * Platform admins get a pass (an HttpOnly cookie signed with the server secret) when they sign in or open
+ * the platform console. Each check also confirms the user is still an active platform admin, so removing
+ * someone's admin role (or disabling them) closes the website to them at once. Signing out clears it.
  */
 
 export const PASS_COOKIE = 'broken_site_pass';
 const PASS_DAYS = 30;
 
 export function comingSoonEnabled(): boolean {
-  return config.comingSoon;
+  return comingSoonRuntime().value;
 }
 
 const sign = (data: string) => createHmac('sha256', `site-pass:${config.jwtSecret}`).update(data).digest('base64url');
@@ -43,7 +56,12 @@ export function readPass(value: string | undefined, now = Date.now()): string | 
 export function cookieValue(header: string | undefined, name: string): string | undefined {
   for (const part of (header ?? '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0 || part.slice(0, i).trim() !== name) continue;
+    try {
+      return decodeURIComponent(part.slice(i + 1).trim());
+    } catch {
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -52,14 +70,69 @@ const secure = () => (config.appUrl.startsWith('https:') ? '; Secure' : '');
 export const passCookie = (userId: string) => `${PASS_COOKIE}=${makePass(userId)}; Path=/; Max-Age=${PASS_DAYS * 86400}; HttpOnly; SameSite=Lax${secure()}`;
 export const clearPassCookie = () => `${PASS_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure()}`;
 
-/** Whether this request may see the web frontend. */
-export async function siteOpenFor(cookieHeader: string | undefined): Promise<boolean> {
-  if (!comingSoonEnabled()) return true;
+/** Whether the cookies carry a live platform admin's pass. */
+export async function hasAdminPass(cookieHeader: string | undefined): Promise<boolean> {
   const uid = readPass(cookieValue(cookieHeader, PASS_COOKIE));
   return !!uid && (await isPlatformAdmin(uid));
 }
 
-/** The page every other visitor gets. Self-contained: no scripts, fonts or other requests. */
+/** The path of the address Caddy asked about (X-Forwarded-Uri), decoded and lower-cased the way Caddy matches paths. */
+export function forwardedPath(uri: string | undefined): string | null {
+  if (!uri) return null;
+  let p = uri.split(/[?#]/)[0];
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    return null;
+  }
+  p = p.replace(/\/{2,}/g, '/').toLowerCase();
+  return p.startsWith('/') ? p : null;
+}
+
+export type GateDecision = 'open' | 'public' | 'closed';
+
+/**
+ * What to serve for a website address. Caddy only asks about the website's pages and files, so while the
+ * website is offline anything that isn't a public page is closed, including an address that can't be read.
+ */
+export function gateDecision(o: { offline: boolean; pass: boolean; path: string | null }): GateDecision {
+  if (!o.offline || o.pass) return 'open';
+  if (o.path && isPublicSitePath(o.path)) return 'public';
+  return 'closed';
+}
+
+export async function siteGateFor(req: FastifyRequest): Promise<GateDecision> {
+  const offline = comingSoonEnabled();
+  const pass = offline ? await hasAdminPass(req.headers.cookie) : false;
+  const uri = req.headers['x-forwarded-uri'];
+  return gateDecision({ offline, pass, path: forwardedPath(Array.isArray(uri) ? uri[0] : uri) });
+}
+
+/** GET /api/site-gate/status: the website's preview banner asks this. */
+export async function siteStatusFor(cookieHeader: string | undefined) {
+  const offline = comingSoonEnabled();
+  return { offline, preview: offline && (await hasAdminPass(cookieHeader)) };
+}
+
+type PassRequest = FastifyRequest & { sitePassFor?: string };
+
+/**
+ * A platform admin who signs in (any method, in the app or at /platform) gets a pass to preview the website
+ * while it's offline; app.ts's onSend hook sets the cookie. Not while the console is blocked for missing 2FA.
+ */
+export function grantSitePass(req: FastifyRequest, user: { id: string; is_platform_admin?: boolean; totp_enabled_at?: unknown; disabled_at?: unknown }) {
+  if (!user.is_platform_admin || user.disabled_at) return;
+  if (platformPolicies().require2faForAdmins && !user.totp_enabled_at) return;
+  (req as PassRequest).sitePassFor = user.id;
+}
+
+export const sitePassFor = (req: FastifyRequest) => (req as PassRequest).sitePassFor;
+
+
+/**
+ * The page visitors get instead of the website. Self-contained: no scripts, fonts or other requests. Team
+ * members find their way in from the footer (the web app itself is never gated).
+ */
 export function comingSoonPage(): string {
   return `<!doctype html>
 <html lang="en">
@@ -75,7 +148,7 @@ export function comingSoonPage(): string {
   * { box-sizing:border-box; }
   html, body { height:100%; margin:0; }
   body { background:var(--bg); color:var(--ink); font:16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         display:flex; align-items:center; justify-content:center; padding:24px; overflow:hidden; }
+         display:flex; align-items:center; justify-content:center; padding:24px 24px 72px; overflow:hidden; }
   .glow { position:fixed; inset:auto; width:900px; height:900px; border-radius:50%; background:radial-gradient(circle, var(--soft) 0%, transparent 65%);
           top:50%; left:50%; transform:translate(-50%,-50%); z-index:0; pointer-events:none; }
   main { position:relative; z-index:1; max-width:560px; text-align:center; }
@@ -84,7 +157,10 @@ export function comingSoonPage(): string {
          background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:4px 14px; margin-bottom:20px; }
   h1 { font-size:clamp(34px, 7vw, 52px); line-height:1.08; letter-spacing:-.02em; margin:0 0 16px; }
   p { color:var(--muted); margin:0 auto; max-width:440px; font-size:18px; }
-  footer { position:fixed; bottom:20px; left:0; right:0; text-align:center; font-size:13px; color:var(--muted); z-index:1; }
+  footer { position:fixed; bottom:20px; left:16px; right:16px; text-align:center; font-size:13px; color:var(--muted); z-index:1; }
+  footer a { color:inherit; text-underline-offset:3px; }
+  footer a:hover, footer a:focus-visible { color:var(--accent); }
+  .sep { margin:0 8px; opacity:.6; }
 </style>
 </head>
 <body>
@@ -95,7 +171,9 @@ export function comingSoonPage(): string {
   <h1>A calmer place for your team to work.</h1>
   <p>Broken brings your team's conversations, huddles and work into one simple space. We're putting on the finishing touches.</p>
 </main>
-<footer>&copy; ${new Date().getFullYear()} Broken</footer>
+<footer>
+  &copy; ${new Date().getFullYear()} Broken<span class="sep" aria-hidden="true">·</span><a href="/privacy">Privacy</a><span class="sep" aria-hidden="true">·</span><a href="/terms">Terms</a><span class="sep" aria-hidden="true">·</span>Team member? <a href="/signin">Sign in</a> or <a href="/workspaces">open your workspace</a>
+</footer>
 </body>
 </html>`;
 }

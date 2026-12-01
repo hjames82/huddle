@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<!--
+  comingsoon: the Help Center and legal pages on their own (/privacy, /terms, /acceptable-use, /delete-account,
+  /help, /help/<article>). While the website is offline, Caddy serves this page at those addresses instead of
+  the whole website (index.html), so they stay readable (store reviewers need the privacy policy and the
+  account-deletion page) while nothing else of the website is sent. The pages themselves are shared with
+  index.html (partials/public-pages.html). See apps/server/src/lib/siteGate.ts.
+-->
+<title>Broken</title>
+<meta name="description" content="Broken: help, terms and privacy.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F3F1EC">
+<link rel="canonical" href="https://broken.team/privacy">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Broken">
+<meta property="og:title" content="Broken">
+<meta property="og:description" content="Broken: help, terms and privacy.">
+<meta property="og:url" content="https://broken.team/privacy">
+<meta name="broken:api" content="%VITE_API_URL%">
+<script>
+  // Before the first paint: the header's "Open Broken" for signed-in people, and light/dark (as index.html).
+  (function () {
+    var r = document.documentElement;
+    try {
+      if (localStorage.getItem('huddle.token')) r.className += ' has-session';
+    } catch (e) {}
+    try {
+      var m = (JSON.parse(localStorage.getItem('huddle.ui') || 'null') || {}).colorMode;
+      if (m === 'dark' || m === 'light') r.setAttribute('data-mode', m);
+    } catch (e) {}
+  })();
+</script>
+<script type="module" src="/home/public.ts"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="14.4" fill="var(--p-accent, #0E7C6B)"/>
+    <path transform="translate(8.7 10.82) scale(0.72)" d="M36.95 8H21A14 14 0 0 0 7 22V52Q7 57 11 54L19 47.6Q22 46 25 46H26.06ZM42.66 5.5H43.72A14 14 0 0 1 57.72 19.5V29.5A14 14 0 0 1 43.72 43.5H31.77Z" fill="var(--p-onAccent, #fff)"/>
+  </symbol>
+</svg>
+
+<header class="site-header" id="top">
+  <div class="wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="/" aria-label="Broken home"><svg class="brand-mark" width="30" height="30" aria-hidden="true"><use href="#mark"/></svg>Broken</a>
+      <div class="nav-links">
+        <a href="/help" data-nav="help">Help</a>
+        <a href="/privacy" data-nav="privacy">Privacy</a>
+        <a href="/terms" data-nav="terms">Terms</a>
+      </div>
+      <div class="nav-cta">
+        <a class="btn btn-ghost btn-sm signed-out" href="/signin">Sign in</a>
+        <a class="btn btn-primary btn-sm signed-in" href="/workspaces">Open Broken</a>
+      </div>
+      <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobileMenu" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg>
+      </button>
+    </nav>
+    <div class="mobile-menu" id="mobileMenu">
+      <a class="link" href="/help">Help</a>
+      <a class="link" href="/privacy">Privacy Policy</a>
+      <a class="link" href="/terms">Terms of Service</a>
+      <a class="link" href="/delete-account">Delete your account</a>
+      <div class="row signed-out">
+        <a class="btn btn-ghost" href="/signin" style="grid-column:1/-1">Sign in</a>
+      </div>
+      <div class="row signed-in">
+        <a class="btn btn-primary" href="/workspaces" style="grid-column:1/-1">Open Broken</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<!-- include:public-pages -->
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div style="display:grid;gap:12px;align-content:start">
+        <a class="brand" href="/"><svg class="brand-mark" width="28" height="28" aria-hidden="true"><use href="#mark"/></svg>Broken</a>
+        <div class="mode-pick" role="group" aria-label="Colour mode">
+          <button type="button" data-mode-set="system" aria-pressed="true">Auto</button>
+          <button type="button" data-mode-set="light" aria-pressed="false">Light</button>
+          <button type="button" data-mode-set="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+      <div><h2 class="foot-h">Support</h2><ul><li><a href="/help">Help Center</a></li><li><a data-mail="supportEmail" href="mailto:support@broken.team">support@broken.team</a></li><li><a href="/signin">Sign in</a></li></ul></div>
+      <div><h2 class="foot-h">Legal</h2><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/acceptable-use">Acceptable Use</a></li><li><a href="/delete-account">Delete your account</a></li></ul></div>
+    </div>
+    <div class="foot-bottom"><span>© <span id="year">2026</span> Broken · broken.team</span><span><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a data-mail="supportEmail" href="mailto:support@broken.team">support@broken.team</a></span></div>
+  </div>
+</footer>
+<noscript><style>.view[data-view="privacy"] { display: block; }</style></noscript>
+</body>
+</html>

@@ -6,7 +6,8 @@
  * When the server has no Stripe keys, it says so and offers the free plan instead.
  */
 import { $, ApiError, call, currentUser, esc, session, type Me, type WorkspaceRow } from './api';
-import { TRIAL_DAYS, money, planName, pricePer, type BillingInterval, type PaidPlan } from './config';
+import { TRIAL_DAYS, planName, type BillingInterval } from './config';
+import { money, pricePer, type PaidPlan } from './plans';
 import { serverPlans, type PublicPlans } from './pricing';
 
 interface Billing {

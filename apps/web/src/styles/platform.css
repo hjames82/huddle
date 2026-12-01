@@ -105,6 +105,25 @@
 .platform-content section.card {
   margin-bottom: 16px;
 }
+/* comingsoon: Overview → Website */
+.website-state {
+  align-items: center;
+  display: inline-flex;
+  font-weight: 600;
+  gap: 8px;
+}
+.website-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 12px 0 8px;
+}
+.website-switch {
+  align-items: center;
+  display: inline-flex;
+  gap: 10px;
+}
 .health-grid {
   align-items: start;
   display: grid;

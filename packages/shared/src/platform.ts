@@ -351,6 +351,7 @@ export const PLATFORM_ACTION_LABELS: Record<string, string> = {
   'integrations.giphy_test': 'tested GIF search',
   'integrations.livekit_test': 'tested the LiveKit connection',
   'policies.updated': 'changed platform policies',
+  'site.coming_soon_changed': 'switched the website between online and Coming Soon',
 };
 
 // ---------------------------------------------------------------- workspace AI (workspace admins)

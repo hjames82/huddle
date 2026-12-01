@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -34,13 +35,32 @@ function websiteRoutes(): Plugin {
   };
 }
 
+/**
+ * comingsoon: `<!-- include:name -->` in the website's pages is replaced with home/partials/name.html, so
+ * index.html (the whole website) and public.html (only the help and legal pages) share those pages.
+ */
+function htmlPartials(): Plugin {
+  const dir = resolve(__dirname, 'home/partials');
+  return {
+    name: 'broken-html-partials',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => html.replace(/<!--\s*include:([\w-]+)[^>]*-->/g, (_, name: string) => readFileSync(resolve(dir, `${name}.html`), 'utf8')),
+    },
+    handleHotUpdate({ file, server }) {
+      if (file.startsWith(dir)) server.ws.send({ type: 'full-reload' });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), websiteRoutes()],
+  plugins: [react(), htmlPartials(), websiteRoutes()],
   server: { port: 5173, host: true },
   build: {
     rollupOptions: {
       // The app (index.html) and the public website (home/index.html, served at /, /pricing, /help …).
-      input: { app: resolve(__dirname, 'index.html'), home: resolve(__dirname, 'home/index.html') },
+      // public: the help and legal pages on their own (home/public.html), served while the website is offline.
+      input: { app: resolve(__dirname, 'index.html'), home: resolve(__dirname, 'home/index.html'), public: resolve(__dirname, 'home/public.html') },
       output: { manualChunks: vendorChunk },
     },
   },

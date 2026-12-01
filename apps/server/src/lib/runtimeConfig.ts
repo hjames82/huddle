@@ -57,6 +57,8 @@ export interface SettingValues {
   'storage.forcePathStyle': boolean;
   'storage.presignedDownloads': boolean;
   'storage.defaultQuotaMb': number;
+  /** comingsoon: the website shows Coming Soon to visitors (Platform → Overview → Website). Unset: COMING_SOON. */
+  'site.comingSoon': boolean;
   policies: Partial<PlatformPolicies>;
 }
 export type SettingKey = keyof SettingValues;
@@ -274,6 +276,12 @@ export function serverAnthropicKey(): string | null {
 export const serverAnthropicKeyPresent = () => !!process.env.ANTHROPIC_API_KEY;
 export const allowServerAnthropicKey = () => settings['ai.allowServerKey'] === true;
 /** apps: platform-wide switch for third-party (cross-workspace) apps. Default on. */
+/** comingsoon: whether the public website is offline (Coming Soon). The console's switch wins over COMING_SOON. */
+export function comingSoonRuntime(): { value: boolean; source: 'db' | 'env' } {
+  const v = settings['site.comingSoon'];
+  return typeof v === 'boolean' ? { value: v, source: 'db' } : { value: config.comingSoon, source: 'env' };
+}
+
 export const allowThirdPartyApps = () => settings['apps.allowThirdParty'] !== false;
 
 /**

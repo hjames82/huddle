@@ -5,7 +5,7 @@
  * packages/shared/src/billing.ts (PLAN_PRICES, FREE_MEMBER_LIMIT, TRIAL_DAYS), the same numbers the
  * server and Admin → Billing use. Stripe's price objects decide what is actually charged, so change both.
  * Plan names come from planName() there too. The rest of the plan copy (who it's for, what's included)
- * is here.
+ * is in plans.ts (only the website's own pages load it; public.html, the help and legal pages, doesn't).
  */
 import { FREE_MEMBER_LIMIT, PLAN_PRICES, TRIAL_DAYS, planName, type BillingInterval, type BillingPlan } from '../../../packages/shared/src/billing';
 
@@ -32,59 +32,24 @@ export const SITE = {
   playStoreUrl: null as string | null,
 };
 
-export type PaidPlan = Exclude<BillingPlan, 'free'>;
-
-export interface PlanCopy {
-  plan: BillingPlan | 'enterprise';
-  /** Short line under the name. */
-  for: string;
-  features: string[];
-  /** Highlighted as the usual choice. */
-  popular?: boolean;
-}
-
-/** DRAFT plan copy: what each plan includes. Keep in step with what the server actually limits. */
-export const PLAN_COPY: PlanCopy[] = [
-  {
-    plan: 'free',
-    for: 'For small teams getting started.',
-    features: ['Unlimited message history', 'Huddles for up to 4 people', 'Canvases, lists and polls', '5 workflows and 5 apps', '10 GB of file storage'],
-  },
-  {
-    plan: 'pro',
-    popular: true,
-    for: 'For growing teams that want everything.',
-    features: ['Unlimited members and history', 'Huddles for up to 50 people', 'Unlimited workflows and apps', 'AI catch-up with your own key', '20 GB per member'],
-  },
-  {
-    plan: 'business',
-    for: 'For companies with an identity provider.',
-    features: ['Everything in Pro', 'SAML and OIDC single sign-on', 'SCIM provisioning', 'Retention, exports and audit log export', 'Priority support'],
-  },
-  {
-    plan: 'enterprise',
-    for: 'For large or regulated organizations.',
-    features: ['Everything in Business', 'Dedicated server and region', 'Legal holds and data residency', 'Uptime SLA', 'Help with your Slack migration'],
-  },
-];
-
-/**
- * Slack's published per-member list prices (USD per month) used on the pricing page's comparison.
- * [billed yearly, billed monthly]. Check them before publishing; they change.
- */
-export const COMPETITOR = {
-  name: 'Slack',
-  asOf: 'November 2026',
-  pro: { label: 'Slack Pro', year: 7.25, month: 8.75 },
-  business: { label: 'Slack Business+', year: 15, month: 18 },
-};
-
-/** "$2" or "$2.50". */
-export function money(v: number): string {
-  return '$' + (v % 1 ? v.toFixed(2) : String(v));
-}
-
-/** Per member per month for a plan and billing period. */
-export function pricePer(plan: PaidPlan, interval: BillingInterval): number {
-  return PLAN_PRICES[plan][interval];
+/** Fill the [data-cfg] values and [data-mail] links in the page from SITE (index.html and public.html). */
+export function fillConfig() {
+  const values: Record<string, string> = {
+    trialDays: String(TRIAL_DAYS),
+    freeMemberLimit: String(FREE_MEMBER_LIMIT),
+    legalUpdated: SITE.legalUpdated,
+    company: SITE.company,
+    companyAddress: SITE.companyAddress,
+  };
+  document.querySelectorAll<HTMLElement>('[data-cfg]').forEach((el) => {
+    const v = values[el.dataset.cfg!];
+    if (v != null) el.textContent = v;
+  });
+  document.querySelectorAll<HTMLAnchorElement>('a[data-mail]').forEach((a) => {
+    const addr = SITE[a.dataset.mail as 'supportEmail' | 'privacyEmail' | 'legalEmail'];
+    a.href = `mailto:${addr}${a.dataset.subject ? `?subject=${encodeURIComponent(a.dataset.subject)}` : ''}`;
+    if (a.textContent?.includes('@')) a.textContent = addr;
+  });
+  const year = document.getElementById('year');
+  if (year) year.textContent = String(new Date().getFullYear());
 }

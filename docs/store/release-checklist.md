@@ -4,9 +4,9 @@ Work top to bottom. Items marked **(owner)** need the owner's Apple / Google / S
 
 ## 1. Before building
 
-- [ ] **Website reachable by reviewers.** Turn `COMING_SOON` off on production (or the gate shows
-      "Coming soon" instead of https://broken.team/privacy and https://broken.team/delete-account).
-      Check both URLs in a private browser window.
+- [ ] **Website reachable by reviewers.** https://broken.team/privacy, /delete-account, /terms and /help stay
+      public even while the website is offline (Coming Soon); the marketing pages don't. Check those URLs in
+      a private browser window (signed out, so you don't see an admin preview).
 - [ ] Privacy policy: legal review done; replace the "Draft for legal review" banners and placeholders
       (operator name, address, hosting region) in `apps/web/home/index.html` / `apps/web/home/config.ts`.
 - [ ] Server deployed with migration `017_account_deletion.sql` (runs automatically on start).

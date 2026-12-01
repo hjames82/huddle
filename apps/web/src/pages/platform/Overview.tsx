@@ -2,6 +2,7 @@ import { api } from '../../lib/api';
 import { Button } from '../../components/ui/Button';
 import { Tag } from '../../components/ui/Badge';
 import { formatBytes, StatusDot, useLoad, When } from './bits';
+import { WebsiteCard } from './WebsiteCard';
 
 const MAIL_LABEL = { brevo: 'Brevo API', smtp: 'SMTP', console: 'Off — written to the server log' } as const;
 
@@ -21,6 +22,8 @@ export function PlatformOverview() {
         <Stat label="Messages, 24 hours" value={t.messages24h} sub={`${t.messages7d.toLocaleString()} in 7 days`} />
         <Stat label="Storage used" text={formatBytes(o.storageBytes)} sub="Uploaded files on this server" />
       </div>
+
+      <WebsiteCard />
 
       <div className="health-grid">
         <section className="card">

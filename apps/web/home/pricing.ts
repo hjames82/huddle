@@ -3,7 +3,8 @@
  * the site, all from config.ts (which reads packages/shared/src/billing.ts).
  */
 import { $, call } from './api';
-import { COMPETITOR, FREE_MEMBER_LIMIT, PLAN_COPY, SITE, TRIAL_DAYS, money, planName, pricePer, type BillingInterval, type PaidPlan } from './config';
+import { FREE_MEMBER_LIMIT, TRIAL_DAYS, fillConfig as fillSiteConfig, planName, type BillingInterval } from './config';
+import { COMPETITOR, PLAN_COPY, money, pricePer, type PaidPlan } from './plans';
 
 export interface PublicPlans {
   configured: boolean;
@@ -69,26 +70,12 @@ function render() {
 }
 
 /** Values from config.ts shown in static copy: <span data-cfg="trialDays">. */
+/** config.ts's values, plus the pricing page's competitor note. */
 export function fillConfig() {
-  const values: Record<string, string> = {
-    trialDays: String(TRIAL_DAYS),
-    freeMemberLimit: String(FREE_MEMBER_LIMIT),
-    legalUpdated: SITE.legalUpdated,
-    company: SITE.company,
-    companyAddress: SITE.companyAddress,
-    competitorNote: `${COMPETITOR.name} prices are its published list prices as of ${COMPETITOR.asOf}.`,
-  };
-  document.querySelectorAll<HTMLElement>('[data-cfg]').forEach((el) => {
-    const v = values[el.dataset.cfg!];
-    if (v != null) el.textContent = v;
+  fillSiteConfig();
+  document.querySelectorAll<HTMLElement>('[data-cfg="competitorNote"]').forEach((el) => {
+    el.textContent = `${COMPETITOR.name} prices are its published list prices as of ${COMPETITOR.asOf}.`;
   });
-  document.querySelectorAll<HTMLAnchorElement>('a[data-mail]').forEach((a) => {
-    const addr = SITE[a.dataset.mail as 'supportEmail' | 'privacyEmail' | 'legalEmail'];
-    a.href = `mailto:${addr}${a.dataset.subject ? `?subject=${encodeURIComponent(a.dataset.subject)}` : ''}`;
-    if (a.textContent?.includes('@')) a.textContent = addr;
-  });
-  const year = document.getElementById('year');
-  if (year) year.textContent = String(new Date().getFullYear());
 }
 
 export function initPricing() {
