@@ -162,6 +162,19 @@ Tests (need a `huddle_test` database, or set `TEST_DATABASE_URL`):
 pnpm typecheck && pnpm test
 ```
 
+## Build everything on a Mac (web, Android, iOS)
+
+```bash
+./scripts/mac-build-all.sh
+```
+
+Updates the code, rebuilds and restarts the web app in Docker, builds the Android APK
+(`dist/huddle-android.apk`) and installs it on a phone plugged in by USB, and builds the iOS app
+and launches it in the Simulator (`--ios-device` for a connected iPhone). The phone apps point at
+this Mac (`http://<Wi-Fi IP>:<web port>`; override with `--server`). The first run installs Java 17
+and the Android SDK with Homebrew and takes a while; Xcode must already be installed for iOS.
+`--skip-web`, `--skip-android`, `--skip-ios` build only part of it; `--help` lists everything.
+
 ## Run it in Docker (local machine or DigitalOcean)
 
 ```bash
