@@ -35,6 +35,7 @@ import { ssoPublicRoutes, ssoTenantRoutes } from './routes/sso';
 import { scimRoutes } from './routes/scim';
 import { chanRoutes } from './routes/chan';
 import { polishRoutes } from './routes/polish';
+import { comingSoonPage, siteOpenFor } from './lib/siteGate';
 import { scaleRoutes, scaleTenantRoutes } from './routes/scale';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
@@ -61,6 +62,13 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   installAuth(app); // every request: resolve the bearer token to a live session
   installAppEventTaps(app); // apps: turn successful API calls into Events API events
   app.get('/health', async () => ({ ok: true }));
+  // comingsoon: Caddy's forward_auth asks this before serving a page. 204 lets the page through; anything
+  // else is sent to the visitor as is, so they get the Coming Soon page and never the real one.
+  app.get('/api/site-gate', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (await siteOpenFor(req.headers.cookie)) return reply.code(204).send();
+    return reply.code(503).header('Retry-After', '86400').type('text/html; charset=utf-8').send(comingSoonPage());
+  });
   await app.register(mcpRoutes); // mcp: /mcp, /.well-known OAuth metadata, /api/mcp/oauth/*
 
   await app.register(

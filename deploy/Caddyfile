@@ -26,24 +26,42 @@
 		reverse_proxy server:4000
 	}
 
+	# comingsoon: while COMING_SOON is on (server env), every page and the website's bundle are checked by
+	# the server first. Visitors without a platform-admin pass get the Coming Soon page instead of the real
+	# one, so nothing in the browser can uncover it. Open: /platform and the sign-in pages (so admins can get
+	# a pass), the app's static files, and everything above (API, sockets, LiveKit, MCP). See lib/siteGate.ts.
+	@gated {
+		not path /platform /platform/* /signin /auth/* /forgot-password /reset-password /verify-email /oauth/mcp /assets/* /favicon.svg /notify-sw.js /sounds/*
+	}
+	@siteBundle path_regexp ^/assets/home-
+
 	handle {
-		root * /srv
-		# Hashed build assets can be cached forever; index.html never.
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
-		# Always re-check the app shell so updates show up immediately after a rebuild.
-		@shell not path /assets/*
-		header @shell Cache-Control "no-cache"
-		# The public website (apps/web/home, built to /home/index.html) owns these clean URLs; keep the list in
-		# step with apps/web/src/lib/sitePaths.ts. Signed-in visitors at / are sent on to their workspace by the
-		# page itself. Everything else is the web app.
-		@site path / /features /features/* /pricing /apps /for-developers /security /docs /docs/* /help /help/* /download /start /checkout /checkout/* /contact /about /terms /privacy /acceptable-use
-		rewrite @site /home/index.html
-		# Old website links (/home/, /home/#pricing) keep working; the page maps the #view to its clean URL.
-		@oldHome path /home /home/
-		redir @oldHome / 308
-		try_files {path} /index.html
-		file_server
+		# route keeps these in the order written, so the gate sees the path the visitor asked for.
+		route {
+			root * /srv
+			forward_auth @gated server:4000 {
+				uri /api/site-gate
+			}
+			forward_auth @siteBundle server:4000 {
+				uri /api/site-gate
+			}
+			# Hashed build assets can be cached forever; index.html never.
+			@assets path /assets/*
+			header @assets Cache-Control "public, max-age=31536000, immutable"
+			# Always re-check the app shell so updates show up immediately after a rebuild.
+			@shell not path /assets/*
+			header @shell Cache-Control "no-cache"
+			# The public website (apps/web/home, built to /home/index.html) owns these clean URLs; keep the list in
+			# step with apps/web/src/lib/sitePaths.ts. Signed-in visitors at / are sent on to their workspace by the
+			# page itself. Everything else is the web app.
+			@site path / /features /features/* /pricing /apps /for-developers /security /docs /docs/* /help /help/* /download /start /checkout /checkout/* /contact /about /terms /privacy /acceptable-use
+			rewrite @site /home/index.html
+			# Old website links (/home/, /home/#pricing) keep working; the page maps the #view to its clean URL.
+			@oldHome path /home /home/
+			redir @oldHome / 308
+			try_files {path} /index.html
+			file_server
+		}
 	}
 
 	header {

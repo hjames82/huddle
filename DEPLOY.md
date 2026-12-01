@@ -944,6 +944,22 @@ How it works:
 - Webhooks are signature-checked and applied once each; a delivery that fails is applied on Stripe's retry. Each
   one re-reads the subscription from Stripe, so late or out-of-order events can't restore an old state. The last delivery shows in Platform → Overview → Health.
 
+## 6j. Coming Soon (before launch)
+
+While `COMING_SOON=true` (the default in `docker-compose.yml`), everyone who visits the site gets a Coming Soon
+page instead of the website or the web app. The check runs on the server: Caddy asks the API before serving any
+page, so the real pages are never sent to visitors, and nothing in the browser (CSS, scripts, devtools) can
+uncover them.
+
+- **To see the real site:** go to `https://<your site>/platform` and sign in with a platform admin account
+  (section 7). Opening the console gives that browser a pass for 30 days, and then every page works as usual.
+  Signing out, or losing the platform admin role, ends it.
+- **Still open to everyone:** `/platform`, the sign-in pages, the MCP connect screen (`/oauth/mcp`), the API,
+  and the mobile and desktop apps. Moving around inside the web app is checked too, so signing in at `/signin`
+  without a pass lands on Coming Soon.
+  Invite and email links that open web pages show Coming Soon until launch.
+- **To launch:** set `COMING_SOON=false` in `.env` and run `docker compose up -d`.
+
 ## 7. Platform admin console
 
 Workspace admins run *their* workspace (Admin in the app). **Platform admins** run the whole install:

@@ -57,6 +57,7 @@ import { assertMethodEnabled, linkExternalIdentity, upsertExternalUser } from '.
 import { canActOnMember, isReservedEmail } from '@huddle/shared';
 import { clearAccount, guardAccount, revokeWorkspaceSessions, sessionEnded, sessionEndedProblem } from '../lib/harden';
 import { claimImportedForUser } from '../lib/dataio/claim';
+import { clearPassCookie } from '../lib/siteGate';
 
 const Email = z.string().trim().toLowerCase().email().max(200);
 const NewPassword = z.string().min(PASSWORD_MIN_LENGTH, `must be at least ${PASSWORD_MIN_LENGTH} characters`).max(200);
@@ -329,6 +330,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/auth/logout', async (req, reply) => {
     if (req.auth?.sessionId) await revokeSessions(req.auth.userId, { only: req.auth.sessionId });
+    reply.header('Set-Cookie', clearPassCookie()); // comingsoon: signing out closes the site to this browser
     reply.code(204);
   });
 
