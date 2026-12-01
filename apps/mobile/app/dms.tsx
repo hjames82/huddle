@@ -2,14 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { canStartDirectMessage, type Channel } from '@huddle/shared';
-import { channelLabel, useStore } from '../../src/store';
-import { useTheme } from '../../src/theme';
-import { usePeople } from '../../src/people';
-import { plainText } from '../../src/notifications';
-import { shortWhen } from '../../src/time';
-import { useDmPreviews } from '../../src/dmPreviews';
-import { DmAvatar, isDmChannel } from '../../src/components/ConversationRow';
-import { BackLink, Badge, EmptyState, Icon, IconButton, TabHeader, Text, TextInput } from '../../src/components/ui';
+import { channelLabel, useStore } from '../src/store';
+import { useTheme } from '../src/theme';
+import { usePeople } from '../src/people';
+import { plainText } from '../src/notifications';
+import { shortWhen } from '../src/time';
+import { useDmPreviews } from '../src/dmPreviews';
+import { DmAvatar, isDmChannel } from '../src/components/ConversationRow';
+import { BackLink, Badge, EmptyState, Icon, IconButton, TabHeader, Text, TextInput } from '../src/components/ui';
 
 /** Direct messages, newest first, with the last message and when it was sent. */
 export default function DirectMessages() {

@@ -9,6 +9,7 @@ import { useTheme } from '../../src/theme';
 import { Button, Loading } from '../../src/components/ui';
 import { TwoFactorPrompt } from '../../src/components/AuthBits';
 import { NameStep } from '../../src/components/SignInBits';
+import { readable } from '../../src/layout/adaptive';
 
 /** signin: huddle://auth/email?token=… — the emailed sign-in link, opened in the app. */
 export default function EmailLinkReturn() {
@@ -35,7 +36,7 @@ export default function EmailLinkReturn() {
   }, [params.token, actions]);
 
   const page = (children: React.ReactNode) => (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 72 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ padding: 24, paddingTop: 72 }, readable()]} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   );

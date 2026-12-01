@@ -32,18 +32,29 @@ import {
   type IconName,
 } from '../../src/components/ui';
 import { OnboardingChecklist } from '../../src/polish/Onboarding';
+import { TwoPane } from '../../src/layout/TwoPane';
+import { useOpenDetail, useSelectedDetail, type DetailTarget } from '../../src/layout/panes';
 
-function openTarget(t: InboxTarget) {
-  switch (t.type) {
-    case 'channel':
-      return router.push(`/channel/${t.channelId}${t.messageId ? `?focus=${t.messageId}` : ''}`);
-    case 'thread':
-      return router.push(`/thread/${t.threadId}${t.messageId ? `?focus=${t.messageId}` : ''}`);
-    case 'reminders':
-      return router.push('/reminders');
-    case 'path':
-      return router.push(t.path as never);
-  }
+/** Opens an item: conversations and threads in the detail pane on wide windows, else as screens. */
+function useOpenTarget() {
+  const openDetail = useOpenDetail();
+  return (t: InboxTarget) => {
+    switch (t.type) {
+      case 'channel':
+        return openDetail({ kind: 'channel', id: t.channelId, focus: t.messageId ?? undefined });
+      case 'thread':
+        return openDetail({ kind: 'thread', id: t.threadId, focus: t.messageId ?? undefined });
+      case 'reminders':
+        return router.push('/reminders');
+      case 'path':
+        return router.push(t.path as never);
+    }
+  };
+}
+
+function isOpen(sel: DetailTarget | null, t: InboxTarget): boolean | undefined {
+  if (!sel) return undefined;
+  return (t.type === 'channel' && sel.kind === 'channel' && sel.id === t.channelId) || (t.type === 'thread' && sel.kind === 'thread' && sel.id === t.threadId);
 }
 
 const KIND_ICON: Record<string, IconName> = { dm: 'message-circle', mention: 'at-sign', thread: 'message-square', reminder: 'clock', action_item: 'check-square' };
@@ -89,7 +100,16 @@ function tagOf(i: InboxItem): { label: string; tone: 'hot' | 'accent' | 'muted' 
 
 /** Today: everything waiting for you. Swipe right = Done, left = Snooze; long-press for more. */
 export default function Today() {
+  return (
+    <TwoPane paneKey="today" emptyIcon="sun" emptyTitle="Nothing open" emptyBody="Pick something from Today to read and reply here.">
+      <TodayList />
+    </TwoPane>
+  );
+}
+
+function TodayList() {
   const t = useTheme();
+  const openTarget = useOpenTarget();
   const { state } = useStore();
   const cx = useCommands();
   const activity = useActivityBadge();
@@ -289,6 +309,8 @@ function rowTitle(i: InboxItem, state: StoreState) {
 
 function TodayRow({ item: i, onLongPress }: { item: InboxItem; onLongPress: () => void }) {
   const t = useTheme();
+  const openTarget = useOpenTarget();
+  const selected = isOpen(useSelectedDetail(), i.target);
   const { state } = useStore();
   const wasSwiped = useSwipeGuard();
   const actor = i.actorId ? state.members[i.actorId] : undefined;
@@ -307,7 +329,8 @@ function TodayRow({ item: i, onLongPress }: { item: InboxItem; onLongPress: () =
       accessibilityRole="button"
       accessibilityLabel={`${title}${tag ? `, ${tag.label}` : ''}. ${i.subtitle}. ${text}`}
       accessibilityHint="Opens it. Swipe right for Done, left to snooze."
-      style={({ pressed }) => [s.row, pressed && { backgroundColor: t.surface }]}
+      accessibilityState={selected !== undefined ? { selected } : undefined}
+      style={({ pressed }) => [s.row, selected ? { backgroundColor: t.navActive } : pressed && { backgroundColor: t.surface }]}
     >
       <View style={{ width: 40, height: 40 }}>
         {space ? (

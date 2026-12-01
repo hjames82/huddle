@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buildSidebar, canCreateOrRequestChannel, canStartDirectMessage, isDndActive, type Channel, type Member, type Message } from '@huddle/shared';
 import { api } from '../../src/api';
 import { channelLabel, useStore } from '../../src/store';
@@ -15,6 +14,8 @@ import { ConversationRow, isDmChannel } from '../../src/components/ConversationR
 import { useDmPreviews } from '../../src/dmPreviews';
 import { plainText } from '../../src/notifications';
 import { WorkspaceIcon, WorkspaceSwitcher } from '../../src/components/WorkspaceSwitcher';
+import { TwoPane } from '../../src/layout/TwoPane';
+import { useOpenDetail, useSelectedDetail } from '../../src/layout/panes';
 import { ActionSheet, Avatar, Icon, IconButton, JumpField, Notice, SectionHeader, TabHeader, Text, type IconName, type SheetAction } from '../../src/components/ui';
 
 /** Number of saved ("Later") messages, refreshed whenever Home is shown. */
@@ -65,9 +66,19 @@ function dmLine(m: Message | null | undefined, c: Channel, members: Record<strin
   return `${author ? `${author}: ` : ''}${text}`;
 }
 
+/** Conversations tab: the list, with the open conversation beside it on wide windows. */
 export default function Home() {
+  return (
+    <TwoPane paneKey="home" emptyTitle="No conversation open" emptyBody="Pick a space or a person on the left to read and reply here.">
+      <ConversationList />
+    </TwoPane>
+  );
+}
+
+function ConversationList() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const openDetail = useOpenDetail();
+  const selected = useSelectedDetail();
   const { state, actions } = useStore();
   const cx = useCommands();
   const people = usePeople();
@@ -256,7 +267,8 @@ export default function Home() {
           <ConversationRow
             channel={c}
             preview={isDmChannel(c) ? dmLine(latest(c), c, state.members, meId) : undefined}
-            onPress={() => router.push(`/channel/${c.id}`)}
+            selected={selected ? selected.kind === 'channel' && selected.id === c.id : undefined}
+            onPress={() => openDetail({ kind: 'channel', id: c.id })}
             onLongPress={() => setRowMenu({ channel: c, key: section.key })}
           />
         )}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { gifAlt, gifFit, type Ephemeral, type Gif, type GifPreview, type Message } from '@huddle/shared';
+import { SHEET_MAX_WIDTH, gifAlt, gifFit, type Ephemeral, type Gif, type GifPreview, type Message } from '@huddle/shared';
 import { api, errorMessage } from '../api';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
@@ -73,7 +73,7 @@ export function GifSheet({ visible, onClose, onPick }: { visible: boolean; onClo
   const [busy, setBusy] = useState<string | null>(null);
   const seq = useRef(0);
   const query = q.trim();
-  const col = Math.floor((Math.min(width, 640) - 16 * 2 - 8) / 2);
+  const col = Math.floor((Math.min(width, SHEET_MAX_WIDTH) - 16 * 2 - 8) / 2); // the sheet's width (centred on wide windows)
 
   const load = useCallback(
     async (offset: number, reset: boolean) => {

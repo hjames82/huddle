@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { mergeMessage, type ActionListItem, type Message } from '@huddle/shared';
 import { api } from '../src/api';
 import { channelLabel, useStore } from '../src/store';
@@ -10,6 +10,7 @@ import { relative } from '../src/time';
 import { subscribe } from '../src/bus';
 import { IntentCard } from '../src/actions';
 import { Avatar, EmptyState, SegmentedControl, Text } from '../src/components/ui';
+import { useOpenDetail, useSelectedDetail } from '../src/layout/panes';
 
 type Tab = 'assigned' | 'waiting';
 
@@ -27,6 +28,8 @@ export function ActionItemsView({ header }: { header?: (counts: { assigned: numb
   const [tab, setTab] = useState<Tab>('assigned');
   const [lists, setLists] = useState<Record<Tab, ActionListItem[] | null>>({ assigned: null, waiting: null });
   const [refreshing, setRefreshing] = useState(false);
+  const openDetail = useOpenDetail();
+  const selected = useSelectedDetail();
 
   const load = useCallback(async () => {
     if (!wid) return;
@@ -95,10 +98,14 @@ export function ActionItemsView({ header }: { header?: (counts: { assigned: numb
           const author = state.members[m.userId];
           const ch = state.channels.find((c) => c.id === m.channelId);
           const where = ch ? (ch.kind === 'public' || ch.kind === 'private' ? ch.name : ch.kind === 'dm' ? 'a direct message' : channelLabel(ch, state.members, meId)) : item.channelName;
-          const open = () => router.push(m.parentId ? `/thread/${m.parentId}?focus=${m.id}` : `/channel/${m.channelId}?focus=${m.id}`);
+          const open = () => openDetail(m.parentId ? { kind: 'thread', id: m.parentId, focus: m.id } : { kind: 'channel', id: m.channelId, focus: m.id });
+          const isSel = !!selected && selected.focus === m.id;
           const body = plainText(m.body, state.members) || m.attachments.map((a) => a.filename).join(', ');
           return (
-            <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${author?.displayName ?? 'Someone'} in ${where}: ${body}`} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+            <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${author?.displayName ?? 'Someone'} in ${where}: ${body}`}
+              accessibilityState={selected ? { selected: isSel } : undefined}
+              style={({ pressed }) => [isSel && { borderRadius: 18, borderWidth: 2, borderColor: t.accent, margin: -2 }, pressed && { opacity: 0.85 }]}
+            >
               {m.intent ? (
                 <IntentCard m={m}>
                   <ItemHead name={author?.displayName ?? 'Someone'} url={author?.avatarUrl} where={`${where}${m.parentId ? ' · thread' : ''}`} when={relative(m.createdAt)} />

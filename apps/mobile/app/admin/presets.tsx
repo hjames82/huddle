@@ -6,6 +6,7 @@ import { useStore } from '../../src/store';
 import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { Button, Icon, ListRow, Sheet, Tag, Text, useToast } from '../../src/components/ui';
+import { readable } from '../../src/layout/adaptive';
 
 const ICONS = { simple: 'users', company: 'layers', client: 'globe' } as const;
 
@@ -45,7 +46,7 @@ function Presets() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingVertical: 12 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ paddingVertical: 12 }, readable()]}>
       <Text style={{ color: t.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 16, marginBottom: 8 }}>
         Start from the setup closest to how you work, then fine-tune in Policies. You’ll see every change before it’s applied.
       </Text>

@@ -16,6 +16,7 @@ import { serverMissing } from '../src/config';
 import { AppleButton, GoogleButton, NameStep, OrDivider, useNativeApple } from '../src/components/SignInBits';
 import { signInWithSso } from '../src/sso';
 import { FormScroll } from '../src/ui/keyboard';
+import { readable } from '../src/layout/adaptive';
 
 type Step = 'email' | 'choose' | 'sent' | 'signup' | 'sso';
 
@@ -327,12 +328,15 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ backgroundColor: t.canvas, paddingTop: insets.top + 36, paddingBottom: 28, paddingHorizontal: 24, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <BrandMark size={46} />
-          <Text style={{ color: t.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.6 }}>Huddle</Text>
+      <View style={{ backgroundColor: t.canvas, paddingTop: insets.top + 36, paddingBottom: 28, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }}>
+        {/* Same readable column as the form below, so they line up on wide windows. */}
+        <View style={[readable(), { paddingHorizontal: 24 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <BrandMark size={46} />
+            <Text style={{ color: t.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.6 }}>Huddle</Text>
+          </View>
+          <Text style={{ color: t.muted, fontSize: 16, marginTop: 14, lineHeight: 23 }}>See what needs you, decide together, get things done.</Text>
         </View>
-        <Text style={{ color: t.muted, fontSize: 16, marginTop: 14, lineHeight: 23 }}>See what needs you, decide together, get things done.</Text>
       </View>
       <View style={{ flex: 1 }}>
         <FormScroll contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, flexGrow: 1 }} keyboardShouldPersistTaps="handled">

@@ -12,13 +12,14 @@ import { Avatar } from '../src/ui/primitives';
 import { useHuddles } from '../src/huddles/state';
 import { liveKitRN } from '../src/huddles/native';
 import { useElapsed } from '../src/huddles/ui';
+import { gridColumns } from '@huddle/shared';
 
 /** The huddle you're in: everyone's tiles (camera or avatar), active speaker, controls. */
 export default function HuddleScreen() {
   const h = useHuddles();
   const { state } = useStore();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const elapsed = useElapsed(h?.call?.huddle.startedAt);
   const [emoji, setEmoji] = useState(false);
   const call = h?.call;
@@ -31,8 +32,11 @@ export default function HuddleScreen() {
   const people: Participant[] = [room.localParticipant, ...room.remoteParticipants.values()];
   const ch = state.channels.find((c) => c.id === call.huddle.channelId);
   const label = ch ? (ch.kind === 'public' || ch.kind === 'private' ? `#${ch.name}` : channelLabel(ch, state.members, state.user?.id)) : 'Huddle';
-  const cols = people.length <= 1 ? 1 : 2;
-  const tileW = (width - 16 * 2 - 10 * (cols - 1)) / cols;
+  // Tiles fit the window (the stack pads the side insets): more columns on wide windows, and a
+  // tile is never taller than about half the window, so landscape / the Duo inner display work.
+  const avail = width - insets.left - insets.right - 16 * 2;
+  const cols = people.length <= 1 ? 1 : Math.min(people.length, gridColumns(avail, 220, 4), Math.max(2, Math.ceil(people.length / 2)));
+  const tileW = Math.min((avail - 10 * (cols - 1)) / cols, (height * 0.5) / 0.75);
   const lp = room.localParticipant;
   const messageId = call.huddle.messageId;
   const sharing = people.find((p) => {

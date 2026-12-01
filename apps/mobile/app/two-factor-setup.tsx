@@ -6,6 +6,7 @@ import { errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { TwoFactorSetupFlow } from '../src/components/AuthBits';
+import { readable } from '../src/layout/adaptive';
 
 /** Turn on 2FA — opened from Account & security, or when a workspace requires it (?wid=). */
 export default function TwoFactorSetupScreen() {
@@ -13,7 +14,7 @@ export default function TwoFactorSetupScreen() {
   const { actions } = useStore();
   const { wid } = useLocalSearchParams<{ wid?: string }>();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ padding: 20, paddingBottom: 40 }, readable()]} keyboardShouldPersistTaps="handled">
       {wid ? (
         <Text style={{ color: t.text, fontSize: 15, marginBottom: 14 }}>
           This workspace requires two-factor authentication. Set it up to continue — it takes a minute.

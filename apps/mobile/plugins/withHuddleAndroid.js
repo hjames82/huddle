@@ -20,6 +20,8 @@
 //     debug builds (Metro, emulator, LAN servers) also allow plain http. Android can't allow
 //     http for an IP range (e.g. only 192.168.x.x), so it's all-or-nothing per build type.
 //  3. android/.gitignore: keystores (except the well-known debug.keystore) stay out of git.
+//  4. MainActivity is resizeable (android:resizeableActivity="true"): foldables, tablets, split
+//     screen. Rotation follows app.json "orientation": "default" (screenOrientation="unspecified").
 const fs = require('fs');
 const path = require('path');
 const { withFinalizedMod } = require('expo/config-plugins');
@@ -126,6 +128,11 @@ function patchAppGradle(text, { appId, appName, versionName }) {
 
 function patchManifest(text) {
   text = text.replace(/android:label="[^"]*"/, 'android:label="${huddleAppName}"');
+  // Foldables, tablets, split screen and free-form windows: the activity resizes with its window
+  // (layout follows the window size; app.json "orientation": "default" leaves rotation unlocked).
+  if (!/<activity android:name="\.MainActivity"[^>]*android:resizeableActivity=/.test(text)) {
+    text = text.replace(/<activity android:name="\.MainActivity" /, '<activity android:name=".MainActivity" android:resizeableActivity="true" ');
+  }
   if (!text.includes('android:networkSecurityConfig=')) {
     text = text.replace(/<application /, '<application android:networkSecurityConfig="@xml/network_security_config" ');
   }

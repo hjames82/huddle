@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Announcement } from '@huddle/shared';
 import { api } from '../api';
 import { useStore } from '../store';
@@ -10,10 +11,12 @@ import { Text } from '../ui/Text';
 
 /**
  * platform: the platform-wide announcement (set by the people who run the server), shown above
- * the tab bar. Dismissing it hides it on all your devices until it changes. Plain text only.
+ * the tabs. Dismissing it hides it on all your devices until it changes. Plain text only.
+ * `edge="top"`: it sits at the top of the window and pads the top and side safe areas itself.
  */
-export function AnnouncementBanner() {
+export function AnnouncementBanner({ edge }: { edge?: 'top' } = {}) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { state } = useStore();
   const [a, setA] = useState<Announcement | null>(null);
   const load = useCallback(() => {
@@ -38,7 +41,12 @@ export function AnnouncementBanner() {
   return (
     <View
       accessibilityRole={a.level === 'critical' ? 'alert' : 'summary'}
-      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: bg, borderTopWidth: 1, borderTopColor: t.border }}
+      style={[
+        { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: bg },
+        edge === 'top'
+          ? { paddingTop: insets.top + 10, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right, borderBottomWidth: 1, borderBottomColor: t.border }
+          : { borderTopWidth: 1, borderTopColor: t.border },
+      ]}
     >
       <Icon name={a.level === 'info' ? 'info' : 'alert-triangle'} size={16} color={ink} style={{ marginTop: 2 }} />
       <Text style={{ flex: 1, color: t.text, fontSize: 14, lineHeight: 20 }}>{a.text}</Text>

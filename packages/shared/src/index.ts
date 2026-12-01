@@ -29,3 +29,4 @@ export * from './polish';
 export * from './scale';
 export * from './clients';
 export * from './billing';
+export * from './adaptive';
