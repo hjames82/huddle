@@ -28,7 +28,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       # platform: encrypts keys entered in the Platform admin console; PLATFORM_ADMIN_EMAILS bootstraps admins
       SECRETS_KEY: ${SECRETS_KEY:-}
-      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-james@poppspace.com}
       # Shown in Platform admin → Overview (e.g. GIT_COMMIT=$(git rev-parse HEAD) docker compose up -d)
       GIT_COMMIT: ${GIT_COMMIT:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
