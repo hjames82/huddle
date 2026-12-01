@@ -7,6 +7,7 @@ import '@fontsource/manrope/500.css';
 import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
 import './site.css';
+import './landing.css';
 import { initAppearance } from './appearance';
 import { initRouter } from './router';
 import { findArticle, renderArticle, renderHelp } from './help';
@@ -17,6 +18,7 @@ import { SITE } from './config';
 import { currentUser } from './api';
 import { initDemos } from './demos.js';
 import { initPreviewBanner } from './preview';
+import { initHeroBreak } from './hero';
 
 initAppearance();
 fillConfig();
@@ -33,6 +35,9 @@ const store = (id: string, soonId: string, url: string | null) => {
 store('iosStore', 'iosSoon', SITE.appStoreUrl);
 store('androidStore', 'androidSoon', SITE.playStoreUrl);
 if (SITE.testFlightUrl) document.getElementById('iosBeta')?.setAttribute('href', SITE.testFlightUrl);
+
+initHeroBreak();
+initCheckLoader();
 
 let demos: { armReveal: () => void } | null = null;
 try {
@@ -60,3 +65,34 @@ if (document.documentElement.classList.contains('has-session')) void currentUser
 
 // comingsoon: platform admins previewing the website while it's offline get a banner saying so.
 void initPreviewBanner();
+
+/**
+ * "How broken is your team?" (home-check.ts) loads only when it's about to come into view, when someone
+ * starts answering, or when the page was opened from a shared result (?check=…).
+ */
+function initCheckLoader() {
+  const form = document.getElementById('checkForm') as HTMLFormElement | null;
+  if (!form) return;
+  let mod: Promise<typeof import('./home-check')> | null = null;
+  const load = () =>
+    (mod ??= import('./home-check').then((m) => {
+      m.initCheck(form);
+      return m;
+    }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void load().then((m) => m.show());
+  });
+  form.addEventListener('focusin', () => void load(), { once: true });
+  if (new URLSearchParams(location.search).has('check') || !('IntersectionObserver' in window)) return void load();
+  const io = new IntersectionObserver(
+    (es) => {
+      if (es.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        void load();
+      }
+    },
+    { rootMargin: '600px 0px' },
+  );
+  io.observe(form);
+}

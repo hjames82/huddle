@@ -32,6 +32,8 @@ export const SITE = {
   playStoreUrl: null as string | null,
 };
 
+const usd = (n: number) => '$' + (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
 /** Fill the [data-cfg] values and [data-mail] links in the page from SITE (index.html and public.html). */
 export function fillConfig() {
   const values: Record<string, string> = {
@@ -40,6 +42,9 @@ export function fillConfig() {
     legalUpdated: SITE.legalUpdated,
     company: SITE.company,
     companyAddress: SITE.companyAddress,
+    // Home page "fair pricing" example bill: 24 members on Pro, billed yearly.
+    proYear: usd(PLAN_PRICES.pro.year),
+    proTeam: usd(PLAN_PRICES.pro.year * 24),
   };
   document.querySelectorAll<HTMLElement>('[data-cfg]').forEach((el) => {
     const v = values[el.dataset.cfg!];

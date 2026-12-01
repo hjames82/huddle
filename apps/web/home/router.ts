@@ -18,9 +18,9 @@ export interface Route {
 const T = (s: string) => `${s} · Broken`;
 
 const STATIC: Record<string, Omit<Route, 'anchor' | 'slug'>> = {
-  '/': { view: 'home', title: 'Broken: team chat that stays simple', description: 'Team chat with channels, DMs, huddles and a Today inbox you clear like email. Free for small teams.' },
-  '/features': { view: 'features', title: T('Features'), description: 'Channels, DMs, threads, huddles, canvases, lists, workflows, apps and admin controls in Broken.' },
-  '/pricing': { view: 'pricing', title: T('Pricing'), description: 'Simple per-member pricing. Free for small teams, guests always free, cancel any time.' },
+  '/': { view: 'home', title: 'Broken: every team is a little broken. Here’s the fix.', description: 'Every team is a little broken: pings at 11pm, 47 unreads, asks nobody owns. Broken is team chat that fixes the habits, with a Today inbox, messages that wait for working hours and a name on every ask. Free for small teams.' },
+  '/features': { view: 'features', title: T('Features'), description: 'Every fix in Broken, in plain words: channels and client channels, the Today inbox, respectful delivery, action messages, huddles, canvases, lists, workflows, apps and admin controls.' },
+  '/pricing': { view: 'pricing', title: T('Pricing'), description: 'Team chat that doesn’t break the budget: simple per-member pricing, free for small teams, guests and clients always free, cancel any time.' },
   '/apps': { view: 'apps', title: T('App Directory') },
   '/for-developers': { view: 'developers', title: T('Developers'), description: 'Build apps for Broken with the REST API, events, slash commands and MCP.' },
   '/security': { view: 'security', title: T('Security'), description: 'SSO, SCIM, two-factor authentication, isolated workspaces and data controls.' },
@@ -32,7 +32,7 @@ const STATIC: Record<string, Omit<Route, 'anchor' | 'slug'>> = {
   '/checkout/success': { view: 'checkout-success', title: T('Thanks for upgrading') },
   '/checkout/cancel': { view: 'checkout-cancel', title: T('Checkout canceled') },
   '/contact': { view: 'contact', title: T('Contact'), description: 'Contact Broken support, sales or privacy.' },
-  '/about': { view: 'about', title: T('About') },
+  '/about': { view: 'about', title: T('About'), description: 'Why a team chat company is called Broken, and what we do about it.' },
   '/terms': { view: 'terms', title: T('Terms of Service') },
   '/privacy': { view: 'privacy', title: T('Privacy Policy') },
   '/acceptable-use': { view: 'aup', title: T('Acceptable Use Policy') },

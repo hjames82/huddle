@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Broken: team chat that stays simple</title>
-<meta name="description" content="Broken is team chat with channels, DMs, huddles and a Today inbox you clear like email, plus a plain-language switch for every policy. Use it at broken.team or run it on your own server.">
+<title>Broken: every team is a little broken. Here’s the fix.</title>
+<meta name="description" content="Every team is a little broken: pings at 11pm, 47 unreads, asks nobody owns. Broken is team chat that fixes the habits, with a Today inbox, messages that wait for working hours and a name on every ask. Free for small teams.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC">
 <link rel="canonical" href="https://broken.team/">
@@ -14,16 +14,16 @@
 <link rel="manifest" href="/site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Broken">
-<meta property="og:title" content="Broken: team chat that stays simple">
-<meta property="og:description" content="Channels, DMs, huddles and a Today inbox you clear like email. Free for small teams.">
+<meta property="og:title" content="Broken: every team is a little broken. Here’s the fix.">
+<meta property="og:description" content="Team chat that fixes the habits that break teams: a Today inbox, messages that wait for working hours, and a name on every ask. Free for small teams.">
 <meta property="og:url" content="https://broken.team/">
 <meta property="og:image" content="https://broken.team/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Broken: team chat that stays simple.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Broken: team chat that stays simple">
-<meta name="twitter:description" content="Channels, DMs, huddles and a Today inbox you clear like email. Free for small teams.">
+<meta name="twitter:title" content="Broken: every team is a little broken. Here’s the fix.">
+<meta name="twitter:description" content="Team chat that fixes the habits that break teams: a Today inbox, messages that wait for working hours, and a name on every ask. Free for small teams.">
 <meta name="twitter:image" content="https://broken.team/og-image.png">
 <!-- The API origin. Vite fills in VITE_API_URL at build time (empty = same origin, as behind Caddy). -->
 <meta name="broken:api" content="%VITE_API_URL%">
@@ -42,6 +42,10 @@
           location.replace(last ? '/w/' + encodeURIComponent(last) : '/workspaces');
         }
       }
+    } catch (e) {}
+    // (3) the home hero starts cracked and mends (home/hero.ts), unless motion is reduced.
+    try {
+      if (location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) r.className += ' break-intro';
     } catch (e) {}
     try {
       var m = (JSON.parse(localStorage.getItem('huddle.ui') || 'null') || {}).colorMode;
@@ -102,53 +106,134 @@
 <main id="main" tabindex="-1">
 <!-- ============================== HOME (/) ============================== -->
 <div class="view" data-view="home">
-  <section class="hero">
+  <!-- The break: a noisy chat, cut along the logo's 16° line, mends into the calm Today view (home/hero.ts). -->
+  <section class="hero hero-break" aria-labelledby="heroTitle">
     <div class="wrap hero-inner">
-      <div>
-        <p class="eyebrow">Team chat for teams that want less noise</p>
-        <h1 style="margin-top:14px">Team chat that stays simple, <em>and stays yours.</em></h1>
-        <p class="lede">Channels, DMs, huddles and a Today inbox you clear like email. Admins get a plain-language switch for every policy. Run it in our cloud or on your own server.</p>
+      <div class="hero-copy">
+        <p class="eyebrow">Team chat · broken.team</p>
+        <h1 id="heroTitle">Every team is a little broken. <em>Here’s the fix.</em></h1>
+        <p class="lede">Not the people. The habits: pings at 11pm, 47 unreads, questions nobody owns. Broken is team chat that mends them, with a Today inbox you clear like email, messages that wait for working hours, and a name on every ask.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="/start">Create a workspace</a>
-          <a class="btn btn-ghost" href="/features">See what's inside</a>
+          <a class="btn btn-primary btn-mend" href="/start">Fix it free</a>
+          <a class="btn btn-ghost" href="#check">How broken is your team?</a>
         </div>
-        <p class="hero-note">Moving from Slack? <a href="/help/import-from-slack">Import your export ZIP</a> with a preview first.</p>
+        <p class="hero-note">Free for up to <span data-cfg="freeMemberLimit">15</span> people. Moving from Slack? <a href="/help/import-from-slack">Bring your history with you</a>.</p>
       </div>
 
       <div class="app-wrap">
-        <div class="app" id="demo" tabindex="0" aria-label="Interactive preview of the Broken Today view. Use j and k to move, e to mark done, s to snooze.">
-          <aside class="app-side" aria-hidden="true">
-            <div class="app-ws">Northwind <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5l4 4 4-4"/></svg></div>
-            <div class="item on">☀︎ Today <span class="count" id="todayCount">4</span></div>
-            <div class="item">Threads</div>
-            <div class="item">Assigned to me</div>
-            <div class="label">Channels</div>
-            <div class="item bold"># launch-q1</div>
-            <div class="item"># general</div>
-            <div class="item"># design</div>
-            <div class="item bold"># support <span class="count">2</span></div>
-            <div class="label">Direct messages</div>
-            <div class="item bold"><span class="dot"></span> Linus Berg</div>
-            <div class="item"><span class="dot"></span> Ada Okafor</div>
-            <div class="item"><span class="dot away"></span> Priya Nair</div>
-          </aside>
-          <div class="app-main">
-            <div class="app-top">
-              <h3>Today</h3>
-              <span class="keys"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>e</kbd> done · <kbd>s</kbd> snooze</span>
-            </div>
-            <ul class="today" id="todayList"></ul>
-            <div class="typing" id="typing" aria-hidden="true"></div>
-            <div class="caught" id="caught" hidden>
-              <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" fill="var(--p-accentSoft)"/><path d="M13 20.5l4.5 4.5L27 15.5" stroke="var(--p-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <strong>You're all caught up</strong>
-              <span>New mentions, DMs and thread replies land here.</span>
-              <button class="btn btn-ghost btn-sm" id="resetDemo" style="margin-top:6px">Reset the demo</button>
-            </div>
+        <div class="break-bar">
+          <span class="break-cap" id="breakCap" aria-hidden="true">With Broken</span>
+          <div class="seg break-toggle" role="group" aria-label="Show the team chat">
+            <button type="button" data-break="before" aria-pressed="false">Before</button>
+            <button type="button" data-break="after" aria-pressed="true">With Broken</button>
           </div>
         </div>
-        <div class="toast" id="toast" hidden><span id="toastText">Marked done</span><button id="undo">Undo</button></div>
-        <p class="app-caption">Try it: click the preview, then use <kbd>j</kbd> <kbd>k</kbd> <kbd>e</kbd> <kbd>s</kbd>, or hover an item.</p>
+        <div class="break" id="break" data-state="after">
+          <div class="shard shard-a" id="shardA" role="img" aria-label="Before: a noisy team chat. 47 unread messages, an @here at 11:04 PM, and the same question asked three times.">
+            <div class="chaos" aria-hidden="true">
+              <aside class="chaos-side">
+                <div class="app-ws">Northwind <b class="badge">99+</b></div>
+                <div class="item on"># general <b class="badge">47</b></div>
+                <div class="item"># random <b class="badge">12</b></div>
+                <div class="item"># launch <b class="badge">9</b></div>
+                <div class="item"># launch-final <b class="badge">3</b></div>
+                <div class="item"># launch-final-v2 <b class="badge">5</b></div>
+                <div class="item"># acme-client <b class="badge">2</b></div>
+                <div class="label">Direct messages</div>
+                <div class="item"><span class="dot"></span> Sam Keller <b class="badge">4</b></div>
+                <div class="item"><span class="dot"></span> Jo Tran <b class="badge">2</b></div>
+                <div class="item"><span class="dot away"></span> Priya Nair <b class="badge">1</b></div>
+              </aside>
+              <div class="chaos-main">
+                <div class="chaos-top"><b># general</b><span class="chaos-unread">47 unread</span><span class="chaos-time">Sun 11:16 PM</span></div>
+                <ul class="chaos-msgs">
+                  <li><span class="av" style="background:#be185d">SK</span><div><b>Sam Keller</b> <time>11:04 PM</time><p><span class="here">@here</span> quick one, is the launch still Friday??</p></div></li>
+                  <li><span class="av" style="background:#4338ca">JT</span><div><b>Jo Tran</b> <time>11:06 PM</time><p>did anyone decide?</p></div></li>
+                  <li><span class="av" style="background:#c2410c">PN</span><div><b>Priya Nair</b> <time>11:07 PM</time><p>same question as above ^ also is it Friday</p></div></li>
+                  <li><span class="av" style="background:#0f766e">LB</span><div><b>Linus Berg</b> <time>11:12 PM</time><p>who’s doing the release notes?</p></div></li>
+                  <li><span class="av" style="background:#6b7280">MR</span><div><b>Maya Ruiz</b> <time>11:15 PM</time><p>+1 to all of this. sorry, it’s Sunday</p></div></li>
+                  <li><span class="av" style="background:#be185d">SK</span><div><b>Sam Keller</b> <time>11:16 PM</time><p>bumping this ↑</p></div></li>
+                </ul>
+                <div class="chaos-typing"><i></i><i></i><i></i> 4 people are typing…</div>
+              </div>
+              <div class="chaos-toasts">
+                <div><b>#launch-final-v2</b> @channel can everyone check the doc</div>
+                <div><b>Acme (client)</b> posted in #general</div>
+                <div><b>12 new</b> in #random</div>
+              </div>
+            </div>
+          </div>
+          <div class="shard shard-b" id="shardB" aria-hidden="true">
+            <div class="chaos" aria-hidden="true">
+              <aside class="chaos-side">
+                <div class="app-ws">Northwind <b class="badge">99+</b></div>
+                <div class="item on"># general <b class="badge">47</b></div>
+                <div class="item"># random <b class="badge">12</b></div>
+                <div class="item"># launch <b class="badge">9</b></div>
+                <div class="item"># launch-final <b class="badge">3</b></div>
+                <div class="item"># launch-final-v2 <b class="badge">5</b></div>
+                <div class="item"># acme-client <b class="badge">2</b></div>
+                <div class="label">Direct messages</div>
+                <div class="item"><span class="dot"></span> Sam Keller <b class="badge">4</b></div>
+                <div class="item"><span class="dot"></span> Jo Tran <b class="badge">2</b></div>
+                <div class="item"><span class="dot away"></span> Priya Nair <b class="badge">1</b></div>
+              </aside>
+              <div class="chaos-main">
+                <div class="chaos-top"><b># general</b><span class="chaos-unread">47 unread</span><span class="chaos-time">Sun 11:16 PM</span></div>
+                <ul class="chaos-msgs">
+                  <li><span class="av" style="background:#be185d">SK</span><div><b>Sam Keller</b> <time>11:04 PM</time><p><span class="here">@here</span> quick one, is the launch still Friday??</p></div></li>
+                  <li><span class="av" style="background:#4338ca">JT</span><div><b>Jo Tran</b> <time>11:06 PM</time><p>did anyone decide?</p></div></li>
+                  <li><span class="av" style="background:#c2410c">PN</span><div><b>Priya Nair</b> <time>11:07 PM</time><p>same question as above ^ also is it Friday</p></div></li>
+                  <li><span class="av" style="background:#0f766e">LB</span><div><b>Linus Berg</b> <time>11:12 PM</time><p>who’s doing the release notes?</p></div></li>
+                  <li><span class="av" style="background:#6b7280">MR</span><div><b>Maya Ruiz</b> <time>11:15 PM</time><p>+1 to all of this. sorry, it’s Sunday</p></div></li>
+                  <li><span class="av" style="background:#be185d">SK</span><div><b>Sam Keller</b> <time>11:16 PM</time><p>bumping this ↑</p></div></li>
+                </ul>
+                <div class="chaos-typing"><i></i><i></i><i></i> 4 people are typing…</div>
+              </div>
+              <div class="chaos-toasts">
+                <div><b>#launch-final-v2</b> @channel can everyone check the doc</div>
+                <div><b>Acme (client)</b> posted in #general</div>
+                <div><b>12 new</b> in #random</div>
+              </div>
+            </div>
+          </div>
+          <span class="seam" aria-hidden="true"></span>
+          <div class="calm" id="calm">
+            <div class="app" id="demo" tabindex="0" aria-label="Interactive preview of the Broken Today view. Use j and k to move, e to mark done, s to snooze.">
+              <aside class="app-side" aria-hidden="true">
+                <div class="app-ws">Northwind <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5l4 4 4-4"/></svg></div>
+                <div class="item on">☀︎ Today <span class="count" id="todayCount">4</span></div>
+                <div class="item">Threads</div>
+                <div class="item">Assigned to me</div>
+                <div class="label">Channels</div>
+                <div class="item bold"># launch-q1</div>
+                <div class="item"># general</div>
+                <div class="item"># design</div>
+                <div class="item"># acme-client</div>
+                <div class="label">Direct messages</div>
+                <div class="item bold"><span class="dot"></span> Linus Berg</div>
+                <div class="item"><span class="dot"></span> Ada Okafor</div>
+                <div class="item"><span class="dot away"></span> Priya Nair</div>
+              </aside>
+              <div class="app-main">
+                <div class="app-top">
+                  <h3>Today</h3>
+                  <span class="keys"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>e</kbd> done · <kbd>s</kbd> snooze</span>
+                </div>
+                <ul class="today" id="todayList"></ul>
+                <div class="typing" id="typing" aria-hidden="true"></div>
+                <div class="caught" id="caught" hidden>
+                  <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="var(--p-accentSoft)"/><path d="M13 20.5l4.5 4.5L27 15.5" stroke="var(--p-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <strong>You’re all caught up</strong>
+                  <span>New mentions, DMs and thread replies land here.</span>
+                  <button class="btn btn-ghost btn-sm" id="resetDemo" style="margin-top:6px">Reset the demo</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="toast" id="toast" hidden><span id="toastText">Marked done</span><button id="undo">Undo</button></div>
+        </div>
+        <p class="app-caption" id="breakNote">The same Monday, in Broken. Click the preview, then try <kbd>j</kbd> <kbd>k</kbd> <kbd>e</kbd> <kbd>s</kbd>.</p>
         <div class="swatches" role="group" aria-label="Preview a look">
           <span>Pick a look:</span>
           <button aria-pressed="true" data-look="calm" style="background:#0E7C6B" aria-label="Calm"></button>
@@ -165,168 +250,279 @@
     <span>Okta</span><span>Microsoft Entra ID</span><span>Google Workspace</span><span>Claude (MCP)</span><span>Zapier</span><span>Make</span><span>n8n</span><span>Slack import</span>
   </div>
 
-  <section class="band">
+  <!-- ============ What's broken → how Broken fixes it ============ -->
+  <section class="band fixes" id="fixes" aria-labelledby="fixesTitle">
     <div class="wrap">
       <div class="section-head reveal">
-        <p class="eyebrow">Why Broken</p>
-        <h2>Everything a team chat needs, with the clutter taken out.</h2>
+        <p class="eyebrow">What’s broken, and the fix</p>
+        <h2 id="fixesTitle">It’s never the people. It’s the pings, the piles and the “wait, who’s on this?”</h2>
+        <p class="lede">Seven ways team chat quietly wears a team down, and what Broken does about each one.</p>
       </div>
-      <div class="ideas">
-        <div class="idea reveal">
-          <div class="icon-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M4 6h10M4 18h7"/></svg></div>
-          <h3>Simple by default</h3>
-          <p class="muted">New people land in the right channels and see a welcome message. Nothing to configure before the first message.</p>
-          <ul>
-            <li>Posting in a channel you're previewing joins it for you.</li>
-            <li>DMs between the same people are always reused.</li>
-            <li>Turn off threads, reactions, pins or uploads to keep it minimal.</li>
-          </ul>
-        </div>
-        <div class="idea reveal">
-          <div class="icon-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><path d="M14 8h7M3 16h7"/><circle cx="16" cy="16" r="3"/></svg></div>
-          <h3>Control for admins</h3>
-          <p class="muted">Every policy is a plain-language toggle with a sensible default, so admins can say yes or no without reading a manual.</p>
-          <ul>
-            <li>Who can create channels, invite people or send DMs.</li>
-            <li>Edit windows, delete rules, retention and file limits.</li>
-            <li>Audit log, activity chart and full exports for owners.</li>
-          </ul>
-        </div>
-        <div class="idea reveal">
-          <div class="icon-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
-          <h3>Yours to run</h3>
-          <p class="muted">Use our cloud, or install Broken on your own server with Docker. Calls run through a bundled LiveKit server, not a third party.</p>
-          <ul>
-            <li>One account, many workspaces, each with its own role.</li>
-            <li>Workspaces are isolated row by row in the database.</li>
-            <li>Export everything, any time, as Slack-compatible ZIP or JSON.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <section class="band band-alt">
-    <div class="wrap rows">
-      <div class="frow">
-        <div class="copy reveal">
-          <p class="eyebrow">Respectful delivery</p>
-          <h3>Messages arrive when people are working.</h3>
-          <p>DM someone after hours and Broken offers to deliver it at the start of their day, in their time zone. New members get quiet hours on weekdays from 9:00 to 18:00 by default. Send now is always one tap away.</p>
-          <ul class="checks">
-            <li>Do Not Disturb with schedules, and status that clears itself</li>
-            <li>Notifications for DMs, mentions, keywords and followed threads only</li>
-            <li>A batched email when you've been away, never a flood</li>
-          </ul>
-        </div>
-        <div class="stage">
-          <div class="ui">
-            <div class="msg">
-              <div class="av" style="background:#c2410c">PN</div>
-              <div><span class="who">Priya Nair</span><span class="time">4:38 PM</span><p>Can someone check the release notes before tomorrow?</p></div>
-            </div>
-            <div style="padding:0 14px 14px">
-              <div class="composer">
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="soft">Message</span>
-                  <select id="tzPick" aria-label="Recipient" style="font:700 14px/1 var(--body);border:1px solid var(--line-strong);border-radius:999px;padding:6px 10px;background:var(--p-surface);color:var(--p-text)">
-                    <option value="Europe/Berlin|Linus Berg|Berlin">Linus Berg · Berlin</option>
-                    <option value="Asia/Tokyo|Kenji Sato|Tokyo">Kenji Sato · Tokyo</option>
-                    <option value="America/Los_Angeles|Maya Ruiz|Los Angeles">Maya Ruiz · Los Angeles</option>
-                    <option value="Asia/Kolkata|Priya Nair|Bengaluru">Priya Nair · Bengaluru</option>
-                  </select></div>
-                <div>Sure, can you review section 3 first thing?</div>
-                <div class="suggest" id="deliverBox">
-                  <span><b id="tzWho">Linus is offline</b> <span class="soft" id="tzTime">(11:40 PM in Berlin).</span> Deliver at 9:00 AM their time?</span>
-                  <span class="btns"><button id="sendNow">Send now</button><button class="go" id="schedule">Schedule</button></span>
-                </div>
-              </div>
-            </div>
+      <ol class="fix-list">
+        <li class="fix" id="fix-pings">
+          <div class="fix-copy reveal">
+            <p class="fix-was"><span class="fix-n" aria-hidden="true">01</span><span class="sr-only">What’s broken: </span><span class="crack" data-text="Pings at all hours">Pings at all hours</span></p>
+            <h3><span class="sr-only">The fix: </span>Messages wait for working hours.</h3>
+            <p>DM someone after hours and Broken offers to deliver it at the start of their day, in their time zone. Quiet hours are on by default, Do Not Disturb runs on a schedule, and when you’ve been away you get one batched email, not a flood.</p>
+            <a class="textlink" href="/features/actions">How respectful delivery works <span aria-hidden="true">→</span></a>
           </div>
-        </div>
-      </div>
-
-      <div class="frow flip">
-        <div class="copy reveal">
-          <p class="eyebrow">Getting things done</p>
-          <h3>Say what a message needs, then see who did it.</h3>
-          <p>Tag a message FYI, Needs reply or Action needed. Assign people with a due date and watch the count go up as they tick it off. Ask for read receipts on the few messages that matter, and only on those.</p>
-          <ul class="checks">
-            <li>"Assigned to me" and "Waiting on others" across every conversation</li>
-            <li>Read receipts only when the sender asks, visible to sender and admins</li>
-            <li>Ordinary messages never record who has seen them</li>
-          </ul>
-        </div>
-        <div class="stage">
-          <div class="ui">
-            <div class="msg">
-              <div class="av" style="background:#0f766e">AO</div>
-              <div style="display:grid;gap:8px">
-                <div><span class="who">Ada Okafor</span><span class="time">10:02 AM</span></div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip chip-action">Action needed</span><span class="chip chip-fyi">Due Fri</span></div>
-                <p>Please send your Q1 launch checklist updates to <span class="mention">@launch-team</span> by Friday.</p>
-                <div class="card" style="padding:12px;display:grid;gap:8px;background:var(--p-chip);border-color:var(--p-line)">
-                  <div style="display:flex;justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap"><b id="aiCount">2 of 3 done</b><span class="soft" id="aiWait">Waiting on Priya</span></div>
-                  <div class="bar"><i id="aiBar" style="width:66%"></i></div>
-                  <div class="assignees" id="assignees">
-                    <label><input type="checkbox" checked data-who="Linus"> Linus Berg</label>
-                    <label><input type="checkbox" checked data-who="Maya"> Maya Ruiz</label>
-                    <label><input type="checkbox" data-who="Priya"> Priya Nair <span class="soft">(tick for Priya)</span></label>
+          <div class="stage">
+            <div class="ui">
+              <div class="msg">
+                <div class="av" style="background:#c2410c">PN</div>
+                <div><span class="who">Priya Nair</span><span class="time">4:38 PM</span><p>Can someone check the release notes before tomorrow?</p></div>
+              </div>
+              <div style="padding:0 14px 14px">
+                <div class="composer">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="soft">Reply to</span>
+                    <select id="tzPick" aria-label="Recipient">
+                      <option value="Europe/Berlin|Linus Berg|Berlin">Linus Berg · Berlin</option>
+                      <option value="Asia/Tokyo|Kenji Sato|Tokyo">Kenji Sato · Tokyo</option>
+                      <option value="America/Los_Angeles|Maya Ruiz|Los Angeles">Maya Ruiz · Los Angeles</option>
+                      <option value="Asia/Kolkata|Priya Nair|Bengaluru">Priya Nair · Bengaluru</option>
+                    </select></div>
+                  <div>Sure, can you review section 3 first thing?</div>
+                  <div class="suggest" id="deliverBox">
+                    <span><b id="tzWho">Linus is offline</b> <span class="soft" id="tzTime">(11:40 PM in Berlin).</span> Deliver at 9:00 AM their time?</span>
+                    <span class="btns"><button id="sendNow">Send now</button><button class="go" id="schedule">Schedule</button></span>
                   </div>
-                  <div class="soft" style="font-size:13px" id="seenBy">Seen by 18 of 24</div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </li>
 
-      <div class="frow">
-        <div class="copy reveal">
-          <p class="eyebrow">Huddles and clips</p>
-          <h3>Talk it through without leaving the channel.</h3>
-          <p>Start an audio call in any channel or DM with one click, then add your camera or share your screen. When it ends, Broken posts a summary and the thread becomes the huddle's chat. Record a clip of up to five minutes when a call is too much.</p>
-          <ul class="checks">
-            <li>Self-hosted media on the bundled LiveKit server</li>
-            <li>DM huddles ring, but never during Do Not Disturb</li>
-            <li>Admins turn huddles on or off and cap their size</li>
-          </ul>
-        </div>
-        <div class="stage">
-          <div class="huddle-stage" id="hStage" aria-live="polite">
-            <div class="tilev" id="tileMe"><span class="av" style="background:var(--p-accent);color:var(--p-onAccent)">You</span><small>You</small></div>
-            <div class="tilev"><span class="av" style="background:#0f766e">AO</span><small>Ada</small></div>
-            <div class="tilev"><span class="av" style="background:#c2410c">PN</span><small>Priya</small></div>
+        <li class="fix flip" id="fix-unread">
+          <div class="fix-copy reveal">
+            <p class="fix-was"><span class="fix-n" aria-hidden="true">02</span><span class="sr-only">What’s broken: </span><span class="crack" data-text="47 unread and counting">47 unread and counting</span></p>
+            <h3><span class="sr-only">The fix: </span>One Today list you can actually finish.</h3>
+            <p>Only what needs you lands in Today: mentions, DMs, replies in threads you follow and reminders that are due. Mark it done, snooze it, move on. Busy channels you only browse can wait, and catch-up summarises them when you’re ready.</p>
+            <a class="textlink" href="/features/today">See how Today works <span aria-hidden="true">→</span></a>
           </div>
-          <div class="huddle-bar">
-            <div class="faces"><span class="av speaking" id="spk0" style="background:#0f766e">AO</span><span class="av" id="spk1" style="background:#c2410c">PN</span><span class="av" id="spk2" style="background:var(--p-accent);color:var(--p-onAccent)">You</span></div>
-            <div><b># design</b><div style="font-size:12px;opacity:.75"><span id="hCount">3 in the huddle</span> · <span id="hTime">12:41</span></div></div>
-            <div class="ctrls">
-              <button id="hMic" aria-pressed="false" aria-label="Mute"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-              <button id="hCam" aria-pressed="false" aria-label="Camera"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></button>
-              <button id="hScr" aria-pressed="false" aria-label="Share screen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
-              <button id="hLeave" class="leave" aria-label="Leave huddle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15c5-5 11-5 16 0l-2 3-3-1v-3a9 9 0 00-6 0v3l-3 1z"/></svg></button>
+          <div class="stage">
+            <div class="ui vig-today">
+              <div class="ui-head">☀︎ Today <span class="soft" id="vtLeft">2 left</span><span class="vt-keys"><kbd>e</kbd> done · <kbd>s</kbd> snooze</span></div>
+              <ul>
+                <li class="done"><span class="vt-check" aria-hidden="true">✓</span><div><b>Ada Okafor</b> <span class="soft">· Mention · #launch-q1</span><p>Can you confirm the pricing copy before noon?</p></div><span class="vt-state">Done</span></li>
+                <li><span class="vt-check" aria-hidden="true"></span><div><b>Linus Berg</b> <span class="soft">· DM</span><p>Want to pair on the release notes?</p></div><span class="vt-state">Now</span></li>
+                <li><span class="vt-check" aria-hidden="true"></span><div><b>Reminder</b> <span class="soft">· Due 2:00 PM</span><p>Send the weekly update to #general.</p></div><span class="vt-state soft">Snoozed to 1:45</span></li>
+              </ul>
+              <div class="vt-foot"><span><b>214</b> messages in channels you only browse. Skipped, not lost.</span><span class="chip chip-reply">Catch me up</span></div>
             </div>
           </div>
-          <div class="ui">
-            <div class="msg">
-              <div class="av" style="background:#4338ca">LB</div>
-              <div><span class="who">Linus Berg</span><span class="time">Yesterday</span>
-                <p style="margin-top:4px" id="hSummary"><b>A huddle happened</b> <span class="soft">· 3 participants · 25 min</span></p>
-                <p class="soft" style="font-size:13px;color:var(--p-accentText);margin-top:4px;font-weight:700">4 replies in the huddle chat</p>
+        </li>
+
+        <li class="fix" id="fix-owners">
+          <div class="fix-copy reveal">
+            <p class="fix-was"><span class="fix-n" aria-hidden="true">03</span><span class="sr-only">What’s broken: </span><span class="crack" data-text="“Wait, who’s doing this?”">“Wait, who’s doing this?”</span></p>
+            <h3><span class="sr-only">The fix: </span>Every ask gets an owner and a due date.</h3>
+            <p>Mark a message FYI, Needs reply or Action needed. Assign people, set a due date and watch the count go up as they tick it off. Ask for read receipts on the few messages that matter. Ordinary messages never record who has seen them.</p>
+            <a class="textlink" href="/features/actions">See action messages <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="stage">
+            <div class="ui">
+              <div class="msg">
+                <div class="av" style="background:#0f766e">AO</div>
+                <div style="display:grid;gap:8px">
+                  <div><span class="who">Ada Okafor</span><span class="time">10:02 AM</span></div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip chip-action">Action needed</span><span class="chip chip-fyi">Due Fri</span></div>
+                  <p>Please send your Q1 launch checklist updates to <span class="mention">@launch-team</span> by Friday.</p>
+                  <div class="card" style="padding:12px;display:grid;gap:8px;background:var(--p-chip);border-color:var(--p-line)">
+                    <div style="display:flex;justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap"><b id="aiCount">2 of 3 done</b><span class="soft" id="aiWait">Waiting on Priya</span></div>
+                    <div class="bar"><i id="aiBar" style="width:66%"></i></div>
+                    <div class="assignees" id="assignees">
+                      <label><input type="checkbox" checked data-who="Linus"> Linus Berg</label>
+                      <label><input type="checkbox" checked data-who="Maya"> Maya Ruiz</label>
+                      <label><input type="checkbox" data-who="Priya"> Priya Nair <span class="soft">(tick for Priya)</span></label>
+                    </div>
+                    <div class="soft" style="font-size:13px" id="seenBy">Seen by 18 of 24</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </li>
+
+        <li class="fix flip" id="fix-clients">
+          <div class="fix-copy reveal">
+            <p class="fix-was"><span class="fix-n" aria-hidden="true">04</span><span class="sr-only">What’s broken: </span><span class="crack" data-text="Clients one wrong click from #general">Clients one wrong click from #general</span></p>
+            <h3><span class="sr-only">The fix: </span>Client channels, with the walls built in.</h3>
+            <p>Invite a client into their own channel. They see your team and people from their own company, never another client and never your other channels. They can’t DM other clients or leave the channel, and <b>See as</b> shows you exactly what they see.</p>
+            <a class="textlink" href="/features/messaging">See client channels <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="stage">
+            <div class="ui vig-client">
+              <div class="ui-head"># acme-rollout <span class="chip chip-reply">Client channel</span></div>
+              <div class="vc-people">
+                <div><small>Your team</small><span class="vc-p"><i style="background:#0f766e">AO</i>Ada</span><span class="vc-p"><i style="background:#4338ca">LB</i>Linus</span></div>
+                <div><small>Acme Co.</small><span class="vc-p"><i style="background:#a16207">JD</i>Jordan <em>Client · Acme</em></span></div>
+              </div>
+              <div class="vc-seeas">
+                <b>See as Jordan</b>
+                <ul>
+                  <li class="y">Your team’s messages in #acme-rollout</li>
+                  <li class="y">Other people from Acme Co.</li>
+                  <li class="n">Other clients, or your other channels</li>
+                  <li class="n">DMs with anyone outside this channel</li>
+                  <li class="n">A “Leave channel” button</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="fix" id="fix-meetings">
+          <div class="fix-copy reveal">
+            <p class="fix-was"><span class="fix-n" aria-hidden="true">05</span><span class="sr-only">What’s broken: </span><span class="crack" data-text="Meetings that should’ve been a message">Meetings that should’ve been a message</span></p>
+            <h3><span class="sr-only">The fix: </span>Huddle when it’s faster. Clip when it isn’t.</h3>
+            <p>Start an audio huddle right in the channel, add video or share a screen, and Broken posts a summary to the thread when it ends. When a call is too much, record a clip of up to five minutes and let people watch it when they’re ready.</p>
+            <a class="textlink" href="/features/huddles">See huddles and clips <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="stage">
+            <div class="huddle-stage" id="hStage" aria-live="polite">
+              <div class="tilev" id="tileMe"><span class="av" style="background:var(--p-accent);color:var(--p-onAccent)">You</span><small>You</small></div>
+              <div class="tilev"><span class="av" style="background:#0f766e">AO</span><small>Ada</small></div>
+              <div class="tilev"><span class="av" style="background:#c2410c">PN</span><small>Priya</small></div>
+            </div>
+            <div class="huddle-bar">
+              <div class="faces"><span class="av speaking" id="spk0" style="background:#0f766e">AO</span><span class="av" id="spk1" style="background:#c2410c">PN</span><span class="av" id="spk2" style="background:var(--p-accent);color:var(--p-onAccent)">You</span></div>
+              <div><b># design</b><div style="font-size:12px;opacity:.75"><span id="hCount">3 in the huddle</span> · <span id="hTime">12:41</span></div></div>
+              <div class="ctrls">
+                <button id="hMic" aria-pressed="false" aria-label="Mute"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+                <button id="hCam" aria-pressed="false" aria-label="Camera"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></button>
+                <button id="hScr" aria-pressed="false" aria-label="Share screen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+                <button id="hLeave" class="leave" aria-label="Leave huddle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 15c5-5 11-5 16 0l-2 3-3-1v-3a9 9 0 00-6 0v3l-3 1z"/></svg></button>
+              </div>
+            </div>
+            <div class="ui">
+              <div class="msg">
+                <div class="av" style="background:#4338ca">LB</div>
+                <div><span class="who">Linus Berg</span><span class="time">Yesterday</span>
+                  <p style="margin-top:4px" id="hSummary"><b>A huddle happened</b> <span class="soft">· 3 participants · 25 min</span></p>
+                  <p class="soft" style="font-size:13px;color:var(--p-accentText);margin-top:4px;font-weight:700">4 replies in the huddle chat</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="fix flip" id="fix-admins">
+          <div class="fix-copy reveal">
+            <p class="fix-was"><span class="fix-n" aria-hidden="true">06</span><span class="sr-only">What’s broken: </span><span class="crack" data-text="Admin settings nobody can read">Admin settings nobody can read</span></p>
+            <h3><span class="sr-only">The fix: </span>Every policy is a switch you can read.</h3>
+            <p>No permission matrices. Admins choose who can create channels, invite people or send DMs, how long messages can be edited and how long they’re kept, in plain sentences with sensible defaults. Every change is in the audit log.</p>
+            <a class="textlink" href="/features/admin">See admin controls <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="stage">
+            <div class="ui toggles" role="group" aria-label="Example workspace policies">
+              <div class="trow"><div><b>Members can create public channels</b><small>Admins can always create channels.</small></div><label class="switch"><input type="checkbox" id="t1" checked aria-label="Members can create public channels"><span></span></label></div>
+              <div class="trow"><div><b>Allow guests and clients</b><small>They only see the channels they’re invited to.</small></div><label class="switch"><input type="checkbox" id="t2" checked aria-label="Allow guests and clients"><span></span></label></div>
+              <div class="trow"><div><b>Require two-factor authentication</b><small>Members set it up at their next sign-in.</small></div><label class="switch"><input type="checkbox" id="t3" aria-label="Require two-factor authentication"><span></span></label></div>
+              <div class="trow"><div><b>Message edit window</b><small id="editHint">Members can edit their messages for 15 minutes.</small></div>
+                <div class="seg" role="group" aria-label="Edit window"><button aria-pressed="false" data-edit="forever">Forever</button><button aria-pressed="true" data-edit="15">15 min</button><button aria-pressed="false" data-edit="never">Never</button></div></div>
+              <div class="trow"><div><b>Delete messages after</b><small>An hourly job removes older messages.</small></div><span class="soft" style="font-weight:700">365 days</span></div>
+            </div>
+          </div>
+        </li>
+
+        <li class="fix" id="fix-bills">
+          <div class="fix-copy reveal">
+            <p class="fix-was"><span class="fix-n" aria-hidden="true">07</span><span class="sr-only">What’s broken: </span><span class="crack" data-text="A chat bill that outgrows the team">A chat bill that outgrows the team</span></p>
+            <h3><span class="sr-only">The fix: </span>Pricing that doesn’t punish you for growing.</h3>
+            <p>Free for small teams. After that you pay per member, with guests, clients and bots always free and seats that follow your team within the hour, prorated. Unlimited history on every plan, and self-hosting costs nothing.</p>
+            <a class="textlink" href="/pricing">See pricing <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="stage">
+            <div class="ui vig-bill" aria-label="Example monthly bill">
+              <div class="ui-head">Northwind · Pro, billed yearly <span class="soft">Example</span></div>
+              <dl>
+                <div><dt>Members</dt><dd>24 × <span data-cfg="proYear">$2</span></dd><dd class="amt" data-cfg="proTeam">$48</dd></div>
+                <div><dt>Guests and clients <small>11</small></dt><dd></dd><dd class="amt free">Free</dd></div>
+                <div><dt>Bots and apps <small>4</small></dt><dd></dd><dd class="amt free">Free</dd></div>
+                <div><dt>Message history</dt><dd></dd><dd class="amt free">Unlimited</dd></div>
+                <div class="total"><dt>Per month</dt><dd></dd><dd class="amt" data-cfg="proTeam">$48</dd></div>
+              </dl>
+              <p class="vb-note">First <span data-cfg="freeMemberLimit">15</span> people free on the Free plan. Running it yourself: $0.</p>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="mend reveal" aria-hidden="true"><i></i></div></div>
+
+  <!-- ============ How broken is your team? (home/check.ts, loaded when this comes into view) ============ -->
+  <section class="band check-band" id="check" aria-labelledby="checkTitle">
+    <div class="wrap check">
+      <div class="check-intro">
+        <p class="eyebrow">A one-minute check</p>
+        <h2 id="checkTitle">How broken is your team?</h2>
+        <p class="lede">Five honest questions. You get a score, a label and the fixes that matter for your team.</p>
+        <p class="check-private"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Your answers never leave this page. No sign-up, no tracking.</p>
+      </div>
+      <div class="check-panel">
+        <form class="check-form" id="checkForm" action="/" method="get">
+          <fieldset class="q">
+            <legend><span class="q-n">1 of 5</span>When does work chat reach you?</legend>
+            <div class="opts">
+              <label><input type="radio" name="q1" value="0"><span>During working hours</span></label>
+              <label><input type="radio" name="q1" value="1"><span>Evenings, now and then</span></label>
+              <label><input type="radio" name="q1" value="2"><span>Any hour. Weekends too.</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="q">
+            <legend><span class="q-n">2 of 5</span>Open your chat app. How many unread badges?</legend>
+            <div class="opts">
+              <label><input type="radio" name="q2" value="0"><span>A few, and I know what they are</span></label>
+              <label><input type="radio" name="q2" value="1"><span>Dozens</span></label>
+              <label><input type="radio" name="q2" value="2"><span>I stopped counting</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="q">
+            <legend><span class="q-n">3 of 5</span>Someone asks “can someone look at this?” What happens next?</legend>
+            <div class="opts">
+              <label><input type="radio" name="q3" value="0"><span>Someone says “on it”, and does it</span></label>
+              <label><input type="radio" name="q3" value="1"><span>Someone gets to it… eventually</span></label>
+              <label><input type="radio" name="q3" value="2"><span>Three people do it, or nobody does</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="q">
+            <legend><span class="q-n">4 of 5</span>How many of your meetings could have been a message?</legend>
+            <div class="opts">
+              <label><input type="radio" name="q4" value="0"><span>Hardly any</span></label>
+              <label><input type="radio" name="q4" value="1"><span>One or two a week</span></label>
+              <label><input type="radio" name="q4" value="2"><span>Most of them</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="q">
+            <legend><span class="q-n">5 of 5</span>Where do you talk with clients and partners?</legend>
+            <div class="opts">
+              <label><input type="radio" name="q5" value="0"><span>Nowhere, or somewhere tidy</span></label>
+              <label><input type="radio" name="q5" value="1"><span>Long email threads and a guest account or two</span></label>
+              <label><input type="radio" name="q5" value="2"><span>Somewhere I hope they can’t see #general</span></label>
+            </div>
+          </fieldset>
+          <div class="check-go">
+            <button class="btn btn-primary" type="submit">Show my score</button>
+            <span class="check-progress" id="checkProgress" aria-live="polite"></span>
+          </div>
+          <noscript><p class="check-noscript">The score needs JavaScript. The short version: every answer on the right is a habit Broken fixes. The list above shows how.</p></noscript>
+        </form>
+        <div class="check-result" id="checkResult" hidden></div>
       </div>
     </div>
   </section>
 
+  <div class="wrap"><div class="mend reveal" aria-hidden="true"><i></i></div></div>
+
   <section class="band">
     <div class="wrap">
       <div class="section-head reveal">
-        <p class="eyebrow">Beyond messages</p>
-        <h2>Write, track and automate in the same place you talk.</h2>
-        <p class="lede">Pick a tab and try it. Everything here works the way it does in the app.</p>
+        <p class="eyebrow">And the rest of the toolkit</p>
+        <h2>Canvases, lists, workflows and AI, so you can retire a few other tools.</h2>
+        <p class="lede">Write, track and automate in the same place you talk. Pick a tab and try it; everything here works the way it does in the app.</p>
       </div>
       <div class="tour">
         <div class="tour-tabs" role="tablist" aria-label="Product tour">
@@ -416,99 +612,57 @@
     </div>
   </section>
 
-  <section class="band band-alt">
-    <div class="wrap frow">
-      <div class="copy reveal">
-        <p class="eyebrow">App Directory <span class="draft">New</span></p>
-        <h3>Add the tools your team already uses, or one a developer built for you.</h3>
-        <p>Browse apps made by the Broken community. Admins approve what gets installed and see exactly what each app can read. Developers publish their own apps and get paid through Stripe.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-primary" href="/apps">Browse apps</a><a class="btn btn-ghost" href="/for-developers">Build an app</a></div>
-      </div>
-      <div class="stage">
-        <div class="apps-grid" style="grid-template-columns:minmax(0,1fr)" id="appsTeaser"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band band-alt">
-    <div class="wrap frow">
-      <div class="copy reveal">
-        <p class="eyebrow">Admin console</p>
-        <h3>Every policy is a switch you can read.</h3>
-        <p>No permission matrices. Admins pick who can do what, how long messages can be edited, how long they're kept, and whether guests are allowed. Changes apply at once, on web and mobile.</p>
-        <ul class="checks">
-          <li>Roles: Owner, Admin, Member and Guest</li>
-          <li>Audit log of every admin action</li>
-          <li>The last owner can never leave a workspace</li>
-        </ul>
-      </div>
-      <div class="stage">
-        <div class="ui toggles" role="group" aria-label="Example workspace policies">
-          <div class="trow"><div><b>Members can create public channels</b><small>Admins can always create channels.</small></div><label class="switch"><input type="checkbox" id="t1" checked aria-label="Members can create public channels"><span></span></label></div>
-          <div class="trow"><div><b>Allow guests</b><small>Guests only see the channels they're invited to.</small></div><label class="switch"><input type="checkbox" id="t2" checked aria-label="Allow guests"><span></span></label></div>
-          <div class="trow"><div><b>Require two-factor authentication</b><small>Members set it up at their next sign-in.</small></div><label class="switch"><input type="checkbox" id="t3" aria-label="Require two-factor authentication"><span></span></label></div>
-          <div class="trow"><div><b>Message edit window</b><small id="editHint">Members can edit their messages for 15 minutes.</small></div>
-            <div class="seg" role="group" aria-label="Edit window"><button aria-pressed="false" data-edit="forever">Forever</button><button aria-pressed="true" data-edit="15">15 min</button><button aria-pressed="false" data-edit="never">Never</button></div></div>
-          <div class="trow"><div><b>Delete messages after</b><small>An hourly job removes older messages.</small></div><span class="soft" style="font-weight:700">365 days</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="dark-band band">
+  <!-- ============ Honest specifics ============ -->
+  <section class="dark-band band proof" aria-labelledby="proofTitle">
     <div class="wrap">
       <div class="section-head reveal">
-        <p class="eyebrow">Security</p>
-        <h2 style="color:#fff">Enterprise sign-in without the enterprise sales call.</h2>
-        <p class="lede">Each workspace connects its own identity provider after proving it owns its email domain. Admins choose how strict to be.</p>
+        <p class="eyebrow">Honest specifics</p>
+        <h2 id="proofTitle" style="color:var(--ink-text)">No logo wall. Just how it works.</h2>
+        <p class="lede">We’d rather show you the wiring than a row of famous names. Here’s what you can check for yourself.</p>
       </div>
-      <div class="sec-grid">
-        <div><h3>SAML 2.0 and OpenID Connect</h3><p>Okta, Microsoft Entra ID, Google Workspace and others, with a test sign-in that shows what the IdP sent.</p></div>
-        <div><h3>SCIM 2.0 provisioning</h3><p>Create, update and deactivate members, and keep user groups in sync from your directory.</p></div>
-        <div><h3>Two-factor and sessions</h3><p>Authenticator apps with recovery codes. See every signed-in device and sign any of them out.</p></div>
-        <div><h3>Isolated workspaces</h3><p>Every query is scoped to one workspace. Outsiders get "not found", so workspaces can't be probed.</p></div>
-      </div>
-      <p style="margin-top:32px"><a class="btn btn-outline-light" href="/security">Read how Broken keeps workspaces safe</a></p>
-    </div>
-  </section>
-
-  <section class="band">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Two ways to run it</p>
-        <h2>Start in the cloud today, or host it yourself.</h2>
-      </div>
-      <div class="grid-2">
-        <div class="card choice">
-          <h3>Broken Cloud <span class="draft">Draft</span></h3>
-          <p class="muted">Create a workspace in under a minute. We run the servers, updates and backups.</p>
-          <ul class="checks"><li>Free for up to 15 people, then from $2 per member</li><li>Sign up with email, Google or Apple</li><li>Invite your team by email or link</li></ul>
-          <p><a class="btn btn-primary" href="/start">Create a workspace</a></p>
+      <div class="proof-grid">
+        <div class="proof-item">
+          <h3>Your data leaves when you do</h3>
+          <p>Owners export everything, any time, as a Slack-compatible ZIP, JSON or per-channel CSV. Retention rules and legal holds are settings, not support tickets.</p>
         </div>
-        <div class="card choice">
-          <h3>Self-hosted</h3>
-          <p class="muted">Run Broken on your own machine or a single DigitalOcean Droplet with Docker.</p>
+        <div class="proof-item">
+          <h3>Sign-in your security team will like</h3>
+          <p>SAML 2.0 and OpenID Connect SSO, SCIM 2.0 provisioning, required two-factor, and a list of every signed-in device you can sign out.</p>
+        </div>
+        <div class="proof-item">
+          <h3>Workspaces sealed off</h3>
+          <p>Every query is scoped to one workspace. Outsiders get “not found”, so a workspace can’t even be probed.</p>
+        </div>
+        <div class="proof-item">
+          <h3>In your pocket, politely</h3>
+          <p>Apps for iPhone (iPhone Duo included), iPad and Android, plus the web. Push notifications respect your quiet hours too.</p>
+        </div>
+        <div class="proof-item proof-wide">
+          <h3>Run it on your own server</h3>
+          <p>The same Broken runs on your machine with Docker. Huddles use a bundled LiveKit media server, not a third party.</p>
 <div class="code"><span class="c"># one-time setup, then open http://localhost</span>
 git clone https://github.com/hjames82/huddle.git
-cd huddle && ./scripts/setup.sh</div>
-          <p><a class="btn btn-ghost" href="/docs/selfhost">Read the install guide</a></p>
+cd huddle &amp;&amp; ./scripts/setup.sh</div>
         </div>
       </div>
-      <div style="margin-top:40px;display:grid;gap:14px">
-        <p class="eyebrow">On every device</p>
-        <div class="platforms">
-          <span>Web browser</span><span>iPhone, iPad and iPhone Duo</span><span>Android</span><span>Browser and mobile push</span>
-        </div>
-        <p><a class="textlink" href="/download">Get the apps →</a></p>
+      <p class="proof-notrack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>And this website has no analytics and no ad pixels. The check above runs in your browser and sends nothing anywhere.</p>
+      <div class="proof-links">
+        <a class="btn btn-outline-light" href="/security">How Broken keeps workspaces safe</a>
+        <a class="btn btn-outline-light" href="/docs/selfhost">Read the self-hosting guide</a>
+        <a class="btn btn-outline-light" href="/download">Get the apps</a>
       </div>
     </div>
   </section>
 
-  <section class="cta-band">
+  <section class="cta-band cta-mend">
     <div class="wrap cta-inner">
-      <h2>Give your team one calm place to work.</h2>
+      <svg class="cta-mark reveal" viewBox="0 0 64 64" aria-hidden="true"><path class="p1" d="M36.95 8H21A14 14 0 0 0 7 22V52Q7 57 11 54L19 47.6Q22 46 25 46H26.06Z"/><path class="p2" d="M42.66 5.5H43.72A14 14 0 0 1 57.72 19.5V29.5A14 14 0 0 1 43.72 43.5H31.77Z"/></svg>
+      <div class="cta-copy">
+        <h2>Your team’s not broken for long.</h2>
+        <p>Free for up to <span data-cfg="freeMemberLimit">15</span> people. Set up in about two minutes. Bring your Slack history along.</p>
+      </div>
       <div class="acts">
-        <a class="btn btn-light" href="/start">Create a workspace</a>
+        <a class="btn btn-light btn-mend" href="/start">Fix it free</a>
         <a class="btn btn-outline-light" href="/pricing">See pricing</a>
       </div>
     </div>
@@ -519,8 +673,8 @@ cd huddle && ./scripts/setup.sh</div>
 <div class="view" data-view="features">
   <div class="wrap page-hero">
     <p class="eyebrow">Features</p>
-    <h1>Everything your team uses every day.</h1>
-    <p class="lede">Broken covers what teams expect from a chat app, plus the parts people usually bolt on: calls, docs, trackers, workflows and an API. Here it all is, in plain words.</p>
+    <h1>Every fix, in plain words.</h1>
+    <p class="lede">Pings at all hours, unread piles, asks nobody owns: each habit that wears a team down has a fix in Broken. Here is all of it, from channels and calls to docs, trackers, workflows, an API and admin controls.</p>
   </div>
   <div class="wrap f-layout">
     <nav class="f-nav" aria-label="Feature groups">
@@ -541,6 +695,7 @@ cd huddle && ./scripts/setup.sh</div>
           <div class="f-item"><h4>Channel managers</h4><p>Give people control of a single channel without making them workspace admins.</p></div>
           <div class="f-item"><h4>Threads</h4><p>Reply in a thread and "Also send to channel". A Threads view keeps followed threads with their own unread counts.</p></div>
           <div class="f-item"><h4>Formatting and emoji</h4><p>Bold, code blocks, quotes and lists from a toolbar or shortcuts. A full picker, :shortcodes: and custom workspace emoji.</p></div>
+          <div class="f-item"><h4>Client channels</h4><p>Invite clients into their own channel. They see your team and their own company, never other clients or your other channels, and they can’t leave. <a class="textlink" href="/help/client-channels">How it works</a></p></div>
           <div class="f-item"><h4>Mentions and groups</h4><p>Mention people, user groups like @design, or @here and @channel.</p></div>
           <div class="f-item"><h4>Message actions</h4><p>Edit, delete, pin, save, forward, copy a link, or mark as unread with a "New messages" line.</p></div>
           <div class="f-item"><h4>Files and previews</h4><p>Upload files and images, browse them in one place, and get safe link previews.</p></div>
@@ -740,8 +895,8 @@ curl -X POST https://<span class="k">broken.team</span>/api/v1/chat.postMessage 
 <div class="view" data-view="pricing">
   <div class="wrap page-hero">
     <p class="eyebrow">Pricing <span class="draft">Proposed prices</span></p>
-    <h1>Everything Slack charges for, at about a third of the price.</h1>
-    <p class="lede">Unlimited history on every plan, single sign-on on Business, and guests are always free. Host it yourself and it costs nothing.</p>
+    <h1>Team chat that doesn’t break the budget.</h1>
+    <p class="lede">Everything Slack charges for, at about a third of the price. Unlimited history on every plan, single sign-on on Business, and guests and clients are always free. Host it yourself and it costs nothing.</p>
     <div style="margin-top:12px"><div class="billing" role="group" aria-label="Billing period">
       <button type="button" data-interval="year" aria-pressed="true">Billed yearly</button>
       <button type="button" data-interval="month" aria-pressed="false">Billed monthly</button>
@@ -1254,10 +1409,11 @@ curl -X POST https://<span class="k">broken.team</span>/api/v1/chat.postMessage 
 <div class="view" data-view="about">
   <div class="wrap page-hero">
     <p class="eyebrow">About</p>
-    <h1>Team chat without the noise.</h1>
+    <h1>Why we called it Broken.</h1>
   </div>
   <div class="wrap prose" style="padding-bottom:96px">
-    <p>Broken started as a simple question: why does team chat keep getting louder? We built a chat app where the default is calm: a Today list you clear like email, messages that arrive in working hours, and admin settings anyone can read.</p>
+    <p>Every team we’ve worked on was a little broken. Not the people: the habits and the tools. Pings at 11pm. Forty-seven unread channels. A question asked three times and answered by nobody. A client one wrong click from #general. Most chat apps make those habits louder.</p>
+    <p>So we named the company after the problem and built the fix. Broken is a chat app where the default is calm: a Today list you clear like email, messages that arrive in working hours, asks with an owner and a due date, client channels with the walls built in, and admin settings anyone can read. Our logo is a speech bubble with one clean break in it, because every team has one, and a break you can see is a break you can fix.</p>
     <p>Broken is used in our cloud at <b>broken.team</b>, and the same software can run on your own server with Docker. Huddles (our audio and video calls) run on a media server we operate, not a third party.</p>
     <p>We charge per member, keep guests and bots free, and let you export everything whenever you like. If something could be better, <a href="/contact">tell us</a>.</p>
   </div>
@@ -1272,7 +1428,7 @@ curl -X POST https://<span class="k">broken.team</span>/api/v1/chat.postMessage 
     <div class="foot-grid">
       <div style="display:grid;gap:12px;align-content:start">
         <a class="brand" href="/"><svg class="brand-mark" width="28" height="28" aria-hidden="true"><use href="#mark"/></svg>Broken</a>
-        <p class="muted" style="font-size:15px;max-width:32ch">Team chat that stays simple, and stays yours.</p>
+        <p class="muted" style="font-size:15px;max-width:32ch">Every team is a little broken. Broken is the fix.</p>
         <div class="mode-pick" role="group" aria-label="Colour mode">
           <button type="button" data-mode-set="system" aria-pressed="true">Auto</button>
           <button type="button" data-mode-set="light" aria-pressed="false">Light</button>

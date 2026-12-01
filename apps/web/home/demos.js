@@ -322,7 +322,7 @@ export function initDemos() {
   $('cats').addEventListener('click', function (e) { var b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; $('cats').querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); renderApps(); });
   $('appSearch').addEventListener('input', renderApps);
   renderApps();
-  $('appsTeaser').innerHTML = [APPS[0], APPS[1], APPS[2]].map(function (a) { return appCard(a, 'button'); }).join('');
+  if ($('appsTeaser')) $('appsTeaser').innerHTML = [APPS[0], APPS[1], APPS[2]].map(function (a) { return appCard(a, 'button'); }).join('');
 
   var lastFocus = null;
   function openApp(name) {

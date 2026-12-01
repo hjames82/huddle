@@ -839,3 +839,7 @@ html.has-session .mobile-menu .signed-in { display: grid; }
 }
 .preview-bar button:disabled { opacity: 0.6; cursor: default; }
 .preview-sep { opacity: 0.6; }
+
+/* ---------------------------------------------------------------- 404: the mark, broken a little too far */
+.nf-mark { width: 88px; height: 88px; fill: var(--p-accent); overflow: visible; margin-bottom: 8px; }
+.nf-mark .p2 { transform: translate(7px, -7px) rotate(9deg); transform-origin: 44px 24px; transform-box: view-box; }
