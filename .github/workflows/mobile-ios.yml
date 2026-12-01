@@ -58,11 +58,14 @@ jobs:
         id: xcode
         run: |
           set -euo pipefail
+          echo "Installed:"; ls -d /Applications/Xcode*.app || true
           pick=""
-          if [ -d "/Applications/Xcode_${XCODE_WANT}.app" ]; then
+          if [[ "$XCODE_WANT" == *.* && -d "/Applications/Xcode_${XCODE_WANT}.app" ]]; then
+            # An exact version was asked for (e.g. 27.1).
             pick="/Applications/Xcode_${XCODE_WANT}.app"
           else
-            # Newest stable Xcode_<want>.x (no betas / release candidates).
+            # Newest stable Xcode_<want>.x (no betas / release candidates). Xcode_27.app is 27.0, so
+            # look at every Xcode_27*.app: expo-dev-launcher needs the iOS 27.1 SDK or newer.
             pick=$(find /Applications -maxdepth 1 -name "Xcode_${XCODE_WANT}*.app" ! -iname '*beta*' ! -iname '*release_candidate*' ! -iname '*_rc*' 2>/dev/null | sort -V | tail -n 1)
           fi
           if [ -z "$pick" ]; then
