@@ -67,7 +67,7 @@ export function WebsiteCard() {
               <Switch label="Website online" on={!s.offline} disabled={busy} onChange={(v) => void toggle(v)} />
               <span>{s.offline ? 'Offline' : 'Online'}</span>
             </label>
-            <Button size="sm" icon="external" onClick={() => window.open('/', '_blank', 'noopener')}>
+            <Button size="sm" icon="external" onClick={() => window.open('/?site', '_blank', 'noopener')}>
               Preview website
             </Button>
           </div>
