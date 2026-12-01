@@ -944,7 +944,10 @@ export class ApiClient {
   declineHuddle(wid: string, hid: string) {
     return this.request<void>('POST', `/w/${wid}/huddles/${hid}/decline`, {});
   }
-  /** Admin → Huddles. */
+  /** billing: whether this server sells plans, and the list prices (no sign-in needed). */
+  billingPlans() {
+    return this.request<{ configured: boolean; trialDays: number; freeMemberLimit: number; plans: import('./billing').BillingPlanInfo[] }>('GET', '/billing/plans');
+  }
   /** billing: the workspace's plan (Stripe). */
   billing(wid: string) {
     return this.request<{ billing: import('./billing').WorkspaceBilling }>('GET', `/w/${wid}/billing`);
@@ -957,6 +960,11 @@ export class ApiClient {
   billingPortal(wid: string) {
     return this.request<{ url: string }>('POST', `/w/${wid}/billing/portal`, {});
   }
+  /** billing: how a Checkout session ended (the website's /checkout/success page); a paid one is applied at once. */
+  billingConfirmCheckout(wid: string, sessionId: string) {
+    return this.request<{ status: string; billing: import('./billing').WorkspaceBilling }>('GET', `/w/${wid}/billing/checkout/${encodeURIComponent(sessionId)}`);
+  }
+  /** Admin → Huddles. */
   updateHuddleSettings(wid: string, s: import('./huddles').HuddleSettings) {
     return this.request<{ settings: import('./huddles').HuddleSettings; capability: import('./huddles').HuddleCapability; ended: number }>('PUT', `/w/${wid}/huddles/settings`, s as unknown as Json);
   }

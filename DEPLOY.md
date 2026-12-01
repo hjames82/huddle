@@ -910,7 +910,7 @@ Nothing to configure on the server: migration `014_clients.sql` adds everything.
 ## 6i. Billing with Stripe (hosted plans)
 
 Billing is **off** unless Stripe keys are set, and with it off every workspace has every feature. Turn it on
-only if you sell Huddle to other teams.
+only if you sell Broken to other teams.
 
 1. In the Stripe dashboard, create one product per plan (**Pro** and **Business**) with recurring
    **per-unit** prices: monthly and yearly for each. Our list prices are Pro $2.50 / month or $2 / month
@@ -930,7 +930,12 @@ How it works:
 
 - **Admin → Billing** shows the plan, trial and renewal dates, and the billable member count. Only owners
   can start checkout (Stripe Checkout, 30-day trial the first time) or open the portal.
-- The website's *Create a workspace* flow sends people on Pro or Business straight to Stripe Checkout.
+- The website's checkout (`/pricing` → `/checkout?plan=pro&interval=year`) has people sign up or sign in, pick a
+  workspace they own and go to Stripe Checkout. Stripe returns to `/checkout/success?workspace=…&session_id=…`
+  (which confirms the session with `GET /api/w/:wid/billing/checkout/:sessionId` and applies it at once, before
+  the webhook) or `/checkout/cancel`. `GET /api/billing/plans` (no sign-in) tells the site whether billing is on;
+  when it's off the site says "Billing isn't enabled on this server" and offers the free plan.
+- Set `APP_URL` to the public address (e.g. `https://broken.team`): Stripe's return URLs are built from it.
 - **Billable members** are owners, admins and members who aren't deactivated. Guests and bots are free. An
   hourly job sets the subscription quantity to that count, prorated.
 - **Email:** receipts (`invoice.paid`) and failed-payment notices go to the workspace owners through the

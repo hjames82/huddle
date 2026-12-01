@@ -34,8 +34,15 @@
 		# Always re-check the app shell so updates show up immediately after a rebuild.
 		@shell not path /assets/*
 		header @shell Cache-Control "no-cache"
-		# /home/ is the public website (apps/web/home); everything else falls back to the app.
-		try_files {path} {path}/index.html /index.html
+		# The public website (apps/web/home, built to /home/index.html) owns these clean URLs; keep the list in
+		# step with apps/web/src/lib/sitePaths.ts. Signed-in visitors at / are sent on to their workspace by the
+		# page itself. Everything else is the web app.
+		@site path / /features /features/* /pricing /apps /for-developers /security /docs /docs/* /help /help/* /download /start /checkout /checkout/* /contact /about /terms /privacy /acceptable-use
+		rewrite @site /home/index.html
+		# Old website links (/home/, /home/#pricing) keep working; the page maps the #view to its clean URL.
+		@oldHome path /home /home/
+		redir @oldHome / 308
+		try_files {path} /index.html
 		file_server
 	}
 

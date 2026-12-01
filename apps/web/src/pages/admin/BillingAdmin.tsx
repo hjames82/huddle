@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { billingActive, planName, type BillingInterval, type WorkspaceBilling } from '@huddle/shared';
+import { TRIAL_DAYS, billingActive, planName, type BillingInterval, type WorkspaceBilling } from '@huddle/shared';
 import { api, errMsg } from '../../lib/api';
 import { useWorkspace } from '../../state/workspace';
 import { Button } from '../../components/ui/Button';
@@ -49,7 +49,7 @@ export function BillingAdmin() {
     return (
       <div className="policies">
         <div className="inline-notice" role="status">
-          <Icon name="info" /> This server doesn’t charge for Huddle, so every feature is on. The people who run it can turn on paid plans by adding Stripe keys (see DEPLOY.md → Billing).
+          <Icon name="info" /> This server doesn’t charge for Broken, so every feature is on. The people who run it can turn on paid plans by adding Stripe keys (see DEPLOY.md → Billing).
         </div>
       </div>
     );
@@ -123,7 +123,7 @@ export function BillingAdmin() {
                   disabled={!b.canManage || !p.available[interval] || !!busy}
                   onClick={() => go(p.plan, () => api.billingCheckout(wid, p.plan as 'pro' | 'business', interval))}
                 >
-                  {busy === p.plan ? 'Opening Stripe…' : b.trialEndsAt ? `Choose ${p.name}` : 'Start 30-day trial'}
+                  {busy === p.plan ? 'Opening Stripe…' : b.trialEndsAt ? `Choose ${p.name}` : `Start ${TRIAL_DAYS}-day trial`}
                 </Button>
               </SettingRow>
             ))}

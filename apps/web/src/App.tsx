@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, type ReactNode } from 'react';
 import { lazyPage } from './lib/lazyPage';
+import { isSitePath } from './lib/sitePaths';
 import { AuthProvider, useAuth } from './state/auth';
 import { SocketProvider } from './state/socket';
 import { WorkspaceHome, WorkspaceLayout } from './pages/WorkspaceLayout';
@@ -56,15 +57,43 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** "/" shows the public website to signed-out visitors and opens the last workspace for everyone else. */
+/**
+ * "/" is the public website (deploy/Caddyfile and vite.config.ts serve it there), so the app only renders
+ * it after a client-side navigation, or on a server that doesn't rewrite "/". Signed-in people go to their
+ * last workspace; everyone else gets the website. /home/index.html is a real file on every setup, so this
+ * can never loop back here.
+ */
 function Home() {
   const { user, loading } = useAuth();
   const signedOut = !loading && !user;
   useEffect(() => {
-    if (signedOut) window.location.replace(`/home/${window.location.hash}`);
+    if (signedOut) window.location.replace(`/home/index.html${window.location.search}${window.location.hash}`);
   }, [signedOut]);
   if (!user) return <div className="splash">Loading…</div>;
   return <LastWorkspace />;
+}
+
+/**
+ * A website page (/pricing, /help, /checkout?…) reached inside the app, e.g. as `next` after signing in.
+ * Loads the website's real file with the page to show, so it works (and can't loop) whatever the server
+ * rewrites; the website puts the clean URL back in the address bar.
+ */
+function WebsitePage() {
+  useEffect(() => {
+    const to = window.location.pathname + window.location.search;
+    window.location.replace(`/home/index.html?to=${encodeURIComponent(to)}${window.location.hash}`);
+  }, []);
+  return <div className="splash">Loading…</div>;
+}
+
+function Fallback() {
+  const loc = useLocation();
+  if (isSitePath(loc.pathname)) return <WebsitePage />;
+  return (
+    <RequireAuth>
+      <LastWorkspace />
+    </RequireAuth>
+  );
 }
 
 function LastWorkspace() {
@@ -149,7 +178,7 @@ export function App() {
               <Route path="workflows/:workflowId/:tab" element={<WorkflowBuilderPage />} />
             </Route>
             <Route path="/" element={<Home />} />
-            <Route path="*" element={<RequireAuth><LastWorkspace /></RequireAuth>} />
+            <Route path="*" element={<Fallback />} />
           </Routes>
         </BrowserRouter>
         <TooltipLayer />

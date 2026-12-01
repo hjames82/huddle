@@ -172,7 +172,10 @@ export async function startCheckout(t: Tenant, plan: BillingPlan, interval: Bill
   if (!price) throw badRequest('That plan isn’t available on this server', 'plan_unavailable');
   const customer = await ensureCustomer(t);
   const seats = Math.max(1, await billableMembers(t.workspace.id));
-  const base = `${config.appUrl}/w/${t.workspace.id}/admin/billing`;
+  // The website's /checkout/success and /checkout/cancel pages (apps/web/home) confirm the session and send
+  // the owner on to the workspace or Admin → Billing. Stripe fills in {CHECKOUT_SESSION_ID}.
+  const back = `${config.appUrl.replace(/\/$/, '')}/checkout`;
+  const ws = encodeURIComponent(t.workspace.id);
   // One subscription per workspace: the row is locked while the previous Checkout session is expired and a
   // new one is created, so two clicks (or two owners) can't leave two sessions that could both be paid.
   return tx(async (c) => {
@@ -197,8 +200,8 @@ export async function startCheckout(t: Tenant, plan: BillingPlan, interval: Bill
     subscription_data: { metadata: { workspace_id: t.workspace.id }, ...(hadTrial ? {} : { trial_period_days: TRIAL_DAYS }) },
     metadata: { workspace_id: t.workspace.id },
     allow_promotion_codes: 'true',
-    success_url: `${base}?checkout=success`,
-    cancel_url: `${base}?checkout=canceled`,
+    success_url: `${back}/success?workspace=${ws}&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${back}/cancel?workspace=${ws}`,
     });
   }
 }
@@ -218,6 +221,37 @@ async function closeCheckout(id: string) {
     if ((await stripe<{ status: string }>('GET', `/v1/checkout/sessions/${id}`)).status === 'complete') throw alreadySubscribed();
     throw e;
   }
+}
+
+/**
+ * The website's /checkout/success page: how a Checkout session for this workspace ended. A completed one is
+ * applied straight away (from the subscription as Stripe has it now), so the page doesn't have to wait for
+ * the webhook; the webhook applying it again later is harmless.
+ */
+export async function confirmCheckout(t: Tenant, sessionId: string): Promise<{ status: string; billing: WorkspaceBilling }> {
+  requireBillingOwner(t);
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) throw badRequest('Unknown checkout session', 'bad_session');
+  const s = await stripe<{ id: string; status: string; client_reference_id?: string | null; subscription?: string | null; metadata?: Record<string, string> }>(
+    'GET',
+    `/v1/checkout/sessions/${sessionId}`,
+  );
+  const wid = s.client_reference_id ?? s.metadata?.workspace_id;
+  // Another workspace's session reads as not found, like every other cross-workspace id.
+  if (wid !== t.workspace.id) throw new HttpError(404, 'not_found', 'Checkout session not found');
+  if (s.status === 'complete' && s.subscription) {
+    const sub = await stripe('GET', `/v1/subscriptions/${s.subscription}`);
+    if (!sub.metadata?.workspace_id) sub.metadata = { ...(sub.metadata ?? {}), workspace_id: t.workspace.id };
+    await tx(async (c) => {
+      await applySubscription(sub, c);
+      await q(`UPDATE workspace_billing SET checkout_session_id=NULL WHERE workspace_id=$1 AND checkout_session_id=$2`, [t.workspace.id, s.id], c);
+    });
+  }
+  return { status: s.status ?? 'open', billing: await getBilling(t) };
+}
+
+/** What the public website shows before anyone signs in: whether this server sells plans, and at what price. */
+export function publicPlans() {
+  return { configured: billingConfigured(), trialDays: TRIAL_DAYS, freeMemberLimit: FREE_MEMBER_LIMIT, plans: plansInfo() };
 }
 
 export async function openPortal(t: Tenant): Promise<{ url: string }> {
@@ -327,9 +361,9 @@ async function applyEvent(ev: any, c: Queryable): Promise<string> {
       if (!wid) return 'unknown_workspace';
       await emailOwners(wid, (to, ws) => ({
         to: to.email,
-        subject: `Receipt for ${ws} on Huddle: ${money(o.amount_paid, o.currency)}`,
+        subject: `Receipt for ${ws} on Broken: ${money(o.amount_paid, o.currency)}`,
         heading: `Thanks, we received ${money(o.amount_paid, o.currency)}`,
-        paragraphs: [`Hi ${to.name},`, `This pays for ${ws}'s Huddle plan. Your invoice and receipt are on Stripe.`],
+        paragraphs: [`Hi ${to.name},`, `This pays for ${ws}'s Broken plan. Your invoice and receipt are on Stripe.`],
         button: o.hosted_invoice_url ? { label: 'View receipt', url: o.hosted_invoice_url } : undefined,
         footer: 'Owners can update the card or download invoices from Admin → Billing.',
       }));
@@ -340,7 +374,7 @@ async function applyEvent(ev: any, c: Queryable): Promise<string> {
       if (!wid) return 'unknown_workspace';
       await emailOwners(wid, (to, ws) => ({
         to: to.email,
-        subject: `Payment failed for ${ws} on Huddle`,
+        subject: `Payment failed for ${ws} on Broken`,
         heading: 'We couldn’t take your payment',
         paragraphs: [`Hi ${to.name},`, `The card on file for ${ws} was declined. Update it so your plan keeps working. Stripe will try again over the next few days.`],
         button: { label: 'Update payment method', url: `${config.appUrl}/w/${wid}/admin/billing` },

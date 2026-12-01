@@ -4,11 +4,12 @@ import { HttpError } from '../lib/errors';
 import { tracked } from '../lib/jobRuns';
 import { resolveTenant } from '../lib/tenant';
 import { parse, z } from '../lib/validate';
-import { getBilling, handleStripeEvent, openPortal, startCheckout, verifyStripeSignature } from '../lib/billing';
+import { confirmCheckout, getBilling, handleStripeEvent, openPortal, publicPlans, startCheckout, verifyStripeSignature } from '../lib/billing';
 
 /**
  * billing: Stripe plans. Registered once under /api:
  *   /billing/stripe-webhook        Stripe → us, signed with STRIPE_WEBHOOK_SECRET
+ *   /billing/plans                  public: is billing on, prices, trial length (the website's pricing/checkout)
  *   /w/:wid/billing                 members read the plan; owners start checkout or open the portal
  */
 export async function billingRoutes(app: FastifyInstance) {
@@ -25,6 +26,8 @@ export async function billingRoutes(app: FastifyInstance) {
     });
   });
 
+  app.get('/billing/plans', async () => publicPlans());
+
   await app.register(
     async (w) => {
       w.decorateRequest('tenant', null as any);
@@ -34,6 +37,7 @@ export async function billingRoutes(app: FastifyInstance) {
         const b = parse(z.object({ plan: z.enum(['pro', 'business']), interval: z.enum(['month', 'year']).default('year') }), req.body);
         return startCheckout(req.tenant, b.plan, b.interval);
       });
+      w.get('/billing/checkout/:sessionId', async (req) => confirmCheckout(req.tenant, (req.params as { sessionId: string }).sessionId));
       w.post('/billing/portal', async (req) => openPortal(req.tenant));
     },
     { prefix: '/w/:wid' },

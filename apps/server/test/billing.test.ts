@@ -10,6 +10,7 @@ import { Client, mailbox, setup, signup, workspaceWith } from './helpers';
 const calls: { method: string; path: string; body: URLSearchParams }[] = [];
 const subscriptions = new Map<string, any>();
 const sessions = new Map<string, string>(); // checkout session id → status
+const sessionInfo = new Map<string, Record<string, unknown>>(); // extra fields a session read returns
 let failSubscriptionFetch = false;
 const WH_SECRET = 'whsec_test_123';
 
@@ -28,7 +29,7 @@ function fakeStripe(): typeof fetch {
     const cs = u.pathname.match(/^\/v1\/checkout\/sessions\/(cs_\d+)(\/expire)?$/);
     if (cs) {
       if (cs[2]) sessions.set(cs[1], 'expired');
-      return ok({ id: cs[1], status: sessions.get(cs[1]) });
+      return ok({ id: cs[1], status: sessions.get(cs[1]), ...(sessionInfo.get(cs[1]) ?? {}) });
     }
     if (failSubscriptionFetch && u.pathname.startsWith('/v1/subscriptions/')) return new Response('{"error":{"message":"boom"}}', { status: 500 });
     if (u.pathname === '/v1/billing_portal/sessions') return ok({ url: 'https://billing.stripe.test/p_1' });
@@ -84,6 +85,7 @@ beforeEach(async () => {
   calls.length = 0;
   subscriptions.clear();
   sessions.clear();
+  sessionInfo.clear();
   failSubscriptionFetch = false;
   mailbox.length = 0;
   Object.assign(config.stripe, JSON.parse(JSON.stringify(saved)));
@@ -118,6 +120,9 @@ describe('billing', () => {
     expect(cs.body.get('line_items[0][quantity]')).toBe('2'); // owner + member; the guest is free
     expect(cs.body.get('subscription_data[trial_period_days]')).toBe('30');
     expect(cs.body.get('client_reference_id')).toBe(wid);
+    // Stripe sends the owner back to the website's checkout pages, which confirm the session.
+    expect(cs.body.get('success_url')).toBe(`${config.appUrl.replace(/\/$/, '')}/checkout/success?workspace=${wid}&session_id={CHECKOUT_SESSION_ID}`);
+    expect(cs.body.get('cancel_url')).toBe(`${config.appUrl.replace(/\/$/, '')}/checkout/cancel?workspace=${wid}`);
     expect(calls.filter((c) => c.path === '/v1/customers')).toHaveLength(1);
     // A second checkout reuses the Stripe customer and expires the first session, so only one can be paid.
     const again = await owner.ok('POST', `/w/${wid}/billing/checkout`, { plan: 'business', interval: 'month' });
@@ -174,8 +179,8 @@ describe('billing', () => {
     await webhook({ id: 'evt_3', type: 'invoice.paid', data: { object: { customer: 'cus_1', amount_paid: 500, currency: 'usd', hosted_invoice_url: 'https://invoice.stripe.test/i_1' } } });
     await webhook({ id: 'evt_4', type: 'invoice.payment_failed', data: { object: { customer: 'cus_1' } } });
     expect(mailbox.map((m) => [m.to, m.subject])).toEqual([
-      ['owner@acme.test', 'Receipt for Acme on Huddle: $5.00'],
-      ['owner@acme.test', 'Payment failed for Acme on Huddle'],
+      ['owner@acme.test', 'Receipt for Acme on Broken: $5.00'],
+      ['owner@acme.test', 'Payment failed for Acme on Broken'],
     ]);
     // $0 trial invoices send nothing.
     await webhook({ id: 'evt_5', type: 'invoice.paid', data: { object: { customer: 'cus_1', amount_paid: 0, currency: 'usd' } } });
@@ -211,6 +216,39 @@ describe('billing', () => {
     subscriptions.set('sub_old', { id: 'sub_old', customer: 'cus_1', status: 'canceled', metadata: { workspace_id: wid }, items: { data: [] } });
     expect((await webhook({ id: 'evt_o', type: 'customer.subscription.deleted', data: { object: { id: 'sub_old' } } })).body.result).toBe('superseded');
     expect((await owner.ok('GET', `/w/${wid}/billing`)).billing).toMatchObject({ plan: 'pro', status: 'active', seats: 2 });
+  });
+
+  it('publishes plans and prices without sign-in, and says when billing is off', async () => {
+    const off = await app.inject({ method: 'GET', url: '/api/billing/plans' });
+    expect(off.statusCode).toBe(200);
+    expect(off.json()).toMatchObject({ configured: false, trialDays: 30, freeMemberLimit: 15 });
+    configure();
+    config.stripe.prices.business_month = '';
+    const on = (await app.inject({ method: 'GET', url: '/api/billing/plans' })).json();
+    expect(on.configured).toBe(true);
+    expect(on.plans.find((p: any) => p.plan === 'business').available).toEqual({ month: false, year: true });
+    expect(on.plans.find((p: any) => p.plan === 'pro').perMember).toEqual({ month: 2.5, year: 2 });
+  });
+
+  it('confirms a completed checkout at once for the success page, and only for its own workspace', async () => {
+    expect((await owner.req('GET', `/w/${wid}/billing/checkout/cs_1`)).status).toBe(404); // billing off
+    configure();
+    await owner.ok('POST', `/w/${wid}/billing/checkout`, { plan: 'pro', interval: 'month' });
+    // Still open (the owner came back without paying): nothing changes.
+    sessionInfo.set('cs_1', { client_reference_id: wid });
+    expect(await owner.ok('GET', `/w/${wid}/billing/checkout/cs_1`)).toMatchObject({ status: 'open', billing: { plan: 'free', status: 'none' } });
+    expect((await member.req('GET', `/w/${wid}/billing/checkout/cs_1`)).status).toBe(403);
+    expect((await owner.req('GET', `/w/${wid}/billing/checkout/not-a-session`)).status).toBe(400);
+    // Paid: applied from Stripe's copy of the subscription before any webhook arrives.
+    sessions.set('cs_1', 'complete');
+    sessionInfo.set('cs_1', { client_reference_id: wid, subscription: 'sub_9' });
+    subscriptions.set('sub_9', { id: 'sub_9', customer: 'cus_1', status: 'trialing', metadata: {}, trial_end: 2000000000, current_period_end: 2000000000, items: { data: [{ id: 'si_9', quantity: 2, price: { id: 'price_pro_m' } }] } });
+    expect(await owner.ok('GET', `/w/${wid}/billing/checkout/cs_1`)).toMatchObject({ status: 'complete', billing: { plan: 'pro', interval: 'month', status: 'trialing', seats: 2 } });
+    // The webhook for the same checkout later is harmless.
+    expect((await webhook({ id: 'evt_c', type: 'checkout.session.completed', data: { object: { id: 'cs_1', subscription: 'sub_9', client_reference_id: wid } } })).body.result).toBe('subscription_saved');
+    // A session that belongs to another workspace reads as not found.
+    const other = await workspaceWith(app, owner, []);
+    expect((await owner.req('GET', `/w/${other}/billing/checkout/cs_1`)).status).toBe(404);
   });
 
   it('form-encodes nested params the way Stripe expects', () => {

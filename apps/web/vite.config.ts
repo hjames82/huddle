@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { isSitePath } from './src/lib/sitePaths';
 
 // polish: long-lived vendor code gets its own chunks (cached across deploys, keeps the app chunk small).
 function vendorChunk(id: string): string | undefined {
@@ -15,12 +16,30 @@ function vendorChunk(id: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The website's clean URLs (/, /pricing, /help/…, /checkout/success …) in `vite` and `vite preview`, the
+ * same way deploy/Caddyfile serves them in production: the page is /home/index.html, the URL stays.
+ */
+function websiteRoutes(): Plugin {
+  const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
+    const path = (req.url ?? '/').split(/[?#]/)[0];
+    if (req.method === 'GET' && isSitePath(path)) req.url = '/home/index.html';
+    else if (path === '/home' || path === '/home/') req.url = '/home/index.html';
+    next();
+  };
+  return {
+    name: 'broken-website-routes',
+    configureServer: (server) => void server.middlewares.use(rewrite),
+    configurePreviewServer: (server) => void server.middlewares.use(rewrite),
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), websiteRoutes()],
   server: { port: 5173, host: true },
   build: {
     rollupOptions: {
-      // The app (index.html) and the public website (home/index.html, served at /home/).
+      // The app (index.html) and the public website (home/index.html, served at /, /pricing, /help …).
       input: { app: resolve(__dirname, 'index.html'), home: resolve(__dirname, 'home/index.html') },
       output: { manualChunks: vendorChunk },
     },
