@@ -13,6 +13,7 @@ import { Avatar, Button, Empty, Row, SectionTitle } from '../../src/components/u
 import { localTimeText, useNow } from '../../src/components/PeopleUI';
 import { canEditProfileOf, ProfileBannerView, ProfileSections, WorkingLineView } from '../../src/components/ProfileExtras';
 import { useProfileDetail } from '../../src/giphy';
+import { readable } from '../../src/layout/adaptive';
 
 const ROLE_LABEL = { owner: 'Workspace owner', admin: 'Workspace admin', member: 'Member', guest: 'Guest' } as const;
 
@@ -43,7 +44,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ paddingBottom: 40 }, readable()]}>
       <ProfileBannerView profile={profile} userId={m.userId} />
       <View style={{ alignItems: 'center', marginTop: -48, paddingHorizontal: 16 }}>
         <View style={{ borderRadius: 26, borderWidth: 4, borderColor: t.bg, backgroundColor: t.bg }}>

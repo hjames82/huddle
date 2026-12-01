@@ -1,11 +1,31 @@
-import React from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 import { Icon } from './Icon';
-import { IconButton } from './primitives';
+import { IconButton, PillButton } from './primitives';
+import type { IconName } from './Icon';
+
+/** True when the header is wide enough for its actions to show a title next to their icon. */
+const HeaderLabels = createContext(false);
+/** Header width from which toolbar actions show icon + title (inner display, landscape, tablets). */
+const LABELS_FROM = 520;
+
+/**
+ * A toolbar action for AppHeader's `right`: always an icon and a title. The title is visible when
+ * the header has room (wide windows, detail panes) and is the accessibility label otherwise.
+ */
+export function HeaderAction({ icon, title, onPress, accessibilityLabel, active }: { icon: IconName; title: string; onPress: () => void; accessibilityLabel?: string; active?: boolean }) {
+  const labels = useContext(HeaderLabels);
+  return <PillButton icon={icon} label={labels ? title : undefined} accessibilityLabel={accessibilityLabel ?? title} onPress={onPress} active={active} />;
+}
+
+/** For actions that render their own control: whether AppHeader has room for titles. */
+export function useHeaderLabels() {
+  return useContext(HeaderLabels);
+}
 
 /**
  * Light top bar for screens that draw their own header (channel, thread): back button,
@@ -33,8 +53,14 @@ export function AppHeader({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // Sized by its container (a full screen or a detail pane), not the window.
+  const [labels, setLabels] = useState(false);
   return (
-    <View style={[s.bar, { backgroundColor: t.bg, borderBottomColor: t.line, paddingTop: insets.top + 4 }]}>
+    <HeaderLabels.Provider value={labels}>
+    <View
+      style={[s.bar, { backgroundColor: t.bg, borderBottomColor: t.line, paddingTop: insets.top + 4 }]}
+      onLayout={(e) => setLabels(e.nativeEvent.layout.width >= LABELS_FROM)}
+    >
       {back ? (
         <IconButton
           icon="chevron-left"
@@ -67,6 +93,7 @@ export function AppHeader({
       </Pressable>
       <View style={s.right}>{right}</View>
     </View>
+    </HeaderLabels.Provider>
   );
 }
 
@@ -121,7 +148,7 @@ export function BackLink({ label, to }: { label: string; to: string }) {
   const t = useTheme();
   return (
     <Pressable
-      onPress={() => router.navigate(to as never)}
+      onPress={() => (router.canGoBack() ? router.back() : router.navigate(to as never))}
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
       hitSlop={10}

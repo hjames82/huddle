@@ -70,8 +70,11 @@ export function ConversationRow({
   onPress,
   onLongPress,
   preview,
+  selected,
 }: {
   channel: Channel;
+  /** Shown in the detail pane beside the list (wide windows). */
+  selected?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
   /** Last message line (People rows). */
@@ -97,8 +100,9 @@ export function ConversationRow({
       delayLongPress={350}
       accessibilityRole="button"
       accessibilityLabel={a11y}
+      accessibilityState={selected !== undefined ? { selected } : undefined}
       accessibilityHint={onLongPress ? 'Long-press for options' : undefined}
-      style={({ pressed }) => [s.row, { minHeight: preview ? 60 : t.rowHeight }, pressed && { backgroundColor: t.surface }]}
+      style={({ pressed }) => [s.row, { minHeight: preview ? 60 : t.rowHeight }, selected ? { backgroundColor: t.navActive } : pressed && { backgroundColor: t.surface }]}
     >
       {dm ? <DmAvatar channel={c} size={size} /> : <ChannelIcon channel={c} size={size} />}
       <View style={{ flex: 1, minWidth: 0 }}>

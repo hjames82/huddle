@@ -2,14 +2,14 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { ActivityItem } from '@huddle/shared';
-import { api } from '../../src/api';
-import { channelLabel, useStore } from '../../src/store';
-import { useCommands } from '../../src/commands';
-import { useTheme } from '../../src/theme';
-import { plainText } from '../../src/notifications';
-import { shortWhen } from '../../src/time';
-import { Avatar, BackLink, Chip, EmptyState, Icon, TabHeader, Text, type IconName } from '../../src/components/ui';
-import { previewBody } from '../../src/chan';
+import { api } from '../src/api';
+import { channelLabel, useStore } from '../src/store';
+import { useCommands } from '../src/commands';
+import { useTheme } from '../src/theme';
+import { plainText } from '../src/notifications';
+import { shortWhen } from '../src/time';
+import { Avatar, BackLink, Chip, EmptyState, Icon, TabHeader, Text, type IconName } from '../src/components/ui';
+import { previewBody } from '../src/chan';
 
 type Filter = 'all' | 'mention' | 'thread_reply' | 'reminder';
 type Entry =

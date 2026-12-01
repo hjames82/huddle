@@ -6,6 +6,7 @@ import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { Button, ErrorText, Notice, SectionTitle, Text } from '../src/components/ui';
 import { JobRow, useDataioJobs } from '../src/components/DataioBits';
+import { readable } from '../src/layout/adaptive';
 
 /** You → Your data: "Download my data" for the current workspace (profile, messages you wrote, your files). */
 export default function MyDataScreen() {
@@ -16,7 +17,7 @@ export default function MyDataScreen() {
   const [err, setErr] = useState<string | null>(null);
   const active = jobs?.some((j) => DATAIO_ACTIVE_STATUSES.includes(j.status));
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ paddingBottom: 40 }, readable()]}>
       <View style={{ padding: 16, gap: 12 }}>
         <Text style={{ fontSize: 15, lineHeight: 21 }}>
           {`A ZIP with your profile, every message you wrote in ${ws.name}, your reactions and the files you uploaded. It’s prepared in the background and we’ll email you when it’s ready.`}

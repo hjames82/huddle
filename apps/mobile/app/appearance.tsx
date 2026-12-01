@@ -5,6 +5,7 @@ import { useTheme, useUiPrefs } from '../src/theme';
 import { useStore } from '../src/store';
 import { Avatar, Icon, SectionHeader, SegmentedControl, Text } from '../src/components/ui';
 import { AutoplayGifsRow } from '../src/components/GiphyBits';
+import { readable } from '../src/layout/adaptive';
 
 /** Theme, light/dark mode and density. Saved on your account, so the web app matches. */
 export default function Appearance() {
@@ -13,7 +14,7 @@ export default function Appearance() {
   const { state } = useStore();
   const name = state.user?.displayName ?? 'You';
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ paddingBottom: 40 }, readable()]}>
       <SectionHeader>Look</SectionHeader>
       <View style={s.grid} accessibilityRole="radiogroup">
         {(Object.keys(THEMES) as ThemeName[]).map((k) => {

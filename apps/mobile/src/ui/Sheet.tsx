@@ -6,6 +6,8 @@ import { useTheme } from '../theme';
 import { Text } from './Text';
 import { Icon, type IconName } from './Icon';
 import { motion } from './motion'; // polish: Reduce Motion
+import { SHEET_MAX_WIDTH } from '@huddle/shared';
+import { ALL_ORIENTATIONS } from '../layout/adaptive';
 
 const native = Platform.OS !== 'web';
 
@@ -33,7 +35,9 @@ export function Sheet({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Wide windows: a centred sheet of readable width instead of one spanning ~950pt.
+  const sheetWidth = Math.min(width - insets.left - insets.right, SHEET_MAX_WIDTH);
   const [mounted, setMounted] = useState(visible);
   const anim = useRef(new Animated.Value(0)).current;
 
@@ -49,14 +53,14 @@ export function Sheet({
   if (!mounted) return null;
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [420, 0] });
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.backdrop, opacity: anim }]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
       </Animated.View>
       <KeyboardAvoid style={s.dock} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
-          style={[s.sheet, { backgroundColor: t.card, maxHeight: height * maxHeight, paddingBottom: insets.bottom + 8, transform: [{ translateY }] }]}
+          style={[s.sheet, { width: sheetWidth, alignSelf: 'center', backgroundColor: t.card, maxHeight: height * maxHeight, paddingBottom: insets.bottom + 8, transform: [{ translateY }] }]}
         >
           <View style={[s.grabber, { backgroundColor: t.borderStrong }]} />
           {title ? (
@@ -65,7 +69,7 @@ export function Sheet({
             </Text>
           ) : null}
           {scroll ? (
-            <FormScroll bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+            <FormScroll fullWidth bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
               {children}
             </FormScroll>
           ) : (

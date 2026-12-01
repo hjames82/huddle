@@ -28,3 +28,4 @@ export * from './chan';
 export * from './polish';
 export * from './scale';
 export * from './clients';
+export * from './adaptive';

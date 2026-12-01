@@ -10,6 +10,7 @@ import { useTheme } from '../../src/theme';
 import { relative } from '../../src/time';
 import { CanvasDocView } from '../../src/collab';
 import { Empty, Loading, Notice, Text } from '../../src/components/ui';
+import { readable } from '../../src/layout/adaptive';
 
 /**
  * A canvas on mobile: rendered natively from the document JSON (read-only), with checklists you
@@ -80,7 +81,7 @@ export default function CanvasScreen() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Stack.Screen options={{ title: canvas.title }} />
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 12 }}
+        contentContainerStyle={[{ padding: 16, paddingBottom: 48, gap: 12 }, readable()]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load().finally(() => setRefreshing(false)))} />}
       >
         <Text style={{ fontSize: 26, fontWeight: '900', color: t.text }}>{canvas.title}</Text>

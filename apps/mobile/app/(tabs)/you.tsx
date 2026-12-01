@@ -12,6 +12,7 @@ import { WhenModal } from '../../src/components/CommandBits';
 import { ActionSheet, Avatar, Icon, ListGroup, ListRow, Switch, Text } from '../../src/components/ui';
 import { AskAiRow } from '../../src/mcp/AskAiRow';
 import { CompletenessCard } from '../../src/components/ProfileExtras';
+import { readable } from '../../src/layout/adaptive';
 
 export default function You() {
   const t = useTheme();
@@ -72,8 +73,9 @@ export default function You() {
   const modeLabel = prefs.colorMode === 'system' ? 'System' : prefs.colorMode === 'dark' ? 'Dark' : 'Light';
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.canvas }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+    <View style={{ flex: 1, backgroundColor: t.canvas, paddingLeft: insets.left, paddingRight: insets.right }}>
+      {/* Readable width: a centred column on wide windows (iPhone Duo inner display, landscape). */}
+      <ScrollView contentContainerStyle={[{ paddingBottom: 32 }, readable()]}>
         <View style={[s.hero, { paddingTop: insets.top + 12 }]}>
           <Text accessibilityRole="header" style={{ color: t.text, fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.6 }}>
             You

@@ -8,6 +8,7 @@ import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { Button, Loading } from '../src/components/ui';
 import { TwoFactorPrompt } from '../src/components/AuthBits';
+import { readable } from '../src/layout/adaptive';
 
 /**
  * huddle://auth?code=… — normally caught by the in-app browser session on the sign-in screen;
@@ -36,7 +37,7 @@ export default function AuthReturn() {
 
   if (pending)
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 72 }} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ padding: 24, paddingTop: 72 }, readable()]} keyboardShouldPersistTaps="handled">
         <TwoFactorPrompt
           pendingToken={pending}
           onCancel={() => router.replace('/sign-in')}
@@ -50,14 +51,14 @@ export default function AuthReturn() {
   // signin: back from linking Google/Apple (normally caught by the auth session on the Security screen).
   if (params.linked && !error)
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 72 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ padding: 24, paddingTop: 72 }, readable()]}>
         <Text style={{ fontSize: 16, marginBottom: 16 }}>{params.linked === 'apple' ? 'Apple' : 'Google'} is now linked to your account.</Text>
         <Button title="Continue" onPress={() => router.replace('/security')} />
       </ScrollView>
     );
   if (!error && params.code) return <Loading />;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 72 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ padding: 24, paddingTop: 72 }, readable()]}>
       <Text style={{ color: t.danger, fontSize: 16, marginBottom: 16 }}>{error ?? 'Sign-in didn’t finish. Please try again.'}</Text>
       <Button title="Back to sign in" onPress={() => router.replace('/sign-in')} />
     </ScrollView>

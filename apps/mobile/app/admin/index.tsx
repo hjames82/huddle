@@ -9,6 +9,7 @@ import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { Badge, Row, SectionTitle } from '../../src/components/ui';
 import { HealthSection, usePendingRequests } from '../../src/components/ControlBits';
+import { readable } from '../../src/layout/adaptive';
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   const t = useTheme();
@@ -33,7 +34,7 @@ function AdminHome() {
 
   const max = Math.max(1, ...(stats?.messagesByDay.map((d) => d.count) ?? [1]));
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ paddingBottom: 40 }, readable()]}>
       <SectionTitle>{ws.name} at a glance</SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 }}>
         <Stat label="Members" value={stats?.members ?? '—'} />
