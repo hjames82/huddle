@@ -34,7 +34,8 @@
 		# Always re-check the app shell so updates show up immediately after a rebuild.
 		@shell not path /assets/*
 		header @shell Cache-Control "no-cache"
-		try_files {path} /index.html
+		# /home/ is the public website (apps/web/home); everything else falls back to the app.
+		try_files {path} {path}/index.html /index.html
 		file_server
 	}
 
