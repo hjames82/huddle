@@ -6,6 +6,7 @@ import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { relative } from '../src/time';
 import { Button, Empty, ErrorText, Notice, SectionTitle, Text } from '../src/components/ui';
+import { readable } from '../src/layout/adaptive';
 
 /** Account & security → Connected apps: MCP clients connected to this workspace with OAuth. */
 export default function ConnectedAppsScreen() {
@@ -32,7 +33,7 @@ export default function ConnectedAppsScreen() {
     ]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ padding: 16, gap: 12 }, readable()]}>
       <Text style={{ color: t.muted }}>AI apps that use Huddle through MCP act as you in this workspace, with the permissions you allowed.</Text>
       <ErrorText>{error}</ErrorText>
       {info && !info.allowed ? <Notice icon="info">{info.access === 'off' ? 'An admin turned off MCP connections here.' : 'Guests can’t connect MCP apps here.'}</Notice> : null}

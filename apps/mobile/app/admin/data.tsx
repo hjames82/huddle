@@ -9,6 +9,7 @@ import { DataioAdminStatus } from '../../src/components/DataioBits';
 import { ExportStarter } from '../../src/polish/ExportStarter';
 import { ManageOnWeb } from '../../src/polish/bits';
 import { Icon, ListRow, Notice, SectionTitle, Text } from '../../src/components/ui';
+import { readable } from '../../src/layout/adaptive';
 
 function Data() {
   const t = useTheme();
@@ -20,7 +21,7 @@ function Data() {
   }, [ws.id]);
   const days = s?.retention.workspaceDays ?? ws.settings.messageRetentionDays;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ paddingBottom: 40 }, readable()]}>
       <View style={{ margin: 16, padding: 14, borderRadius: 12, backgroundColor: t.accentSoft, flexDirection: 'row', gap: 12 }}>
         <Icon name="shield" size={22} color={t.accentInk} />
         <View style={{ flex: 1 }}>

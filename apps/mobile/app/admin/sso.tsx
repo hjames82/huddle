@@ -7,6 +7,7 @@ import { useTheme } from '../../src/theme';
 import { AdminOnly } from '../../src/components/AdminOnly';
 import { Empty, ErrorText, ListRow, Loading, Notice, SectionTitle, Tag } from '../../src/components/ui';
 import { ManageOnWeb, useLoad } from '../../src/polish/bits';
+import { readable } from '../../src/layout/adaptive';
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null);
 
@@ -18,7 +19,7 @@ function SsoStatus() {
   const { data: s, error } = useLoad(() => api.ssoAdmin(ws.id), [ws.id]);
   if (!s && !error) return <Loading />;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ paddingBottom: 40 }, readable()]}>
       <Notice icon="monitor">Connecting an identity provider, verifying domains and changing enforcement is done on the web. Here you can check how it’s set up.</Notice>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {s ? (

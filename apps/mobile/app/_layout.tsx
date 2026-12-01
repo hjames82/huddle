@@ -4,7 +4,7 @@ import { THEMES } from '@huddle/shared';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { StoreProvider } from '../src/store';
 import { CommandsProvider } from '../src/commands';
@@ -20,6 +20,7 @@ import { HuddleProvider } from '../src/huddles/state';
 import { HuddleFrame } from '../src/huddles/ui';
 import { OutboxHost } from '../src/polish/outbox';
 import { useReducedMotion } from '../src/ui/motion';
+import { DetailProvider } from '../src/layout/panes';
 
 function ThemedApp() {
   const t = useTheme();
@@ -44,6 +45,10 @@ function ThemedApp() {
 function StoreBound() {
   const t = useTheme();
   const reduceMotion = useReducedMotion(); // polish: no screen slides with Reduce Motion
+  // Every edge's safe area: in landscape and on iPhone Duo the camera / rounded corners / bars can
+  // be on the left or right. Screens pad top and bottom themselves; the sides are padded here
+  // (the tabs pad their own panes).
+  const insets = useSafeAreaInsets();
   return (
     <GiphyProvider>
     <PeopleProvider>
@@ -55,6 +60,7 @@ function StoreBound() {
             <HuddleFrame>
             <StatusBar style={t.dark ? 'light' : 'dark'} />
             <OutboxHost />
+            <DetailProvider>
             <Stack
               screenOptions={{
                 headerBackTitle: 'Back',
@@ -64,14 +70,16 @@ function StoreBound() {
                 headerTitleStyle: { color: t.text, fontFamily: fonts.black, fontSize: 17 },
                 headerBackTitleStyle: { fontFamily: fonts.semibold },
                 headerShadowVisible: false,
-                contentStyle: { backgroundColor: t.bg },
+                contentStyle: { backgroundColor: t.bg, paddingLeft: insets.left, paddingRight: insets.right },
                 ...(reduceMotion ? { animation: 'none' as const } : {}),
               }}
             >
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="sign-in" options={{ headerShown: false }} />
               <Stack.Screen name="workspaces" options={{ title: 'Workspaces' }} />
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }} />
+              <Stack.Screen name="dms" options={{ headerShown: false }} />
+              <Stack.Screen name="activity" options={{ headerShown: false }} />
               <Stack.Screen name="channel/[id]" options={{ headerShown: false }} />
               <Stack.Screen name="thread/[id]" options={{ headerShown: false }} />
               <Stack.Screen name="search" options={{ headerShown: false, animation: 'fade' }} />
@@ -129,6 +137,7 @@ function StoreBound() {
               <Stack.Screen name="ask" options={{ title: 'Ask Huddle AI' }} />
               <Stack.Screen name="connected-apps" options={{ title: 'Connected apps' }} />
             </Stack>
+            </DetailProvider>
             </HuddleFrame>
             </HuddleProvider>
             </InboxProvider>

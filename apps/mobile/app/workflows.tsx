@@ -8,6 +8,7 @@ import { useTheme } from '../src/theme';
 import { ActionSheet, Empty, ErrorText, ListRow, Notice, SectionHeader, Tag, useToast } from '../src/components/ui';
 import { Text } from '../src/ui/Text';
 import { openWorkflowForm, useHandleStart } from '../src/workflows';
+import { readable } from '../src/layout/adaptive';
 
 const STATUS: Record<string, string> = { succeeded: 'Last run OK', failed: 'Last run failed', waiting: 'Waiting', running: 'Running', queued: 'Queued', cancelled: 'Cancelled' };
 
@@ -59,7 +60,7 @@ export default function WorkflowsScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load().finally(() => setRefreshing(false)))} />}>
+    <ScrollView contentContainerStyle={readable()} style={{ flex: 1, backgroundColor: t.bg }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), load().finally(() => setRefreshing(false)))} />}>
       <View style={{ padding: 16, gap: 8 }}>
         <Notice icon="monitor">Run shortcuts and fill in forms here. Build and edit workflows in Workflows on the web.</Notice>
         {error ? <ErrorText>{error}</ErrorText> : null}

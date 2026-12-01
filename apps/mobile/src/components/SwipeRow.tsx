@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from '../ui/Text';
@@ -36,7 +36,10 @@ export function SwipeRow({
   inset?: number;
 }) {
   const t = useTheme();
-  const { width } = useWindowDimensions();
+  // The row's own width (it may sit in a list pane narrower than the window); the window until measured.
+  const win = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState<number | null>(null);
+  const width = rowWidth ?? win.width;
   const x = useRef(new Animated.Value(0)).current;
   const swipedAt = useRef(0);
   const wasSwiped = useMemo(() => () => Date.now() - swipedAt.current < 400, []);
@@ -82,6 +85,7 @@ export function SwipeRow({
   return (
     <View
       style={{ overflow: 'hidden', borderRadius: radius, marginHorizontal: inset }}
+      onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
       accessibilityActions={actions}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'done' ? onSwipeRight?.() : e.nativeEvent.actionName === 'snooze' ? onSwipeLeft?.() : undefined)}
     >

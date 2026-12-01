@@ -2,13 +2,14 @@ import React, { useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text, TextInput } from '../ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EMOJI_CATEGORIES, emojiInCategory, emojiName, emojiTokenName, searchEmoji } from '@huddle/shared';
+import { READABLE_WIDTH, EMOJI_CATEGORIES, emojiInCategory, emojiName, emojiTokenName, searchEmoji } from '@huddle/shared';
 import { useTheme } from '../theme';
 import { useStore } from '../store';
 import { noteEmojiUsed, useCustomEmoji, useRecentEmoji } from './customEmoji';
 import { EmojiGlyph } from './EmojiGlyph';
 import { Icon, type IconName } from '../ui/Icon';
 import { IconButton, SearchField } from '../ui/primitives';
+import { ALL_ORIENTATIONS } from '../layout/adaptive';
 
 const CAT_ICONS: Record<string, IconName> = {
   results: 'search',
@@ -44,8 +45,10 @@ export function EmojiPickerSheet({ visible, onClose, onPick, title = 'Emoji' }: 
   const recent = useRecentEmoji();
   const [query, setQuery] = useState('');
   const list = useRef<FlatList<Row>>(null);
-  const cols = Math.max(6, Math.min(10, Math.floor((width - 16) / 46)));
-  const cell = (width - 16) / cols;
+  // A centred sheet of readable width on wide windows; the grid fits the sheet, not the window.
+  const sheetW = Math.min(width - insets.left - insets.right, READABLE_WIDTH);
+  const cols = Math.max(6, Math.min(10, Math.floor((sheetW - 16) / 46)));
+  const cell = (sheetW - 16) / cols;
 
   const { rows, heads } = useMemo(() => {
     const sections: { id: string; label: string; icon: string; items: Item[] }[] = [];
@@ -85,9 +88,9 @@ export function EmojiPickerSheet({ visible, onClose, onPick, title = 'Emoji' }: 
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={() => setQuery('')}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={() => setQuery('')} supportedOrientations={ALL_ORIENTATIONS}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close emoji picker" />
-      <View style={[s.sheet, { backgroundColor: t.card, height: Math.min(height * 0.72, 560), paddingBottom: insets.bottom }]}>
+      <View style={[s.sheet, { width: sheetW, alignSelf: 'center', backgroundColor: t.card, height: Math.min(height * 0.72, 560), paddingBottom: insets.bottom }]}>
         <View style={[s.grabber, { backgroundColor: t.borderStrong }]} />
         <View style={s.top}>
           <Text style={{ fontSize: 17, fontWeight: '900', flex: 1 }} accessibilityRole="header">

@@ -36,5 +36,5 @@ export { Text, TextInput } from '../ui/Text';
 export { Icon, type IconName } from '../ui/Icon';
 export { Sheet, ActionSheet, type SheetAction } from '../ui/Sheet';
 export { useToast } from '../ui/Toast';
-export { AppHeader, BackLink, JumpField, TabHeader } from '../ui/Header';
+export { AppHeader, BackLink, HeaderAction, JumpField, TabHeader, useHeaderLabels } from '../ui/Header';
 export { ChannelIcon } from '../ui/ChannelIcon';

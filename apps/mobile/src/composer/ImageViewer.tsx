@@ -6,6 +6,7 @@ import type { Attachment } from '@huddle/shared';
 import { api } from '../api';
 import { Icon } from '../ui/Icon';
 import { useFileKey } from '../useFileKey';
+import { ALL_ORIENTATIONS } from '../layout/adaptive';
 
 /**
  * Full-screen image viewer. Swipe between images, pinch to zoom (iOS), tap ✕ to close.
@@ -24,7 +25,7 @@ export function ImageViewer({ images, index, onClose }: { images: Attachment[]; 
 
   const cur = images[current];
   return (
-    <Modal visible={index !== null} animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
+    <Modal visible={index !== null} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS}>
       <StatusBar barStyle="light-content" />
       <View style={s.bg}>
         <FlatList
