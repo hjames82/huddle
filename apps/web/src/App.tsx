@@ -13,6 +13,7 @@ import { AppearanceProvider } from './state/appearance';
 import { ToastProvider } from './components/ui/Toast';
 import { TooltipLayer } from './components/ui/Tooltip';
 import { ConfirmProvider } from './components/ui/Confirm';
+import { Splash } from './components/Brand';
 
 // polish: heavy, rarely-first routes load on demand so the main bundle stays small.
 // wave7: Activity / Browse / Saved (scale's paged lists) and All unreads (chan) too — keeps index < 500 kB.
@@ -53,7 +54,7 @@ const SignInPage = lazyPage<any>(() => import('./pages/SignInFlow'), 'SignInPage
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const loc = useLocation();
-  if (loading) return <div className="splash">Loading…</div>;
+  if (loading) return <Splash />;
   if (!user) return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   return <>{children}</>;
 }
@@ -70,7 +71,7 @@ function Home() {
   useEffect(() => {
     if (signedOut) window.location.replace(`/home/index.html${window.location.search}${window.location.hash}`);
   }, [signedOut]);
-  if (!user) return <div className="splash">Loading…</div>;
+  if (!user) return <Splash />;
   return <LastWorkspace />;
 }
 
@@ -84,7 +85,7 @@ function WebsitePage() {
     const to = window.location.pathname + window.location.search;
     window.location.replace(`/home/index.html?to=${encodeURIComponent(to)}${window.location.hash}`);
   }, []);
-  return <div className="splash">Loading…</div>;
+  return <Splash />;
 }
 
 function Fallback() {
@@ -125,7 +126,7 @@ function ComingSoonGuard({ children }: { children: ReactNode }) {
       live = false;
     };
   }, [exempt, loc.pathname]);
-  if (!exempt && !open) return <div className="splash">Loading…</div>;
+  if (!exempt && !open) return <Splash />;
   return <>{children}</>;
 }
 

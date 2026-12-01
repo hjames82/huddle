@@ -4,6 +4,7 @@ import { THEMES } from '@huddle/shared';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { StoreProvider } from '../src/store';
@@ -21,6 +22,9 @@ import { HuddleFrame } from '../src/huddles/ui';
 import { OutboxHost } from '../src/polish/outbox';
 import { useReducedMotion } from '../src/ui/motion';
 import { DetailProvider } from '../src/layout/panes';
+
+// Keep the native splash (the Broken tile, app.json → expo-splash-screen) up until the fonts are in.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function ThemedApp() {
   const t = useTheme();
@@ -154,6 +158,9 @@ export default function RootLayout() {
   useEffect(() => {
     setupNotifications();
   }, []);
+  useEffect(() => {
+    if (fontsReady) SplashScreen.hideAsync().catch(() => {});
+  }, [fontsReady]);
   return (
     <SafeAreaProvider>
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent>

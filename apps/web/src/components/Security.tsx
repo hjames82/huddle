@@ -7,7 +7,7 @@ import { useSocketEvent } from '../state/socket';
 import { Modal } from './Modal';
 import type { AccountSecurity as SignInSecurity, SignInMethod } from '@huddle/shared';
 import { lazyPage } from '../lib/lazyPage';
-import { Brand } from './Brand';
+import { Brand, Splash } from './Brand';
 import { Icon } from './ui/Icon';
 import { ApiTokensSection } from './apps/ApiTokens';
 import { ConnectedAppsSection } from './mcp/ConnectedApps';
@@ -530,7 +530,7 @@ export function WorkspaceGate({ wid, children }: { wid: string; children: ReactN
   // harden: an admin signed you out of this workspace (only this one).
   useSocketEvent('workspace.access_changed', (p) => p.workspaceId === wid && check());
 
-  if (problem === undefined) return <div className="splash">Loading workspace…</div>;
+  if (problem === undefined) return <Splash label="Loading workspace…" />;
   if (!problem) return <>{children}</>;
   if (problem.code === 'workspace_suspended') return <SuspendedWorkspace onRetry={check} />;
   return (

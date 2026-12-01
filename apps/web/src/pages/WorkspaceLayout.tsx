@@ -23,6 +23,7 @@ import { HuddleLayer } from '../components/huddles/HuddleCall';
 import { ConnectionBanner } from '../components/polish/ConnectionBanner';
 import { IncomingHuddle } from '../components/huddles/HuddleBits';
 import { GlobalShortcuts } from '../components/chan/GlobalShortcuts';
+import { Splash } from '../components/Brand';
 
 // v2: the palette and the shortcuts list load when first opened (keeps the main bundle small).
 const CommandPalette = lazyPage<{ mode: 'jump' | 'search'; onClose: () => void }>(() => import('../components/shell/CommandPalette'), 'CommandPalette');
@@ -33,7 +34,7 @@ export function WorkspaceLayout() {
   const nav = useNavigate();
   return (
     <WorkspaceGate key={wid} wid={wid}>
-    <WorkspaceProvider key={wid} wid={wid} fallback={<div className="splash">Loading workspace…</div>} onLost={() => nav('/workspaces', { replace: true })}>
+    <WorkspaceProvider key={wid} wid={wid} fallback={<Splash label="Loading workspace…" />} onLost={() => nav('/workspaces', { replace: true })}>
       <EmojiProvider wid={wid}>
         <GiphyProvider wid={wid}>
         <PeopleProvider>

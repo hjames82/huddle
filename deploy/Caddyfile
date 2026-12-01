@@ -31,7 +31,7 @@
 	# one, so nothing in the browser can uncover it. Open: /platform and the sign-in pages (so admins can get
 	# a pass), the app's static files, and everything above (API, sockets, LiveKit, MCP). See lib/siteGate.ts.
 	@gated {
-		not path /platform /platform/* /signin /auth/* /forgot-password /reset-password /verify-email /oauth/mcp /assets/* /favicon.svg /notify-sw.js /sounds/*
+		not path /platform /platform/* /signin /auth/* /forgot-password /reset-password /verify-email /oauth/mcp /assets/* /favicon.svg /favicon.ico /favicon-32.png /favicon-48.png /apple-touch-icon.png /icon-*.png /site.webmanifest /og-image.png /notify-sw.js /sounds/*
 	}
 	@siteBundle path_regexp ^/assets/home-
 
