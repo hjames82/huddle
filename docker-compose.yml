@@ -39,6 +39,13 @@ services:
       # Email (optional; unset = emails are printed to the server log). Local: smtp://mailpit:1025
       # Email, GIF and Google keys can also be set in the Platform admin console (those win over these).
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      # billing: Stripe plans (DEPLOY.md → Billing). Leave empty to keep billing off.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-}
+      STRIPE_PRICE_PRO_YEARLY: ${STRIPE_PRICE_PRO_YEARLY:-}
+      STRIPE_PRICE_BUSINESS_MONTHLY: ${STRIPE_PRICE_BUSINESS_MONTHLY:-}
+      STRIPE_PRICE_BUSINESS_YEARLY: ${STRIPE_PRICE_BUSINESS_YEARLY:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-Broken <no-reply@localhost>}
       # Google sign-in (optional; the button only appears when both are set)

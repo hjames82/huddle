@@ -22,6 +22,8 @@ export const JOB_LABELS: Record<string, string> = {
   unattached_uploads: 'Unattached upload sweep (hourly)', // harden
   feeds: 'RSS feeds',
   dataio_expiry: 'Export downloads cleanup',
+  billing_seats: 'Billing seat sync (hourly)', // billing
+  stripe_webhook: 'Stripe webhooks (last received)', // billing
 };
 
 export async function tracked<T>(name: string, fn: () => Promise<T>): Promise<T> {

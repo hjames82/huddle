@@ -48,6 +48,20 @@ export const config = {
   // platform admin can allow (lib/runtimeConfig.ts serverAnthropicKey).
   /** Default AI summaries each person may request per hour, until a workspace sets its own (cache hits are free). */
   aiSummariesPerHour: Number(process.env.AI_SUMMARIES_PER_HOUR || 20),
+  // ---- billing: Stripe (hosted plans). Unset = billing off and every workspace has every feature.
+  stripe: {
+    secretKey: process.env.STRIPE_SECRET_KEY || '',
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+    /** Recurring per-member price ids from the Stripe dashboard. */
+    prices: {
+      pro_month: process.env.STRIPE_PRICE_PRO_MONTHLY || '',
+      pro_year: process.env.STRIPE_PRICE_PRO_YEARLY || '',
+      business_month: process.env.STRIPE_PRICE_BUSINESS_MONTHLY || '',
+      business_year: process.env.STRIPE_PRICE_BUSINESS_YEARLY || '',
+    },
+    /** Override for tests only. */
+    apiUrl: process.env.STRIPE_API_URL || 'https://api.stripe.com',
+  },
   mobileRedirects: (process.env.MOBILE_AUTH_REDIRECTS || 'huddle://').split(',').map((s) => s.trim()).filter(Boolean),
 };
 
