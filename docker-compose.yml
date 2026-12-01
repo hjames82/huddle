@@ -32,6 +32,9 @@ services:
       # Shown in Platform admin → Overview (e.g. GIT_COMMIT=$(git rev-parse HEAD) docker compose up -d)
       GIT_COMMIT: ${GIT_COMMIT:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      # comingsoon: visitors see only a Coming Soon page; platform admins sign in at /platform to see the
+      # site and app. Set COMING_SOON=false at launch (DEPLOY.md → Coming Soon).
+      COMING_SOON: ${COMING_SOON:-true}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-}
       # Which proxies' X-Forwarded-For to trust for client IPs (rate limits). 1 = the Caddy container in front.

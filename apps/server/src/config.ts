@@ -3,6 +3,8 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',
   port: Number(process.env.PORT ?? 4000),
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
+  /** comingsoon: mask the web frontend with a Coming Soon page; platform admins get through via /platform. */
+  comingSoon: /^(1|true|on|yes)$/i.test(process.env.COMING_SOON ?? ''),
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   uploadDir: process.env.UPLOAD_DIR ?? './uploads',
   redisUrl: process.env.REDIS_URL || null,

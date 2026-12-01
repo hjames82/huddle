@@ -50,6 +50,7 @@ import { hit } from '../lib/ratelimit';
 import { connectionCount, emit, evictWorkspace, rooms } from '../realtime';
 import { jobStatuses } from '../lib/jobRuns';
 import { grantPlatformAdminsFromEnv, platformAudit } from '../lib/platform';
+import { comingSoonEnabled, passCookie } from '../lib/siteGate';
 import { normalizeApplePrivateKey } from '../lib/apple';
 import {
   allowServerAnthropicKey,
@@ -429,10 +430,13 @@ export async function platformRoutes(app: FastifyInstance) {
       // onRequest: runs before the body is parsed, so non-admins can't even probe with bad JSON.
       p.addHook('onRequest', requirePlatformAdmin);
 
-      p.get('/session', async (req): Promise<PlatformSession> => {
+      p.get('/session', async (req, reply): Promise<PlatformSession> => {
         const require2fa = platformPolicies().require2faForAdmins;
         const twoFactorEnabled = req.platformAdmin!.twoFactorEnabled;
-        return { twoFactorEnabled, require2fa, blocked: require2fa && !twoFactorEnabled };
+        const blocked = require2fa && !twoFactorEnabled;
+        // comingsoon: opening the console gives this browser a pass through the Coming Soon page.
+        if (comingSoonEnabled() && !blocked) reply.header('Set-Cookie', passCookie(req.platformAdmin!.userId));
+        return { twoFactorEnabled, require2fa, blocked };
       });
 
       p.get('/overview', async (): Promise<PlatformOverview> => {
