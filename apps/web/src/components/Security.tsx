@@ -15,6 +15,8 @@ import { ConnectedAppsSection } from './mcp/ConnectedApps';
 // polish: sign-in method UI (and the provider buttons it pulls in) loads on demand.
 const SignInMethodsSection = lazyPage<{ s: SignInSecurity; reload: () => void }>(() => import('./SignInMethods'), 'SignInMethodsSection');
 const GateSignInOptions = lazyPage<{ methods: SignInMethod[]; wid: string }>(() => import('./SignInMethods'), 'GateSignInOptions');
+// App Store 5.1.1(v) / Google Play: account deletion, loaded on demand.
+const DeleteAccountSection = lazyPage<object>(() => import('./DeleteAccount'), 'DeleteAccountSection');
 
 // ---------------------------------------------------------------- QR code
 
@@ -466,6 +468,7 @@ export function SecurityPanel() {
       <SessionsList />
       <ApiTokensSection />
       <ConnectedAppsSection />
+      <DeleteAccountSection />
     </div>
   );
 }

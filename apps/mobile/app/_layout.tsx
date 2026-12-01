@@ -136,6 +136,7 @@ function StoreBound() {
               <Stack.Screen name="workflow-form" options={{ title: 'Form', presentation: 'modal' }} />
               <Stack.Screen name="sidebar-sections" options={{ title: 'Sections', presentation: 'modal' }} />
               <Stack.Screen name="security" options={{ title: 'Account & security' }} />
+              <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
               <Stack.Screen name="two-factor-setup" options={{ title: 'Two-factor authentication' }} />
               <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
               <Stack.Screen name="auth" options={{ title: 'Signing in', headerShown: false }} />

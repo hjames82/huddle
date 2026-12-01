@@ -69,10 +69,10 @@ export function formEncode(params: Record<string, unknown>, prefix = ''): string
   return out;
 }
 
-export async function stripe<T = any>(method: 'GET' | 'POST', path: string, params: Record<string, unknown> = {}): Promise<T> {
+export async function stripe<T = any>(method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, unknown> = {}): Promise<T> {
   if (!config.stripe.secretKey) throw new HttpError(404, 'billing_not_configured', 'Billing isn’t set up on this server');
   const body = formEncode(params).join('&');
-  const url = `${config.stripe.apiUrl}${path}${method === 'GET' && body ? `?${body}` : ''}`;
+  const url = `${config.stripe.apiUrl}${path}${method !== 'POST' && body ? `?${body}` : ''}`;
   const res = await stripeFetch(url, {
     method,
     headers: { Authorization: `Bearer ${config.stripe.secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' },
@@ -406,4 +406,56 @@ export async function runBillingSeats(): Promise<number> {
     }
   }
   return changed;
+}
+
+/**
+ * A workspace is about to be deleted (by its owner, by a platform admin, or with its owner's account):
+ * end its Stripe subscription now so nobody is charged for a workspace that no longer exists, and close
+ * any open Checkout session. No automatic refund for the rest of the period (owners can ask support).
+ * Throws when Stripe refuses, so the workspace isn't deleted while it is still being billed.
+ */
+export async function cancelWorkspaceBilling(wid: string): Promise<'none' | 'canceled'> {
+  const row = await one(`SELECT status, stripe_subscription_id, checkout_session_id FROM workspace_billing WHERE workspace_id=$1`, [wid]);
+  if (!row || !config.stripe.secretKey) return 'none';
+  let result: 'none' | 'canceled' = 'none';
+  if (row.checkout_session_id) {
+    const s = await stripe<{ status: string }>('GET', `/v1/checkout/sessions/${row.checkout_session_id}`).catch(() => null);
+    if (s?.status === 'open') await stripe('POST', `/v1/checkout/sessions/${row.checkout_session_id}/expire`, {}).catch(() => {});
+  }
+  if (row.stripe_subscription_id && LIVE.includes(row.status)) {
+    await stripe('DELETE', `/v1/subscriptions/${row.stripe_subscription_id}`);
+    result = 'canceled';
+  }
+  await q(
+    `UPDATE workspace_billing SET status=CASE WHEN $2 THEN 'canceled' ELSE status END, plan=CASE WHEN $2 THEN 'free' ELSE plan END,
+       stripe_subscription_id=CASE WHEN $2 THEN NULL ELSE stripe_subscription_id END, checkout_session_id=NULL, updated_at=now()
+     WHERE workspace_id=$1`,
+    [wid, result === 'canceled'],
+  );
+  return result;
+}
+
+/** Whether a workspace has a paid plan that is still running (trial, active or past due). */
+export async function hasLiveSubscription(wid: string): Promise<boolean> {
+  const row = await one(`SELECT status, stripe_subscription_id FROM workspace_billing WHERE workspace_id=$1`, [wid]);
+  return !!row?.stripe_subscription_id && LIVE.includes(row.status);
+}
+
+/**
+ * An owner is leaving (account deleted): Stripe's receipts and notices for the workspace's customer go to
+ * another active owner from now on. Best effort; the owners are emailed by the server either way.
+ */
+export async function moveBillingContact(wid: string, leavingUserId: string): Promise<void> {
+  const row = await one(`SELECT stripe_customer_id FROM workspace_billing WHERE workspace_id=$1`, [wid]);
+  if (!row?.stripe_customer_id || !config.stripe.secretKey) return;
+  const next = await one(
+    `SELECT u.email FROM workspace_members wm JOIN users u ON u.id=wm.user_id
+     WHERE wm.workspace_id=$1 AND wm.role='owner' AND wm.deactivated_at IS NULL AND wm.user_id<>$2 AND NOT u.is_bot
+     ORDER BY wm.joined_at LIMIT 1`,
+    [wid, leavingUserId],
+  );
+  if (!next) return;
+  await stripe('POST', `/v1/customers/${row.stripe_customer_id}`, { email: next.email }).catch((e) =>
+    console.error('billing: could not move the billing contact of', wid, e?.message ?? e),
+  );
 }

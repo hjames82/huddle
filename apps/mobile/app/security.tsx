@@ -188,6 +188,17 @@ export default function Security() {
         ) : null}
         <Button kind="ghost" title="Sign out of this device" onPress={() => actions.signOut().then(() => router.replace('/sign-in'))} />
       </View>
+
+      <SectionTitle>Delete account</SectionTitle>
+      <Row
+        icon="user-x"
+        iconColor={t.danger}
+        destructive
+        title="Delete account"
+        subtitle="Permanently delete your account and personal data"
+        onPress={() => router.push('/delete-account')}
+        chevron
+      />
     </FormScroll>
   );
 }

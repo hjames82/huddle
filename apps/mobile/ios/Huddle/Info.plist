@@ -61,15 +61,13 @@
       <string>_expo._tcp</string>
     </array>
     <key>NSCameraUsageDescription</key>
-    <string>Broken uses the camera for video in huddles and to record video clips.</string>
-    <key>NSFaceIDUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
+    <string>Broken uses the camera for video in huddles (team calls) and to record video clips you choose to send.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Broken connects to your Broken server and development tools on your local network.</string>
+    <string>Broken connects to the Broken server you sign in to. If your team runs its own server on your local network, Broken needs local network access to reach it.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Broken uses the microphone for huddles and to record clips.</string>
+    <string>Broken uses the microphone so you can talk in huddles (team calls) and record voice and video clips you choose to send.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Broken needs access to your photos so you can share them in conversations.</string>
+    <string>Broken lets you pick photos and videos from your library to share in conversations, use as your profile photo or add as custom emoji.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>
@@ -96,7 +94,6 @@
     <key>UIBackgroundModes</key>
     <array>
       <string>audio</string>
-      <string>voip</string>
     </array>
     <key>UILaunchStoryboardName</key>
     <string>SplashScreen</string>
