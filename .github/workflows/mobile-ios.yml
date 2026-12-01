@@ -24,10 +24,10 @@ on:
         required: false
         default: ""
       xcode:
-        description: "Xcode version on the runner (newest installed 26.x by default; or exact, e.g. 26.1)"
+        description: "Xcode version on the runner (newest installed 27.x by default — needed for iPhone Duo; or exact, e.g. 27.1)"
         type: string
         required: false
-        default: "26"
+        default: "27"
 
 permissions:
   contents: read
@@ -39,11 +39,13 @@ concurrency:
 jobs:
   build:
     name: iOS ${{ inputs.lane }}
-    runs-on: macos-latest
+    # Xcode 27 (iOS 27 SDK) is required for iPhone Duo: older SDKs don't extend under the status bar
+    # and camera on its displays. GitHub's Xcode 27 image has its own label (macOS 27, arm64).
+    runs-on: xcode-27
     timeout-minutes: 150
     env:
       LANE: ${{ inputs.lane || 'simulator' }}
-      XCODE_WANT: ${{ inputs.xcode || '26' }}
+      XCODE_WANT: ${{ inputs.xcode || '27' }}
       API_URL_INPUT: ${{ inputs.api_url }}
       API_URL_VAR: ${{ vars.HUDDLE_API_URL }}
       WEB_URL_VAR: ${{ vars.HUDDLE_WEB_URL }}
