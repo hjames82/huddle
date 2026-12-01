@@ -131,8 +131,14 @@ export async function attachRealtime(server: HttpServer) {
       }
     });
 
-    socket.on('typing', ({ workspaceId, channelId, parentId }) => {
-      if (!socket.rooms.has(rooms.ch(channelId))) return;
+    socket.on('typing', async (p) => {
+      // P1-18: relay only what the server can vouch for — a channel room this socket is in, that
+      // channel's own workspace (not the client's word for it) and a well-formed thread id.
+      const { channelId, parentId } = (p ?? {}) as { channelId?: unknown; parentId?: unknown };
+      if (typeof channelId !== 'string' || !socket.rooms.has(rooms.ch(channelId))) return;
+      if (parentId != null && (typeof parentId !== 'string' || !UUID_RE.test(parentId))) return;
+      const workspaceId = await channelWorkspace(channelId).catch(() => null);
+      if (!workspaceId || !(socket.data.workspaces as Set<string>).has(workspaceId)) return;
       const payload = { workspaceId, channelId, userId: uid, parentId: parentId ?? null };
       socket.to(rooms.ch(channelId)).except(RESTRICTED_ROOM).emit('typing', payload);
       if (io) relay((r) => io!.in(r).fetchSockets() as any, [rooms.ch(channelId)], [], 'typing', payload, { exceptSocketId: socket.id }); // clients
@@ -145,6 +151,20 @@ export async function attachRealtime(server: HttpServer) {
     });
   });
   return io;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Channel → workspace (a channel never moves), cached for typing relays. */
+const channelWs = new Map<string, string>();
+async function channelWorkspace(channelId: string): Promise<string | null> {
+  const hit = channelWs.get(channelId);
+  if (hit) return hit;
+  if (!UUID_RE.test(channelId)) return null;
+  const row = await one(`SELECT workspace_id FROM channels WHERE id=$1`, [channelId]);
+  if (!row) return null;
+  if (channelWs.size > 50_000) channelWs.clear();
+  channelWs.set(channelId, row.workspace_id);
+  return row.workspace_id;
 }
 
 /**

@@ -9,9 +9,18 @@ import { usePeople } from '../src/people';
 import { useTheme } from '../src/theme';
 import { Avatar, Button, ChannelIcon, ErrorText, Field, Icon, SearchField, SectionTitle } from '../src/components/ui';
 import { FormScroll } from '../src/ui/keyboard';
+import { RequireWorkspace } from '../src/components/RequireWorkspace';
 
 /** Create (no id) or edit (?id=) a user group. */
-export default function GroupEdit() {
+export default function GroupEditScreen() {
+  return (
+    <RequireWorkspace>
+      <GroupEdit />
+    </RequireWorkspace>
+  );
+}
+
+function GroupEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const t = useTheme();
   const { state } = useStore();

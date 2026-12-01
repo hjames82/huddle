@@ -194,6 +194,9 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'prevUnread', label: 'Previous unread conversation', keys: ['Alt', 'Shift', '↑'], group: 'Navigation' },
   { id: 'nextUnread', label: 'Next unread conversation', keys: ['Alt', 'Shift', '↓'], group: 'Navigation' },
   { id: 'focusRegion', label: 'Move focus between sidebar, messages and composer', keys: ['F6'], group: 'Navigation' },
+  { id: 'back', label: 'Back in history', keys: ['Mod', '['], group: 'Navigation' },
+  { id: 'forward', label: 'Forward in history', keys: ['Mod', ']'], group: 'Navigation' },
+  { id: 'browse', label: 'Browse channels', keys: ['Mod', 'Shift', 'L'], group: 'Navigation' },
   { id: 'markRead', label: 'Mark the conversation read', keys: ['Esc'], group: 'Messages' },
   { id: 'markAllRead', label: 'Mark everything read', keys: ['Shift', 'Esc'], group: 'Messages' },
   { id: 'editLast', label: 'Edit your last message', keys: ['↑'], group: 'Messages' },
@@ -216,6 +219,9 @@ export type ShortcutAction =
   | 'nextUnread'
   | 'focusRegion'
   | 'reactLast'
+  | 'back'
+  | 'forward'
+  | 'browse'
   | 'help';
 
 export interface KeyLike {
@@ -240,11 +246,15 @@ export function matchShortcut(e: KeyLike, mac: boolean, inText = false): Shortcu
   if (mod && !e.altKey) {
     if (!e.shiftKey && key === 'k') return 'switcher';
     if (!e.shiftKey && key === '/') return 'help';
+    // History, like a browser: by key or by physical key (layouts where [ ] need Alt/AltGr report the code).
+    if (!e.shiftKey && (key === '[' || e.code === 'BracketLeft')) return 'back';
+    if (!e.shiftKey && (key === ']' || e.code === 'BracketRight')) return 'forward';
     if (e.shiftKey) {
       if (key === 'a') return 'unreads';
       if (key === 't') return 'threads';
       if (key === 'k') return 'dms';
       if (key === 'm') return 'activity';
+      if (key === 'l') return 'browse';
       if (key === '\\' || key === '|' || e.code === 'Backslash') return 'reactLast';
     }
     return null;

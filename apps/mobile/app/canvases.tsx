@@ -6,8 +6,9 @@ import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { relative } from '../src/time';
-import { Button, Empty, ErrorText, Field, ListRow, SearchField, Segmented, Sheet, Loading } from '../src/components/ui';
+import { Button, Empty, ErrorText, Field, ListRow, SearchField, Segmented, Sheet } from '../src/components/ui';
 import { useLoad } from '../src/polish/bits';
+import { RequireWorkspace } from '../src/components/RequireWorkspace';
 
 type Kind = 'canvases' | 'lists';
 type Row = { id: string; kind: 'canvas' | 'list'; title: string; subtitle: string; updatedAt: string };
@@ -113,7 +114,9 @@ function CollabLibraryScreenInner() {
 
 /** Waits for the workspace (cold start from a link). */
 export default function CollabLibraryScreen() {
-  const { state } = useStore();
-  if (!state.workspace) return <Loading />;
-  return <CollabLibraryScreenInner />;
+  return (
+    <RequireWorkspace>
+      <CollabLibraryScreenInner />
+    </RequireWorkspace>
+  );
 }

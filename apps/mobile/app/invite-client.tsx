@@ -1,20 +1,24 @@
 import React, { useState } from 'react';
 import { Alert, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CLIENT_EXPIRY_PRESETS, canManageClientChannel, clientExpiryFromPreset, type ClientInviteResult } from '@huddle/shared';
+import { CLIENT_EXPIRY_PRESETS, canCreateChannel, canManageClientChannel, clientExpiryFromPreset, type ClientInviteResult } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { Button, Chip, Field, Loading, Notice, Text } from '../src/components/ui';
+import { Button, Chip, Field, Notice, Text } from '../src/components/ui';
 import { FormScroll } from '../src/ui/keyboard';
+import { RequireWorkspace } from '../src/components/RequireWorkspace';
 
 /**
  * clients: "Invite a client" — emails, the client's company, the client channels they get and
  * when access ends. The server enforces the rest (they only ever see staff + their own company).
  */
 export default function InviteClientScreen() {
-  const { state } = useStore();
-  return state.workspace ? <InviteClient /> : <Loading />;
+  return (
+    <RequireWorkspace>
+      <InviteClient />
+    </RequireWorkspace>
+  );
 }
 
 function InviteClient() {
@@ -51,7 +55,8 @@ function InviteClient() {
       <Field label="Email addresses" value={emails} onChangeText={setEmails} placeholder="jane@client.com, sam@client.com" autoCapitalize="none" keyboardType="email-address" multiline />
       <Field label="Client company" value={company} onChangeText={setCompany} placeholder="e.g. Globex" hint="Shown as “Client · Company”" />
       <Text style={{ color: t.muted, fontSize: 13, marginTop: 8 }}>Client channels</Text>
-      {choices.length === 0 ? <Text style={{ color: t.muted, fontSize: 13 }}>No client channels yet. Turn on “Client channel” in a channel’s settings on the web, or create one there.</Text> : null}
+      {choices.length === 0 ? <Text style={{ color: t.muted, fontSize: 13 }}>No client channels you manage yet. Create one, or turn on “Client channel” in a channel’s details.</Text> : null}
+      {choices.length === 0 && canCreateChannel(ws.role, 'private', ws.settings) ? <Button size="sm" kind="secondary" icon="briefcase" title="New client channel" onPress={() => router.replace('/new-client-channel')} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {choices.map((c) => {
           const on = channels.includes(c.id);

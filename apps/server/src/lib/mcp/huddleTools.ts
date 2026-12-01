@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { conversationScope, DELETED_USER_ID, DELETED_USER_NAME, SCOPE_LIST, type Scope } from '@huddle/shared';
+import { canvasToMarkdown, conversationScope, DELETED_USER_ID, DELETED_USER_NAME, listCellText, SCOPE_LIST, type ListColumn, type Scope } from '@huddle/shared';
 import { one, q } from '../../db';
 import { sharedPeople } from '../harden/people';
 import { callAs } from '../internal';
@@ -47,9 +47,15 @@ function need(ctx: ToolCtx, scope: Scope) {
     throw new ApiError(403, 'missing_scope', `This token needs the ${scope} scope`, { needed: [scope], provided: ctx.caller.scopes });
 }
 
+function needAny(ctx: ToolCtx, scopes: Scope[]) {
+  if (!scopes.some((s) => ctx.caller.scopes.includes(s)))
+    throw new ApiError(403, 'missing_scope', `This token needs one of: ${scopes.join(', ')}`, { needed: scopes, provided: ctx.caller.scopes });
+}
+
 /** A workspace route as the token (for operations without an /api/v1 method). */
-async function route(ctx: ToolCtx, key: string, scope: Scope, verb: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<any> {
-  need(ctx, scope);
+async function route(ctx: ToolCtx, key: string, scope: Scope | Scope[], verb: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<any> {
+  if (Array.isArray(scope)) needAny(ctx, scope);
+  else need(ctx, scope);
   await limit(ctx, `mcp.${key}`, 3);
   const res = await callAs(ctx.app, ctx.caller.userId, verb, `/w/${ctx.caller.workspaceId}${path}`, body, ctx.caller.actor);
   if (!res.ok) throw new ApiError(res.status, res.body?.code ?? 'error', res.error);
@@ -276,6 +282,191 @@ export async function createReminder(ctx: ToolCtx, a: { text?: string; when?: st
   if (!a.when && !a.remind_at) throw new ApiError(400, 'invalid_arguments', 'Give "when" (e.g. "tomorrow at 9am") or "remind_at" (ISO 8601)');
   const r = await route(ctx, 'reminder', 'reminders:write', 'POST', '/reminders', { text: a.text, when: a.when, remindAt: a.remind_at, messageId: a.message_id });
   return { ok: true, reminder: { id: r.reminder.id, text: r.reminder.text, remindAt: r.reminder.remindAt, recurrence: r.reminder.recurrence ?? null } };
+}
+
+// ---------------------------------------------------------------- canvases & lists
+//
+// Through the real /canvases, /lists and /collab routes as the token's person, so sharing rules,
+// channel visibility, guest read-only access and client isolation are the app's own.
+
+const has = (ctx: ToolCtx, s: Scope) => ctx.caller.scopes.includes(s);
+
+/** The same workspace route again within one tool call (the call's rate-limit take already happened). */
+async function again(ctx: ToolCtx, verb: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<any> {
+  const res = await callAs(ctx.app, ctx.caller.userId, verb, `/w/${ctx.caller.workspaceId}${path}`, body, ctx.caller.actor);
+  if (!res.ok) throw new ApiError(res.status, res.body?.code ?? 'error', res.error);
+  return res.body;
+}
+
+/** A multi-step write failed after the object was created: say so, so the model doesn't create it twice. */
+async function thenSteps<T>(what: string, id: string, steps: () => Promise<T>): Promise<T> {
+  try {
+    return await steps();
+  } catch (e) {
+    if (e instanceof ApiError) throw new ApiError(e.status, e.error, `Created ${what} ${id}, but then: ${e.message}`, e.extra);
+    throw e;
+  }
+}
+
+const canvasRef = (c: any) => ({
+  id: c.id,
+  title: c.title,
+  ...(c.channelId ? { channelId: c.channelId } : {}),
+  canEdit: c.level === 'edit',
+  updatedAt: c.updatedAt,
+  ...(c.snippet ? { snippet: clip(c.snippet, 300) } : {}),
+});
+const listRef = (l: any) => ({
+  id: l.id,
+  title: l.title,
+  ...(l.description ? { description: clip(l.description, 300) } : {}),
+  canEdit: l.level === 'edit',
+  ...(l.itemCount != null ? { itemCount: l.itemCount } : {}),
+  updatedAt: l.updatedAt,
+});
+
+export async function findCollab(ctx: ToolCtx, a: { query?: string; kind?: 'canvas' | 'list' | 'all'; limit?: number }) {
+  const scopes: Scope[] = ['canvases:read', 'lists:read'];
+  const kind = a.kind ?? 'all';
+  const canvases = has(ctx, 'canvases:read') && kind !== 'list';
+  const lists = has(ctx, 'lists:read') && kind !== 'canvas';
+  const max = a.limit ?? 30;
+  if (a.query) {
+    const r = await route(ctx, 'collab.search', scopes, 'GET', `/collab/search?q=${encodeURIComponent(a.query)}`);
+    const hits = (r.hits as any[])
+      .filter((h) => (h.kind === 'canvas' ? canvases : lists))
+      .slice(0, max)
+      .map((h) => ({
+        kind: h.kind,
+        id: h.id,
+        title: h.title,
+        ...(h.listId ? { listId: h.listId, listTitle: h.listTitle } : {}),
+        ...(h.channelId ? { channelId: h.channelId } : {}),
+        snippet: clip(String(h.snippet ?? ''), 300),
+        updatedAt: h.updatedAt,
+      }));
+    const f = fit(hits);
+    return { results: f.items, truncated: f.truncated };
+  }
+  const r = await route(ctx, 'collab.library', scopes, 'GET', '/collab/library');
+  const f = fit([...(canvases ? (r.canvases as any[]).map((c) => ({ kind: 'canvas', ...canvasRef(c) })) : []), ...(lists ? (r.lists as any[]).map((l) => ({ kind: 'list', ...listRef(l) })) : [])].slice(0, max));
+  return { results: f.items, truncated: f.truncated };
+}
+
+export async function readCanvas(ctx: ToolCtx, a: { canvas_id?: string; channel_id?: string }) {
+  if (!a.canvas_id && !a.channel_id) throw new ApiError(400, 'invalid_arguments', 'Give canvas_id, or channel_id for a conversation’s canvas');
+  const r = a.canvas_id
+    ? await route(ctx, 'canvas.read', 'canvases:read', 'GET', `/canvases/${a.canvas_id}`)
+    : await route(ctx, 'canvas.read', 'canvases:read', 'GET', `/channels/${a.channel_id}/canvas`);
+  if (!r.canvas) return { canvas: null, note: 'This conversation has no canvas yet' };
+  const md = canvasToMarkdown(r.canvas.doc);
+  const MAX = 50_000;
+  return { canvas: canvasRef({ ...r.canvas, snippet: undefined }), format: 'markdown', content: md.length > MAX ? md.slice(0, MAX) : md, truncated: md.length > MAX };
+}
+
+export async function createCanvas(ctx: ToolCtx, a: { title: string; content?: string; channel_id?: string; channel_level?: 'view' | 'edit' }) {
+  const { canvas } = await route(ctx, 'canvas.create', 'canvases:write', 'POST', '/canvases', { title: a.title });
+  return thenSteps('canvas', canvas.id, async () => {
+    let c = canvas;
+    if (a.content) c = (await again(ctx, 'POST', `/canvases/${canvas.id}/content`, { markdown: a.content, mode: 'append' })).canvas;
+    if (a.channel_id) await again(ctx, 'POST', `/canvases/${canvas.id}/share-channel`, { channelId: a.channel_id, level: a.channel_level ?? 'view' });
+    return { ok: true, canvas: canvasRef(c), ...(a.channel_id ? { sharedWith: a.channel_id } : {}) };
+  });
+}
+
+export async function updateCanvas(ctx: ToolCtx, a: { canvas_id: string; title?: string; content?: string; mode?: 'append' | 'replace' }) {
+  if (!a.title && a.content === undefined) throw new ApiError(400, 'invalid_arguments', 'Give a new title, content, or both');
+  let c: any = null;
+  if (a.title) c = (await route(ctx, 'canvas.update', 'canvases:write', 'PATCH', `/canvases/${a.canvas_id}`, { title: a.title })).canvas;
+  if (a.content !== undefined) {
+    const path = `/canvases/${a.canvas_id}/content`;
+    const body = { markdown: a.content, mode: a.mode ?? 'append' };
+    c = (c ? await again(ctx, 'POST', path, body) : await route(ctx, 'canvas.update', 'canvases:write', 'POST', path, body)).canvas;
+  }
+  return { ok: true, canvas: canvasRef(c), ...(a.mode === 'replace' ? { note: 'The previous text was saved in the canvas’s version history' } : {}) };
+}
+
+type Col = { id: string; name: string; type: string; options?: { id: string; label: string }[] };
+
+/** Cell values keyed by column name (or id) → the API's column-id keyed values (select: label → option id). */
+function toValues(columns: Col[], input: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(input ?? {})) {
+    const col = columns.find((c) => c.id === k) ?? columns.find((c) => c.name.toLowerCase() === k.trim().toLowerCase());
+    if (!col) throw new ApiError(400, 'invalid_arguments', `Unknown column "${k}". Columns: ${columns.map((c) => c.name).join(', ')}`);
+    let val = v;
+    if (col.type === 'select' && typeof v === 'string') {
+      const opt = (col.options ?? []).find((o) => o.id === v || o.label.toLowerCase() === v.trim().toLowerCase());
+      if (!opt && v !== '') throw new ApiError(400, 'invalid_arguments', `"${v}" isn’t an option of ${col.name}. Options: ${(col.options ?? []).map((o) => o.label).join(', ')}`);
+      val = opt?.id ?? null;
+    } else if (col.type === 'checkbox' && typeof v === 'string') val = /^(true|yes|y|1|x|done|checked)$/i.test(v.trim());
+    out[col.id] = val;
+  }
+  return out;
+}
+
+const SELECT_COLORS = ['gray', 'blue', 'green', 'yellow', 'orange', 'red', 'purple', 'pink'];
+const MAX_ITEMS_PER_CALL = 100;
+
+export async function readList(ctx: ToolCtx, a: { list_id: string; limit?: number }) {
+  const { list, items } = await route(ctx, 'list.read', 'lists:read', 'GET', `/lists/${a.list_id}`);
+  const columns = list.columns as Col[];
+  const people = columns.filter((c) => c.type === 'person').flatMap((c) => (items as any[]).map((i) => i.values?.[c.id]).filter((x) => typeof x === 'string'));
+  const who = await names(ctx.caller.workspaceId, people, ctx.caller.userId);
+  const max = a.limit ?? 200;
+  const rows = (items as any[]).slice(0, max).map((i) => ({
+    id: i.id,
+    values: Object.fromEntries(columns.map((c) => [c.name, clip(listCellText(c as ListColumn, i.values?.[c.id], (id) => who.get(id)), 1000)]).filter(([, v]) => v !== '')),
+    ...(i.commentCount ? { comments: i.commentCount } : {}),
+  }));
+  const f = fit(rows);
+  return {
+    list: listRef(list),
+    columns: columns.map((c) => ({ name: c.name, type: c.type, ...(c.options?.length ? { options: c.options.map((o) => o.label) } : {}) })),
+    items: f.items,
+    total: items.length,
+    truncated: f.truncated || items.length > max,
+  };
+}
+
+export async function createList(
+  ctx: ToolCtx,
+  a: { title: string; description?: string; columns?: { name: string; type: 'text' | 'person' | 'date' | 'select' | 'checkbox' | 'number'; options?: string[] }[]; items?: Record<string, unknown>[]; channel_id?: string; channel_level?: 'view' | 'edit' },
+) {
+  if ((a.items?.length ?? 0) > MAX_ITEMS_PER_CALL) throw new ApiError(400, 'invalid_arguments', `Add up to ${MAX_ITEMS_PER_CALL} items per call`);
+  const columns = a.columns?.length
+    ? a.columns.map((c, i) => ({
+        id: `c${i + 1}`,
+        name: c.name,
+        type: c.type,
+        ...(c.type === 'select' ? { options: (c.options ?? []).map((label, j) => ({ id: `o${j + 1}`, label, color: SELECT_COLORS[j % SELECT_COLORS.length] })) } : {}),
+      }))
+    : undefined;
+  const { list } = await route(ctx, 'list.create', 'lists:write', 'POST', '/lists', { title: a.title, description: a.description ?? '', ...(columns ? { columns } : {}) });
+  return thenSteps('list', list.id, async () => {
+    for (const item of a.items ?? []) await again(ctx, 'POST', `/lists/${list.id}/items`, { values: toValues(list.columns, item) });
+    if (a.channel_id) await again(ctx, 'POST', `/lists/${list.id}/share-channel`, { channelId: a.channel_id, level: a.channel_level ?? 'view' });
+    return { ok: true, list: listRef({ ...list, itemCount: a.items?.length ?? 0 }), columns: (list.columns as Col[]).map((c) => c.name), ...(a.channel_id ? { sharedWith: a.channel_id } : {}) };
+  });
+}
+
+export async function updateList(
+  ctx: ToolCtx,
+  a: { list_id: string; title?: string; description?: string; add_items?: Record<string, unknown>[]; update_items?: { item_id: string; values: Record<string, unknown> }[]; remove_item_ids?: string[] },
+) {
+  const n = (a.add_items?.length ?? 0) + (a.update_items?.length ?? 0) + (a.remove_item_ids?.length ?? 0);
+  if (n > MAX_ITEMS_PER_CALL) throw new ApiError(400, 'invalid_arguments', `Change up to ${MAX_ITEMS_PER_CALL} items per call`);
+  if (!n && a.title === undefined && a.description === undefined) throw new ApiError(400, 'invalid_arguments', 'Nothing to change');
+  const { list } = await route(ctx, 'list.update', 'lists:write', 'GET', `/lists/${a.list_id}`);
+  if (list.level !== 'edit') throw new ApiError(403, 'forbidden', 'You can only view this list');
+  let current = list;
+  if (a.title !== undefined || a.description !== undefined)
+    current = (await again(ctx, 'PATCH', `/lists/${list.id}`, { ...(a.title !== undefined ? { title: a.title } : {}), ...(a.description !== undefined ? { description: a.description } : {}) })).list;
+  const added: string[] = [];
+  for (const item of a.add_items ?? []) added.push((await again(ctx, 'POST', `/lists/${list.id}/items`, { values: toValues(list.columns, item) })).item.id);
+  for (const u of a.update_items ?? []) await again(ctx, 'PATCH', `/lists/${list.id}/items/${u.item_id}`, { values: toValues(list.columns, u.values) });
+  for (const id of a.remove_item_ids ?? []) await again(ctx, 'DELETE', `/lists/${list.id}/items/${id}`);
+  return { ok: true, list: listRef(current), added, updated: a.update_items?.length ?? 0, removed: a.remove_item_ids?.length ?? 0 };
 }
 
 /** A synthetic caller for in-process use by the person themselves (the assistant): their read scopes. */

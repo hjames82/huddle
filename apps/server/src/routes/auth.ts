@@ -273,6 +273,7 @@ export async function authRoutes(app: FastifyInstance) {
       req.body,
     );
     assertMethodEnabled('password'); // signin
+    await hit(`register:ip:${req.ip}`, LIMITS.registerPerIp);
     if (isReservedEmail(b.email)) throw badRequest('That email address can’t be used', 'reserved_email'); // harden: bot identities
     if (await one(`SELECT 1 FROM users WHERE email=$1`, [b.email])) throw conflict('An account with that email already exists');
     await assertCanRegister(b.email, b.inviteToken); // platform: open sign-up policy

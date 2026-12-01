@@ -16,6 +16,7 @@ import { plainText } from '../../src/notifications';
 import { WorkspaceIcon, WorkspaceSwitcher } from '../../src/components/WorkspaceSwitcher';
 import { TwoPane } from '../../src/layout/TwoPane';
 import { useOpenDetail, useSelectedDetail } from '../../src/layout/panes';
+import { clientMenuActions } from '../../src/components/ClientBits';
 import { ActionSheet, Avatar, Icon, IconButton, JumpField, Notice, SectionHeader, TabHeader, Text, type IconName, type SheetAction } from '../../src/components/ui';
 
 /** Number of saved ("Later") messages, refreshed whenever Home is shown. */
@@ -154,6 +155,7 @@ function ConversationList() {
     ...(canStartDirectMessage(ws.role, ws.settings) ? [{ label: 'New message', icon: 'edit' as const, onPress: () => router.push('/new-dm') }] : []),
     ...(canCreate ? [{ label: 'New channel', icon: 'hash' as const, onPress: () => router.push('/new-channel') }] : []),
     ...(ws.role !== 'guest' ? [{ label: 'Browse channels', icon: 'compass' as const, onPress: () => router.push('/browse') }] : []),
+    ...clientMenuActions(ws.role, ws.settings), // clients: "New client channel", "Invite a client"
     ...(state.channels.some((c) => (c.unreadCount ?? 0) > 0 || (c.mentionCount ?? 0) > 0)
       ? [{ label: 'Mark all as read', icon: 'check-circle' as const, onPress: () => void api.markAllRead(ws.id).then(() => actions.refreshChannels()).catch(() => {}) }]
       : []),

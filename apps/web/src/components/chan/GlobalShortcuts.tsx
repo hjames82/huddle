@@ -77,6 +77,12 @@ export function GlobalShortcuts() {
           return cycleFocus(e.shiftKey);
         case 'reactLast':
           return reactToLast();
+        case 'back':
+          return nav(-1);
+        case 'forward':
+          return nav(1);
+        case 'browse':
+          return go('browse');
         default: {
           const s = state.current;
           const groups = buildSidebar(s.channels, s.sidebar, { label: s.channelLabel, keepId: s.activeChannelId });

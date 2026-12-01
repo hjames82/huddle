@@ -1,36 +1,72 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, FlatList, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, FlatList, RefreshControl, View } from 'react-native';
 import { Text } from '../src/ui/Text';
-import { router } from 'expo-router';
 import type { Channel } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { Button, ChannelIcon, Empty, Icon, Row, SearchField } from '../src/components/ui';
+import { Button, ChannelIcon, Empty, Icon, Loading, Row, SearchField } from '../src/components/ui';
+import { leaveModalTo, RequireWorkspace } from '../src/components/RequireWorkspace';
 
-export default function Browse() {
+/**
+ * Browse channels. Opened directly (cold start, deep link, web reload) the store may still be
+ * loading: RequireWorkspace waits for the selected workspace before this renders.
+ */
+export default function BrowseScreen() {
+  return (
+    <RequireWorkspace>
+      <Browse />
+    </RequireWorkspace>
+  );
+}
+
+function Browse() {
   const t = useTheme();
   const { state, actions } = useStore();
-  const ws = state.workspace!;
+  const wid = state.workspace!.id;
   const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
 
+  const load = useCallback(
+    (live: () => boolean = () => true) =>
+      api.browseChannels(wid).then(
+        (r) => {
+          if (!live()) return;
+          setChannels(r.channels);
+          setError(null);
+        },
+        (e) => live() && setError(errorMessage(e)),
+      ),
+    [wid],
+  );
+
   useEffect(() => {
-    api.browseChannels(ws.id).then((r) => setChannels(r.channels)).catch((e) => Alert.alert('Error', errorMessage(e)));
-  }, [ws.id]);
+    // A workspace switch while this is open: never show the previous workspace's channels.
+    let live = true;
+    setChannels(null);
+    setError(null);
+    void load(() => live);
+    return () => {
+      live = false;
+    };
+  }, [load]);
 
   async function join(c: Channel) {
     try {
-      const { channel } = await api.joinChannel(ws.id, c.id);
+      const { channel } = await api.joinChannel(wid, c.id);
       actions.dispatch({ type: 'channel', channel });
-      router.dismiss();
-      router.push(`/channel/${c.id}`);
+      leaveModalTo(`/channel/${c.id}`);
     } catch (e) {
       Alert.alert('Could not join', errorMessage(e));
     }
   }
 
-  const list = (channels ?? []).filter((c) => c.name.includes(q.trim().toLowerCase()));
+  if (!channels && error) return <Empty icon="wifi-off" title="Couldn’t load channels" body={error} action={{ label: 'Try again', onPress: () => void load() }} />;
+  if (!channels) return <Loading />;
+  const needle = q.trim().toLowerCase();
+  const list = channels.filter((c) => c.name.toLowerCase().includes(needle) || (c.topic ?? '').toLowerCase().includes(needle));
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={{ padding: 16, paddingBottom: 8 }}>
@@ -39,7 +75,9 @@ export default function Browse() {
       <FlatList
         data={list}
         keyExtractor={(c) => c.id}
-        ListEmptyComponent={channels ? <Empty icon="hash" title="No channels match" /> : undefined}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => (setRefreshing(true), void load().finally(() => setRefreshing(false)))} />}
+        ListEmptyComponent={<Empty icon="hash" title={channels.length ? 'No channels match' : 'No channels to browse yet'} />}
         renderItem={({ item: c }) => (
           <Row
             title={`${c.name}${c.isArchived ? ' (archived)' : ''}`}
@@ -55,10 +93,7 @@ export default function Browse() {
                 <Button size="sm" title="Join" onPress={() => join(c)} />
               )
             }
-            onPress={() => {
-              router.dismiss();
-              router.push(`/channel/${c.id}`);
-            }}
+            onPress={() => leaveModalTo(`/channel/${c.id}`)}
           />
         )}
       />

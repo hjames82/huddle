@@ -5,14 +5,18 @@ import { canInvite, canRequestInvite, type Role } from '@huddle/shared';
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { Button, Chip, Field, Loading, Notice, Segmented, Text, useToast } from '../src/components/ui';
+import { Button, Chip, Field, Notice, Segmented, Text, useToast } from '../src/components/ui';
 import { GuestExpiryChooser, guestExpiryIso } from '../src/components/ControlBits';
 import { FormScroll } from '../src/ui/keyboard';
+import { RequireWorkspace } from '../src/components/RequireWorkspace';
 
 /** Invite someone — or, where admins approve invites, ask an admin to. */
 export default function InvitePeopleScreen() {
-  const { state } = useStore();
-  return state.workspace ? <InvitePeople /> : <Loading />;
+  return (
+    <RequireWorkspace>
+      <InvitePeople />
+    </RequireWorkspace>
+  );
 }
 
 function InvitePeople() {

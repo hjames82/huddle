@@ -15,6 +15,7 @@ import { recordInviteAccepted } from '../lib/control';
 import { assertCanCreateWorkspace, newWorkspaceSettings } from '../lib/platform';
 import { activeRole, offerableChannels } from '../lib/harden';
 import { HttpError } from '../lib/errors';
+import { hit, LIMITS } from '../lib/ratelimit';
 
 /** harden (P0-5): domain auto-join and domain allowlists only trust confirmed addresses. */
 const unverifiedDomain = () => new HttpError(403, 'email_unverified', 'Confirm your email address first: this workspace only lets in people from its email domains.');
@@ -77,6 +78,7 @@ export async function accountRoutes(app: FastifyInstance) {
       req.body,
     );
     await assertCanCreateWorkspace(uid); // platform: who can create workspaces
+    await hit(`workspace-create:${uid}`, LIMITS.workspacesPerUser);
     let slug = slugify(b.slug || b.name) || 'workspace';
     if (await one(`SELECT 1 FROM workspaces WHERE slug=$1`, [slug])) slug = `${slug}-${randomBytes(3).toString('hex')}`;
     const ws = await tx(async (c) => {
@@ -139,25 +141,29 @@ export async function accountRoutes(app: FastifyInstance) {
   });
 
   // ---- invites (public preview + accept)
-  async function liveInvite(token: string) {
+  async function liveInvite(token: string, ip: string) {
     const inv = await one(
       `SELECT i.*, w.name AS ws_name, w.icon_url AS ws_icon, w.settings AS ws_settings
        FROM invites i JOIN workspaces w ON w.id = i.workspace_id
        WHERE i.token=$1 AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now() AND w.suspended_at IS NULL`,
       [token],
     );
-    if (!inv) throw notFound('This invite link is invalid or has expired');
+    if (!inv) {
+      // Only misses count: guessing tokens is the abuse, opening real invites isn't.
+      await hit(`invite-miss:ip:${ip}`, LIMITS.inviteMissPerIp);
+      throw notFound('This invite link is invalid or has expired');
+    }
     return inv;
   }
 
   app.get('/invites/:token', async (req) => {
-    const inv = await liveInvite((req.params as any).token);
+    const inv = await liveInvite((req.params as any).token, req.ip);
     return { workspace: { id: inv.workspace_id, name: inv.ws_name, iconUrl: inv.ws_icon }, role: inv.role, email: inv.email };
   });
 
   app.post('/invites/:token/accept', async (req) => {
     const uid = requireUser(req);
-    const inv = await liveInvite((req.params as any).token);
+    const inv = await liveInvite((req.params as any).token, req.ip);
     const user = await one(`SELECT email, email_verified_at FROM users WHERE id=$1`, [uid]);
     const settings = mergeSettings(DEFAULT_WORKSPACE_SETTINGS, inv.ws_settings);
     if (inv.email && inv.email !== user.email) throw forbidden(`This invite was sent to ${inv.email}`);

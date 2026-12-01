@@ -70,7 +70,7 @@ async function world(): Promise<World> {
   return { w, ada, bob, gus, eve, ew, general, secret, random };
 }
 
-const ALL_MCP = ['channels:read', 'channels:history', 'groups:read', 'groups:history', 'im:read', 'im:history', 'search:read', 'users:read', 'chat:write', 'reactions:read', 'reactions:write', 'today:read', 'reminders:write', 'users.profile:write'];
+const ALL_MCP = ['channels:read', 'channels:history', 'groups:read', 'groups:history', 'im:read', 'im:history', 'search:read', 'users:read', 'chat:write', 'reactions:read', 'reactions:write', 'today:read', 'reminders:write', 'users.profile:write', 'canvases:read', 'canvases:write', 'lists:read', 'lists:write'];
 
 async function pat(c: Client, w: string, scopes = ALL_MCP) {
   return (await c.ok('POST', `/w/${w}/tokens`, { name: 'mcp test', scopes, expiresInDays: 7 })).token as string;
@@ -306,6 +306,190 @@ describe('MCP server: tools through a real MCP client', () => {
     const over = await call(token, 'search_messages', { query: 'zebrafish' }, 99);
     expect(over.json.result.isError).toBe(true);
     expect(over.json.result.content[0].text).toMatch(/^ratelimited/);
+  });
+});
+
+describe('MCP server: canvases and lists', () => {
+  it('create, read, append, replace and find canvases; channel sharing decides who can read or edit', async () => {
+    const { w, ada, bob, general, secret } = await world();
+    const c = await connect(await pat(ada, w));
+    const made = data(
+      await c.callTool({
+        name: 'create_canvas',
+        arguments: { title: 'Launch plan', content: '# Goals\n\nShip **Thursday** with _care_.\n\n- [ ] Write notes\n- [x] Book room\n\n1. One\n2. Two\n\n> Quote me', channel_id: general.id },
+      }),
+    );
+    expect(made.ok).toBe(true);
+    expect(made.canvas.canEdit).toBe(true);
+    const id = made.canvas.id;
+    const read = data(await c.callTool({ name: 'read_canvas', arguments: { canvas_id: id } }));
+    expect(read.format).toBe('markdown');
+    expect(read.content).toContain('# Goals');
+    expect(read.content).toContain('**Thursday**');
+    expect(read.content).toContain('_care_');
+    expect(read.content).toContain('- [ ] Write notes');
+    expect(read.content).toContain('- [x] Book room');
+    expect(read.content).toContain('2. Two');
+    expect(read.content).toContain('> Quote me');
+
+    // The app gets the same document (the editor's node types).
+    const { canvas } = await ada.ok('GET', `/w/${w}/canvases/${id}`);
+    expect(canvas.doc.content.map((x: any) => x.type)).toEqual(['heading', 'paragraph', 'taskList', 'orderedList', 'blockquote']);
+
+    const appended = data(await c.callTool({ name: 'update_canvas', arguments: { canvas_id: id, title: 'Launch plan v2', content: '## Risks\n\nNone yet' } }));
+    expect(appended.canvas.title).toBe('Launch plan v2');
+    expect(data(await c.callTool({ name: 'read_canvas', arguments: { canvas_id: id } })).content).toMatch(/# Goals[\s\S]*## Risks/);
+    const replaced = data(await c.callTool({ name: 'update_canvas', arguments: { canvas_id: id, content: 'Fresh start', mode: 'replace' } }));
+    expect(replaced.note).toMatch(/version history/);
+    expect(data(await c.callTool({ name: 'read_canvas', arguments: { canvas_id: id } })).content.trim()).toBe('Fresh start');
+    const { versions } = await ada.ok('GET', `/w/${w}/canvases/${id}/versions`);
+    expect(versions.some((v: any) => v.reason === 'manual')).toBe(true);
+
+    const found = data(await c.callTool({ name: 'find_canvases_and_lists', arguments: { query: 'Fresh' } }));
+    expect(found.results.map((r: any) => r.id)).toContain(id);
+    const recent = data(await c.callTool({ name: 'find_canvases_and_lists', arguments: { kind: 'canvas' } }));
+    expect(recent.results[0]).toMatchObject({ kind: 'canvas', id });
+
+    // A canvas shared only with Ada's private channel.
+    const hidden = data(await c.callTool({ name: 'create_canvas', arguments: { title: 'Secret canvas zebra', channel_id: secret.id, channel_level: 'edit' } })).canvas.id;
+    await c.close();
+
+    // Bob (in #general, not in the private channel): view-only on the first, nothing on the second.
+    const b = await connect(await pat(bob, w));
+    expect(data(await b.callTool({ name: 'read_canvas', arguments: { canvas_id: id } })).canvas.canEdit).toBe(false);
+    const denied = await b.callTool({ name: 'update_canvas', arguments: { canvas_id: id, content: 'Bob was here' } });
+    expect(denied.isError).toBe(true);
+    expect(textOf(denied)).toMatch(/only view/);
+    expect((await b.callTool({ name: 'read_canvas', arguments: { canvas_id: hidden } })).isError).toBe(true);
+    const bobs = data(await b.callTool({ name: 'find_canvases_and_lists', arguments: { query: 'zebra' } }));
+    expect(bobs.results.map((r: any) => r.id)).not.toContain(hidden);
+    // A conversation's own canvas, through channel_id (none yet).
+    expect(data(await b.callTool({ name: 'read_canvas', arguments: { channel_id: general.id } })).canvas).toBeNull();
+    await b.close();
+  });
+
+  it('lists: create with columns and items, read by column name, add / change / remove items', async () => {
+    const { w, ada, bob, general } = await world();
+    const c = await connect(await pat(ada, w));
+    const made = data(
+      await c.callTool({
+        name: 'create_list',
+        arguments: {
+          title: 'Launch tasks',
+          columns: [
+            { name: 'Task', type: 'text' },
+            { name: 'Status', type: 'select', options: ['Todo', 'Done'] },
+            { name: 'Owner', type: 'person' },
+            { name: 'Due', type: 'date' },
+            { name: 'Urgent', type: 'checkbox' },
+          ],
+          items: [
+            { Task: 'Write notes', Status: 'Todo', Owner: bob.userId, Due: '2026-12-24' },
+            { task: 'Book room', status: 'done', Urgent: 'yes' },
+          ],
+          channel_id: general.id,
+          channel_level: 'edit',
+        },
+      }),
+    );
+    expect(made.ok).toBe(true);
+    expect(made.columns).toEqual(['Task', 'Status', 'Owner', 'Due', 'Urgent']);
+    const id = made.list.id;
+    const read = data(await c.callTool({ name: 'read_list', arguments: { list_id: id } }));
+    expect(read.columns[1]).toEqual({ name: 'Status', type: 'select', options: ['Todo', 'Done'] });
+    expect(read.items.map((i: any) => i.values)).toEqual([
+      { Task: 'Write notes', Status: 'Todo', Owner: 'Bob Babbage', Due: '2026-12-24' },
+      { Task: 'Book room', Status: 'Done', Urgent: 'Yes' },
+    ]);
+
+    const bad = await c.callTool({ name: 'update_list', arguments: { list_id: id, add_items: [{ Colour: 'red' }] } });
+    expect(bad.isError).toBe(true);
+    expect(textOf(bad)).toMatch(/Unknown column "Colour"/);
+    expect(textOf(await c.callTool({ name: 'update_list', arguments: { list_id: id, add_items: [{ Status: 'Maybe' }] } }))).toMatch(/isn’t an option of Status/);
+
+    const upd = data(
+      await c.callTool({
+        name: 'update_list',
+        arguments: {
+          list_id: id,
+          title: 'Launch tasks (final)',
+          add_items: [{ Task: 'Celebrate' }],
+          update_items: [{ item_id: read.items[0].id, values: { Status: 'Done', Due: null } }],
+          remove_item_ids: [read.items[1].id],
+        },
+      }),
+    );
+    expect(upd).toMatchObject({ ok: true, updated: 1, removed: 1 });
+    expect(upd.added).toHaveLength(1);
+    expect(upd.list.title).toBe('Launch tasks (final)');
+    const after = data(await c.callTool({ name: 'read_list', arguments: { list_id: id } }));
+    expect(after.items.map((i: any) => i.values)).toEqual([{ Task: 'Write notes', Status: 'Done', Owner: 'Bob Babbage' }, { Task: 'Celebrate' }]);
+    // Default columns when none are given.
+    const plain = data(await c.callTool({ name: 'create_list', arguments: { title: 'Plain', items: [{ Item: 'One' }] } }));
+    expect(plain.columns[0]).toBe('Item');
+    await c.close();
+
+    // Bob can edit through #general's edit share, but can't open Ada's unshared list.
+    const b = await connect(await pat(bob, w));
+    expect(data(await b.callTool({ name: 'update_list', arguments: { list_id: id, add_items: [{ Task: 'From Bob' }] } })).added).toHaveLength(1);
+    expect((await b.callTool({ name: 'read_list', arguments: { list_id: plain.list.id } })).isError).toBe(true);
+    await b.close();
+  });
+
+  it('scopes per tool, guests read-only, clients only what is shared with them, no cross-tenant access', async () => {
+    const { w, ada, gus, eve, ew, general } = await world();
+    const full = await connect(await pat(ada, w));
+    const canvasId = data(await full.callTool({ name: 'create_canvas', arguments: { title: 'Shared with general', content: 'hello', channel_id: general.id, channel_level: 'edit' } })).canvas.id;
+    const listId = data(await full.callTool({ name: 'create_list', arguments: { title: 'General list', channel_id: general.id, channel_level: 'edit' } })).list.id;
+    const privateCanvas = data(await full.callTool({ name: 'create_canvas', arguments: { title: 'Ada only' } })).canvas.id;
+    await full.close();
+
+    // Read-only canvas scope: no writes, no lists.
+    const ro = await connect(await pat(ada, w, ['canvases:read']));
+    expect(textOf(await ro.callTool({ name: 'create_canvas', arguments: { title: 'x' } }))).toMatch(/^missing_scope:.*canvases:write/);
+    expect(textOf(await ro.callTool({ name: 'read_list', arguments: { list_id: listId } }))).toMatch(/^missing_scope:.*lists:read/);
+    const onlyCanvases = data(await ro.callTool({ name: 'find_canvases_and_lists', arguments: {} }));
+    expect(onlyCanvases.results.length).toBeGreaterThan(0);
+    expect(onlyCanvases.results.every((r: any) => r.kind === 'canvas')).toBe(true);
+    await ro.close();
+    const none = await connect(await pat(ada, w, ['channels:read']));
+    expect(textOf(await none.callTool({ name: 'find_canvases_and_lists', arguments: {} }))).toMatch(/^missing_scope/);
+    await none.close();
+
+    // A guest in #general (MCP opened to everyone): view-only even with an edit share, can't create.
+    await ada.ok('PATCH', `/w/${w}`, { settings: { mcpAccess: 'everyone' } });
+    const g = await connect(await pat(gus, w));
+    expect(data(await g.callTool({ name: 'read_canvas', arguments: { canvas_id: canvasId } })).canvas.canEdit).toBe(false);
+    expect((await g.callTool({ name: 'update_canvas', arguments: { canvas_id: canvasId, content: 'guest' } })).isError).toBe(true);
+    expect((await g.callTool({ name: 'update_list', arguments: { list_id: listId, add_items: [{ Item: 'guest' }] } })).isError).toBe(true);
+    expect(textOf(await g.callTool({ name: 'create_list', arguments: { title: 'Guest list' } }))).toMatch(/Guests can’t create lists/);
+    expect((await g.callTool({ name: 'read_canvas', arguments: { canvas_id: privateCanvas } })).isError).toBe(true);
+    await g.close();
+
+    // A client: sees the list shared into their client channel, nothing else.
+    const { channel: cc } = await ada.ok('POST', `/w/${w}/client-channels`, { name: `client-${n}` });
+    const email = `cleo${n}@globex.test`;
+    const inv = await ada.ok('POST', `/w/${w}/clients/invites`, { emails: [email], company: 'Globex', channelIds: [cc.id] });
+    const client = await signup(app, email, 'Cleo Client');
+    await client.ok('POST', `/invites/${inv.invites[0].url.split('/invite/')[1]}/accept`);
+    const a2 = await connect(await pat(ada, w));
+    const clientList = data(await a2.callTool({ name: 'create_list', arguments: { title: 'For Globex', channel_id: cc.id } })).list.id;
+    await a2.close();
+    const cl = await connect(await pat(client, w));
+    const theirs = data(await cl.callTool({ name: 'find_canvases_and_lists', arguments: {} })).results.map((r: any) => r.id);
+    expect(theirs).toContain(clientList);
+    expect(theirs).not.toContain(listId);
+    expect(theirs).not.toContain(canvasId);
+    expect((await cl.callTool({ name: 'read_list', arguments: { list_id: listId } })).isError).toBe(true);
+    expect(data(await cl.callTool({ name: 'read_list', arguments: { list_id: clientList } })).list.canEdit).toBe(false);
+    await cl.close();
+
+    // Another workspace's token can't reach any of it.
+    const e = await connect(await pat(eve, ew));
+    expect((await e.callTool({ name: 'read_canvas', arguments: { canvas_id: canvasId } })).isError).toBe(true);
+    expect((await e.callTool({ name: 'read_list', arguments: { list_id: listId } })).isError).toBe(true);
+    expect(data(await e.callTool({ name: 'find_canvases_and_lists', arguments: { query: 'general' } })).results).toEqual([]);
+    await e.close();
   });
 });
 

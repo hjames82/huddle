@@ -27,6 +27,7 @@ import { MANAGER_IDS_SQL } from '../lib/chan';
 import { broadcastChannel, SIDEBAR_SQL } from './channels';
 import { channelPage } from './threads';
 import { visibleAmong } from '../lib/clients/scope';
+import { hit, LIMITS } from '../lib/ratelimit';
 
 /**
  * clients: client guests and client channels (lib/clients/* holds the rules).
@@ -70,6 +71,7 @@ async function inviteClients(t: Tenant, b: { emails: string[]; company: string; 
   if (!b.channelIds.length) throw badRequest('Pick at least one client channel');
   const ok = await invitableClientChannels(t, b.channelIds);
   if (ok.length !== new Set(b.channelIds).size) throw badRequest('Clients can only be invited to client channels you manage', 'client_channel_required');
+  await hit(`invite:${t.workspace.id}:${t.userId}`, LIMITS.invitesPerUser);
   const result: ClientInviteResult = { invites: [], skipped: [] };
   const emails = [...new Set(b.emails.map((e) => e.trim().toLowerCase()))];
   for (const email of emails) {
@@ -97,6 +99,12 @@ async function inviteClients(t: Tenant, b: { emails: string[]; company: string; 
         }
       }
       result.skipped.push({ email, reason: 'Already a client here: added to the channels' });
+      continue;
+    }
+    try {
+      await hit(`invite-to:${t.workspace.id}:${email}`, LIMITS.invitesPerAddress);
+    } catch {
+      result.skipped.push({ email, reason: 'Invited too many times today. Share the earlier invite link instead.' });
       continue;
     }
     const token = randomBytes(18).toString('base64url');

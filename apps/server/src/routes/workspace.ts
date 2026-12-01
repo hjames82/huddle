@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { canChangeRole, canInvite, emailDomainAllowed, mergeSettings, ROLES } from '@huddle/shared';
 import { one, q, tx } from '../db';
 import { badRequest, forbidden, notFound } from '../lib/errors';
+import { hit, LIMITS } from '../lib/ratelimit';
 import { parse, z } from '../lib/validate';
 import { MEMBER_SELECT, toMember, toWorkspace } from '../lib/serialize';
 import { requireAdmin } from '../lib/tenant';
@@ -230,6 +231,8 @@ export async function workspaceRoutes(app: FastifyInstance) {
     );
     await checkGuestInvite(t, b); // chan: single-channel guests get exactly one channel; who can add guests to channels
     if (!canInvite(t.role, t.settings, b.role as any)) throw forbidden('You cannot send this kind of invite');
+    await hit(`invite:${t.workspace.id}:${t.userId}`, LIMITS.invitesPerUser);
+    if (b.email) await hit(`invite-to:${t.workspace.id}:${b.email}`, LIMITS.invitesPerAddress);
     if (b.email && !emailDomainAllowed(b.email, t.settings)) throw badRequest('That email domain is not allowed in this workspace');
     if (b.role === 'guest' && b.channelIds.length === 0) throw badRequest('Pick at least one channel for a guest');
     // harden (P0-1): only channels the inviter can see — public ones, private ones they're in (admins: any).
@@ -275,7 +278,8 @@ export async function workspaceRoutes(app: FastifyInstance) {
     // scale (P1-2): ?limit=&cursor= (&action=&from=&to=) pages; ?before= (100 at a time) as before.
     const pg = pageReq(req.query, 2);
     if (pg.limit) return auditPage(t.workspace.id, pg, req.query);
-    const { before } = req.query as { before?: string };
+    // An unparseable ?before= used to reach Postgres as a timestamptz and fail with a 500.
+    const { before } = parse(z.object({ before: z.string().datetime({ offset: true }).optional() }), req.query);
     const rows = await q(
       `SELECT a.*, u.display_name AS actor_name FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
        WHERE a.workspace_id=$1 AND ($2::timestamptz IS NULL OR a.created_at < $2)

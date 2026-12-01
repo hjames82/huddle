@@ -15,6 +15,7 @@ import { RetentionRow } from '../../src/components/ControlBits';
 import { ConvertButtons, memberChanTags, memberSheetActions } from '../../src/chan';
 import { ActionSheet } from '../../src/ui/Sheet';
 import { FormScroll } from '../../src/ui/keyboard';
+import { ClientChannelSection } from '../../src/components/ClientBits';
 
 export default function ChannelInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -162,6 +163,8 @@ export default function ChannelInfo() {
           />
         );
       })}
+
+      {!isDm ? <ClientChannelSection channel={channel} memberIds={memberIds} onChanged={(c) => actions.dispatch({ type: 'channel', channel: c })} /> : null}
 
       {isAdmin(ws.role) && !isDm ? (
         <>

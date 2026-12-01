@@ -65,4 +65,26 @@ describe('realtime', () => {
   it('rejects unauthenticated sockets', async () => {
     await expect(sock('garbage', '00000000-0000-0000-0000-000000000000')).rejects.toThrow();
   });
+
+  it('typing relays the channel’s own workspace and drops malformed payloads (P1-18)', async () => {
+    const a = await signup(app, 'ta@rt.test');
+    const b = await signup(app, 'tb@rt.test');
+    const w = await workspaceWith(app, a, [b]);
+    const w2 = await workspaceWith(app, a, [b]);
+    const sa = await sock(a.token, w);
+    await new Promise((r) => sa.emit('workspace.subscribe', { workspaceId: w2 }, r));
+    const sb = await sock(b.token, w);
+    const gen = (await a.ok('GET', `/w/${w}/channels`)).channels.find((c: any) => c.name === 'general');
+    const got: any[] = [];
+    sb.on('typing', (p) => got.push(p));
+    // Claims the other workspace, and a thread id that isn't one: the first is corrected, the second dropped.
+    sa.emit('typing', { workspaceId: w2, channelId: gen.id, parentId: null });
+    sa.emit('typing', { workspaceId: w, channelId: gen.id, parentId: 'not-a-uuid' } as any);
+    sa.emit('typing', { workspaceId: w, channelId: { $ne: 1 } } as any);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(got).toEqual([{ workspaceId: w, channelId: gen.id, userId: a.userId, parentId: null }]);
+    // ?before= that isn't a date is a 400, not a 500.
+    expect((await a.req('GET', `/w/${w}/audit-log?before=garbage`)).status).toBe(400);
+    expect((await a.req('GET', `/w/${w}/audit-log?before=${encodeURIComponent(new Date().toISOString())}`)).status).toBe(200);
+  });
 });
