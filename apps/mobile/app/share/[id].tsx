@@ -9,9 +9,18 @@ import { useTheme } from '../../src/theme';
 import { Button, ChannelIcon, Field, Icon, Loading, SearchField } from '../../src/components/ui';
 import { DmAvatar } from '../../src/components/ConversationRow';
 import { MessageRefs } from '../../src/components/MessageRefs';
+import { RequireWorkspace } from '../../src/components/RequireWorkspace';
 
 /** Forward a message to a channel or DM, with an optional comment. */
-export default function ShareScreen() {
+export default function ShareRoute() {
+  return (
+    <RequireWorkspace>
+      <ShareScreen />
+    </RequireWorkspace>
+  );
+}
+
+function ShareScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const { state } = useStore();

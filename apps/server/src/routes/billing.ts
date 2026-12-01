@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config';
 import { HttpError } from '../lib/errors';
+import { hit, LIMITS } from '../lib/ratelimit';
 import { tracked } from '../lib/jobRuns';
 import { resolveTenant } from '../lib/tenant';
 import { parse, z } from '../lib/validate';
@@ -35,10 +36,14 @@ export async function billingRoutes(app: FastifyInstance) {
       w.get('/billing', async (req) => ({ billing: await getBilling(req.tenant) }));
       w.post('/billing/checkout', async (req) => {
         const b = parse(z.object({ plan: z.enum(['pro', 'business']), interval: z.enum(['month', 'year']).default('year') }), req.body);
+        await hit(`billing:${req.tenant.workspace.id}:${req.tenant.userId}`, LIMITS.billingPerUser);
         return startCheckout(req.tenant, b.plan, b.interval);
       });
       w.get('/billing/checkout/:sessionId', async (req) => confirmCheckout(req.tenant, (req.params as { sessionId: string }).sessionId));
-      w.post('/billing/portal', async (req) => openPortal(req.tenant));
+      w.post('/billing/portal', async (req) => {
+        await hit(`billing:${req.tenant.workspace.id}:${req.tenant.userId}`, LIMITS.billingPerUser);
+        return openPortal(req.tenant);
+      });
     },
     { prefix: '/w/:wid' },
   );

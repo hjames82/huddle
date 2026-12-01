@@ -48,7 +48,7 @@ import { emit, rooms } from '../realtime';
 import { registerCommand } from '../commands/registry';
 import { pollsFor } from '../lib/collab/polls';
 import { canvasAccess, grantChannel, loadCanvas, loadList, replaceShares, sharesOf, visibleSql, type Access } from '../lib/collab/access';
-import { compactCanvas, currentDoc, editCanvas, loadState, restoreInto, toggleTask } from '../lib/collab/ydoc';
+import { compactCanvas, currentDoc, editCanvas, loadState, restoreInto, toggleTask, writeMarkdown } from '../lib/collab/ydoc';
 import { canvasAccessChanged, collabRooms } from '../lib/collab/socket';
 
 const Uuid = z.string().uuid();
@@ -511,6 +511,23 @@ export async function collabRoutes(app: FastifyInstance) {
     if (update) emit()?.to(collabRooms.canvas(row.id)).emit('canvas.update', { canvasId: row.id, update });
     await compactCanvas(row.id);
     const fresh = await one(`SELECT * FROM canvases WHERE id=$1`, [row.id]);
+    return { canvas: await toCanvas(t, fresh, access) };
+  });
+
+  /**
+   * Write Markdown into a canvas without the editor (API tokens, MCP): append it, or replace the
+   * whole document (the current text is kept as a version first, so it can be restored).
+   */
+  app.post('/canvases/:id/content', async (req) => {
+    const t = req.tenant;
+    const { row, access } = await loadCanvas(t, (req.params as any).id);
+    requireEdit(access, 'canvas');
+    const b = parse(z.object({ markdown: z.string().max(100_000), mode: z.enum(['append', 'replace']).default('append') }).strict(), req.body);
+    if (b.mode === 'replace') await compactCanvas(row.id, { forceVersion: 'manual', userId: t.userId });
+    const update = await editCanvas(row.id, t.userId, (frag) => writeMarkdown(frag, b.markdown, b.mode));
+    if (update) emit()?.to(collabRooms.canvas(row.id)).emit('canvas.update', { canvasId: row.id, update });
+    await compactCanvas(row.id);
+    const fresh = await one(`UPDATE canvases SET updated_at=now(), updated_by=$2 WHERE id=$1 RETURNING *`, [row.id, t.userId]);
     return { canvas: await toCanvas(t, fresh, access) };
   });
 

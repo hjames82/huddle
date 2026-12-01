@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { canAlsoSendToChannel, canDeleteMessage, canEditMessage, canPostInChannel, hasBroadcast } from '@huddle/shared';
 import { one, pool, q, tx } from '../db';
 import { badRequest, forbidden, notFound } from '../lib/errors';
+import { hit, LIMITS } from '../lib/ratelimit';
 import { parse, z } from '../lib/validate';
 import { hydrateMessages, reactionsFor, toAttachment } from '../lib/serialize';
 import { addChannelMembers, loadChannel, loadMessage, requireFeature, type Tenant } from '../lib/tenant';
@@ -360,6 +361,7 @@ export async function messageRoutes(app: FastifyInstance) {
       }),
       req.query,
     );
+    await hit(`search:${req.tenant.userId}`, LIMITS.searchPerUser);
     const pg = pageReq(req.query, 3);
     const r = await searchMessagesFor(req.tenant, { q: b.q, channelId: b.channelId, userId: b.userId, sort: b.sort, limit: pg.limit ?? 50, cursor: pg.cursor });
     return { results: r.results, nextCursor: r.nextCursor };

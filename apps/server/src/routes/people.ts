@@ -18,6 +18,7 @@ import {
 import { one, pool, q, tx } from '../db';
 import { requireUser } from '../lib/auth';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
+import { hit, LIMITS } from '../lib/ratelimit';
 import { parse, z } from '../lib/validate';
 import { withRefs } from './threads';
 import { hydrateMessages, MEMBER_SELECT, toAttachment, toChannel, toMember, toUser } from '../lib/serialize';
@@ -620,6 +621,7 @@ async function workspacePeopleRoutes(app: FastifyInstance) {
     const t = req.tenant;
     const { tab } = req.params as { tab: string };
     const b = parse(SearchQ, req.query);
+    await hit(`search:${t.userId}`, LIMITS.searchPerUser);
     const tz = await searchZone(t, b.tz);
     const ps = parseSearchQuery(b.q, new Date(), tz);
     const text = ps.text.replace(/[%_\\]/g, '');

@@ -69,6 +69,10 @@ export const MCP_SCOPES: Scope[] = [
   'today:read',
   'reminders:write',
   'users.profile:write',
+  'canvases:read',
+  'canvases:write',
+  'lists:read',
+  'lists:write',
 ];
 /** Also grantable when a client asks for it explicitly (not by default). */
 export const MCP_OPTIONAL_SCOPES: Scope[] = ['users:read.email', 'pins:read'];
@@ -95,6 +99,13 @@ export const MCP_TOOLS: McpToolInfo[] = [
   { name: 'list_action_items', title: 'My action items', scopes: ['today:read'], readOnly: true },
   { name: 'set_status', title: 'Set my status', scopes: ['users.profile:write'], readOnly: false },
   { name: 'create_reminder', title: 'Create a reminder', scopes: ['reminders:write'], readOnly: false },
+  { name: 'find_canvases_and_lists', title: 'Find canvases and lists', scopes: ['canvases:read | lists:read'], readOnly: true },
+  { name: 'read_canvas', title: 'Read a canvas', scopes: ['canvases:read'], readOnly: true },
+  { name: 'create_canvas', title: 'Create a canvas', scopes: ['canvases:write'], readOnly: false },
+  { name: 'update_canvas', title: 'Edit a canvas', scopes: ['canvases:write'], readOnly: false },
+  { name: 'read_list', title: 'Read a list', scopes: ['lists:read'], readOnly: true },
+  { name: 'create_list', title: 'Create a list', scopes: ['lists:write'], readOnly: false },
+  { name: 'update_list', title: 'Edit a list', scopes: ['lists:write'], readOnly: false },
 ];
 
 /** The consent page ("<Client> wants to access <workspace> as you"). */

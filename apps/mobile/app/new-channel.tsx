@@ -6,13 +6,17 @@ import { canCreateChannel, canRequestChannel, normalizeChannelName } from '@hudd
 import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
-import { Button, ErrorText, Field, Loading, Notice, Segmented, useToast } from '../src/components/ui';
+import { Button, ErrorText, Field, Notice, Segmented, useToast } from '../src/components/ui';
 import { ChannelIconPicker, type IconValue } from '../src/components/ChannelIconPicker';
 import { FormScroll } from '../src/ui/keyboard';
+import { leaveModalTo, RequireWorkspace } from '../src/components/RequireWorkspace';
 
 export default function NewChannelScreen() {
-  const { state } = useStore();
-  return state.workspace ? <NewChannel /> : <Loading />;
+  return (
+    <RequireWorkspace>
+      <NewChannel />
+    </RequireWorkspace>
+  );
 }
 
 function NewChannel() {
@@ -41,13 +45,13 @@ function NewChannel() {
       if (asRequest) {
         await api.createRequest(ws.id, { kind: 'channel', details: { name, purpose: topic, kind } });
         toast('Request sent — an admin will review it');
-        router.dismiss();
+        if (router.canDismiss()) router.dismiss();
+        else router.replace('/home');
         return;
       }
       const { channel } = await api.createChannel(ws.id, { name, kind, topic, ...(icon.iconEmoji ? icon : {}) });
       actions.dispatch({ type: 'channel', channel });
-      router.dismiss();
-      router.push(`/channel/${channel.id}`);
+      leaveModalTo(`/channel/${channel.id}`);
     } catch (e) {
       setError(errorMessage(e));
     } finally {

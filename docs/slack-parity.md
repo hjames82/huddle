@@ -379,8 +379,8 @@ Slack's own direction changed what parity means:
 | Cmd/Ctrl+Shift+A all unreads | Done | chan |
 | Cmd/Ctrl+Shift+T threads, Cmd/Ctrl+Shift+M activity, Cmd/Ctrl+Shift+K DMs | Done | chan. Browsers keep some (e.g. Chrome's Ctrl+Shift+T reopens a tab) in a normal tab; they work in an installed/standalone window. |
 | Alt+Up/Down previous/next conversation, Alt+Shift+Up/Down unread | Done | chan: sidebar order, skips muted for "unread"; not while typing in a non-empty field. Also F6 focus regions and Cmd/Ctrl+Shift+\ react to the last message. Single registry (`SHORTCUTS`) for bindings and the help dialog. |
-| Cmd/Ctrl+[ / ] history back/forward | Missing | |
-| Cmd/Ctrl+N new message, Cmd/Ctrl+Shift+L browse channels | Missing | |
+| Cmd/Ctrl+[ / ] history back/forward | Done | Web: `back` / `forward` in the shared `SHORTCUTS` registry (also matched by physical key on non-US layouts). |
+| Cmd/Ctrl+N new message, Cmd/Ctrl+Shift+L browse channels | Partial | Cmd/Ctrl+Shift+L opens Browse channels (web). Cmd/Ctrl+N stays unbound: browsers keep it for a new window. |
 | Message shortcuts with a message focused (E edit, R react, T thread, P pin, A save, M remind, Del) | Missing | |
 | Today triage `j`/`k`/`e`/`s`/Enter | Done (beyond Slack) | |
 
@@ -576,9 +576,9 @@ Ordered by severity. Line numbers are against `f28b9d8`.
     **Fix:** cursor pagination everywhere, a `pg_trgm` GIN index (or Meilisearch/OpenSearch), and removal of the legacy route.
 
 24. **Smaller items:**
-    - `GET /audit-log?before=garbage` gives a 500 (`routes/workspace.ts:221-226`, no zod check).
+    - **Done** — `GET /audit-log?before=garbage` now answers 400 (zod-checked ISO date).
     - `DELETE /w/:wid` has no re-authentication and no grace period or undo (`:85-90`).
-    - Socket `typing` relays a `workspaceId` and `parentId` supplied by the client (`realtime.ts:393-396`).
+    - **Done** — Socket `typing` derives the workspace from the channel (cached) and drops malformed `channelId` / `parentId` values.
     - Role changes don't refresh socket rooms or emit `workspace.updated` to the target.
     - Presence is per instance (`realtime.ts:317-319`), so with several instances `GET /members` `online` is wrong.
 
@@ -609,7 +609,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | P0-7 | **Done** — Reserve bot identities | Done (harden): `*.huddle.invalid` rejected at register, email change/confirm, email-link and OAuth; migration 008 creates Brokenbot, revokes bot sessions, clears bot passwords; `botUserId` uses `ON CONFLICT DO NOTHING` and throws rather than claim a human; sessions are refused for `is_bot`. Tests: P0-7 (2). |
 | P0-8 | **Done** — Blob deletion for retention, message, user and workspace delete | Done (harden): `storage_gc` outbox filled by `AFTER DELETE` triggers on attachments, custom emoji, avatars and banners; drained in batches every 15 s (skips keys still referenced, retries, logs); `uploads/<wid>` removed on workspace delete; unattached uploads swept after 24 h. Tests: P0-8. |
 | P0-9 | **Done** — Soft-delete messages with tombstones, and keep content when a user is deleted | Done (harden): `messages.deleted_at`; a root with replies becomes "This message was deleted." (content, files, reactions, pins removed) and goes when its last reply does; `messages.user_id` is `ON DELETE SET NULL`, serialized as `DELETED_USER_ID` + `authorDeleted` ("Deleted user" on web and mobile). Tests: P0-9. |
-| P0-10 | Central rate limiter (Redis), required before the public API — partly done (scale: the existing limiters, lockouts, API tiers and presence are shared through Redis when `REDIS_URL` is set) | A Fastify `onRequest` hook keyed by `(token or user, route tier)`, with tiers modelled on Slack Tier 1–4. Return `429` with `Retry-After`. Cover posting, search, uploads, invites, register and socket events. |
+| P0-10 | Central rate limiter (Redis), required before the public API — mostly done (scale: the existing limiters, lockouts, API tiers and presence are shared through Redis when `REDIS_URL` is set; abuse limits on sign-up per IP, invites per person and per address (people and clients), invite-token misses per IP, search per person, billing sessions and new workspaces — `lib/ratelimit.ts` `LIMITS`, tests in `ratelimits.test.ts`). Still open: socket events, posting outside the API tiers | A Fastify `onRequest` hook keyed by `(token or user, route tier)`, with tiers modelled on Slack Tier 1–4. Return `429` with `Retry-After`. Cover posting, search, uploads, invites, register and socket events. |
 | P0-11 | **Done** — Brute-force limits keyed by account | Done (harden): IP-free per-account buckets for password login, 2FA (verify, disable, recovery codes), email codes and password reset, with a temporary lockout (`account_locked`) and one security email per lockout. In memory per instance, like the existing limiter. Tests: P0-11, `auth.test.ts` rate limits. |
 | P0-12 | **Done** — Edits and archived channels follow the same rules as posting | Done (harden): `assertWritable` on edit, react, pin/unpin, channel edits/topic and (non-admin) delete; edits run `checkBroadcast` when they add @channel/@here and never set `broadcast` in DMs or group DMs. Tests: P0-12. |
 | P0-13 | **Done** — Streaming uploads, an unattached-upload sweeper and storage quotas | Done (harden + scale): 24-hour unattached-upload sweeper; uploads stream to disk/S3 with the size limit and quota enforced mid-stream (aborted/over-limit uploads are cleaned up), types sniffed from the first bytes, a per-user upload rate limit; `workspaces.storage_bytes` kept by triggers, platform default + per-workspace quota (platform console), usage in Admin. Tests: `scale.test.ts`. |
@@ -635,12 +635,12 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | P1-10 | **Done** — Legal holds | Done (scale): `legal_holds` (people, channels, date window); DB triggers keep immutable copies of edits, deletions (incl. retention of other rows, channel/user deletion) with pinned file bytes; retention skips held rows; workspace deletion blocked; owner UI (Admin → Legal holds), JSON export, release; audited. Tests: `scale.test.ts`. |
 | P1-11 | Channel bookmarks / tabs | A `channel_bookmarks(channel_id, title, url, emoji, position)` table, shown on the channel header bar on web and mobile. It's a natural place for canvases and lists later. |
 | P1-12 | Mobile admin parity and export | Port the Emoji, Profile fields, Channels and Notifications admin pages. Add export download through a signed URL. |
-| P1-13 | **Mostly done** — Keyboard shortcut parity | Done (chan): Cmd/Ctrl+Shift+A/T/M/K, Alt(+Shift)+Up/Down, F6, Cmd/Ctrl+Shift+\\, one `SHORTCUTS` registry used by the help dialog. Still open: Cmd/Ctrl+[ ], Cmd/Ctrl+N, Cmd/Ctrl+Shift+L, focused-message keys. Original sketch: add Cmd/Ctrl+Shift+A/T/M/K, Alt+Up/Down (and Alt+Shift+Up/Down for unread), Cmd/Ctrl+[ ], Cmd/Ctrl+N, Cmd/Ctrl+Shift+L, Cmd/Ctrl+F in conversation, and focused-message keys (E/R/T/P/A/M/Del). Move them into a single registry that the help modal also uses. |
+| P1-13 | **Mostly done** — Keyboard shortcut parity | Done (chan): Cmd/Ctrl+Shift+A/T/M/K, Alt(+Shift)+Up/Down, F6, Cmd/Ctrl+Shift+\\, one `SHORTCUTS` registry used by the help dialog. Cmd/Ctrl+[ ] (history) and Cmd/Ctrl+Shift+L (browse channels) added. Still open: Cmd/Ctrl+N (browser-reserved on the web), focused-message keys. Original sketch: add Cmd/Ctrl+Shift+A/T/M/K, Alt+Up/Down (and Alt+Shift+Up/Down for unread), Cmd/Ctrl+[ ], Cmd/Ctrl+N, Cmd/Ctrl+Shift+L, Cmd/Ctrl+F in conversation, and focused-message keys (E/R/T/P/A/M/Del). Move them into a single registry that the help modal also uses. |
 | P1-14 | **Done** — "All unreads" view | `GET /unreads` groups unread channel messages by channel, with "mark channel read". Web and mobile. |
 | P1-15 | Session policy | Workspace settings for session lifetime and idle timeout, plus "sign out on mobile after N days". Enforce them in `authenticateToken` and `resolveTenant`. |
 | P1-16 | MCP server, Workflow Builder, canvases, polls | In progress. MCP should mirror Slack's RTS scopes: public, private, DM and group DM separately. |
 | P1-17 | Socket Mode-style app connections | Apps open an outbound WebSocket authenticated with an app-level token and receive Events and interactivity over it. Suits self-hosted bots behind NAT. |
-| P1-18 | Socket room hygiene on role change | Emit `workspace.updated` to the target, re-evaluate rooms, and validate `typing` payloads against the socket's subscriptions. |
+| P1-18 | Socket room hygiene on role change — `typing` part done | Emit `workspace.updated` to the target, re-evaluate rooms. Done: `typing` relays the channel's own workspace (never the client's) and only well-formed thread ids, from sockets in the channel room. |
 
 ### P2: differentiation and long tail
 

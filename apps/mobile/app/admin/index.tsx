@@ -64,6 +64,7 @@ function AdminHome() {
       />
       <Row icon="users" chevron title="Members & invites" subtitle="Roles, guest access, invite links" onPress={() => router.push('/admin/members')} />
       <Row icon="at-sign" chevron title="User groups" subtitle="Groups like @design that people can mention" onPress={() => router.push('/directory?tab=groups')} />
+      <Row icon="briefcase" chevron title="Clients" subtitle="Client companies, their people and channels" onPress={() => router.push('/admin/clients')} />
       <Row icon="layers" chevron title="Policy presets" subtitle="Simple team, Company or Client-facing" onPress={() => router.push('/admin/presets')} />
       <Row icon="sliders" chevron title="Policies" subtitle="Who can do what, retention, features" onPress={() => router.push('/admin/policies')} />
       <Row icon="hash" chevron title="Channels" subtitle="Default channels, who can post, retention, archive" onPress={() => router.push('/admin/channels')} />

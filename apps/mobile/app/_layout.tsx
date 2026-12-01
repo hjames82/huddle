@@ -112,6 +112,10 @@ function StoreBound() {
               <Stack.Screen name="huddle-invite" options={{ title: 'Invite to huddle', presentation: 'modal' }} />
               <Stack.Screen name="invite-people" options={{ title: 'Invite people', presentation: 'modal' }} />
               <Stack.Screen name="invite-client" options={{ title: 'Invite a client', presentation: 'modal' }} />
+              {/* clients: create a client channel, "See as <client>" preview, Admin → Clients */}
+              <Stack.Screen name="new-client-channel" options={{ title: 'New client channel', presentation: 'modal' }} />
+              <Stack.Screen name="client-view" options={{ title: 'Client view' }} />
+              <Stack.Screen name="admin/clients" options={{ title: 'Clients' }} />
               <Stack.Screen name="drafts" options={{ title: 'Drafts & sent' }} />
               <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
               <Stack.Screen name="availability" options={{ title: 'Availability' }} />

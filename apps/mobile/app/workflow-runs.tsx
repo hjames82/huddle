@@ -8,6 +8,7 @@ import { useTheme } from '../src/theme';
 import { relative } from '../src/time';
 import { Empty, ErrorText, ListRow, Loading, Notice, Sheet, Tag, Text } from '../src/components/ui';
 import { ManageOnWeb, useLoad } from '../src/polish/bits';
+import { RequireWorkspace } from '../src/components/RequireWorkspace';
 
 const STATUS: Record<string, { label: string; tone: 'accent' | 'muted' | 'danger' }> = {
   succeeded: { label: 'Succeeded', tone: 'accent' },
@@ -121,7 +122,9 @@ function WorkflowRunsScreenInner() {
 
 /** Waits for the workspace (cold start from a link). */
 export default function WorkflowRunsScreen() {
-  const { state } = useStore();
-  if (!state.workspace) return <Loading />;
-  return <WorkflowRunsScreenInner />;
+  return (
+    <RequireWorkspace>
+      <WorkflowRunsScreenInner />
+    </RequireWorkspace>
+  );
 }

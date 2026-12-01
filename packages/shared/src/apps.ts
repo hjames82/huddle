@@ -75,6 +75,11 @@ export const SCOPES = {
   'today:read': 'View your Today inbox and action items',
   'reminders:write': 'Create reminders for you',
   'users.profile:write': 'Set your status',
+  // ---- canvases & lists (MCP tools and the API): the same sharing rules as in the app
+  'canvases:read': 'View canvases you can open',
+  'canvases:write': 'Create and edit canvases',
+  'lists:read': 'View lists you can open',
+  'lists:write': 'Create and edit lists and their items',
   // ---- scale (P1-9): compliance; only a workspace owner can grant it
   'auditlogs:read': 'Read the workspace audit log (an owner must approve)',
 } as const;
@@ -92,6 +97,7 @@ export const SCOPE_GROUPS: { label: string; scopes: Scope[] }[] = [
   { label: 'Files & search', scopes: ['files:read', 'files:write', 'search:read'] },
   { label: 'Workspace & integrations', scopes: ['team:read', 'commands', 'incoming-webhook'] },
   { label: 'You', scopes: ['today:read', 'reminders:write', 'users.profile:write'] }, // mcp
+  { label: 'Canvases & lists', scopes: ['canvases:read', 'canvases:write', 'lists:read', 'lists:write'] },
   { label: 'Compliance (owners only)', scopes: ['auditlogs:read'] }, // scale
 ];
 

@@ -25,6 +25,21 @@ export const LIMITS = {
   resetPerIp: { max: 20, windowMs: 60 * 60_000 },
   twoFactorPerAccount: { max: 10, windowMs: 15 * 60_000 },
   emailPerAccount: { max: 5, windowMs: 60 * 60_000 },
+  // ---- abuse limits on endpoints that create accounts, send email or are costly
+  /** New accounts from one address (REGISTER_LIMIT_PER_IP overrides; the tests raise it). */
+  registerPerIp: { max: Number(process.env.REGISTER_LIMIT_PER_IP) || 20, windowMs: 60 * 60_000 },
+  /** Invites (people and clients) one person sends in one workspace. */
+  invitesPerUser: { max: 100, windowMs: 60 * 60_000 },
+  /** Invites to one email address in one workspace (re-sends included): no mail-bombing. */
+  invitesPerAddress: { max: 5, windowMs: 24 * 60 * 60_000 },
+  /** Unknown / expired invite tokens tried from one address (guessing). */
+  inviteMissPerIp: { max: 30, windowMs: 15 * 60_000 },
+  /** Searches by one person (search-as-you-type stays well under). */
+  searchPerUser: { max: 300, windowMs: 60_000 },
+  /** Stripe checkout / portal sessions one person opens per workspace. */
+  billingPerUser: { max: 20, windowMs: 60 * 60_000 },
+  /** New workspaces by one person. */
+  workspacesPerUser: { max: 30, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 const limited = (resetAt: number, now: number) => {

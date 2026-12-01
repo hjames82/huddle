@@ -80,6 +80,16 @@ API tokens) as a bearer token — it acts as you with the permissions you picked
 | `list_action_items` | `today:read` | Assigned to you / waiting on others |
 | `set_status` | `users.profile:write` | Set or clear your status |
 | `create_reminder` | `reminders:write` | "in 2 hours", "tomorrow at 9am", or an ISO time |
+| `find_canvases_and_lists` | `canvases:read` and/or `lists:read` | Recent canvases and lists you can open, or a search over titles and content (only the kinds the token may read) |
+| `read_canvas` | `canvases:read` | A canvas (by id, or a conversation's own canvas by `channel_id`) as Markdown |
+| `create_canvas` / `update_canvas` | `canvases:write` | Create a canvas from Markdown (optionally shared into a channel, view or edit); rename, append, or replace the text (the old text is kept as a version) |
+| `read_list` | `lists:read` | A list's columns and items, cell values as readable text keyed by column name |
+| `create_list` / `update_list` | `lists:write` | Create a list (typed columns, up to 100 items, optional channel share); rename, add / change / remove items by column name (select options by label) |
+
+The canvas and list tools call the app's own `/canvases`, `/lists` and `/collab` routes as you, so
+sharing levels, channel visibility, guests' read-only access and client isolation are exactly the
+app's. Markdown is written into the canvas through `POST /w/:wid/canvases/:id/content`
+(`append` | `replace`), which the editor picks up live.
 
 Read tools are annotated `readOnlyHint: true`; `post_message`, `add_reaction`, `set_status` and
 `create_reminder` are `readOnlyHint: false` (none is destructive). Output is JSON text with author

@@ -91,6 +91,13 @@ describe('chan: shared helpers', () => {
     expect(matchShortcut(k('ArrowUp', { alt: true }), false, true)).toBe(null); // typing
     expect(matchShortcut(k('F6'), false, true)).toBe('focusRegion');
     expect(matchShortcut(k('t', { ctrl: true }), false)).toBe(null); // the browser's new tab
+    // History and Browse channels (P1-13).
+    expect(matchShortcut(k('[', { meta: true }), true)).toBe('back');
+    expect(matchShortcut(k(']', { ctrl: true }), false)).toBe('forward');
+    expect(matchShortcut({ ...k('ü', { ctrl: true }), code: 'BracketLeft' }, false)).toBe('back'); // non-US layouts
+    expect(matchShortcut(k('L', { ctrl: true, shift: true }), false)).toBe('browse');
+    expect(matchShortcut(k('l', { ctrl: true }), false)).toBe(null); // the browser's address bar
+    expect(matchShortcut(k('n', { ctrl: true }), false)).toBe(null); // the browser's new window
     const order = [{ id: '1' }, { id: '2', unreadCount: 2 }, { id: '3', mentionCount: 1, muted: true }, { id: '4', unreadCount: 1 }];
     expect(stepConversation(order, '1', 1)).toBe('2');
     expect(stepConversation(order, '1', -1)).toBe('4');

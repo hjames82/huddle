@@ -6,9 +6,18 @@ import { api, errorMessage } from '../src/api';
 import { useStore } from '../src/store';
 import { useTheme } from '../src/theme';
 import { Avatar, Button, Chip, ErrorText, Icon, Row, SearchField } from '../src/components/ui';
+import { leaveModalTo, RequireWorkspace } from '../src/components/RequireWorkspace';
 
 /** Pick people → open a DM / group DM. With ?addTo=<channelId> it adds them to a channel instead. */
-export default function NewDm() {
+export default function NewDmScreen() {
+  return (
+    <RequireWorkspace>
+      <NewDm />
+    </RequireWorkspace>
+  );
+}
+
+function NewDm() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { addTo } = useLocalSearchParams<{ addTo?: string }>();
@@ -35,8 +44,7 @@ export default function NewDm() {
       } else {
         const { channel } = await api.openDm(ws.id, picked);
         actions.dispatch({ type: 'channel', channel });
-        router.dismiss();
-        router.push(`/channel/${channel.id}`);
+        leaveModalTo(`/channel/${channel.id}`);
       }
     } catch (e) {
       setError(errorMessage(e));

@@ -216,3 +216,118 @@ export function restoreInto(frag: Y.XmlFragment, versionState: Uint8Array) {
     src.toArray().map((n) => (n as Y.XmlElement | Y.XmlText).clone()),
   );
 }
+
+// ---------------------------------------------------------------- Markdown → document (API / MCP writes)
+
+/** Inline Markdown → Yjs text with marks: **bold**, _italic_ / *italic*, ~~strike~~, `code`, [text](https://link). */
+function inlineText(src: string): Y.XmlText {
+  const t = new Y.XmlText();
+  const re = /(\*\*([^*]+)\*\*|~~([^~]+)~~|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)|(?<![\w*])\*([^*\s][^*]*?)\*(?!\*)|(?<!\w)_([^_\s][^_]*?)_(?!\w))/g;
+  let at = 0;
+  let pos = 0;
+  const push = (text: string, attrs?: Record<string, unknown>) => {
+    if (!text) return;
+    t.insert(pos, text, attrs ?? {});
+    pos += text.length;
+  };
+  for (const m of src.matchAll(re)) {
+    push(src.slice(at, m.index));
+    if (m[2] !== undefined) push(m[2], { bold: {} });
+    else if (m[3] !== undefined) push(m[3], { strike: {} });
+    else if (m[4] !== undefined) push(m[4], { code: {} });
+    else if (m[5] !== undefined) push(m[5], { link: { href: m[6] } });
+    else push(m[7] ?? m[8] ?? '', { italic: {} });
+    at = m.index! + m[0].length;
+  }
+  push(src.slice(at));
+  return t;
+}
+
+function el(name: string, children: (Y.XmlElement | Y.XmlText)[] = [], attrs: Record<string, unknown> = {}): Y.XmlElement {
+  const e = new Y.XmlElement(name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v as string);
+  if (children.length) e.insert(0, children);
+  return e;
+}
+
+const para = (text: string) => el('paragraph', text ? [inlineText(text)] : []);
+
+/**
+ * Block Markdown → canvas nodes (what the TipTap editor uses): headings, paragraphs, bullet /
+ * numbered / task lists, quotes, code blocks and rules. Anything else is kept as plain text.
+ */
+export function markdownToBlocks(md: string): Y.XmlElement[] {
+  const lines = md.replace(/\r\n?/g, '\n').split('\n');
+  const out: Y.XmlElement[] = [];
+  const task = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
+  const bullet = /^\s*[-*+]\s+(.*)$/;
+  const ordered = /^\s*(\d+)[.)]\s+(.*)$/;
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    const fence = /^```\s*([\w+-]*)\s*$/.exec(line);
+    if (fence) {
+      const body: string[] = [];
+      i++;
+      while (i < lines.length && !/^```\s*$/.test(lines[i])) body.push(lines[i++]);
+      i++; // closing fence
+      const text = new Y.XmlText();
+      if (body.length) text.insert(0, body.join('\n'));
+      out.push(el('codeBlock', [text], fence[1] ? { language: fence[1] } : {}));
+      continue;
+    }
+    const h = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (h) {
+      out.push(el('heading', [inlineText(h[2].trim())], { level: h[1].length }));
+      i++;
+      continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      out.push(el('horizontalRule'));
+      i++;
+      continue;
+    }
+    if (/^>\s?/.test(line)) {
+      const body: string[] = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) body.push(lines[i++].replace(/^>\s?/, ''));
+      out.push(el('blockquote', body.filter((l) => l.trim()).map(para)));
+      continue;
+    }
+    if (task.test(line)) {
+      const items: Y.XmlElement[] = [];
+      for (let m; i < lines.length && (m = task.exec(lines[i])); i++) items.push(el('taskItem', [para(m[2])], { checked: m[1] !== ' ' }));
+      out.push(el('taskList', items));
+      continue;
+    }
+    if (bullet.test(line)) {
+      const items: Y.XmlElement[] = [];
+      for (let m; i < lines.length && !task.test(lines[i]) && (m = bullet.exec(lines[i])); i++) items.push(el('listItem', [para(m[1])]));
+      out.push(el('bulletList', items));
+      continue;
+    }
+    if (ordered.test(line)) {
+      const start = Number(ordered.exec(line)![1]);
+      const items: Y.XmlElement[] = [];
+      for (let m; i < lines.length && (m = ordered.exec(lines[i])); i++) items.push(el('listItem', [para(m[2])]));
+      out.push(el('orderedList', items, { start }));
+      continue;
+    }
+    // A paragraph: consecutive plain lines.
+    const body: string[] = [];
+    while (i < lines.length && lines[i].trim() && !/^(```|#{1,3}\s|>|\s*[-*+]\s|\s*\d+[.)]\s)/.test(lines[i])) body.push(lines[i++].trim());
+    if (!body.length) body.push(lines[i++].trim()); // a line that only looked like a block start
+    out.push(para(body.join(' ')));
+  }
+  return out;
+}
+
+/** Append Markdown to the end of the document, or replace the whole document with it. */
+export function writeMarkdown(frag: Y.XmlFragment, md: string, mode: 'append' | 'replace') {
+  const blocks = markdownToBlocks(md);
+  if (mode === 'replace') frag.delete(0, frag.length);
+  if (blocks.length) frag.insert(frag.length, blocks);
+}
