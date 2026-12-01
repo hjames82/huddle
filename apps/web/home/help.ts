@@ -393,7 +393,18 @@ export const ARTICLES: Article[] = [
 <p>Email ${mail('supportEmail')}. We usually reply within one working day.</p>
 <p>Please include your workspace name, the email you sign in with (never your password), what you expected and what happened, and the device and app version. Screenshots help.</p>
 <p>Workspace members: your workspace admins can fix most account and access issues from <b>Admin</b>, so ask them first.</p>
-<p>Privacy requests, data export or account deletion: ${mail('privacyEmail')}. Security issues or abuse: ${mail('supportEmail')} with “Security” or “Abuse” in the subject.</p>`,
+<p>Delete your account yourself from <b>Account &amp; security → Delete account</b> (<a href="/delete-account">how</a>). Other privacy requests, or deletion if you can’t sign in: ${mail('privacyEmail')}. Security issues or abuse: ${mail('supportEmail')} with “Security” or “Abuse” in the subject.</p>`,
+  },
+  {
+    slug: 'delete-account',
+    cat: 'support',
+    title: 'Delete your account',
+    summary: 'Delete your Broken account from the app or the web, and what happens to your messages.',
+    keywords: 'delete account remove close erase gdpr privacy data deactivate leave',
+    body: `
+<p>On the web: open <b>Preferences → Account &amp; security</b> (or go to <a href="/account?delete=1">broken.team/account</a>) and choose <b>Delete account</b>. In the iPhone or Android app: <b>You → Account &amp; security → Delete account</b>.</p>
+<p>Confirm with your password and two-factor code, or with a code we email you if you sign in with Google, Apple, SSO or an email code. Your profile, email address, sign-in methods, devices and preferences are deleted and you’re signed out everywhere. Messages you shared with others stay in their conversations as from “Deleted user”.</p>
+<p>If you’re the only owner of a workspace, make someone else an owner first, or delete the workspace along with your account. The full details are on <a href="/delete-account">Delete your account</a>.</p>`,
   },
 ];
 

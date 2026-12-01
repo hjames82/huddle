@@ -1,0 +1,32 @@
+/* You → Account & security → Delete account (components/DeleteAccount.tsx, loaded on demand). */
+.delete-account .delete-consequences ul {
+  margin: 6px 0 8px;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+.delete-account .delete-consequences p {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.delete-account .delete-note,
+.delete-account .delete-workspaces {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.delete-account .delete-note {
+  border-color: var(--danger-text);
+}
+.delete-account .delete-workspaces .hint {
+  margin: 4px 0 0;
+}
+.delete-account .check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: var(--fs-sm);
+}
+.delete-account .check-row input {
+  margin-top: 3px;
+}

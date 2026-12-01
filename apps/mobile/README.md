@@ -48,7 +48,8 @@ shell profile (Homebrew, nvm, fnm, Volta and asdf all work). Use `--yes` to neve
 
 **Signing.** Automatic signing with your team. Capabilities: **Sign in with Apple**, **Push
 Notifications** (`aps-environment` = development; Xcode switches it to production when you
-distribute) and **Background Modes** (audio, voip — keeps a huddle going when you switch apps).
+distribute) and **Background Modes** (audio — keeps a huddle going when you switch apps; no `voip`, since
+the app uses neither PushKit nor CallKit and App Review rejects an unused VoIP mode).
 Xcode registers the App ID and capabilities on the first device build. With `--free-team` the app
 is signed with `ios/Huddle/Huddle-FreeTeam.entitlements` instead (no Sign in with Apple, no push),
 because a Personal Team can't sign those; everything else works, including huddles and in-app

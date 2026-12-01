@@ -24,6 +24,7 @@ import { chanSettingsShape, checkGuestInvite } from '../lib/chan';
 import { pageReq } from '../lib/scale/paginate';
 import { auditPage, membersPage } from '../lib/scale/lists';
 import { assertNoActiveHolds } from '../lib/scale/holds';
+import { cancelWorkspaceBilling } from '../lib/billing';
 
 const Aud = z.enum(['everyone', 'admins']);
 const SettingsPatch = z
@@ -108,6 +109,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
     const t = req.tenant;
     if (t.role !== 'owner') throw forbidden('Only the workspace owner can delete it');
     await assertNoActiveHolds(t.workspace.id); // scale: content under legal hold can't be deleted
+    await cancelWorkspaceBilling(t.workspace.id); // billing: a deleted workspace is never charged again
     await q(`DELETE FROM workspaces WHERE id=$1`, [t.workspace.id]);
     await removeWorkspaceFiles(t.workspace.id); // harden: rows' files are queued by triggers; drop the folder too
     reply.code(204);

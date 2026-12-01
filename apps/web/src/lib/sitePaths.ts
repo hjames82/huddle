@@ -23,6 +23,7 @@ export const SITE_PATHS = [
   '/terms',
   '/privacy',
   '/acceptable-use',
+  '/delete-account', // App Store / Google Play account-deletion page
 ] as const;
 
 /** Paths whose sub-paths are website pages too (/help/huddles, /checkout/success, /features/huddles). */

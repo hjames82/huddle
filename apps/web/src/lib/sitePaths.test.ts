@@ -4,8 +4,8 @@ import { SITE_PATHS, isSitePath } from './sitePaths';
 
 describe('website paths', () => {
   it('knows the website pages and leaves the app alone', () => {
-    for (const p of ['/', '/pricing', '/pricing/', '/help', '/help/huddles', '/checkout/success', '/features/huddles', '/terms', '/privacy']) expect(isSitePath(p)).toBe(true);
-    for (const p of ['/signin', '/signup', '/developers', '/workspaces', '/w/abc', '/w/abc/admin/billing', '/pricing/extra', '/terms/x', '/invite/t', '/home/index.html']) expect(isSitePath(p)).toBe(false);
+    for (const p of ['/', '/pricing', '/pricing/', '/help', '/help/huddles', '/checkout/success', '/features/huddles', '/terms', '/privacy', '/delete-account']) expect(isSitePath(p)).toBe(true);
+    for (const p of ['/signin', '/signup', '/developers', '/workspaces', '/account', '/w/abc', '/w/abc/admin/billing', '/pricing/extra', '/terms/x', '/invite/t', '/home/index.html']) expect(isSitePath(p)).toBe(false);
   });
 
   it('matches the paths deploy/Caddyfile serves the website at', () => {

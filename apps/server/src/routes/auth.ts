@@ -104,7 +104,7 @@ export async function finishSignIn(
 }
 
 /** A TOTP code (not reused) or an unused recovery code. Recovery codes are consumed. */
-async function checkSecondFactor(userId: string, input: string): Promise<boolean> {
+export async function checkSecondFactor(userId: string, input: string): Promise<boolean> {
   const code = normalizeOtpInput(input);
   if (/^\d{6}$/.test(code)) {
     const u = await one(`SELECT totp_secret FROM users WHERE id=$1 AND totp_enabled_at IS NOT NULL`, [userId]);

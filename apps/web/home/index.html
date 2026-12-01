@@ -1393,7 +1393,7 @@ curl -X POST https://<span class="k">broken.team</span>/api/v1/chat.postMessage 
       <ul>
         <li><b>Access and export:</b> download your own data from Preferences → Your data; owners can export a whole workspace from Admin.</li>
         <li><b>Correction:</b> edit your profile any time.</li>
-        <li><b>Deletion:</b> ask us to delete your account at <a data-mail="privacyEmail" href="mailto:privacy@broken.team">privacy@broken.team</a>. We confirm the request comes from you and complete it within 30 days. Content you posted in a workspace may be kept by that workspace under its retention settings.</li>
+        <li><b>Deletion:</b> delete your account yourself, any time, in the app or on the web under Account &amp; security → Delete account (<a href="/delete-account">how to delete your account</a>). It takes effect immediately: you’re signed out everywhere and your profile, email address, sign-in methods and devices are removed. Messages and files you shared with others stay in their conversations as from “Deleted user”, under the workspace’s retention settings; content under a workspace’s legal hold is kept, without your name, until the hold ends. If you can’t sign in, email <a data-mail="privacyEmail" href="mailto:privacy@broken.team">privacy@broken.team</a> from your account’s address and we’ll do it for you within 30 days.</li>
         <li><b>Notifications and email:</b> choose what reaches you in notification settings; every notification email has an unsubscribe link.</li>
         <li>Depending on where you live you may have further rights (for example to object, restrict processing or complain to your data-protection authority). Contact us and we’ll help.</li>
       </ul>
@@ -1403,6 +1403,51 @@ curl -X POST https://<span class="k">broken.team</span>/api/v1/chat.postMessage 
       <p>Broken isn’t meant for children under 16, and we don’t knowingly collect their information.</p>
       <h2 id="p-changes">Changes and contact</h2>
       <p>We’ll post updates here and tell workspace owners about material changes before they take effect. Questions or requests: <a data-mail="privacyEmail" href="mailto:privacy@broken.team">privacy@broken.team</a>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== DELETE YOUR ACCOUNT (/delete-account; App Store and Google Play link here) ============================== -->
+<div class="view" data-view="delete-account">
+  <div class="wrap page-hero" style="padding-bottom:8px">
+    <p class="eyebrow">Your account</p>
+    <h1>Delete your Broken account</h1>
+    <p class="lede">You can delete your account yourself at any time, in the Broken app for iPhone and Android or on the web. It takes effect straight away.</p>
+  </div>
+  <div class="wrap" style="padding-bottom:96px">
+    <div class="prose">
+      <h2 id="del-web">On the web</h2>
+      <ol>
+        <li>Sign in at <a href="/account?delete=1">broken.team/account</a> (this opens <b>Account &amp; security</b> with the delete step ready), or in any workspace open the menu with your workspace and name at the top of the sidebar → <b>Preferences</b> → <b>Account &amp; security</b>.</li>
+        <li>Scroll to <b>Delete account</b> and choose <b>Delete account…</b>.</li>
+        <li>Confirm with your password (and your two-factor code if it’s on). If you sign in with Google, Apple, single sign-on or an email code, we email you a 6-digit code instead.</li>
+        <li>Type <b>DELETE</b> and choose <b>Permanently delete my account</b>.</li>
+      </ol>
+      <p><a class="btn btn-primary" href="/account?delete=1">Open Account &amp; security</a></p>
+      <h2 id="del-app">In the iPhone or Android app</h2>
+      <ol>
+        <li>Open the <b>You</b> tab → <b>Account &amp; security</b>.</li>
+        <li>Scroll to the bottom and tap <b>Delete account</b>.</li>
+        <li>Confirm it’s you (password, two-factor code or emailed code), type <b>DELETE</b>, tap <b>Delete my account</b> and confirm.</li>
+      </ol>
+      <h2 id="del-what">What is deleted</h2>
+      <ul>
+        <li>Your profile: name, photo, title, phone number, pronouns, time zone and other profile fields.</li>
+        <li>Your email address and every way to sign in: password, two-factor authentication, Google, Apple and single sign-on links.</li>
+        <li>Your devices: sign-in sessions everywhere, push-notification tokens, notification settings, API tokens and connected apps.</li>
+        <li>Your memberships in every workspace, and your drafts, reminders, scheduled messages, saved items and preferences.</li>
+      </ul>
+      <h2 id="del-kept">What is kept</h2>
+      <ul>
+        <li><b>Messages and files you shared with other people</b> stay in their conversations so their history still makes sense, shown as from “Deleted user” with nothing that identifies you. Each workspace’s retention settings still apply to them. Want a copy first? Download your data from <b>Preferences → Your data</b> before deleting.</li>
+        <li><b>Legal holds:</b> if a workspace you belong to has placed your messages under a legal hold, those messages are kept, without your name, until the hold is released. Everything else above is still deleted.</li>
+        <li><b>Billing records</b> for paid workspaces are kept as long as tax law requires.</li>
+        <li>Copies in our encrypted backups are removed within 30 days.</li>
+      </ul>
+      <h2 id="del-owner">If you own a workspace</h2>
+      <p>If you’re the only owner of a workspace, first make someone else an owner (Admin → Members), or choose to delete that workspace together with your account. Deleting a workspace removes all of its messages and files for everyone and cancels its paid plan, if it has one.</p>
+      <h2 id="del-help">Can’t sign in?</h2>
+      <p>Email <a data-mail="privacyEmail" data-subject="Delete my account" href="mailto:privacy@broken.team">privacy@broken.team</a> from the address on your account and ask us to delete it. We confirm the request comes from you and complete it within 30 days. See the <a href="/privacy">Privacy Policy</a> for more about your data.</p>
     </div>
   </div>
 </div>
@@ -1459,7 +1504,7 @@ curl -X POST https://<span class="k">broken.team</span>/api/v1/chat.postMessage 
       <div><h2 class="foot-h">Support</h2><ul><li><a href="/help">Help Center</a></li><li><a href="/help/getting-started">Getting started</a></li><li><a href="/help/plans-and-billing">Billing</a></li><li><a href="/contact">Contact us</a></li></ul></div>
       <div><h2 class="foot-h">Resources</h2><ul><li><a href="/security">Security</a></li><li><a href="/docs">Guides</a></li><li><a href="/docs/selfhost">Self-hosting</a></li><li><a href="/for-developers">Developers</a></li></ul></div>
       <div><h2 class="foot-h">Company</h2><ul><li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/signin">Sign in</a></li><li><a href="/start">Create a workspace</a></li></ul></div>
-      <div><h2 class="foot-h">Legal</h2><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/acceptable-use">Acceptable Use</a></li></ul></div>
+      <div><h2 class="foot-h">Legal</h2><ul><li><a href="/terms">Terms of Service</a></li><li><a href="/privacy">Privacy Policy</a></li><li><a href="/acceptable-use">Acceptable Use</a></li><li><a href="/delete-account">Delete your account</a></li></ul></div>
     </div>
     <div class="foot-bottom"><span>© <span id="year">2026</span> Broken · broken.team</span><span><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a data-mail="supportEmail" href="mailto:support@broken.team">support@broken.team</a></span></div>
   </div>

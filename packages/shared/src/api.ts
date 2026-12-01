@@ -21,7 +21,7 @@ import type { ThreadState, ThreadSummary } from './threads';
 import type { CommandInfo, CommandResponse, DndSchedule, Draft, Reminder, ScheduledMessage } from './commands';
 import type { FileItem, FileTypeFilter, SearchTab, SidebarPrefs, SidebarSection, SidebarState, UserGroup } from './people';
 import type { CustomEmoji } from './composer';
-import type { AccessProblem, AccountSecurity, AuthProviders, LoginResult, SessionInfo, TwoFactorSetup, WorkspaceSecurityOverview } from './auth';
+import type { AccessProblem, AccountDeletionPreview, AccountDeletionRequest, AccountDeletionResult, AccountSecurity, AuthProviders, LoginResult, SessionInfo, TwoFactorSetup, WorkspaceSecurityOverview } from './auth';
 import type { NotificationPrefs, PushStatus, TestNotificationResult } from './notify';
 import type { ApprovalRequest, ChannelRetention, DataSummary, HealthFixAction, HealthReport, NewApprovalRequest, PresetId, SettingChange } from './control';
 import type { ActionListItem, IntentKind, MessageMetaInput, ReceiptDetail, ReceiptSummary } from './actions';
@@ -578,6 +578,19 @@ export class ApiClient {
   }
   regenerateRecoveryCodes(b: { code: string }) {
     return this.request<{ recoveryCodes: string[] }>('POST', '/auth/2fa/recovery-codes', b);
+  }
+  // ---- account deletion
+  /** What deleting the account involves: how to confirm, workspaces that need a decision, legal hold. */
+  accountDeletionPreview() {
+    return this.request<{ preview: AccountDeletionPreview }>('GET', '/me/delete');
+  }
+  /** Accounts without a password or 2FA: email a confirmation code. */
+  requestAccountDeletionCode() {
+    return this.request<{ ok: true; email: string }>('POST', '/me/delete/code');
+  }
+  /** Permanently deletes the signed-in account. The session ends; sign the device out afterwards. */
+  deleteAccount(b: AccountDeletionRequest) {
+    return this.request<AccountDeletionResult>('POST', '/me/delete', b as unknown as Json);
   }
   /** null when the caller can use the workspace; otherwise what they must do first. */
   workspaceAccess(wid: string) {

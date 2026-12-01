@@ -1,6 +1,7 @@
 import { removeWorkspaceFiles } from '../lib/harden/storage';
 import { activeDriver } from '../lib/storage';
 import { assertNoActiveHolds } from '../lib/scale/holds';
+import { cancelWorkspaceBilling } from '../lib/billing';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -582,6 +583,7 @@ export async function platformRoutes(app: FastifyInstance) {
         const w = await loadWorkspace(id);
         if (b.confirmName.trim() !== w.name) throw badRequest('Type the workspace’s exact name to delete it', 'confirm_mismatch');
         await assertNoActiveHolds(id); // scale: content under legal hold can't be deleted
+        await cancelWorkspaceBilling(id); // billing: a deleted workspace is never charged again
         emit()?.to(rooms.ws(id)).emit('workspace.suspended', { workspaceId: id });
         await evictWorkspace(id);
         await q(`DELETE FROM workspaces WHERE id=$1`, [id]);

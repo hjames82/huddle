@@ -36,6 +36,7 @@ const STATIC: Record<string, Omit<Route, 'anchor' | 'slug'>> = {
   '/terms': { view: 'terms', title: T('Terms of Service') },
   '/privacy': { view: 'privacy', title: T('Privacy Policy') },
   '/acceptable-use': { view: 'aup', title: T('Acceptable Use Policy') },
+  '/delete-account': { view: 'delete-account', title: T('Delete your account'), description: 'How to delete your Broken account in the app or on the web, and what happens to your data.' },
 };
 
 /** Old hash links (/home/#pricing, #features-huddles, #docs-sso, #signup) → clean paths. */

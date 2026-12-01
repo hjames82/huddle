@@ -68,3 +68,33 @@ export function passwordChangedNotice(o: { to: string; name: string }) {
     ],
   });
 }
+
+/** Account deletion: confirms the request for accounts without a password or two-factor authentication. */
+export function accountDeletionCodeEmail(o: { to: string; name: string; code: string; minutes: number }) {
+  return render({
+    to: o.to,
+    subject: `${o.code} is your code to delete your Broken account`,
+    heading: 'Confirm deleting your account',
+    paragraphs: [`Hi ${o.name},`, 'You asked to delete your Broken account. Enter this code in Broken to confirm. Deleting your account can’t be undone.'],
+    code: { label: 'Your confirmation code', value: o.code },
+    footer: `The code works once and expires in ${o.minutes} minutes. If you didn’t ask for this, don’t share the code with anyone and check how you sign in.`,
+  });
+}
+
+/** Sent to the address the account had, once it has been deleted. */
+export function accountDeletedEmail(o: { to: string; name: string; mode: 'deleted' | 'anonymised'; workspaces: string[] }) {
+  return render({
+    to: o.to,
+    subject: 'Your Broken account was deleted',
+    heading: 'Your account was deleted',
+    paragraphs: [
+      `Hi ${o.name},`,
+      'Your Broken account has been deleted and you’ve been signed out on every device. Your profile, photo, email address, sign-in methods, devices and notification settings were removed.',
+      o.workspaces.length ? `These workspaces were deleted with it, along with everything in them: ${o.workspaces.join(', ')}.` : '',
+      o.mode === 'anonymised'
+        ? 'Some of the messages you wrote are under a legal hold set by a workspace you belonged to, so they are kept, without your name, for as long as the hold lasts. Ask that workspace’s admins if you have questions about it.'
+        : 'Messages and files you shared with others stay in their conversations, shown as from “Deleted user”, unless the workspace’s retention settings remove them.',
+      'If you didn’t do this, contact privacy@broken.team right away.',
+    ].filter(Boolean),
+  });
+}

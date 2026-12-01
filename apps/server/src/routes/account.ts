@@ -15,6 +15,12 @@ import { recordInviteAccepted } from '../lib/control';
 import { assertCanCreateWorkspace, newWorkspaceSettings } from '../lib/platform';
 import { activeRole, offerableChannels } from '../lib/harden';
 import { HttpError } from '../lib/errors';
+import { DELETE_ACCOUNT_CONFIRM, type AccountDeletionPreview, type AccountDeletionResult } from '@huddle/shared';
+import { requireSession } from '../lib/auth';
+import { hit, LIMITS } from '../lib/ratelimit';
+import { guardAccount } from '../lib/harden';
+import { assertCanDelete, checkDeletionCode, deleteAccount, deletionPreview, deletionRequirements, sendDeletionCode } from '../lib/accountDeletion';
+import { checkSecondFactor, confirmPassword, loadUser } from './auth';
 
 /** harden (P0-5): domain auto-join and domain allowlists only trust confirmed addresses. */
 const unverifiedDomain = () => new HttpError(403, 'email_unverified', 'Confirm your email address first: this workspace only lets in people from its email domains.');
@@ -57,6 +63,48 @@ export async function accountRoutes(app: FastifyInstance) {
       [uid, b.displayName ?? null, b.avatarUrl !== undefined, b.avatarUrl ?? null, JSON.stringify(b.uiPrefs ?? {})],
     );
     return { user: toUser(row) };
+  });
+
+  // ---- delete my account (lib/accountDeletion.ts has the policy)
+  app.get('/me/delete', async (req): Promise<{ preview: AccountDeletionPreview }> => {
+    const s = requireSession(req);
+    return { preview: await deletionPreview(await loadUser(s.userId)) };
+  });
+
+  app.post('/me/delete/code', async (req) => {
+    const s = requireSession(req);
+    const u = await loadUser(s.userId);
+    if (!deletionRequirements(u).emailCode) throw badRequest('Confirm with your password or two-factor code instead', 'code_not_needed');
+    await hit(`delete-code:${u.id}`, LIMITS.emailPerAccount);
+    await sendDeletionCode(u);
+    return { ok: true as const, email: u.email as string };
+  });
+
+  app.post('/me/delete', async (req): Promise<AccountDeletionResult> => {
+    const s = requireSession(req);
+    const b = parse(
+      z
+        .object({
+          confirm: z.literal(DELETE_ACCOUNT_CONFIRM, { errorMap: () => ({ message: `type ${DELETE_ACCOUNT_CONFIRM} to confirm` }) }),
+          password: z.string().max(200).optional(),
+          code: z.string().max(40).optional(),
+          emailCode: z.string().max(20).optional(),
+          deleteWorkspaceIds: z.array(z.string().uuid()).max(100).default([]),
+        })
+        .strict(),
+      req.body,
+    );
+    const u = await loadUser(s.userId);
+    const needs = deletionRequirements(u);
+    await guardAccount('two_factor', { userId: u.id }); // harden: failed confirmations count against the account
+    if (needs.password) await confirmPassword(u, b.password);
+    // Blockers before any one-time code is used up, so a refused request doesn't burn a recovery code.
+    const sole = await assertCanDelete(u, [...new Set(b.deleteWorkspaceIds)]);
+    if (needs.twoFactor && !(b.code && (await checkSecondFactor(u.id, b.code))))
+      throw new HttpError(403, 'invalid_code', 'That two-factor code didn’t work');
+    if (needs.emailCode && !(await checkDeletionCode(u.id, b.emailCode)))
+      throw new HttpError(403, 'invalid_code', 'That confirmation code didn’t work. Ask for a new one if it has expired.');
+    return deleteAccount(u, sole);
   });
 
   // ---- workspaces I belong to

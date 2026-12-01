@@ -192,3 +192,50 @@ export function describeUserAgent(ua: string | null | undefined): string {
 export function normalizeOtpInput(s: string): string {
   return s.replace(/[\s-]/g, '').toLowerCase();
 }
+
+// ---------------------------------------------------------------- account deletion
+
+/** What the person types to confirm deleting their account. */
+export const DELETE_ACCOUNT_CONFIRM = 'DELETE';
+
+/** Public page explaining how to delete an account (App Store / Google Play ask for it). */
+export const DELETE_ACCOUNT_HELP_PATH = '/delete-account';
+
+/** A workspace the person is the only owner of: it has to get another owner, or be deleted with the account. */
+export interface DeletableWorkspace {
+  id: string;
+  name: string;
+  /** Active people other than the owner (bots not counted). */
+  otherMembers: number;
+  /** A paid plan is running; it is cancelled if the workspace is deleted. */
+  paidPlan: boolean;
+  /** Content is under legal hold: the workspace can't be deleted. */
+  legalHold: boolean;
+}
+
+export interface AccountDeletionPreview {
+  email: string;
+  /** What the person must enter to confirm. emailCode: a code sent with requestAccountDeletionCode(). */
+  requires: { password: boolean; twoFactor: boolean; emailCode: boolean };
+  soleOwnerWorkspaces: DeletableWorkspace[];
+  /** Content they wrote is under a legal hold: the account is anonymised and the held content kept. */
+  legalHold: boolean;
+  /** Set when the account can't be deleted at all right now (e.g. the only platform admin). */
+  blocked: string | null;
+}
+
+export interface AccountDeletionRequest {
+  confirm: typeof DELETE_ACCOUNT_CONFIRM;
+  password?: string;
+  /** Two-factor code or recovery code. */
+  code?: string;
+  emailCode?: string;
+  /** Workspaces the person solely owns, deleted with the account. Must list all of them. */
+  deleteWorkspaceIds?: string[];
+}
+
+export interface AccountDeletionResult {
+  mode: 'deleted' | 'anonymised';
+  /** Names of the workspaces deleted with the account. */
+  deletedWorkspaces: string[];
+}

@@ -49,6 +49,7 @@ const VerifyEmailPage = lazyPage<any>(() => import('./pages/AuthExtras'), 'Verif
 const EmailLinkPage = lazyPage<any>(() => import('./pages/SignInFlow'), 'EmailLinkPage');
 const OAuthCallbackPage = lazyPage<any>(() => import('./pages/SignInFlow'), 'OAuthCallbackPage');
 const SignInPage = lazyPage<any>(() => import('./pages/SignInFlow'), 'SignInPage');
+const AccountPage = lazyPage(() => import('./pages/Account'), 'AccountPage');
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -164,6 +165,7 @@ export function App() {
               <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
               <Route path="/oauth/mcp" element={<RequireAuth><McpAuthorizePage /></RequireAuth>} />
               <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
+              <Route path="/account" element={<RequireAuth><AccountPage /></RequireAuth>} />
               <Route path="/platform" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
               <Route path="/platform/:section" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
               <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
