@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { API_URL } from './lib/api';
 import { lazyPage } from './lib/lazyPage';
 import { isSitePath } from './lib/sitePaths';
 import { AuthProvider, useAuth } from './state/auth';
@@ -96,6 +97,38 @@ function Fallback() {
   );
 }
 
+/**
+ * comingsoon: pages the Coming Soon gate leaves open (keep in step with @gated in deploy/Caddyfile). Caddy
+ * checks every page load; this repeats the check for moves inside the app, so someone who signs in at
+ * /signin (or is sent away from /platform) can't walk into the app without a pass. A closed gate reloads
+ * the page, and the server answers with the Coming Soon page.
+ */
+const GATE_OPEN = /^\/(platform(\/.*)?|signin|auth\/.*|forgot-password|reset-password|verify-email|oauth\/mcp)$/;
+let siteOpen = false;
+
+function ComingSoonGuard({ children }: { children: ReactNode }) {
+  const loc = useLocation();
+  const exempt = GATE_OPEN.test(loc.pathname);
+  const [open, setOpen] = useState(siteOpen);
+  useEffect(() => {
+    if (exempt || siteOpen) return;
+    let live = true;
+    const pass = () => {
+      siteOpen = true;
+      if (live) setOpen(true);
+    };
+    fetch(`${API_URL}/api/site-gate`, { credentials: 'same-origin', cache: 'no-store' }).then(
+      (r) => (r.status === 503 ? window.location.replace(window.location.href) : pass()),
+      pass, // a server without the gate (or a network blip) doesn't lock people out
+    );
+    return () => {
+      live = false;
+    };
+  }, [exempt, loc.pathname]);
+  if (!exempt && !open) return <div className="splash">Loading…</div>;
+  return <>{children}</>;
+}
+
 function LastWorkspace() {
   let last: string | null = null;
   try {
@@ -114,72 +147,74 @@ export function App() {
       <ConfirmProvider>
       <SocketProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/signin" element={<SignInPage />} />
-            <Route path="/signup" element={<AuthPage mode="signup" />} />
-            <Route path="/invite/:token" element={<InvitePage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/verify-email" element={<VerifyEmailPage />} />
-            <Route path="/auth/google" element={<OAuthCallbackPage provider="google" />} />
-            <Route path="/auth/apple" element={<OAuthCallbackPage provider="apple" />} />
-            <Route path="/auth/sso" element={<OAuthCallbackPage provider="sso" />} />
-            <Route path="/auth/email" element={<EmailLinkPage />} />
-            <Route path="/unsubscribe" element={<UnsubscribePage />} />
-            <Route path="/developers" element={<DevelopersPage />} />
-            <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
-            <Route path="/oauth/mcp" element={<RequireAuth><McpAuthorizePage /></RequireAuth>} />
-            <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
-            <Route path="/platform" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
-            <Route path="/platform/:section" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
-            <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
-              <Route index element={<WorkspaceHome />} />
-              <Route path="c/:cid" element={<ChannelView />} />
-              <Route path="c/:cid/m/:mid" element={<ChannelView />} />
-              <Route path="today" element={<TodayPage />}>
+          <ComingSoonGuard>
+            <Routes>
+              <Route path="/signin" element={<SignInPage />} />
+              <Route path="/signup" element={<AuthPage mode="signup" />} />
+              <Route path="/invite/:token" element={<InvitePage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
+              <Route path="/auth/google" element={<OAuthCallbackPage provider="google" />} />
+              <Route path="/auth/apple" element={<OAuthCallbackPage provider="apple" />} />
+              <Route path="/auth/sso" element={<OAuthCallbackPage provider="sso" />} />
+              <Route path="/auth/email" element={<EmailLinkPage />} />
+              <Route path="/unsubscribe" element={<UnsubscribePage />} />
+              <Route path="/developers" element={<DevelopersPage />} />
+              <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
+              <Route path="/oauth/mcp" element={<RequireAuth><McpAuthorizePage /></RequireAuth>} />
+              <Route path="/workspaces" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
+              <Route path="/platform" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
+              <Route path="/platform/:section" element={<RequireAuth><PlatformConsole /></RequireAuth>} />
+              <Route path="/w/:wid" element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
+                <Route index element={<WorkspaceHome />} />
                 <Route path="c/:cid" element={<ChannelView />} />
                 <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+                <Route path="today" element={<TodayPage />}>
+                  <Route path="c/:cid" element={<ChannelView />} />
+                  <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+                </Route>
+                <Route path="unreads" element={<AllUnreadsPage />}>
+                  <Route path="c/:cid" element={<ChannelView />} />
+                  <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+                </Route>
+                <Route path="threads" element={<ThreadsPage />}>
+                  <Route path="c/:cid" element={<ChannelView />} />
+                  <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+                </Route>
+                <Route path="dms" element={<DmsPage />} />
+                <Route path="actions" element={<ActionsPage />}>
+                  <Route path="c/:cid" element={<ChannelView />} />
+                  <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+                </Route>
+                <Route path="activity" element={<ActivityPage />} />
+                <Route path="saved" element={<SavedPage />} />
+                <Route path="drafts" element={<DraftsPage />} />
+                <Route path="reminders" element={<RemindersPage />} />
+                <Route path="search" element={<SearchPage />}>
+                  <Route path="c/:cid" element={<ChannelView />} />
+                  <Route path="c/:cid/m/:mid" element={<ChannelView />} />
+                </Route>
+                <Route path="people" element={<DirectoryPage />} />
+                <Route path="people/:tab" element={<DirectoryPage />} />
+                <Route path="files" element={<FilesPage />} />
+                <Route path="canvases" element={<CollabLibraryPage />} />
+                <Route path="canvas/:id" element={<CanvasPage />} />
+                <Route path="list/:id" element={<ListPage />} />
+                <Route path="browse" element={<BrowsePage />} />
+                <Route path="admin" element={<AdminPage />} />
+                <Route path="admin/:tab" element={<AdminPage />} />
+                <Route path="apps" element={<AppsPage />} />
+                <Route path="apps/:appId" element={<AppSettingsPage />} />
+                <Route path="apps/:appId/:section" element={<AppSettingsPage />} />
+                <Route path="workflows" element={<WorkflowsPage />} />
+                <Route path="workflows/:workflowId" element={<WorkflowBuilderPage />} />
+                <Route path="workflows/:workflowId/:tab" element={<WorkflowBuilderPage />} />
               </Route>
-              <Route path="unreads" element={<AllUnreadsPage />}>
-                <Route path="c/:cid" element={<ChannelView />} />
-                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
-              </Route>
-              <Route path="threads" element={<ThreadsPage />}>
-                <Route path="c/:cid" element={<ChannelView />} />
-                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
-              </Route>
-              <Route path="dms" element={<DmsPage />} />
-              <Route path="actions" element={<ActionsPage />}>
-                <Route path="c/:cid" element={<ChannelView />} />
-                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
-              </Route>
-              <Route path="activity" element={<ActivityPage />} />
-              <Route path="saved" element={<SavedPage />} />
-              <Route path="drafts" element={<DraftsPage />} />
-              <Route path="reminders" element={<RemindersPage />} />
-              <Route path="search" element={<SearchPage />}>
-                <Route path="c/:cid" element={<ChannelView />} />
-                <Route path="c/:cid/m/:mid" element={<ChannelView />} />
-              </Route>
-              <Route path="people" element={<DirectoryPage />} />
-              <Route path="people/:tab" element={<DirectoryPage />} />
-              <Route path="files" element={<FilesPage />} />
-              <Route path="canvases" element={<CollabLibraryPage />} />
-              <Route path="canvas/:id" element={<CanvasPage />} />
-              <Route path="list/:id" element={<ListPage />} />
-              <Route path="browse" element={<BrowsePage />} />
-              <Route path="admin" element={<AdminPage />} />
-              <Route path="admin/:tab" element={<AdminPage />} />
-              <Route path="apps" element={<AppsPage />} />
-              <Route path="apps/:appId" element={<AppSettingsPage />} />
-              <Route path="apps/:appId/:section" element={<AppSettingsPage />} />
-              <Route path="workflows" element={<WorkflowsPage />} />
-              <Route path="workflows/:workflowId" element={<WorkflowBuilderPage />} />
-              <Route path="workflows/:workflowId/:tab" element={<WorkflowBuilderPage />} />
-            </Route>
-            <Route path="/" element={<Home />} />
-            <Route path="*" element={<Fallback />} />
-          </Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="*" element={<Fallback />} />
+            </Routes>
+          </ComingSoonGuard>
         </BrowserRouter>
         <TooltipLayer />
       </SocketProvider>

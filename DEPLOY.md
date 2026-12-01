@@ -954,7 +954,9 @@ uncover them.
 - **To see the real site:** go to `https://<your site>/platform` and sign in with a platform admin account
   (section 7). Opening the console gives that browser a pass for 30 days, and then every page works as usual.
   Signing out, or losing the platform admin role, ends it.
-- **Still open to everyone:** `/platform`, the sign-in pages, the API, and the mobile and desktop apps.
+- **Still open to everyone:** `/platform`, the sign-in pages, the MCP connect screen (`/oauth/mcp`), the API,
+  and the mobile and desktop apps. Moving around inside the web app is checked too, so signing in at `/signin`
+  without a pass lands on Coming Soon.
   Invite and email links that open web pages show Coming Soon until launch.
 - **To launch:** set `COMING_SOON=false` in `.env` and run `docker compose up -d`.
 
