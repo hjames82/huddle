@@ -63,7 +63,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   const [copied, setCopied] = useState(false);
   const text = codes.join('\n');
   const download = () => {
-    const url = URL.createObjectURL(new Blob([`Huddle recovery codes\nEach code works once.\n\n${text}\n`], { type: 'text/plain' }));
+    const url = URL.createObjectURL(new Blob([`Broken recovery codes\nEach code works once.\n\n${text}\n`], { type: 'text/plain' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = 'huddle-recovery-codes.txt';
@@ -571,7 +571,7 @@ function SuspendedWorkspace({ onRetry }: { onRetry: () => void }) {
           <Icon name="lock" size={26} />
         </div>
         <h1>This workspace is suspended</h1>
-        <p className="muted">The people who run this Huddle server have paused it. Nothing has been deleted. Ask your workspace owner or the server’s administrators for details.</p>
+        <p className="muted">The people who run this Broken server have paused it. Nothing has been deleted. Ask your workspace owner or the server’s administrators for details.</p>
         <button className="btn block" onClick={onRetry}>
           <Icon name="refresh" size={16} /> Check again
         </button>

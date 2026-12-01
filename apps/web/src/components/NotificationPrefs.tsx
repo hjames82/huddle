@@ -16,7 +16,7 @@ const OVERRIDE_LABELS: Record<Override, string> = {
   none: 'Nothing',
 };
 
-/** Preferences → Notifications: everything about how and when Huddle gets your attention. */
+/** Preferences → Notifications: everything about how and when Broken gets your attention. */
 /** The preferences themselves; used in its own dialog and in Preferences → Notifications. */
 export function NotificationPrefsPanel({ onClose }: { onClose: () => void }) {
   const { wid, me, channels, channelLabel, upsertChannel } = useWorkspace();
@@ -145,7 +145,7 @@ export function NotificationPrefsPanel({ onClose }: { onClose: () => void }) {
           title="Desktop notifications"
           hint={
             perm === 'granted'
-              ? 'On in this browser while Huddle is open in a tab.'
+              ? 'On in this browser while Broken is open in a tab.'
               : perm === 'denied'
                 ? 'Blocked in your browser settings for this site.'
                 : perm === 'unsupported'
@@ -160,15 +160,15 @@ export function NotificationPrefsPanel({ onClose }: { onClose: () => void }) {
           )}
         </Row>
         <Row
-          title="When Huddle isn't open"
+          title="When Broken isn't open"
           hint={
             !webPushSupported()
               ? 'Browser push needs HTTPS (or localhost) and a supporting browser.'
               : !push?.vapidPublicKey
                 ? 'Browser push is turned off on this server.'
                 : prefs.webPush && browserSubscribed
-                  ? 'This browser gets push notifications even when every Huddle tab is closed.'
-                  : 'Get push notifications in this browser even when every Huddle tab is closed.'
+                  ? 'This browser gets push notifications even when every Broken tab is closed.'
+                  : 'Get push notifications in this browser even when every Broken tab is closed.'
           }
         >
           <Toggle
@@ -189,8 +189,8 @@ export function NotificationPrefsPanel({ onClose }: { onClose: () => void }) {
           title="Mobile push"
           hint={
             push?.mobileDevices
-              ? `Sent to your ${push.mobileDevices === 1 ? 'phone' : `${push.mobileDevices} phones`} when the Huddle app isn't open.`
-              : 'Install the Huddle app and sign in to get notifications on your phone.'
+              ? `Sent to your ${push.mobileDevices === 1 ? 'phone' : `${push.mobileDevices} phones`} when the Broken app isn't open.`
+              : 'Install the Broken app and sign in to get notifications on your phone.'
           }
         >
           <Toggle label="Mobile push" on={prefs.mobilePush} onChange={(v) => run(() => update({ mobilePush: v }))} />

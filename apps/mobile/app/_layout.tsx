@@ -134,7 +134,7 @@ function StoreBound() {
               <Stack.Screen name="auth/email" options={{ title: 'Signing in', headerShown: false }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
               <Stack.Screen name="huddle" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-              <Stack.Screen name="ask" options={{ title: 'Ask Huddle AI' }} />
+              <Stack.Screen name="ask" options={{ title: 'Ask Broken AI' }} />
               <Stack.Screen name="connected-apps" options={{ title: 'Connected apps' }} />
             </Stack>
             </DetailProvider>

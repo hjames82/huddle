@@ -140,7 +140,7 @@ function EmailCard({ i, save }: CardProps) {
         <SecretField label="SMTP URL" status={e.smtpUrl} placeholder="smtp://user:password@host:587" onSave={(v) => save({ email: { smtpUrl: v } })} />
       </SettingRow>
       <SettingRow title="Sender" description="Who emails come from, as Name <address>.">
-        <TextSetting label="Sender" noneLabel="Default" value={e.from} source={e.fromSource} placeholder="Huddle <no-reply@example.com>" validate={mailFromProblem} onSave={(v) => save({ email: { from: v } })} />
+        <TextSetting label="Sender" noneLabel="Default" value={e.from} source={e.fromSource} placeholder="Broken <no-reply@example.com>" validate={mailFromProblem} onSave={(v) => save({ email: { from: v } })} />
       </SettingRow>
       <SettingRow title="Send a test email" description="Uses the settings above. If the provider refuses, its error is shown here.">
         <form
@@ -315,8 +315,8 @@ function AppleCard({ i, save }: CardProps) {
           <CopyField value={a.domain} label="domain" />
         </SettingRow>
       )}
-      <SettingRow title="Services ID" description="The identifier of your Services ID (the web client ID), e.g. com.example.huddle.web">
-        <TextSetting label="Services ID" value={a.servicesId} source={a.servicesIdSource} placeholder="com.example.huddle.web" validate={appleId('Services ID')} onSave={(v) => save({ apple: { servicesId: v } })} />
+      <SettingRow title="Services ID" description="The identifier of your Services ID (the web client ID), e.g. team.broken.web">
+        <TextSetting label="Services ID" value={a.servicesId} source={a.servicesIdSource} placeholder="team.broken.web" validate={appleId('Services ID')} onSave={(v) => save({ apple: { servicesId: v } })} />
       </SettingRow>
       <SettingRow title="Team ID" description="Top right of developer.apple.com, 10 characters.">
         <TextSetting label="Team ID" value={a.teamId} source={a.teamIdSource} placeholder="A1B2C3D4E5" validate={tenChar('Team ID')} onSave={(v) => save({ apple: { teamId: v } })} />
@@ -327,13 +327,13 @@ function AppleCard({ i, save }: CardProps) {
       <SettingRow title="Private key (.p8)" description="Paste the whole AuthKey_….p8 file. Stored encrypted; never shown again.">
         <SecretField label="Apple private key" status={a.privateKey} placeholder="-----BEGIN PRIVATE KEY-----…" onSave={(v) => save({ apple: { privateKey: v } })} />
       </SettingRow>
-      <SettingRow title="iOS bundle IDs" description="Apps allowed to use native Sign in with Apple (comma-separated), e.g. com.example.huddle">
+      <SettingRow title="iOS bundle IDs" description="Apps allowed to use native Sign in with Apple (comma-separated), e.g. team.broken.app">
         <TextSetting
           label="Bundle IDs"
           value={a.bundleIds.join(', ')}
           source={a.bundleIdsSource}
-          placeholder="com.example.huddle"
-          validate={(v) => (v.split(',').map((x) => x.trim()).filter(Boolean).every((x) => APPLE_ID_PATTERN.test(x)) ? null : 'Use bundle IDs like com.example.huddle, separated by commas')}
+          placeholder="team.broken.app"
+          validate={(v) => (v.split(',').map((x) => x.trim()).filter(Boolean).every((x) => APPLE_ID_PATTERN.test(x)) ? null : 'Use bundle IDs like team.broken.app, separated by commas')}
           onSave={(v) => save({ apple: { bundleIds: v ? v.split(',').map((x) => x.trim()).filter(Boolean) : null } })}
         />
       </SettingRow>
@@ -367,13 +367,13 @@ function ApnsCard({ i, save }: CardProps) {
       <SettingRow title="Private key (.p8)" description="Paste the whole AuthKey_….p8 file. Stored encrypted; never shown again.">
         <SecretField label="APNs private key" status={a.privateKey} placeholder="-----BEGIN PRIVATE KEY-----…" onSave={(v) => save({ apns: { privateKey: v } })} />
       </SettingRow>
-      <SettingRow title="Bundle ID" description="The iOS app’s bundle identifier (the push topic), e.g. com.example.huddle">
+      <SettingRow title="Bundle ID" description="The iOS app’s bundle identifier (the push topic), e.g. team.broken.app">
         <TextSetting
           label="Bundle ID"
           value={a.bundleId}
           source={a.bundleIdSource}
-          placeholder="com.example.huddle"
-          validate={(v) => (APPLE_ID_PATTERN.test(v) ? null : 'Use a bundle ID like com.example.huddle')}
+          placeholder="team.broken.app"
+          validate={(v) => (APPLE_ID_PATTERN.test(v) ? null : 'Use a bundle ID like team.broken.app')}
           onSave={(v) => save({ apns: { bundleId: v } })}
         />
       </SettingRow>

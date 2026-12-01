@@ -40,7 +40,7 @@ if (!ws) {
   for (const u of ids.slice(0, 3)) await q(`INSERT INTO channel_members (channel_id,user_id,workspace_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [eng.id, u, ws.id]);
   const gen = await one(`SELECT id FROM channels WHERE workspace_id=$1 AND name='general'`, [ws.id]);
   const lines: [number, string][] = [
-    [0, 'Welcome to **Huddle**, everyone! 🎉'],
+    [0, 'Welcome to **Broken**, everyone! 🎉'],
     [1, `Thanks <@${ids[0]}> — I set up #engineering for build talk.`],
     [2, 'Ship it. https://example.com/release-notes'],
   ];

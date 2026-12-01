@@ -17,7 +17,7 @@ afterAll(async () => {
 const channelNamed = async (c: Client, w: string, name: string) => (await c.ok('GET', `/w/${w}/channels`)).channels.find((x: any) => x.name === name);
 const actions = async (c: Client, w: string) => (await c.ok('GET', `/w/${w}/audit-log`)).entries.map((e: any) => e.action) as string[];
 
-/** Messages Huddlebot sent this person in a workspace (oldest first). */
+/** Messages Brokenbot sent this person in a workspace (oldest first). */
 async function botMessages(c: Client, w: string): Promise<string[]> {
   const chans = (await c.ok('GET', `/w/${w}/channels`)).channels;
   const members = (await c.ok('GET', `/w/${w}/members`)).members;
@@ -100,7 +100,7 @@ describe('requests & approvals', () => {
     expect(request).toMatchObject({ kind: 'channel', status: 'pending', requesterName: 'Mem', details: { name: 'design-crit', kind: 'public', purpose: 'Weekly critique' } });
     expect((await mem.req('POST', `/w/${w}/requests`, { kind: 'channel', details: { name: 'design-crit', kind: 'public' } })).status).toBe(409);
 
-    // Admins get a Huddlebot DM and see it in the queue; members only see their own.
+    // Admins get a Brokenbot DM and see it in the queue; members only see their own.
     for (const a of [owner, admin]) expect((await botMessages(a, w)).at(-1)).toMatch(/Mem.*create public channel #design-crit/);
     expect((await owner.ok('GET', `/w/${w}/requests/count`)).pending).toBe(1);
     expect((await owner.ok('GET', `/w/${w}/requests?status=pending`)).requests).toHaveLength(1);

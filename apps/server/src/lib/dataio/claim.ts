@@ -2,7 +2,7 @@ import type { ImportedPlaceholder } from '@huddle/shared';
 import { one, q, tx, type Queryable } from '../../db';
 
 /**
- * Imported people without a Huddle account are deactivated placeholder members. Claiming moves their
+ * Imported people without a Broken account are deactivated placeholder members. Claiming moves their
  * history (messages, mentions, reactions, channel memberships, DMs, files, pins) to a real member
  * and retires the placeholder. It happens automatically when someone with that email joins the
  * workspace — only with a confirmed email address, so nobody can take over imported history by

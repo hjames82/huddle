@@ -97,7 +97,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           await w.register(appsTenantRoutes); // apps: build/install apps, tokens, webhooks, interactions
           await w.register(dataioRoutes); // dataio: Slack import, exports, channel feeds + email
           await w.register(collabRoutes); // polls, canvases, lists, channel bookmarks
-          await w.register(mcpTenantRoutes); // mcp: connected apps, connected tools, Ask Huddle AI
+          await w.register(mcpTenantRoutes); // mcp: connected apps, connected tools, Ask Broken AI
           await w.register(workflowTenantRoutes); // workflows: Workflow Builder
           await w.register(ssoTenantRoutes); // sso: Admin → Security → Single sign-on, domains, SCIM tokens
           await w.register(chanRoutes); // chan: channel managers, convert channels, guest types, edit history, all unreads

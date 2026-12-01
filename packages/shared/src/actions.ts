@@ -122,7 +122,7 @@ export function defaultIntentTargets(authorId: string, mentions: string[], chann
   return [...new Set(base)].filter((u) => u !== authorId);
 }
 
-/** `/fyi …`, `/action …`, `/needs-reply …` at the start of a message set its tag. (`/ask` is Ask Huddle AI — mcp.) */
+/** `/fyi …`, `/action …`, `/needs-reply …` at the start of a message set its tag. (`/ask` is Ask Broken AI — mcp.) */
 const SHORTCUTS: Record<string, IntentKind> = { fyi: 'fyi', action: 'action', todo: 'action', reply: 'reply', 'needs-reply': 'reply', needsreply: 'reply' };
 export const INTENT_SHORTCUTS = ['/fyi', '/action', '/needs-reply'];
 

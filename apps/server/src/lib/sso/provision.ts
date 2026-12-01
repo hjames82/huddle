@@ -9,7 +9,7 @@ import { claimImportedForUser } from '../dataio/claim';
 import { emitMember } from '../control';
 
 /**
- * sso: who an identity provider's assertion is, in Huddle. Only addresses on a domain the
+ * sso: who an identity provider's assertion is, in Broken. Only addresses on a domain the
  * workspace verified (and bound to this connection) are accepted. Existing accounts are found by
  * the provider's subject, else by email; new people get an account and a membership on their
  * first sign-in when the workspace turned on just-in-time provisioning.
@@ -59,7 +59,7 @@ export interface SsoUserResult {
 }
 
 /**
- * Resolve (and, unless dryRun, create / join / link) the Huddle account for an SSO profile.
+ * Resolve (and, unless dryRun, create / join / link) the Broken account for an SSO profile.
  * Throws HttpError 403 with a clear message when this person can't sign in.
  */
 export async function ssoUserFor(conn: SsoConnectionRef, p: SsoProfile, o: { dryRun?: boolean } = {}): Promise<SsoUserResult> {
@@ -82,7 +82,7 @@ export async function ssoUserFor(conn: SsoConnectionRef, p: SsoProfile, o: { dry
   if (membership?.deactivated_at) throw noAccess(`Your account in ${ws.name} has been deactivated. Contact an admin.`, 'sso_member_deactivated');
   const jit = !!ws.jit_enabled;
   const join = !membership && jit && emailDomainAllowed(p.email, settings);
-  if (!user && !jit) throw noAccess(`You don’t have a Huddle account yet. Ask an admin of ${ws.name} for an invite.`, 'sso_no_account');
+  if (!user && !jit) throw noAccess(`You don’t have a Broken account yet. Ask an admin of ${ws.name} for an invite.`, 'sso_no_account');
   if (!user && !join) throw noAccess(`Your email domain isn’t allowed in ${ws.name}.`, 'sso_domain_not_allowed');
 
   const outcome = !user

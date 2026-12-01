@@ -1,11 +1,11 @@
-# Builds the Huddle iOS app (apps/mobile/ios) on a GitHub-hosted Mac. No Expo/EAS services.
+# Builds the Broken iOS app (apps/mobile/ios) on a GitHub-hosted Mac. No Expo/EAS services.
 #
 #   lane=simulator   Release build for the iOS Simulator, no signing (always runs; artifact: .app zip)
 #   lane=testflight  also archives with automatic signing through an App Store Connect API key,
 #                    exports an App Store IPA and uploads it to TestFlight
 #
 # Run it: Actions → mobile-ios → Run workflow, or
-#   gh workflow run mobile-ios.yml -f lane=testflight -f api_url=https://chat.example.com
+#   gh workflow run mobile-ios.yml -f lane=testflight -f api_url=https://broken.team
 # Setup (secrets and variables): apps/mobile/README.md → "Builds in GitHub Actions".
 # Only manual runs: macOS minutes count 10x against a private repository's free minutes.
 name: mobile-ios
@@ -19,7 +19,7 @@ on:
         options: [simulator, testflight]
         default: simulator
       api_url:
-        description: "Huddle server URL baked into the app (empty = repository variable HUDDLE_API_URL)"
+        description: "Broken server URL baked into the app (empty = repository variable HUDDLE_API_URL)"
         type: string
         required: false
         default: ""
@@ -145,13 +145,13 @@ jobs:
           app=build/sim/Build/Products/Release-iphonesimulator/Huddle.app
           test -f "$app/main.jsbundle" || { echo "::error::main.jsbundle missing from $app"; exit 1; }
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "$GITHUB_WORKSPACE/dist/Huddle-simulator.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$GITHUB_WORKSPACE/dist/Broken-simulator.zip"
 
       - name: Upload Simulator app
         uses: actions/upload-artifact@v4
         with:
-          name: huddle-ios-${{ steps.cfg.outputs.version }}-${{ steps.cfg.outputs.build }}-simulator
-          path: dist/Huddle-simulator.zip
+          name: broken-ios-${{ steps.cfg.outputs.version }}-${{ steps.cfg.outputs.build }}-simulator
+          path: dist/Broken-simulator.zip
           retention-days: 7
           if-no-files-found: error
 
@@ -307,7 +307,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "## Huddle for iOS ${VERSION} (${BUILD}), ${LANE}"
+            echo "## Broken for iOS ${VERSION} (${BUILD}), ${LANE}"
             echo
             echo "| | |"
             echo "| --- | --- |"
@@ -315,7 +315,7 @@ jobs:
             echo "| Xcode | ${XCODE} |"
             echo "| Build number (CFBundleVersion) | ${BUILD} |"
             echo
-            echo "**Simulator app:** ${RUN_URL} → Artifacts → *huddle-ios-${VERSION}-${BUILD}-simulator*. Unzip, then \`xcrun simctl install booted Huddle.app\` (or drag it onto a running Simulator)."
+            echo "**Simulator app:** ${RUN_URL} → Artifacts → *broken-ios-${VERSION}-${BUILD}-simulator*. Unzip, then \`xcrun simctl install booted Huddle.app\` (or drag it onto a running Simulator)."
             if [ "$LANE" = testflight ]; then
               echo
               echo "**TestFlight:** uploaded ${BUNDLE_ID:+\`$BUNDLE_ID\` }build ${BUILD}. It appears in App Store Connect → your app → TestFlight after Apple processes it (usually 5–30 minutes); internal testers get it automatically once they're in a testing group, external testers after Beta App Review."

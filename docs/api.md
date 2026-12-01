@@ -1,6 +1,6 @@
-# Huddle developer platform
+# Broken developer platform
 
-Huddle's apps platform lets data flow in and out of a workspace: a public REST API, bot and personal
+Broken's apps platform lets data flow in and out of a workspace: a public REST API, bot and personal
 tokens with scopes, an OAuth 2.0 install flow, incoming webhooks, the Events API (signed outgoing
 webhooks with retries), app slash commands and interactive messages (Block Kit-lite).
 
@@ -15,7 +15,7 @@ webhooks with retries), app slash commands and interactive messages (Block Kit-l
 ## 1. Apps, bots and tokens
 
 An **app** is built in one workspace (its *home* workspace). Creating one also creates its **bot user**
-(`users.is_bot = true`, like Huddlebot; it can't sign in). Installing the app in a workspace makes the
+(`users.is_bot = true`, like Brokenbot; it can't sign in). Installing the app in a workspace makes the
 bot a member of that workspace — *not* of any channel. People add the bot to conversations
 (channel details → Apps → Add an app, `/invite @Deploybot`, or `conversations.invite`).
 
@@ -41,7 +41,7 @@ Regenerating a bot token, re-installing, revoking, disabling or uninstalling sto
 | --- | --- | --- |
 | `whoCanCreateApps` | `everyone` | "Build an app". Guests never can. |
 | `whoCanInstallApps` | `everyone` | Install from the app's settings or the OAuth consent page. |
-| `appInstallsRequireApproval` | `false` | Members' installs become requests that an admin approves (admins get a Huddlebot DM). After approval the member installs again to get a token. |
+| `appInstallsRequireApproval` | `false` | Members' installs become requests that an admin approves (admins get a Brokenbot DM). After approval the member installs again to get a token. |
 
 App settings can be changed by the app's creator and the admins of its home workspace. Platform
 admins can switch off **third-party apps** (apps installed outside their home workspace) for the
@@ -162,7 +162,7 @@ channel. The URL is shown once.
 ```bash
 curl -X POST -H 'Content-Type: application/json' \
   -d '{"text":"Build #412 passed","username":"CI","iconEmoji":"✅","blocks":[…]}' \
-  https://chat.example.com/api/v1/webhooks/hdw_…
+  https://broken.team/api/v1/webhooks/hdw_…
 ```
 
 `icon_emoji` (Slack spelling) works too; `threadId` posts in a thread. Revoke from the same places
@@ -172,7 +172,7 @@ curl -X POST -H 'Content-Type: application/json' \
 
 ## 4. Events API
 
-1. Save a **Request URL** (app settings → Events). Huddle POSTs
+1. Save a **Request URL** (app settings → Events). Broken POSTs
    `{"type":"url_verification","challenge":"…"}`; answer with the challenge (JSON `{"challenge":…}` or
    plain text). Only verified URLs are saved.
 2. Subscribe to events. Each needs a scope on the installation:
@@ -201,7 +201,7 @@ An app never receives events caused by its own bot.
 **Delivery**: queued in `app_deliveries`, sent right away, 3 s timeout. Non-2xx or timeout → retried
 after 1 min, then 4 min (3 attempts; `X-Huddle-Retry-Num`, `X-Huddle-Retry-Reason`). After
 `DELIVERY.disableAfter` (10) deliveries in a row fail every attempt, the app's events are switched
-off, an `app.events_disabled` audit entry is written and the developers get a Huddlebot DM. Saving
+off, an `app.events_disabled` audit entry is written and the developers get a Brokenbot DM. Saving
 the Request URL again re-verifies it and switches events back on. The **delivery log** (app settings)
 shows the last 100 requests — events, URL checks, commands, interactions — with status, HTTP code,
 response time, attempts, payload, and **Redeliver** for events. The queue is processed by the 15 s
@@ -301,7 +301,7 @@ Ephemeral app messages keep working buttons for 30 minutes (`app_ephemerals`).
 4. Exchange the code within 10 minutes, once:
 
 ```bash
-curl -X POST https://chat.example.com/api/oauth/token \
+curl -X POST https://broken.team/api/oauth/token \
   -d client_id=… -d client_secret=hdcs_… -d code=hdc_… -d redirect_uri=… -d grant_type=authorization_code
 # client_secret_basic (Authorization: Basic) works too
 ```

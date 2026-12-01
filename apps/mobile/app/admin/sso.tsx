@@ -27,7 +27,7 @@ function SsoStatus() {
           <SectionTitle>Enforcement</SectionTitle>
           <ListRow icon="shield" title={SSO_ENFORCEMENT_LABELS[s.settings.enforcement].title} subtitle={SSO_ENFORCEMENT_LABELS[s.settings.enforcement].description} numberOfLines={3} />
           <ListRow icon="user-plus" title={s.settings.jitProvisioning ? 'New people join on first sign-in' : 'Only existing members can sign in'} subtitle="Just-in-time provisioning" />
-          <ListRow icon="smartphone" title={s.settings.trustIdpMfa ? 'Identity provider’s MFA counts as two-factor' : 'Huddle two-factor still applies'} />
+          <ListRow icon="smartphone" title={s.settings.trustIdpMfa ? 'Identity provider’s MFA counts as two-factor' : 'Broken two-factor still applies'} />
 
           <SectionTitle>Connections</SectionTitle>
           {s.connections.length === 0 ? <Empty icon="link" title="No identity provider yet" body="Add one on the web to let people sign in with SSO." /> : null}

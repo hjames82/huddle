@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build (and run) the Huddle iOS app with xcodebuild. Run scripts/ios-setup.sh once first.
+# Build (and run) the Broken iOS app with xcodebuild. Run scripts/ios-setup.sh once first.
 #
 #   ./scripts/ios-build.sh                       # Simulator, Release: build, boot, install, launch
 #   ./scripts/ios-build.sh --simulator "iPhone 17 Pro"
@@ -204,7 +204,7 @@ if [[ "$MODE" == device ]]; then
   BUNDLE_ID="$(app_bundle_id "$APP")"
   if ! xcrun devicectl device process launch --device "$UDID" "$BUNDLE_ID"; then
     warn "Installed, but couldn't launch. If iOS says the developer isn't trusted: Settings → General →"
-    warn "VPN & Device Management → (your Apple ID) → Trust. Then open Huddle on the phone."
+    warn "VPN & Device Management → (your Apple ID) → Trust. Then open Broken on the phone."
   fi
   exit 0
 fi

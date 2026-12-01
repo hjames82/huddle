@@ -22,7 +22,7 @@ const sockets: Socket[] = [];
 
 const PAGE = `<!doctype html><html><head>
   <title>Fallback title</title>
-  <meta property="og:title" content="Huddle &amp; friends">
+  <meta property="og:title" content="Broken &amp; friends">
   <meta property="og:description" content='A "great" place to   chat.'>
   <meta property="og:image" content="/img/cover.png">
   <meta property="og:site_name" content="Fixture">
@@ -160,7 +160,7 @@ describe('preview metadata', () => {
   it('prefers OpenGraph, decodes entities and resolves relative images', () => {
     expect(parseMeta(PAGE, 'https://ex.com/a/b')).toEqual({
       url: 'https://ex.com/a/b',
-      title: 'Huddle & friends',
+      title: 'Broken & friends',
       description: 'A "great" place to chat.',
       imageUrl: 'https://ex.com/img/cover.png',
       siteName: 'Fixture',
@@ -195,7 +195,7 @@ describe('link previews', () => {
     let list = (await b.ok('GET', `/w/${w}/channels/${gen.id}/messages`)).messages;
     let m = list.find((x: any) => x.id === message.id);
     expect(m.previews.map((p: any) => p.url)).toEqual([`${base}/page`, `${base}/redirect`]);
-    expect(m.previews[0]).toMatchObject({ title: 'Huddle & friends', siteName: 'Fixture', imageUrl: `${base}/img/cover.png` });
+    expect(m.previews[0]).toMatchObject({ title: 'Broken & friends', siteName: 'Fixture', imageUrl: `${base}/img/cover.png` });
 
     // not the author / other tenant
     expect((await b.req('POST', `/w/${w}/messages/${message.id}/previews/remove`, { url: `${base}/page` })).status).toBe(403);
@@ -216,7 +216,7 @@ describe('link previews', () => {
     await unfurlsSettled();
     expect(hits).toBe(before);
     list = (await b.ok('GET', `/w/${w}/channels/${gen.id}/messages`)).messages;
-    expect(list[list.length - 1].previews[0].title).toBe('Huddle & friends');
+    expect(list[list.length - 1].previews[0].title).toBe('Broken & friends');
   });
 
   it('broadcasts message.updated with the previews to channel members', async () => {

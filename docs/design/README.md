@@ -1,6 +1,6 @@
-# Huddle design reference
+# Broken design reference
 
-Approved direction: Slack-style layout and density with Huddle's own identity.
+Approved direction: Slack-style layout and density with Broken's own identity.
 Mockup: https://claude.ai/artifact/4oTmWbRud9pvs1TZiuqZxp (source files in this folder:
 `Main.dc.html` = desktop, `MobileHome.dc.html`, `MobileChannel.dc.html`). The files are plain
 HTML with inline styles plus a small template syntax (`{{frame}}` etc. = theme colours below).

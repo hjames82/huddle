@@ -1,5 +1,5 @@
 /*
- * Huddle v2 design tokens (docs/design/README.md, docs/design/v2/V2Desktop.dc.html).
+ * Broken v2 design tokens (docs/design/README.md, docs/design/v2/V2Desktop.dc.html).
  *
  * The look's palette (packages/shared/src/design.ts → Palette) is written onto <html> as
  * `--p-<token>` custom properties by state/appearance.tsx (applyAppearance), for the chosen

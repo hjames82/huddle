@@ -9,7 +9,7 @@ import { secretValue, settingValue } from '../runtimeConfig';
  *   S3_ENDPOINT                 https://nyc3.digitaloceanspaces.com, http://minio:9000, empty for AWS
  *   S3_REGION                   us-east-1 (Spaces accepts any region; use the one in the endpoint)
  *   S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
- *   S3_PREFIX                   optional key prefix, e.g. "huddle/"
+ *   S3_PREFIX                   optional key prefix, e.g. "broken/"
  *   S3_FORCE_PATH_STYLE=1       bucket in the path (MinIO); default: on for custom endpoints other than Spaces/AWS
  *   S3_PRESIGNED_DOWNLOADS=1    downloads redirect to short-lived presigned URLs on the bucket
  *   STORAGE_DEFAULT_QUOTA_MB    per-workspace quota when the console sets none (0 / unset = unlimited)

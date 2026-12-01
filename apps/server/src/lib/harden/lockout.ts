@@ -72,11 +72,11 @@ async function sendLockoutEmail(kind: GuardKind, account: { email?: string | nul
   deliver(
     render({
       to: u.email,
-      subject: 'Too many attempts on your Huddle account',
+      subject: 'Too many attempts on your Broken account',
       heading: 'We paused attempts on your account',
       paragraphs: [
         `Hi ${u.display_name},`,
-        `Someone tried to ${WHAT[kind]} on your Huddle account too many times, so we’ve paused these attempts for ${mins} minutes. Your account and devices are otherwise unaffected.`,
+        `Someone tried to ${WHAT[kind]} on your Broken account too many times, so we’ve paused these attempts for ${mins} minutes. Your account and devices are otherwise unaffected.`,
         'If this was you, wait a little and try again. If it wasn’t, change your password and turn on two-factor authentication.',
       ],
       button: { label: 'Review your account security', url: `${config.appUrl}/` },

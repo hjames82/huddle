@@ -9,7 +9,7 @@ import { queueNotify } from './notify';
  * for new bots; `botSay` takes care of the DM channel and realtime delivery.
  */
 export const BOTS = {
-  huddlebot: { email: 'huddlebot@bots.huddle.invalid', displayName: 'Huddlebot' },
+  huddlebot: { email: 'huddlebot@bots.huddle.invalid', displayName: 'Brokenbot' },
   // ---- dataio: posts emails sent to a channel's address, and new RSS/Atom feed items
   email: { email: 'email@bots.huddle.invalid', displayName: 'Email' },
   feeds: { email: 'feeds@bots.huddle.invalid', displayName: 'Feeds' },

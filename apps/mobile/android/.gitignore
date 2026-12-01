@@ -19,7 +19,7 @@ app/src/main/java/inline/
 # Bundle artifacts
 *.jsbundle
 
-# Huddle: release keystores and signing secrets never go in git (debug.keystore is the public debug key)
+# Broken: release keystores and signing secrets never go in git (debug.keystore is the public debug key)
 *.keystore
 *.jks
 !app/debug.keystore

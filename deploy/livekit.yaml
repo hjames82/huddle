@@ -20,12 +20,12 @@ rtc:
   use_external_ip: false
 
 room:
-  # Close rooms soon after everyone has left (Huddle also ends the huddle itself).
+  # Close rooms soon after everyone has left (Broken also ends the huddle itself).
   empty_timeout: 60
   departure_timeout: 20
 
-# Huddle keeps huddle state (who's in, start/end) from these signed webhooks. If they don't
-# arrive, Huddle falls back to polling LiveKit's API every 15 seconds.
+# Broken keeps huddle state (who's in, start/end) from these signed webhooks. If they don't
+# arrive, Broken falls back to polling LiveKit's API every 15 seconds.
 webhook:
   urls:
     - http://server:4000/api/huddles/livekit-webhook
@@ -37,7 +37,7 @@ logging:
 # Needs a domain for the TURN server and a TLS certificate for it (see DEPLOY.md → Huddles → TURN).
 # turn:
 #   enabled: true
-#   domain: turn.chat.example.com
+#   domain: turn.broken.team
 #   tls_port: 5349          # or 443 on a second IP / with a TLS-passthrough proxy
 #   udp_port: 3478
 #   external_tls: false

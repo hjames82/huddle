@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# One-time (and safe to re-run) setup for building the Huddle iOS app with Xcode on your Mac.
+# One-time (and safe to re-run) setup for building the Broken iOS app with Xcode on your Mac.
 #
 #   ./scripts/ios-setup.sh                         # interactive: asks for team / bundle id once
-#   ./scripts/ios-setup.sh --team-id ABCDE12345 --bundle-id com.example.huddle
+#   ./scripts/ios-setup.sh --team-id ABCDE12345 --bundle-id com.example.broken
 #   ./scripts/ios-setup.sh --free-team             # Personal Team: no Sign in with Apple / push
-#   ./scripts/ios-setup.sh --server https://chat.example.com
+#   ./scripts/ios-setup.sh --server https://broken.team
 #
 # It checks Xcode, CocoaPods, Node and pnpm; runs `pnpm install`; writes apps/mobile/.env (the
 # server address baked into the app), ios/Signing.local.xcconfig (your team and bundle id) and
@@ -30,10 +30,10 @@ usage() {
   cat <<'EOF'
 Options:
   --team-id ID        Apple Developer Team ID (10 characters; Xcode → Settings → Accounts)
-  --bundle-id ID      Bundle identifier, e.g. com.yourname.huddle (default com.huddle.app)
+  --bundle-id ID      Bundle identifier, e.g. com.yourname.broken (default team.broken.app)
   --free-team         Free Apple ID (Personal Team): builds without Sign in with Apple and push
   --paid-team         Apple Developer Program team (the default)
-  --server URL        Huddle server the app talks to (default http://<this Mac's LAN IP>:<HTTP_PORT>)
+  --server URL        Broken server the app talks to (default http://<this Mac's LAN IP>:<HTTP_PORT>)
   --web-url URL       Web app address for shared links (default: same as --server)
   --reset-env         Rewrite the server address in apps/mobile/.env even if it is already set
   --no-install        Skip `pnpm install`
@@ -150,7 +150,7 @@ if ! command -v pnpm >/dev/null; then
       export PATH="$USER_BIN:$PATH"
       PROFILE="$HOME/.zprofile"
       if ! grep -qs 'HOME/.local/bin' "$PROFILE"; then
-        printf '\n# Added by Huddle scripts/ios-setup.sh: pnpm shim from corepack\nexport PATH="$HOME/.local/bin:$PATH"\n' >>"$PROFILE"
+        printf '\n# Added by Broken scripts/ios-setup.sh: pnpm shim from corepack\nexport PATH="$HOME/.local/bin:$PATH"\n' >>"$PROFILE"
         info "Added ~/.local/bin to your PATH in $PROFILE (open a new Terminal window for it to apply there)."
       fi
     fi
@@ -211,13 +211,13 @@ if [[ -z "$SERVER_URL" && ( $RESET_ENV -eq 1 || -z "$CURRENT_URL" || "$CURRENT_U
     warn "Couldn't find this Mac's LAN IP (Wi-Fi off?). Using localhost, which only works in the Simulator."
     DEFAULT_URL="http://localhost:$HTTP_PORT"
   fi
-  info "The app talks to one Huddle server, baked in when the JavaScript is bundled."
+  info "The app talks to one Broken server, baked in when the JavaScript is bundled."
   info "Default: your Docker install on this Mac ($DEFAULT_URL; HTTP_PORT from huddle/.env)."
-  SERVER_URL="$(ask "Huddle server URL" "$DEFAULT_URL")"
+  SERVER_URL="$(ask "Broken server URL" "$DEFAULT_URL")"
 fi
 if [[ -n "$SERVER_URL" ]]; then
   SERVER_URL="${SERVER_URL%/}"
-  [[ "$SERVER_URL" =~ ^https?://[^[:space:]/]+(:[0-9]+)?(/.*)?$ ]] || die "Not a URL: $SERVER_URL (expected e.g. http://192.168.1.20:8080 or https://chat.example.com)"
+  [[ "$SERVER_URL" =~ ^https?://[^[:space:]/]+(:[0-9]+)?(/.*)?$ ]] || die "Not a URL: $SERVER_URL (expected e.g. http://192.168.1.20:8080 or https://broken.team)"
   WEB_URL="${WEB_URL:-$SERVER_URL}"
   WEB_URL="${WEB_URL%/}"
   [[ -f "$ENV_FILE" ]] || cp "$MOBILE/.env.example" "$ENV_FILE"
@@ -278,10 +278,10 @@ if [[ -z "$TEAM_ID" ]]; then
 fi
 [[ -z "$TEAM_ID" || "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || die "A Team ID is 10 letters/digits (e.g. ABCDE12345), got: $TEAM_ID"
 if [[ -z "$BUNDLE_ID" ]]; then
-  interactive && info "The bundle id must be unique to you if com.huddle.app is taken (e.g. com.yourname.huddle)."
-  BUNDLE_ID="$(ask "Bundle identifier" "${PREV_BUNDLE:-com.huddle.app}")"
+  interactive && info "team.broken.app is Broken's own id; if you sign with another Apple team, use your own (e.g. com.yourname.broken)."
+  BUNDLE_ID="$(ask "Bundle identifier" "${PREV_BUNDLE:-team.broken.app}")"
 fi
-[[ "$BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || die "Not a valid bundle identifier: $BUNDLE_ID (e.g. com.yourname.huddle)"
+[[ "$BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || die "Not a valid bundle identifier: $BUNDLE_ID (e.g. com.yourname.broken)"
 if [[ -z "$FREE_TEAM" ]]; then
   if interactive; then
     if confirm "Is this team in the paid Apple Developer Program? (No = free Personal Team)"; then FREE_TEAM=0; else FREE_TEAM=1; fi
@@ -309,7 +309,7 @@ else
   info "Capabilities: Sign in with Apple, Push Notifications (development), Background Modes (audio, voip)."
   info "Xcode registers the App ID and these capabilities automatically on the first device build."
 fi
-if [[ "$BUNDLE_ID" != "com.huddle.app" ]]; then
+if [[ "$BUNDLE_ID" != "team.broken.app" ]]; then
   info "Using your own bundle id: add it in Platform admin → Integrations → Sign in with Apple → bundle IDs,"
   info "and as the bundle id under Push notifications (APNs) if you set those up."
 fi

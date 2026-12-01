@@ -7,7 +7,7 @@ export type SyncStatus = 'connecting' | 'synced' | 'offline' | 'error';
 const toU8 = (x: unknown) => (x instanceof Uint8Array ? x : new Uint8Array(x as ArrayBuffer));
 
 /**
- * Yjs provider over Huddle's existing Socket.IO connection (no extra websocket server).
+ * Yjs provider over Broken's existing Socket.IO connection (no extra websocket server).
  * Join = sync step 1/2: we send our state vector, the server answers with what we're missing
  * plus its own state vector, and we send back what it's missing. After that every local update
  * is pushed and every remote one applied. Awareness (cursors, names, colours) is relayed only.

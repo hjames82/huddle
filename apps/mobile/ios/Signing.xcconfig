@@ -2,13 +2,13 @@
 //
 // Don't put your own team or bundle id here: scripts/ios-setup.sh writes them to
 // Signing.local.xcconfig (gitignored), included below, e.g.
-//   PRODUCT_BUNDLE_IDENTIFIER = com.example.huddle
+//   PRODUCT_BUNDLE_IDENTIFIER = com.example.broken
 //   DEVELOPMENT_TEAM = ABCDE12345
 //   CODE_SIGN_ENTITLEMENTS = Huddle/Huddle-FreeTeam.entitlements   // free (personal) team
 //
 // Values set on the target in Xcode (Signing & Capabilities) override these.
 
-PRODUCT_BUNDLE_IDENTIFIER = com.huddle.app
+PRODUCT_BUNDLE_IDENTIFIER = team.broken.app
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
 CODE_SIGN_ENTITLEMENTS = Huddle/Huddle.entitlements

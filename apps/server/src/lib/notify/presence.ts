@@ -17,7 +17,7 @@ export interface ClientFocus {
 const UUID = /^[0-9a-f-]{36}$/;
 const lastTouch = new Map<string, number>();
 
-/** Record that the person used Huddle just now (throttled per instance). */
+/** Record that the person used Broken just now (throttled per instance). */
 export async function touchActivity(userId: string, force = false) {
   const now = Date.now();
   if (!force && now - (lastTouch.get(userId) ?? 0) < 30_000) return;

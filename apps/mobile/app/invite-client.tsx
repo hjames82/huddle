@@ -36,7 +36,7 @@ function InviteClient() {
     try {
       const r = await api.inviteClients(ws.id, { emails: list, company: company.trim(), channelIds: channels, guestExpiresAt: clientExpiryFromPreset(CLIENT_EXPIRY_PRESETS[preset].days) });
       setResult(r);
-      if (r.invites.length === 1) await Share.share({ message: `Join ${ws.name} on Huddle: ${r.invites[0].url}` });
+      if (r.invites.length === 1) await Share.share({ message: `Join ${ws.name} on Broken: ${r.invites[0].url}` });
     } catch (e) {
       Alert.alert('Could not invite', errorMessage(e));
     } finally {

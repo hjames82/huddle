@@ -31,7 +31,7 @@ export function ConnectedAppsSection() {
   }, [load]);
   if (!wid) return null;
 
-  const cli = info ? `claude mcp add --transport http huddle ${info.url}` : '';
+  const cli = info ? `claude mcp add --transport http broken ${info.url}` : '';
   return (
     <Section
       title="Connected apps"
@@ -43,7 +43,7 @@ export function ConnectedAppsSection() {
         )
       }
     >
-      <p className="hint">AI apps that use Huddle through MCP (Model Context Protocol) act as you in this workspace, with the permissions you allowed.</p>
+      <p className="hint">AI apps that use Broken through MCP (Model Context Protocol) act as you in this workspace, with the permissions you allowed.</p>
       {err && <div className="error-box">{err}</div>}
       {info && !info.allowed && (
         <div className="inline-notice">{info.access === 'off' ? 'An admin turned off MCP connections in this workspace.' : 'Guests can’t connect MCP apps in this workspace.'}</div>
@@ -61,7 +61,7 @@ export function ConnectedAppsSection() {
             <CopyButton value={cli} />
           </div>
           <p className="hint">
-            In Claude Desktop or claude.ai: Settings → Connectors → Add custom connector, and paste the server URL. You’ll be asked to sign in to Huddle and pick this workspace.
+            In Claude Desktop or claude.ai: Settings → Connectors → Add custom connector, and paste the server URL. You’ll be asked to sign in to Broken and pick this workspace.
           </p>
         </div>
       )}

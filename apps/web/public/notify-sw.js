@@ -1,4 +1,4 @@
-/* Huddle service worker: shows browser push notifications when no Huddle tab is open. */
+/* Broken service worker: shows browser push notifications when no Broken tab is open. */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
@@ -7,13 +7,13 @@ self.addEventListener('push', (event) => {
   try {
     p = event.data ? event.data.json() : {};
   } catch (_) {
-    p = { title: 'Huddle', body: event.data ? event.data.text() : '' };
+    p = { title: 'Broken', body: event.data ? event.data.text() : '' };
   }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((tabs) => {
-      // A visible, focused Huddle tab already shows this in-app; don't double up.
+      // A visible, focused Broken tab already shows this in-app; don't double up.
       if (tabs.some((t) => t.visibilityState === 'visible' && t.focused)) return;
-      return self.registration.showNotification(p.title || 'Huddle', {
+      return self.registration.showNotification(p.title || 'Broken', {
         body: p.body || '',
         tag: p.id || undefined, // same tag as the in-tab notification, so the browser never shows both
         renotify: false,

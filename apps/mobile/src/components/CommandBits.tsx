@@ -102,7 +102,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontWeight: '900', fontSize: 16 }}>{e.app?.name ?? 'Huddlebot'}</Text>
+              <Text style={{ fontWeight: '900', fontSize: 16 }}>{e.app?.name ?? 'Brokenbot'}</Text>
               <Tag label="App" />
               <View style={{ flex: 1 }} />
               <Pressable onPress={() => cx.dismissEphemeral(e.id)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={12}>
@@ -127,7 +127,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
   );
 }
 
-/** Mark complete / Snooze under Huddlebot's reminder messages. */
+/** Mark complete / Snooze under Brokenbot's reminder messages. */
 export function ReminderActions({ messageId }: { messageId: string }) {
   const t = useTheme();
   const cx = useOptionalCommands();

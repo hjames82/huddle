@@ -171,7 +171,7 @@ export function describeUserAgent(ua: string | null | undefined): string {
           : /Safari\//.test(s)
             ? 'Safari'
             : /okhttp|Expo|CFNetwork|Dalvik/i.test(s)
-              ? 'Huddle app'
+              ? 'Broken app'
               : null;
   const os = /iPhone|iPad|iOS/.test(s)
     ? 'iOS'

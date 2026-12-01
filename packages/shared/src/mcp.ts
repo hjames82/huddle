@@ -1,9 +1,9 @@
 /**
  * MCP (Model Context Protocol), both directions:
- *   A. Huddle as an MCP server at `/mcp` — MCP clients (Claude Desktop, Claude Code, …) connect with
- *      OAuth 2.1 + PKCE (or a personal access token) and use Huddle through tools that map onto the
+ *   A. Broken as an MCP server at `/mcp` — MCP clients (Claude Desktop, Claude Code, …) connect with
+ *      OAuth 2.1 + PKCE (or a personal access token) and use Broken through tools that map onto the
  *      /api/v1 methods, with the token's scopes.
- *   B. MCP inside Huddle — "Ask Huddle AI" answers questions with Claude, using Huddle's own data
+ *   B. MCP inside Broken — "Ask Broken AI" answers questions with Claude, using Broken's own data
  *      the asker can see plus remote MCP servers an admin connected (Admin → AI → Connected tools).
  *
  * Only type imports from ./types (types.ts doesn't import this file).
@@ -18,9 +18,9 @@ import type { SecretStatus } from './platform';
 export type McpAccess = 'off' | 'members' | 'everyone';
 
 export interface McpSettings {
-  /** Huddle's MCP server for this workspace. Default 'members' (guests can't). */
+  /** Broken's MCP server for this workspace. Default 'members' (guests can't). */
   mcpAccess?: McpAccess;
-  /** "Ask Huddle AI" (/ask and the Ask AI panel). Default on (needs an Anthropic key). */
+  /** "Ask Broken AI" (/ask and the Ask AI panel). Default on (needs an Anthropic key). */
   aiAssistant?: boolean;
   /** Questions per person per hour. Default ASSISTANT_PER_HOUR. */
   aiAssistantPerHour?: number;
@@ -51,7 +51,7 @@ export const assistantAllowed = (s: Partial<Pick<WorkspaceSettings, 'aiAssistant
 export const assistantPerHour = (s: Partial<Pick<WorkspaceSettings, 'aiAssistantPerHour'>> | null | undefined) =>
   Math.min(MAX_ASSISTANT_PER_HOUR, Math.max(1, Math.round(s?.aiAssistantPerHour ?? ASSISTANT_PER_HOUR)));
 
-// ---------------------------------------------------------------- Huddle as an MCP server
+// ---------------------------------------------------------------- Broken as an MCP server
 
 /** Scopes MCP clients may ask for (and get by default when they don't say). */
 export const MCP_SCOPES: Scope[] = [
@@ -81,7 +81,7 @@ export interface McpToolInfo {
   readOnly: boolean;
 }
 
-/** The tools Huddle's MCP server offers (descriptions and schemas live on the server). */
+/** The tools Broken's MCP server offers (descriptions and schemas live on the server). */
 export const MCP_TOOLS: McpToolInfo[] = [
   { name: 'search_messages', title: 'Search messages', scopes: ['search:read'], readOnly: true },
   { name: 'list_channels', title: 'List conversations', scopes: ['channels:read | groups:read | im:read'], readOnly: true },
@@ -125,7 +125,7 @@ export interface McpConnection {
   lastUsedAt: string | null;
 }
 
-// ---------------------------------------------------------------- MCP inside Huddle (Ask Huddle AI)
+// ---------------------------------------------------------------- MCP inside Broken (Ask Broken AI)
 
 /** Admin → AI → Connected tools. The bearer token is write-only (only its status comes back). */
 export interface RemoteMcpServer {
@@ -179,7 +179,7 @@ export const ASK_MAX_QUESTION = 2000;
 /** Plain text for "Share to channel". */
 export function askShareText(run: Pick<AskRun, 'question' | 'answer'>): string {
   const q = run.question.replace(/\s+/g, ' ').trim();
-  return `**Huddle AI** — answer to “${q.length > 200 ? q.slice(0, 200) + '…' : q}”\n\n${run.answer.trim()}`;
+  return `**Broken AI** — answer to “${q.length > 200 ? q.slice(0, 200) + '…' : q}”\n\n${run.answer.trim()}`;
 }
 
 declare module './commands' {

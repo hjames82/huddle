@@ -359,11 +359,11 @@ const IntegrationsPatch = z
       .optional(),
     apple: z
       .object({
-        servicesId: z.string().trim().max(155).regex(APPLE_ID_PATTERN, 'That doesn’t look like a Services ID (e.g. com.example.huddle.web)').or(z.literal('')).nullable().optional(),
+        servicesId: z.string().trim().max(155).regex(APPLE_ID_PATTERN, 'That doesn’t look like a Services ID (e.g. team.broken.web)').or(z.literal('')).nullable().optional(),
         teamId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Team ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
         keyId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Key ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
         privateKey: z.string().max(5000).nullable().optional(),
-        bundleIds: z.array(z.string().trim().regex(APPLE_ID_PATTERN, 'That doesn’t look like a bundle ID (e.g. com.example.huddle)')).max(20).nullable().optional(),
+        bundleIds: z.array(z.string().trim().regex(APPLE_ID_PATTERN, 'That doesn’t look like a bundle ID (e.g. team.broken.app)')).max(20).nullable().optional(),
       })
       .strict()
       .optional(),
@@ -371,7 +371,7 @@ const IntegrationsPatch = z
       .object({
         teamId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Team ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
         keyId: z.string().trim().toUpperCase().regex(APPLE_TEN_CHAR_PATTERN, 'The Key ID is 10 letters and digits').or(z.literal('')).nullable().optional(),
-        bundleId: z.string().trim().regex(APPLE_ID_PATTERN, 'That doesn’t look like a bundle ID (e.g. com.example.huddle)').or(z.literal('')).nullable().optional(),
+        bundleId: z.string().trim().regex(APPLE_ID_PATTERN, 'That doesn’t look like a bundle ID (e.g. team.broken.app)').or(z.literal('')).nullable().optional(),
         privateKey: z.string().max(5000).nullable().optional(),
       })
       .strict()
@@ -840,8 +840,8 @@ export async function platformRoutes(app: FastifyInstance) {
         try {
           await sendMail({
             to: b.to,
-            subject: 'Huddle test email',
-            text: `This is a test email from your Huddle server (${config.appUrl}).\n\nIf you can read this, email delivery works.`,
+            subject: 'Broken test email',
+            text: `This is a test email from your Broken server (${config.appUrl}).\n\nIf you can read this, email delivery works.`,
           });
           result =
             m.active === 'console'

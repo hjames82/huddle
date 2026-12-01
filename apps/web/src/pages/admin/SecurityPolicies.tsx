@@ -104,7 +104,7 @@ export function SignOutEverywhereButton({ member, onError }: { member: Member; o
     <button
       className="btn sm"
       disabled={done}
-      title="Signs them out of Huddle on every phone and computer. They can sign in again."
+      title="Signs them out of Broken on every phone and computer. They can sign in again."
       onClick={async () => {
         if (!(await ask({ title: `Sign ${member.displayName} out everywhere?`, body: 'They are signed out on all their devices and can sign in again right away.', confirmLabel: 'Sign out everywhere', danger: true }))) return;
         try {

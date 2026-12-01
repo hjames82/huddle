@@ -52,7 +52,7 @@ import { callerFrom } from './apps';
  * MCP, both directions (see docs/mcp.md):
  *   - mcpRoutes (registered at the root): OAuth metadata under /.well-known, the MCP endpoint
  *     /mcp (stateless Streamable HTTP, JSON responses) and the OAuth endpoints /api/mcp/oauth/*.
- *   - mcpTenantRoutes (/api/w/:wid): Connected apps, Admin → AI → Connected tools, Ask Huddle AI.
+ *   - mcpTenantRoutes (/api/w/:wid): Connected apps, Admin → AI → Connected tools, Ask Broken AI.
  */
 
 /** Requests per minute per token to /mcp (each tool call is also limited by its method's tier). */
@@ -64,7 +64,7 @@ const UUID = /^[0-9a-f-]{36}$/;
 const askCommand: CommandDef = {
   name: 'ask',
   usage: '/ask [question]',
-  description: 'Ask Huddle AI about your conversations (only you see the answer)',
+  description: 'Ask Broken AI about your conversations (only you see the answer)',
   source: 'builtin',
   async handler(ctx) {
     const question = ctx.args.trim();
@@ -92,7 +92,7 @@ function registerAsk() {
 const connectedAudits = new Map<string, number>();
 
 function oauthError(reply: FastifyReply, e: unknown) {
-  // OAuth's error shape, plus code/message for Huddle's own clients (the consent page).
+  // OAuth's error shape, plus code/message for Broken's own clients (the consent page).
   if (e instanceof OAuthError) return reply.code(e.status).header('Cache-Control', 'no-store').send({ error: e.error, error_description: e.message, code: e.error, message: e.message });
   if (e instanceof HttpError) return reply.code(e.status).send({ error: e.status === 429 ? 'slow_down' : 'invalid_request', error_description: e.message, code: e.code, message: e.message });
   throw e;
@@ -335,7 +335,7 @@ const CONNECTION_SELECT = `SELECT g.*, c.name AS client_name, c.client_uri, u.di
 const LIVE = `g.revoked_at IS NULL AND g.activated_at IS NOT NULL AND g.refresh_expires_at > now()`;
 
 export async function mcpTenantRoutes(app: FastifyInstance) {
-  // ---------------------------------------------------------------- Huddle as an MCP server
+  // ---------------------------------------------------------------- Broken as an MCP server
   app.get('/mcp/info', async (req) => {
     const t = req.tenant;
     return { url: resourceUrl(), access: mcpAccessOf(t.settings), allowed: canUseMcp(t.role, t.settings) };
@@ -433,7 +433,7 @@ export async function mcpTenantRoutes(app: FastifyInstance) {
     reply.code(204);
   });
 
-  // ---------------------------------------------------------------- Ask Huddle AI
+  // ---------------------------------------------------------------- Ask Broken AI
   app.get('/ask/info', async (req) => assistantInfo(req.tenant));
 
   app.get('/ask', async (req) => {

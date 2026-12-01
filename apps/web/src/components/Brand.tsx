@@ -1,4 +1,4 @@
-/** Huddle's mark: two overlapping speech bubbles in a rounded square (not anyone else's logo). */
+/** Broken's mark: two overlapping speech bubbles in a rounded square (not anyone else's logo). */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden focusable="false">
@@ -12,7 +12,7 @@ export function BrandMark({ size = 28 }: { size?: number }) {
 export function Brand() {
   return (
     <div className="brand">
-      <BrandMark /> Huddle
+      <BrandMark /> Broken
     </div>
   );
 }

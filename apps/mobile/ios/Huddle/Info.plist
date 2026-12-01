@@ -9,7 +9,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>Huddle</string>
+    <string>Broken</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -30,7 +30,8 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>huddle</string>
-          <string>com.huddle.app</string>
+          <string>team.broken.app</string>
+          <string>broken</string>
         </array>
       </dict>
       <dict>
@@ -60,15 +61,15 @@
       <string>_expo._tcp</string>
     </array>
     <key>NSCameraUsageDescription</key>
-    <string>Huddle uses the camera for video in huddles and to record video clips.</string>
+    <string>Broken uses the camera for video in huddles and to record video clips.</string>
     <key>NSFaceIDUsageDescription</key>
     <string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Huddle connects to your Huddle server and development tools on your local network.</string>
+    <string>Broken connects to your Broken server and development tools on your local network.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Huddle uses the microphone for huddles and to record clips.</string>
+    <string>Broken uses the microphone for huddles and to record clips.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Huddle needs access to your photos so you can share them in conversations.</string>
+    <string>Broken needs access to your photos so you can share them in conversations.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

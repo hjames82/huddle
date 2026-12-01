@@ -1,8 +1,8 @@
-# Builds the Huddle Android app (apps/mobile/android) with Gradle and uploads the APK (and an
+# Builds the Broken Android app (apps/mobile/android) with Gradle and uploads the APK (and an
 # AAB for Google Play when a release keystore is configured). No Expo/EAS services are used.
 #
 # Run it: Actions → mobile-android → Run workflow, or
-#   gh workflow run mobile-android.yml -f build_type=release -f api_url=https://chat.example.com
+#   gh workflow run mobile-android.yml -f build_type=release -f api_url=https://broken.team
 # Setup (secrets and variables): apps/mobile/README.md → "Builds in GitHub Actions".
 name: mobile-android
 
@@ -15,7 +15,7 @@ on:
         options: [release, debug]
         default: release
       api_url:
-        description: "Huddle server URL baked into the app (empty = repository variable HUDDLE_API_URL)"
+        description: "Broken server URL baked into the app (empty = repository variable HUDDLE_API_URL)"
         type: string
         required: false
         default: ""
@@ -183,7 +183,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          base="huddle-android-${VERSION}-${CODE}-${BUILD_TYPE}"
+          base="broken-android-${VERSION}-${CODE}-${BUILD_TYPE}"
           cp "apps/mobile/android/app/build/outputs/apk/${BUILD_TYPE}/app-${BUILD_TYPE}.apk" "dist/${base}.apk"
           aab="apps/mobile/android/app/build/outputs/bundle/release/app-release.aab"
           if [ -f "$aab" ]; then cp "$aab" "dist/${base}.aab"; echo "aab=dist/${base}.aab" >> "$GITHUB_OUTPUT"; fi
@@ -221,12 +221,12 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "## Huddle for Android ${VERSION} (${CODE}), ${BUILD_TYPE}"
+            echo "## Broken for Android ${VERSION} (${CODE}), ${BUILD_TYPE}"
             echo
             echo "| | |"
             echo "| --- | --- |"
             echo "| Server baked in | \`${API_URL}\` |"
-            echo "| Application id | \`${HUDDLE_ANDROID_APPLICATION_ID:-com.huddle.app}\` |"
+            echo "| Application id | \`${HUDDLE_ANDROID_APPLICATION_ID:-team.broken.app}\` |"
             echo "| Signed with | $([ "$SIGNED" = true ] && echo 'release keystore' || echo 'debug key (testing only)') |"
             echo "| Plain http allowed | $([ "$BUILD_TYPE" = debug ] || [ "$CLEARTEXT" = true ] && echo yes || echo 'no (https only)') |"
             echo "| Architectures | ${ABIS} |"

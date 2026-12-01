@@ -100,7 +100,7 @@ function Members() {
       });
       setEmail('');
       await load();
-      await Share.share({ message: `Join ${ws.name} on Huddle: ${r.url}` });
+      await Share.share({ message: `Join ${ws.name} on Broken: ${r.url}` });
     } catch (e) {
       Alert.alert('Could not create invite', errorMessage(e));
     } finally {
@@ -160,7 +160,7 @@ function Members() {
     }
   }
 
-  const people = members.filter((m) => !m.isBot); // polish: bots (Huddlebot, apps, Workflows…) aren't people
+  const people = members.filter((m) => !m.isBot); // polish: bots (Brokenbot, apps, Workflows…) aren't people
   const inviteRoles = (['member', 'guest', 'admin'] as Role[]).filter((r) => canInvite(ws.role, ws.settings, r));
   const channelChoices = state.channels.filter((c) => c.kind === 'public' || c.kind === 'private');
 

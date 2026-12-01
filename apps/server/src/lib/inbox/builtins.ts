@@ -42,7 +42,7 @@ async function listDms(t: Tenant, userId: string): Promise<InboxEntry[]> {
        ORDER BY m.created_at DESC LIMIT 1
      ) l
      WHERE cm.workspace_id = $1 AND cm.user_id = $2 AND c.kind IN ('dm','group_dm') AND NOT cm.muted AND NOT c.is_archived
-       -- Huddlebot's DM is covered by the reminder kind.
+       -- Brokenbot's DM is covered by the reminder kind.
        AND NOT EXISTS (SELECT 1 FROM channel_members b JOIN users u ON u.id = b.user_id WHERE b.channel_id = c.id AND u.is_bot)
      ORDER BY l.created_at DESC LIMIT ${MAX}`,
     [t.workspace.id, userId],
@@ -304,7 +304,7 @@ async function listReminders(t: Tenant, userId: string): Promise<InboxEntry[]> {
         ? r.channel_kind === 'public' || r.channel_kind === 'private'
           ? `About a message in #${r.channel_name}`
           : 'About a message in a direct conversation'
-        : 'From Huddlebot',
+        : 'From Brokenbot',
       preview: r.text,
       actorId: null,
       channelId: r.channel_id ?? null,
@@ -326,7 +326,7 @@ async function remindersDone(t: Tenant, ids: string[]): Promise<Record<string, u
     [t.workspace.id, t.userId, ids],
   );
   for (const r of rows) pushReminder(t.userId, toReminder(r));
-  // Huddlebot's "⏰ Reminder" message counts as read once the reminder is dealt with.
+  // Brokenbot's "⏰ Reminder" message counts as read once the reminder is dealt with.
   const botMsgs = rows.map((r) => r.bot_message_id).filter(Boolean);
   if (botMsgs.length) {
     const moved = await q<{ channel_id: string }>(

@@ -1,9 +1,9 @@
 import { kv, KEYS } from './storage';
 
 /**
- * Huddle server address. A build can bake one in (EXPO_PUBLIC_API_URL); people can also set it on
+ * Broken server address. A build can bake one in (EXPO_PUBLIC_API_URL); people can also set it on
  * the sign-in screen ("Server"), which is saved on the device and wins over the built-in one. That
- * lets one APK/TestFlight build talk to any Huddle server: a laptop on the LAN, staging, production.
+ * lets one APK/TestFlight build talk to any Broken server: a laptop on the LAN, staging, production.
  */
 const BUILT_IN = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 const BUILT_IN_WEB = process.env.EXPO_PUBLIC_WEB_URL?.replace(/\/$/, '');
@@ -11,14 +11,14 @@ const BUILT_IN_WEB = process.env.EXPO_PUBLIC_WEB_URL?.replace(/\/$/, '');
 let current = BUILT_IN;
 let custom = false;
 
-/** Base URL of the Huddle server in use. */
+/** Base URL of the Broken server in use. */
 export const apiUrl = () => current;
 /** Web app origin, used for shareable links. Defaults to the server origin (one host in production). */
 export const webUrl = () => (custom || !BUILT_IN_WEB ? current : BUILT_IN_WEB);
 /** True when the app has no usable server yet (a build made without a server address). */
 export const serverMissing = () => /\.invalid(?::\d+)?$/i.test(current);
 
-/** "192.168.1.20:8080" → "http://192.168.1.20:8080"; "chat.acme.com" → "https://chat.acme.com". */
+/** "192.168.1.20:8080" → "http://192.168.1.20:8080"; "broken.team" → "https://broken.team". */
 export function normalizeServerUrl(input: string): string | null {
   let s = input.trim().replace(/\/+$/, '');
   if (!s) return null;
@@ -54,7 +54,7 @@ export async function saveServerUrl(url: string | null): Promise<string> {
   return current;
 }
 
-/** Checks that a URL answers like a Huddle server (GET /health → {"ok":true}). */
+/** Checks that a URL answers like a Broken server (GET /health → {"ok":true}). */
 export async function probeServer(url: string, timeoutMs = 8000): Promise<{ ok: true } | { ok: false; reason: string }> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -62,7 +62,7 @@ export async function probeServer(url: string, timeoutMs = 8000): Promise<{ ok: 
     const res = await fetch(`${url}/health`, { signal: ctl.signal });
     const body = (await res.json().catch(() => null)) as { ok?: boolean } | null;
     if (res.ok && body?.ok) return { ok: true };
-    return { ok: false, reason: `That address answered, but not like a Huddle server (HTTP ${res.status}).` };
+    return { ok: false, reason: `That address answered, but not like a Broken server (HTTP ${res.status}).` };
   } catch (e) {
     const plain = url.startsWith('http://');
     return {

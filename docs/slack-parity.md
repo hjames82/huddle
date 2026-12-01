@@ -1,6 +1,6 @@
-# Huddle vs Slack: parity analysis
+# Broken vs Slack: parity analysis
 
-*Written 2026-11-29 against `main` at `f28b9d8`. Huddle's status comes from reading the code
+*Written 2026-11-29 against `main` at `f28b9d8`. Broken's status comes from reading the code
 (`apps/server/src/routes`, `apps/server/migrations`, `packages/shared/src`, `apps/web/src`, `apps/mobile/app`), plus `README.md`
 and `DEPLOY.md`. Slack's feature set comes from public sources: the Slack Help Center (search, keyboard shortcuts, guest roles,
 data exports), slack.com/security and trust pages, the Slack developer changelog (rate limits, MCP and Real-time Search API),
@@ -33,7 +33,7 @@ Work in progress on parallel branches (not specified in detail in this document)
 <a id="summary"></a>
 ## 1. Summary
 
-Huddle already covers most of the day-to-day messaging that Slack users touch:
+Broken already covers most of the day-to-day messaging that Slack users touch:
 
 - Channels, DMs and threads, with "also send to channel".
 - Reactions, custom emoji, pins, saved items, drafts and scheduled messages.
@@ -43,7 +43,7 @@ Huddle already covers most of the day-to-day messaging that Slack users touch:
 - A notification engine covering push, web push and email digests.
 - AI summaries.
 
-In some areas Huddle goes beyond Slack:
+In some areas Broken goes beyond Slack:
 
 - The Today triage inbox.
 - Intent tags and action items.
@@ -82,7 +82,7 @@ Slack's own direction changed what parity means:
 - **API rate-limit tightening (May 29, 2025).** For commercially distributed apps not in the Marketplace,
   `conversations.history` and `conversations.replies` dropped to Tier 1: 1 request per minute and 15 messages per call.
   Internal apps kept their higher limits. Third-party sources say existing installs moved over on March 3, 2026 (verify).
-  Slack is clearly moving bulk read access toward the RTS API and MCP. For Huddle this is a *positioning opportunity*: a
+  Slack is clearly moving bulk read access toward the RTS API and MCP. For Broken this is a *positioning opportunity*: a
   self-hosted install can offer generous, first-party data access.
 - **Lists, canvases, huddles and clips** are now core. Since a 2025/26 navigation change, canvases and lists live under Files.
   Lists support CSV import. As of January 2026, canvases and lists can be shared from mobile. Channel templates bundle
@@ -108,7 +108,7 @@ Slack's own direction changed what parity means:
 
 ### Messaging
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Send, edit and delete messages | Done | Edit window (forever / never / N min) and delete policy are enforced server-side (`packages/shared/src/permissions.ts:95-116`). |
 | Rich text formatting (bold, italic, strike, code, quotes, lists, links) | Done | Toolbar and shortcuts. Shared markdown parser in `packages/shared/src/composer-markdown.ts`. |
@@ -139,7 +139,7 @@ Slack's own direction changed what parity means:
 
 ### Channels
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Public and private channels | Done | |
 | Browse and join channels | Done | Preview, and join by posting. |
@@ -164,7 +164,7 @@ Slack's own direction changed what parity means:
 
 ### DMs
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | 1:1 and group DMs (up to 9 people) | Done | Max 8 others plus self (`channels.ts:98`). DMs are always reused. |
 | Convert a group DM to a private channel | Missing | |
@@ -175,7 +175,7 @@ Slack's own direction changed what parity means:
 
 ### Threads
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Threaded replies, also send to channel | Done | |
 | Threads view with unread counts | Done | |
@@ -185,7 +185,7 @@ Slack's own direction changed what parity means:
 
 ### Search
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Search messages, files, channels, people | Done | `GET /search/:tab`. |
 | Modifiers `from: in: to: with: has: is: before: after: on: during:` | Done | `has:link/file/image/reaction/pin`, `is:thread/saved` (`packages/shared/src/people.ts:277-281`). |
@@ -199,7 +199,7 @@ Slack's own direction changed what parity means:
 
 ### Files
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Upload and share files, images | Done | Per-workspace size limit plus an install-wide cap. |
 | Image viewer / lightbox | Done | |
@@ -215,7 +215,7 @@ Slack's own direction changed what parity means:
 
 ### Notifications
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Per-channel levels (all / mentions / none), mute | Done | |
 | Keyword highlights | Done | |
@@ -228,7 +228,7 @@ Slack's own direction changed what parity means:
 
 ### Profiles and people
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Profile photo, display name, title, pronouns, phone, time zone | Done | Avatars are sniffed. `avatarUrl` also accepts any external URL (see loopholes). |
 | Custom profile fields with admin-only visibility | Done | |
@@ -242,7 +242,7 @@ Slack's own direction changed what parity means:
 
 ### Sidebar and navigation
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Custom sections, starred, sort | Done | |
 | Quick switcher (Cmd/Ctrl+K) | Done | |
@@ -255,7 +255,7 @@ Slack's own direction changed what parity means:
 
 ### Huddles and clips
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Huddles (audio, video, screen share, threads, reactions) | In progress | LiveKit. |
 | Huddle AI notes and transcripts | Missing | Plan it after huddles land. |
@@ -263,7 +263,7 @@ Slack's own direction changed what parity means:
 
 ### Canvases and Lists
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Canvases (standalone and channel) | In progress | |
 | Lists (tables, views, CSV import, item threads) | Missing | |
@@ -271,16 +271,16 @@ Slack's own direction changed what parity means:
 
 ### Workflows and automation
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Workflow Builder (triggers, steps, forms) | In progress | |
 | Agent and AI steps in workflows | Missing | Slack added these in November 2026. |
-| Built-in bot (Slackbot) | Partial | Huddlebot handles reminders, request notices and failures. No custom auto-responses. |
+| Built-in bot (Slackbot) | Partial | Brokenbot handles reminders, request notices and failures. No custom auto-responses. |
 | Custom Slackbot responses | Missing | |
 
 ### Apps and API / platform
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Web API (`chat.*`, `conversations.*`, `users.*`, `reactions.*`, `files.*`, `pins.*`, `search.*`, `usergroups.*`, `team.*`, `admin.*`) | In progress | The internal REST API is complete but session-only. |
 | OAuth and scopes, bot tokens | In progress | |
@@ -297,7 +297,7 @@ Slack's own direction changed what parity means:
 
 ### AI
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Channel and thread summaries | Done | BYO Anthropic key, hourly limit, visibility-checked. |
 | Daily recaps / "catch me up" | Done | "Catch me up" on Today. |
@@ -308,7 +308,7 @@ Slack's own direction changed what parity means:
 
 ### Admin and security
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Roles: owner, admin, member, guest | Done | |
 | Primary owner, channel managers, custom roles / admin-role delegation | Missing | |
@@ -333,7 +333,7 @@ Slack's own direction changed what parity means:
 
 ### Enterprise
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Org of many workspaces (Enterprise Grid / Enterprise+) | Missing | Each workspace is independent. The platform console is operator-level, not customer-org-level. |
 | Org-wide policies, channels shared across workspaces | Missing | |
@@ -344,12 +344,12 @@ Slack's own direction changed what parity means:
 
 ### Mobile
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Messaging, threads, reactions, files, search, DMs | Done | |
 | Push with deep links and badges | Done | |
 | Admin on mobile | Partial | Has members, policies, presets, requests and audit. Missing on mobile: emoji admin, profile-field admin, channel admin table, notification policy and data export (`apps/mobile/app/admin/data.tsx:51` sends people to the web). |
-| Share extension (share into Huddle from other apps) | Missing | `app/share/[id].tsx` forwards a message. It isn't an OS share target. |
+| Share extension (share into Broken from other apps) | Missing | `app/share/[id].tsx` forwards a message. It isn't an OS share target. |
 | Offline cache / send queue | Missing | |
 | Biometric app lock / EMM | Missing | |
 | Dynamic type / font scaling | Missing | Unverified. No `allowFontScaling` or font-scale handling found. |
@@ -358,7 +358,7 @@ Slack's own direction changed what parity means:
 
 ### Accessibility
 
-| Slack feature | Huddle | Notes |
+| Slack feature | Broken | Notes |
 | --- | --- | --- |
 | Keyboard navigation of messages and menus | Partial | Arrow keys in menus, switcher and Today (`j`/`k`). No message-list focus navigation. |
 | Screen reader labels, live regions | Partial | `aria-label`s are common, but only a few `aria-live` regions. |
@@ -368,11 +368,11 @@ Slack's own direction changed what parity means:
 
 ### Keyboard shortcuts (web)
 
-| Slack shortcut | Huddle | Notes |
+| Slack shortcut | Broken | Notes |
 | --- | --- | --- |
 | Cmd/Ctrl+K quick switcher | Done | |
 | Cmd/Ctrl+/ shortcuts help | Done | |
-| Cmd/Ctrl+G search, Cmd/Ctrl+F search in conversation | Partial | Huddle uses Cmd/Ctrl+Shift+F for search. No in-conversation shortcut. |
+| Cmd/Ctrl+G search, Cmd/Ctrl+F search in conversation | Partial | Broken uses Cmd/Ctrl+Shift+F for search. No in-conversation shortcut. |
 | Esc mark read, Shift+Esc mark all read | Done | |
 | Up arrow to edit last message | Done | |
 | Cmd/Ctrl+B / I / Shift+X / Shift+U formatting | Done | |
@@ -446,8 +446,8 @@ Ordered by severity. Line numbers are against `f28b9d8`.
    `workspace.subscribe` check, instead of revoking account sessions. Restrict actions against admins to owners.
 
 7. **[Done — P0-7]** **The bot account can be claimed by registration.**
-   `botUserId` creates Huddlebot with `ON CONFLICT (email) DO UPDATE SET is_bot = true` (`lib/bots.ts:28-35`). On a fresh
-   install, before Huddlebot has ever spoken, someone can register `huddlebot@bots.huddle.invalid`. That account then becomes
+   `botUserId` creates Brokenbot with `ON CONFLICT (email) DO UPDATE SET is_bot = true` (`lib/bots.ts:28-35`). On a fresh
+   install, before Brokenbot has ever spoken, someone can register `huddlebot@bots.huddle.invalid`. That account then becomes
    the bot: it keeps its live sessions and receives every request notice, reminder and failure DM. `authenticateToken` doesn't
    exclude `is_bot` users. Registration's zod email check accepts the `.invalid` TLD.
    **Fix:** reject the reserved `bots.huddle.invalid` domain at register, email change and OAuth. Create bots in a migration.
@@ -606,7 +606,7 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | P0-4 | **Done** — Email visibility policy | Done (harden): `showEmailTo` (`everyone` / `members` / `admins`, default `members`), `redactMember` in shared, applied to member lists, search (no email matching without access), role-change responses and realtime member events. Tests: P0-4. |
 | P0-5 | **Done** — Require a verified email for domain auto-join and the domain allowlist | Done (harden): `joinable` hides and `join` / invite accept (with a domain allowlist) refuse unconfirmed addresses (`email_unverified`). Tests: P0-5, `api.test.ts` auto-join. |
 | P0-6 | **Done** — Workspace-scoped "sign out everywhere" | Done (harden): `workspace_members.sessions_valid_after`, checked in `resolveTenant`, `/workspaces/:wid/access` (`session_ended`) and socket subscribe; the target's sockets get `workspace.access_changed` and leave the rooms. `canActOnMember`: only owners act on admins/owners (also role changes). Tests: P0-6. |
-| P0-7 | **Done** — Reserve bot identities | Done (harden): `*.huddle.invalid` rejected at register, email change/confirm, email-link and OAuth; migration 008 creates Huddlebot, revokes bot sessions, clears bot passwords; `botUserId` uses `ON CONFLICT DO NOTHING` and throws rather than claim a human; sessions are refused for `is_bot`. Tests: P0-7 (2). |
+| P0-7 | **Done** — Reserve bot identities | Done (harden): `*.huddle.invalid` rejected at register, email change/confirm, email-link and OAuth; migration 008 creates Brokenbot, revokes bot sessions, clears bot passwords; `botUserId` uses `ON CONFLICT DO NOTHING` and throws rather than claim a human; sessions are refused for `is_bot`. Tests: P0-7 (2). |
 | P0-8 | **Done** — Blob deletion for retention, message, user and workspace delete | Done (harden): `storage_gc` outbox filled by `AFTER DELETE` triggers on attachments, custom emoji, avatars and banners; drained in batches every 15 s (skips keys still referenced, retries, logs); `uploads/<wid>` removed on workspace delete; unattached uploads swept after 24 h. Tests: P0-8. |
 | P0-9 | **Done** — Soft-delete messages with tombstones, and keep content when a user is deleted | Done (harden): `messages.deleted_at`; a root with replies becomes "This message was deleted." (content, files, reactions, pins removed) and goes when its last reply does; `messages.user_id` is `ON DELETE SET NULL`, serialized as `DELETED_USER_ID` + `authorDeleted` ("Deleted user" on web and mobile). Tests: P0-9. |
 | P0-10 | Central rate limiter (Redis), required before the public API — partly done (scale: the existing limiters, lockouts, API tiers and presence are shared through Redis when `REDIS_URL` is set) | A Fastify `onRequest` hook keyed by `(token or user, route tier)`, with tiers modelled on Slack Tier 1–4. Return `429` with `Retry-After`. Cover posting, search, uploads, invites, register and socket events. |
@@ -648,16 +648,16 @@ Ordered by severity. Line numbers are against `f28b9d8`.
 | --- | --- | --- |
 | P2-1 | Lists | `lists`, `list_columns` and `list_items` tables with typed columns, table and board views, item comment threads and CSV import. Link from channel bookmarks. |
 | P2-2 | Clips (async audio and video) | Record with MediaRecorder or expo-camera, upload as an attachment with a `clip` kind, transcribe with Whisper or Claude, and make the transcript searchable. |
-| P2-3 | AI expansion | Search answers (RAG over visible messages), huddle notes, translation, "explain", writing help, and a Huddlebot agent that is an MCP client. All respect `loadChannel` visibility and per-workspace AI limits. |
-| P2-4 | Agent and AI steps in workflows | After Workflow Builder lands: "Ask Huddlebot / agent" steps and event-triggered agent tasks. |
+| P2-3 | AI expansion | Search answers (RAG over visible messages), huddle notes, translation, "explain", writing help, and a Brokenbot agent that is an MCP client. All respect `loadChannel` visibility and per-workspace AI limits. |
+| P2-4 | Agent and AI steps in workflows | After Workflow Builder lands: "Ask Brokenbot / agent" steps and event-triggered agent tasks. |
 | P2-5 | Enterprise org (multi-workspace) | An `organizations` table above workspaces, with org-level policies, org-wide channels shared into workspaces, and org admins. |
-| P2-6 | Shared channels with other Huddle servers or orgs (Slack Connect) | Signed server-to-server federation for channel events, external-member approval and per-org DLP hooks. Start with same-server cross-workspace sharing. |
+| P2-6 | Shared channels with other Broken servers or orgs (Slack Connect) | Signed server-to-server federation for channel events, external-member approval and per-org DLP hooks. Start with same-server cross-workspace sharing. |
 | P2-7 | DLP, EKM, data residency, information barriers | DLP: regex and ML scanners on post/edit/upload with block, warn or redact. EKM: per-workspace envelope keys for message and file encryption through a KMS plugin. Barriers: pairs of groups that can't share channels or DMs. |
 | P2-8 | i18n | Extract strings in web and mobile (`i18next` / `expo-localization`). Localize emails. Per-user locale. |
 | P2-9 | Accessibility pass | Message-list roving focus, `aria-live` for new messages, font-size setting, high-contrast theme, underlined links, and Dynamic Type on mobile. |
 | P2-10 | Mobile offline cache and send queue, share extension, biometric lock | SQLite message cache, an outbox with retry, an iOS/Android share target that uploads into a chosen conversation, and `expo-local-authentication`. |
 | P2-11 | External storage and scanning | An S3/GCS adapter behind `storage`, presigned downloads, and a ClamAV scan hook before attach. |
 | P2-12 | Analytics | Per-member and per-channel activity, CSV export, and retention of daily aggregates. |
-| P2-13 | Emoji skin tones, aliases and packs; custom Huddlebot responses; channel templates | Small features with a large perceived effect on parity. |
+| P2-13 | Emoji skin tones, aliases and packs; custom Brokenbot responses; channel templates | Small features with a large perceived effect on parity. |
 | P2-14 | Avatar and icon URL hardening | Accept only server-hosted paths, or proxy through the unfurl image fetcher. |
 | P2-15 | Workspace deletion safety | Re-authentication or 2FA, a 7-day soft-delete with undo, and email to every owner. |

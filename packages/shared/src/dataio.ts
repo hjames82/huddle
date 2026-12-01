@@ -1,5 +1,5 @@
 /**
- * dataio: data in and out of Huddle.
+ * dataio: data in and out of Broken.
  *
  *  - Slack import (Admin → Import & export): upload a Slack export ZIP, preview, import in the background.
  *  - Exports: a Slack-compatible ZIP of the workspace (owners only — harden P0-15), and a
@@ -7,7 +7,7 @@
  *  - Email into channels: each channel can get its own inbound address (admins switch it on).
  *  - RSS/Atom feeds into channels (`/feed subscribe <url>`, channel details → Integrations).
  *
- * Message conversion between Slack mrkdwn and Huddle markup lives here so the server, its tests
+ * Message conversion between Slack mrkdwn and Broken markup lives here so the server, its tests
  * and any client agree on it.
  */
 import type { Channel, Role, WorkspaceSettings } from './types';
@@ -123,7 +123,7 @@ export interface ImportPreview {
   /** Business+ exports include DMs; Free/Pro exports usually don't. */
   hasDirectMessages: boolean;
   users: { total: number; matched: number; placeholders: number; bots: number; alreadyImported: number };
-  /** People with no Huddle member of the same email (first 200). They get placeholders that can be claimed later. */
+  /** People with no Broken member of the same email (first 200). They get placeholders that can be claimed later. */
   unmatched: ImportPreviewUser[];
   channels: ImportPreviewChannel[];
   totals: { messages: number; threads: number; replies: number; reactions: number; files: number; pins: number };
@@ -198,7 +198,7 @@ export interface DataioJobPayload {
   job: DataioJob;
 }
 
-/** An imported person who had no Huddle account yet. Their messages move to the real member once claimed. */
+/** An imported person who had no Broken account yet. Their messages move to the real member once claimed. */
 export interface ImportedPlaceholder {
   userId: string;
   slackId: string;
@@ -278,21 +278,21 @@ export function senderAllowed(email: string, domains: string[]): boolean {
   return domains.some((x) => d === x || d.endsWith(`.${x}`));
 }
 
-// ---------------------------------------------------------------- Slack mrkdwn → Huddle markup
+// ---------------------------------------------------------------- Slack mrkdwn → Broken markup
 
 export interface SlackResolver {
-  /** Huddle user id for a Slack user id. */
+  /** Broken user id for a Slack user id. */
   user: (slackId: string) => string | null | undefined;
-  /** Huddle channel id for a Slack channel id. */
+  /** Broken channel id for a Slack channel id. */
   channel: (slackId: string) => string | null | undefined;
 }
 
 const decodeSlackEntities = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /**
- * Slack's message text → Huddle's markup. Slack escapes &, < and > in text and wraps every
+ * Slack's message text → Broken's markup. Slack escapes &, < and > in text and wraps every
  * special token in <…>. Formatting (*bold*, _italic_, ~strike~, `code`, ```blocks```, > quotes)
- * already means the same thing in Huddle, so only tokens and entities need translating:
+ * already means the same thing in Broken, so only tokens and entities need translating:
  *   <@U1> / <@U1|ada>     → <@uuid> (or @ada when the person wasn't imported)
  *   <#C1|general>         → <#uuid> (or #general)
  *   <!here> <!channel> <!everyone> → @here …   <!subteam^S1|@design> → @design
@@ -333,13 +333,13 @@ export function slackToHuddle(text: string, r: SlackResolver): string {
   return out.replace(/&lt;([@#!])/g, '<​$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
-// ---------------------------------------------------------------- Huddle markup → Slack mrkdwn (exports)
+// ---------------------------------------------------------------- Broken markup → Slack mrkdwn (exports)
 
 export interface HuddleResolver {
   channelName: (id: string) => string | null | undefined;
 }
 
-/** Huddle body → Slack mrkdwn, so exports re-import into Slack-compatible tools. */
+/** Broken body → Slack mrkdwn, so exports re-import into Slack-compatible tools. */
 export function huddleToSlack(body: string, r: HuddleResolver): string {
   if (!body) return '';
   const tokens: string[] = [];

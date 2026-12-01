@@ -102,7 +102,7 @@ export function NameStep({ onDone }: { onDone: () => void }) {
   return (
     <View>
       <Text style={{ fontSize: 24, fontWeight: '900' }} accessibilityRole="header">
-        Welcome to Huddle
+        Welcome to Broken
       </Text>
       <Text style={{ fontSize: 15, color: t.muted, marginTop: 4, marginBottom: 24 }}>Your account is ready. What should your teammates call you?</Text>
       <Field label="Your name" value={name} onChangeText={setName} autoFocus autoComplete="name" placeholder="Ada Lovelace" onSubmitEditing={save} maxLength={80} />

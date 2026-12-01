@@ -1,6 +1,6 @@
-# SITE_ADDRESS controls how Huddle is served:
+# SITE_ADDRESS controls how Broken is served:
 #   :80                → plain HTTP (local machine, default)
-#   chat.example.com   → automatic HTTPS via Let's Encrypt (DigitalOcean / any server with a domain)
+#   broken.team   → automatic HTTPS via Let's Encrypt (DigitalOcean / any server with a domain)
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 

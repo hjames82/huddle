@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useStore } from '../store';
 import { ListRow } from '../components/ui';
 
-/** "Ask Huddle AI" in the You tab, shown only when the assistant is available in this workspace. */
+/** "Ask Broken AI" in the You tab, shown only when the assistant is available in this workspace. */
 export function AskAiRow() {
   const { state } = useStore();
   const wid = state.workspace?.id;
@@ -17,5 +17,5 @@ export function AskAiRow() {
       .catch(() => setAvailable(false));
   }, [wid]);
   if (!available) return null;
-  return <ListRow icon="cpu" title="Ask Huddle AI" subtitle="Questions about your conversations" onPress={() => router.push('/ask')} chevron />;
+  return <ListRow icon="cpu" title="Ask Broken AI" subtitle="Questions about your conversations" onPress={() => router.push('/ask')} chevron />;
 }

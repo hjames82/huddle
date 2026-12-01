@@ -94,7 +94,7 @@ export async function finishSignIn(
 ): Promise<LoginResult> {
   assertMethodEnabled(method); // signin: platform "sign-in methods available on this server"
   if (user.disabled_at) throw accountDisabled(); // platform
-  // sso: a workspace that trusts its identity provider's MFA skips Huddle's own second step.
+  // sso: a workspace that trusts its identity provider's MFA skips Broken's own second step.
   if (user.totp_enabled_at && !(method === 'sso' && sso?.mfa)) return { twoFactorRequired: true, pendingToken: signPendingTwoFactor(user.id, method, sso) };
   const token = await createSession(user.id, method, req, device, undefined, sso);
   const out: LoginResult = { token, user: toUser((await one(`SELECT * FROM users WHERE id=$1`, [user.id])) ?? user) };

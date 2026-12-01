@@ -38,7 +38,7 @@ export function DataioAdmin() {
   }, [wid]);
   return (
     <div className="policies dataio">
-      <p className="muted">Move your history into Huddle, or take it with you. Imports and exports run in the background — you can leave this page and come back.</p>
+      <p className="muted">Move your history into Broken, or take it with you. Imports and exports run in the background — you can leave this page and come back.</p>
       <SlackImport maxUploadMb={status?.maxUploadMb ?? 2048} />
       <Placeholders />
       <WorkspaceExport ttlDays={status?.exportTtlDays ?? 7} />
@@ -128,7 +128,7 @@ function SlackImport({ maxUploadMb }: { maxUploadMb: number }) {
         {current && <Tag tone={current.status === 'ready' ? 'accent' : undefined}>{dataioStatusLabel(current.status)}</Tag>}
       </div>
       <p className="muted small">
-        In Slack, open <b>Tools &amp; settings → Workspace settings → Import/Export data → Export</b>, then upload the ZIP here. People are matched by email; anyone not in Huddle yet keeps their name on
+        In Slack, open <b>Tools &amp; settings → Workspace settings → Import/Export data → Export</b>, then upload the ZIP here. People are matched by email; anyone not in Broken yet keeps their name on
         their messages and gets their history when they join with that email. Importing the same export again never duplicates anything.
       </p>
       {err && <div className="error-box">{err}</div>}
@@ -191,7 +191,7 @@ function SlackImport({ maxUploadMb }: { maxUploadMb: number }) {
             </SettingRow>
           )}
           {current.preview.hasDirectMessages && (
-            <SettingRow title="Include direct messages" description="Only the people in each conversation can read it in Huddle — admins can’t.">
+            <SettingRow title="Include direct messages" description="Only the people in each conversation can read it in Broken — admins can’t.">
               <Switch label="Include direct messages" on={includeDms} onChange={setIncludeDms} />
             </SettingRow>
           )}
@@ -255,7 +255,7 @@ function ImportPreviewView({ preview: p, filename }: { preview: ImportPreview; f
         <Stat label="Messages" value={p.totals.messages} />
         <Stat label="Channels" value={p.channels.filter((c) => c.kind === 'public' || c.kind === 'private').length} />
         <Stat label="People matched" value={p.users.matched} />
-        <Stat label="Not in Huddle yet" value={p.users.placeholders} />
+        <Stat label="Not in Broken yet" value={p.users.placeholders} />
       </div>
       <p className="muted small">
         {[
@@ -491,7 +491,7 @@ function WorkspaceExportForm({ ttlDays }: { ttlDays: number }) {
         </h3>
       </div>
       <p className="muted small">
-        A ZIP in Slack’s export layout (JSON per channel and day), so it can be imported into Huddle or other tools. {owner ? 'As an owner you can include direct messages.' : 'Only owners can include direct messages.'} The download works for{' '}
+        A ZIP in Slack’s export layout (JSON per channel and day), so it can be imported into Broken or other tools. {owner ? 'As an owner you can include direct messages.' : 'Only owners can include direct messages.'} The download works for{' '}
         {ttlDays} days.
       </p>
       {err && <div className="error-box">{err}</div>}

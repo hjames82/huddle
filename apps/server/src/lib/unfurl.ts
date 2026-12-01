@@ -26,7 +26,7 @@ import { emit, rooms } from '../realtime';
 
 export const UNFURL_LIMITS = { timeoutMs: 5000, maxBytes: 1024 * 1024, maxRedirects: 3 };
 const ALLOWED_PORTS = new Set(['', '80', '443', '8080', '8443']);
-const USER_AGENT = 'HuddleBot/1.0 (+link previews)';
+const USER_AGENT = 'BrokenBot/1.0 (+link previews)';
 
 // Separate lists: a BlockList also matches IPv4 addresses against IPv6 (mapped) rules.
 const blockV4 = new net.BlockList();
@@ -238,7 +238,7 @@ export async function safeFetch(
   try {
     let current = new URL(url);
     for (let hop = 0; ; hop++) {
-      const { status, headers, res } = await requestOnce(current, deadline, ac.signal, { 'User-Agent': 'HuddleBot/1.0 (+feeds)', ...o.headers });
+      const { status, headers, res } = await requestOnce(current, deadline, ac.signal, { 'User-Agent': 'BrokenBot/1.0 (+feeds)', ...o.headers });
       if ([301, 302, 303, 307, 308].includes(status)) {
         res.destroy();
         if (hop >= (o.maxRedirects ?? UNFURL_LIMITS.maxRedirects)) throw new UnfurlError('too many redirects');

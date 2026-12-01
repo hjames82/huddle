@@ -50,7 +50,7 @@ export function TwoFactorStep({ pendingToken, onCancel, onSignedIn }: { pendingT
       <Brand />
       <h1>Two-factor authentication</h1>
       <p className="muted">
-        {recovery ? 'Enter one of the recovery codes you saved when you turned on two-factor authentication.' : 'Open your authenticator app and enter the 6-digit code for Huddle.'}
+        {recovery ? 'Enter one of the recovery codes you saved when you turned on two-factor authentication.' : 'Open your authenticator app and enter the 6-digit code for Broken.'}
       </p>
       <label>
         {recovery ? 'Recovery code' : 'Code'}
@@ -230,7 +230,7 @@ export function VerifyEmailPage() {
         {state && <div className={state.ok ? 'ok-box' : 'error-box'}>{state.text}</div>}
         {state && (
           <Link className="btn primary block" to={user ? '/' : '/signin'}>
-            {user ? 'Continue to Huddle' : 'Sign in'}
+            {user ? 'Continue to Broken' : 'Sign in'}
           </Link>
         )}
       </div>

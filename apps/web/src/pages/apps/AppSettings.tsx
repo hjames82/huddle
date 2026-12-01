@@ -137,7 +137,7 @@ function BasicInfo({ a, onChange }: { a: AppDetail; onChange: (a: AppDetail) => 
       </section>
       <section className="card">
         <h3>App credentials</h3>
-        <p className="muted small">Your app uses these to install itself (OAuth) and to check that requests really come from Huddle. Secrets are only shown once.</p>
+        <p className="muted small">Your app uses these to install itself (OAuth) and to check that requests really come from Broken. Secrets are only shown once.</p>
         <CopyField label="App ID" value={a.id} />
         <CopyField label="Client ID" value={a.clientId} />
         <SettingRow title="Client secret" description={<code>{a.clientSecretHint}</code>}>
@@ -253,7 +253,7 @@ function InstallSection({ a, onChange, reload }: { a: AppDetail; onChange: (a: A
 
       <section className="card">
         <h3>OAuth & distribution</h3>
-        <p className="muted small">Let other workspaces install the app through the OAuth 2.0 flow. Huddle redirects back to one of these URLs (exact match) with a single-use code; exchange it at /api/oauth/token.</p>
+        <p className="muted small">Let other workspaces install the app through the OAuth 2.0 flow. Broken redirects back to one of these URLs (exact match) with a single-use code; exchange it at /api/oauth/token.</p>
         <TextArea label="Redirect URLs (one per line)" rows={3} value={redirects} onChange={(e) => setRedirects(e.target.value)} placeholder="https://example.com/huddle/oauth/callback" />
         <div className="form-actions">
           <Button
@@ -290,7 +290,7 @@ function EventsSection({ a, onChange }: { a: AppDetail; onChange: (a: AppDetail)
       <section className="card">
         <h3>Request URL</h3>
         <p className="muted small">
-          Huddle POSTs events here, signed with your signing secret. When you save, it sends <code>{'{"type":"url_verification","challenge":"…"}'}</code> — answer with the challenge.
+          Broken POSTs events here, signed with your signing secret. When you save, it sends <code>{'{"type":"url_verification","challenge":"…"}'}</code> — answer with the challenge.
         </p>
         <form
           className="secret-edit"
@@ -349,7 +349,7 @@ function InteractivitySection({ a, onChange, reload }: { a: AppDetail; onChange:
       {err && <div className="error-box">{err}</div>}
       <section className="card">
         <h3>Interactivity</h3>
-        <p className="muted small">When someone clicks a button or picks an option in one of the app’s messages, Huddle POSTs a signed block_actions payload here, with a response URL.</p>
+        <p className="muted small">When someone clicks a button or picks an option in one of the app’s messages, Broken POSTs a signed block_actions payload here, with a response URL.</p>
         <form className="secret-edit" onSubmit={(e) => (e.preventDefault(), run('url', async () => onChange((await api.updateApp(wid, a.id, { interactivityUrl: url.trim() || null })).app), 'Saved'))}>
           <input className="input grow" type="url" aria-label="Interactivity URL" placeholder="https://example.com/huddle/interactive" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Button type="submit" variant="primary" disabled={busy !== null || url.trim() === (a.interactivityUrl ?? '')}>
@@ -498,7 +498,7 @@ function DeliveryLog({ a }: { a: AppDetail }) {
     <div className="stack-lg">
       {err && <div className="error-box">{err}</div>}
       <div className="toolbar">
-        <p className="muted grow small">The last 100 requests Huddle sent to this app: events, URL checks, slash commands and button clicks.</p>
+        <p className="muted grow small">The last 100 requests Broken sent to this app: events, URL checks, slash commands and button clicks.</p>
         <Button size="sm" icon="refresh" onClick={() => load()}>
           Refresh
         </Button>

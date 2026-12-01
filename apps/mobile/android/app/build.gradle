@@ -11,8 +11,8 @@ def huddleSetting = { String env, String prop, def fallback ->
     if (v == null || v.trim().isEmpty()) v = findProperty(prop)?.toString()
     return (v == null || v.trim().isEmpty()) ? fallback : v.trim()
 }
-def huddleApplicationId = huddleSetting('HUDDLE_ANDROID_APPLICATION_ID', 'huddle.applicationId', 'com.huddle.app')
-def huddleAppName = huddleSetting('HUDDLE_APP_NAME', 'huddle.appName', 'Huddle')
+def huddleApplicationId = huddleSetting('HUDDLE_ANDROID_APPLICATION_ID', 'huddle.applicationId', 'team.broken.app')
+def huddleAppName = huddleSetting('HUDDLE_APP_NAME', 'huddle.appName', 'Broken')
 def huddleVersionCode = huddleSetting('HUDDLE_ANDROID_VERSION_CODE', 'huddle.versionCode', '1').toInteger()
 def huddleVersionName = huddleSetting('HUDDLE_ANDROID_VERSION_NAME', 'huddle.versionName', '0.1.0')
 def huddleKeystore = huddleSetting('HUDDLE_ANDROID_KEYSTORE_FILE', 'huddle.keystoreFile', null)
@@ -22,10 +22,10 @@ if (huddleKeystore != null && !file(huddleKeystore).exists()) {
 }
 if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }) {
     if (huddleKeystore == null) {
-        logger.warn("Huddle: no release keystore (HUDDLE_ANDROID_KEYSTORE_FILE); the release build is signed with the DEBUG key. Fine for testing, not for Google Play.")
+        logger.warn("Broken: no release keystore (HUDDLE_ANDROID_KEYSTORE_FILE); the release build is signed with the DEBUG key. Fine for testing, not for Google Play.")
     }
     if (huddleAllowCleartext) {
-        logger.warn("Huddle: HUDDLE_ANDROID_ALLOW_CLEARTEXT is set; this release build allows plain http://.")
+        logger.warn("Broken: HUDDLE_ANDROID_ALLOW_CLEARTEXT is set; this release build allows plain http://.")
     }
 }
 

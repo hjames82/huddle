@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DIR="${1:?Usage: restore.sh backups/<timestamp>}"
-read -r -p "This replaces all current Huddle data with $DIR. Type 'restore' to continue: " ok
+read -r -p "This replaces all current Broken data with $DIR. Type 'restore' to continue: " ok
 [[ "$ok" == "restore" ]] || { echo "Cancelled."; exit 1; }
 docker compose stop server web
 docker compose exec -T db pg_restore -U huddle -d huddle --clean --if-exists --no-owner < "$DIR/huddle.dump"

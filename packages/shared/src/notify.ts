@@ -88,7 +88,7 @@ export interface NotificationPrefs {
   sounds: boolean;
   /** Push notifications to your phone when the app isn't open. */
   mobilePush: boolean;
-  /** Browser push notifications when Huddle isn't open in a tab. */
+  /** Browser push notifications when Broken isn't open in a tab. */
   webPush: boolean;
   /** Email about unread DMs and mentions you missed. */
   email: EmailFrequency;

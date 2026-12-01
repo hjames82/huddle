@@ -15,7 +15,7 @@ import { checkCancel, dataioConfig, fileSize, jobPath, newJobFile, persistJobFil
  *
  * Workspace export (admins): a Slack-compatible ZIP — users.json, channels.json, groups.json, and for
  * owners who ask, dms.json/mpims.json; one folder per conversation with a JSON file per UTC day; files
- * under __uploads/<id>/ when included; csv/<channel>.csv when asked. Huddle's own importer (and other
+ * under __uploads/<id>/ when included; csv/<channel>.csv when asked. Broken's own importer (and other
  * tools that read Slack exports) can import it again.
  *
  * Personal export ("Download my data"): your profile, every message you wrote in the workspace (with
@@ -77,10 +77,10 @@ function slackReactions(list: { emoji: string; user_id: string }[]) {
   return [...by].map(([name, users]) => ({ name, users, count: users.length }));
 }
 
-const README = `This archive was exported from Huddle.
+const README = `This archive was exported from Broken.
 
 Layout (compatible with Slack's "Export workspace data" format):
-  users.json            people (ids are Huddle ids)
+  users.json            people (ids are Broken ids)
   channels.json         public channels
   groups.json           private channels
   dms.json, mpims.json  direct messages (only in owner exports that include them)
@@ -92,7 +92,7 @@ Layout (compatible with Slack's "Export workspace data" format):
 
 Canvases and lists aren't imported back by the Slack importer (Slack has no such objects).
 
-Import it into another Huddle workspace from Admin → Import & export.
+Import it into another Broken workspace from Admin → Import & export.
 `;
 
 export async function runWorkspaceExport(job: any): Promise<ExportReport> {

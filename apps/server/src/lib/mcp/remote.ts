@@ -6,7 +6,7 @@ import { isBlockedIp } from '../unfurl';
 import { clearWorkspaceSecret, getWorkspaceSecret, setWorkspaceSecret, workspaceSecretStatus } from '../secrets';
 
 /**
- * Remote MCP servers an admin connects for "Ask Huddle AI" (Admin → AI → Connected tools).
+ * Remote MCP servers an admin connects for "Ask Broken AI" (Admin → AI → Connected tools).
  * Claude's MCP connector makes the connection from Anthropic's side; we still only accept URLs
  * that are plainly public:
  *   https only, no credentials in the URL, port 443 (or 8443), no IP literals or host names that

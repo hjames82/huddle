@@ -58,7 +58,7 @@ export function UnsubscribePage() {
         </>
       )}
       <p className="small">
-        <Link to="/">Open Huddle</Link>
+        <Link to="/">Open Broken</Link>
       </p>
     </div>
     </div>

@@ -236,7 +236,7 @@ const displayNameOf = (p: UserPatch, fallback: string) =>
   (p.displayName || [p.givenName, p.familyName].filter(Boolean).join(' ').trim() || fallback).slice(0, 80);
 
 async function setActive(wid: string, uid: string, active: boolean, role: string, c: Queryable) {
-  if (!active && role === 'owner') throw new ScimError(400, 'Owners can’t be deactivated through SCIM. Change their role in Huddle first.', 'mutability');
+  if (!active && role === 'owner') throw new ScimError(400, 'Owners can’t be deactivated through SCIM. Change their role in Broken first.', 'mutability');
   await q(`UPDATE workspace_members SET deactivated_at=${active ? 'NULL' : 'now()'} WHERE workspace_id=$1 AND user_id=$2`, [wid, uid], c);
   await audit(wid, null, active ? 'member.reactivated' : 'member.deactivated', { type: 'user', id: uid }, { via: 'scim' }, c);
 }

@@ -69,7 +69,7 @@ const BLOCKS = `[
   { "type": "context", "elements": [{ "type": "mrkdwn", "text": "Expires in 30 minutes" }] }
 ]`;
 
-/** /developers — a readable guide to the Huddle API, generated from /api/v1/openapi.json. */
+/** /developers — a readable guide to the Broken API, generated from /api/v1/openapi.json. */
 export function DevelopersPage() {
   const [spec, setSpec] = useState<Record<string, any> | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -99,7 +99,7 @@ export function DevelopersPage() {
     <div className="dev-docs">
       <header className="dev-head">
         <Link to="/" className="dev-brand">
-          <BrandMark size={24} /> Huddle <span>Developers</span>
+          <BrandMark size={24} /> Broken <span>Developers</span>
         </Link>
         <div className="grow" />
         <a className="btn sm" href={`${BASE}/openapi.json`} target="_blank" rel="noreferrer">
@@ -125,7 +125,7 @@ export function DevelopersPage() {
           ))}
         </nav>
         <main className="dev-main">
-          <h1>Build on Huddle</h1>
+          <h1>Build on Broken</h1>
           <p className="lead">
             Post updates, react to what happens in conversations, add slash commands and buttons. The API is a set of methods like <code>chat.postMessage</code> that take and return plain JSON.
           </p>
@@ -191,8 +191,8 @@ export function DevelopersPage() {
 
           <Sec id="events" title="Events API">
             <p>
-              Set a Request URL in the app’s Event subscriptions. Huddle first sends <code>{'{"type":"url_verification","challenge":"…"}'}</code>: answer with the challenge. Then every subscribed event arrives as{' '}
-              <code>{'{"type":"event_callback","eventId","eventTime","workspaceId","appId","event":{…}}'}</code>. Answer with any 2xx within 3 seconds; otherwise Huddle retries after 1 and 4 minutes (3 attempts,
+              Set a Request URL in the app’s Event subscriptions. Broken first sends <code>{'{"type":"url_verification","challenge":"…"}'}</code>: answer with the challenge. Then every subscribed event arrives as{' '}
+              <code>{'{"type":"event_callback","eventId","eventTime","workspaceId","appId","event":{…}}'}</code>. Answer with any 2xx within 3 seconds; otherwise Broken retries after 1 and 4 minutes (3 attempts,
               with <code>X-Huddle-Retry-Num</code>). After 10 deliveries in a row fail every attempt, events are turned off and the app’s developers are told. The delivery log in the app’s settings shows the last 100
               requests and can redeliver.
             </p>
@@ -250,7 +250,7 @@ export function DevelopersPage() {
             <p>Add redirect URLs and turn on distribution in the app’s settings. Then send people to:</p>
             <Code>{`${window.location.origin}/oauth/authorize?clientId=<client id>&scope=chat:write%20channels:read&redirectUri=<redirect url>&state=<random>`}</Code>
             <p>
-              They pick a workspace and allow it (admins may need to approve). Huddle redirects to your URL (exact match) with <code>code</code> and your <code>state</code> — check the state. Exchange the code
+              They pick a workspace and allow it (admins may need to approve). Broken redirects to your URL (exact match) with <code>code</code> and your <code>state</code> — check the state. Exchange the code
               (single use, 10 minutes):
             </p>
             <Code>{`curl -X POST ${API_URL || window.location.origin}/api/oauth/token \\\n  -d client_id=<client id> -d client_secret=<client secret> \\\n  -d code=<code> -d redirect_uri=<redirect url> -d grant_type=authorization_code`}</Code>

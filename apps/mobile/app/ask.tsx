@@ -16,7 +16,7 @@ const TOOL_LABELS: Record<string, string> = {
   read_thread: 'Read a thread',
 };
 
-/** Ask Huddle AI: ask a question, watch the answer arrive, share it to a conversation. Answers are private. */
+/** Ask Broken AI: ask a question, watch the answer arrive, share it to a conversation. Answers are private. */
 export default function AskScreen() {
   const t = useTheme();
   const { state } = useStore();
@@ -70,7 +70,7 @@ export default function AskScreen() {
   if (info && !info.available)
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, padding: 16 }}>
-        <Empty icon="cpu" title="Huddle AI isn’t available" body={info.reason === 'disabled' ? 'An admin turned it off in this workspace.' : 'An admin needs to add an Anthropic API key first.'} />
+        <Empty icon="cpu" title="Broken AI isn’t available" body={info.reason === 'disabled' ? 'An admin turned it off in this workspace.' : 'An admin needs to add an Anthropic API key first.'} />
       </View>
     );
 
@@ -87,7 +87,7 @@ export default function AskScreen() {
             <Empty
               icon="message-circle"
               title="Ask about your conversations"
-              body={`“What did we decide about the launch?” Huddle AI only sees conversations you can see${info?.remote.length ? `, plus ${info.remote.map((r) => r.name).join(', ')}` : ''}. Answers are only visible to you.`}
+              body={`“What did we decide about the launch?” Broken AI only sees conversations you can see${info?.remote.length ? `, plus ${info.remote.map((r) => r.name).join(', ')}` : ''}. Answers are only visible to you.`}
             />
           ) : undefined
         }
@@ -125,7 +125,7 @@ export default function AskScreen() {
             value={q}
             onChangeText={setQ}
             placeholder="Ask a question…"
-            accessibilityLabel="Question for Huddle AI"
+            accessibilityLabel="Question for Broken AI"
             multiline
             maxLength={ASK_MAX_QUESTION}
             style={{ minHeight: 44, maxHeight: 140, borderWidth: 1, borderColor: t.inputBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: t.text, fontSize: 16 }}

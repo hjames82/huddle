@@ -265,7 +265,7 @@ describe('preferences', () => {
 });
 
 describe('delivery decisions from real messages', () => {
-  it('DMs, mentions, groups, keywords, followed threads, deactivated members, DND and Huddlebot reminders', async () => {
+  it('DMs, mentions, groups, keywords, followed threads, deactivated members, DND and Brokenbot reminders', async () => {
     const a = await signup(app, 'a@deliver.test', 'Ada');
     const b = await signup(app, 'b@deliver.test', 'Bob');
     const c = await signup(app, 'c@deliver.test', 'Cy');
@@ -309,7 +309,7 @@ describe('delivery decisions from real messages', () => {
     d = await notifyMessage(w, (await post(a, w, gen.id, `<@${c.userId}> hello?`)).id);
     expect(d.get(c.userId)?.notify).toBe(false);
 
-    // Reminders arrive as Huddlebot DMs, which notify like any DM.
+    // Reminders arrive as Brokenbot DMs, which notify like any DM.
     const s = await sock(b.token, w);
     const got = new Promise<NotificationPayload>((res) => s.on('notification', (p: NotificationPayload) => p.reason === 'dm' && res(p)));
     await b.ok('POST', `/w/${w}/reminders`, { text: 'stretch', when: 'in 5 minutes' });
@@ -317,7 +317,7 @@ describe('delivery decisions from real messages', () => {
     await runReminders();
     await flushNotifications();
     const n = await got;
-    expect(n.title).toBe('Huddlebot');
+    expect(n.title).toBe('Brokenbot');
     expect(n.body).toContain('stretch');
   });
 

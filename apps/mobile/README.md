@@ -1,4 +1,4 @@
-# Huddle mobile (iOS & Android)
+# Broken mobile (iOS & Android)
 
 React Native + Expo (SDK 58) app using **expo-router**. It shares types, the permission rules
 and the typed API client with the server and web app through `@huddle/shared`, so a control an
@@ -21,7 +21,7 @@ for Release builds, bundles the JavaScript into the app.
 - **An Apple ID** signed in to Xcode (Xcode → Settings → Accounts). A free Apple ID (*Personal Team*)
   is enough for the Simulator and your own iPhone; Sign in with Apple, push notifications and
   TestFlight need the paid **Apple Developer Program**.
-- A Huddle server: the Docker install on the same Mac (`./scripts/setup.sh`, see DEPLOY.md) or a real
+- A Broken server: the Docker install on the same Mac (`./scripts/setup.sh`, see DEPLOY.md) or a real
   server with HTTPS.
 
 ### One-command setup
@@ -37,9 +37,9 @@ so re-running is safe), runs `pod install` and opens `ios/Huddle.xcworkspace` in
 
 | Question | Where it goes (not committed) | Non-interactive |
 | --- | --- | --- |
-| Huddle server URL — default `http://<this Mac's LAN IP>:<HTTP_PORT from huddle/.env>` (found with `ipconfig getifaddr en0`) | `apps/mobile/.env` → `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WEB_URL` | `--server URL`, `HUDDLE_SERVER_URL` |
+| Broken server URL — default `http://<this Mac's LAN IP>:<HTTP_PORT from huddle/.env>` (found with `ipconfig getifaddr en0`) | `apps/mobile/.env` → `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WEB_URL` | `--server URL`, `HUDDLE_SERVER_URL` |
 | Apple Team ID (10 characters, Xcode → Settings → Accounts) | `ios/Signing.local.xcconfig` → `DEVELOPMENT_TEAM` | `--team-id`, `HUDDLE_IOS_TEAM_ID` |
-| Bundle identifier — `com.huddle.app` may be taken, so use your own (e.g. `com.yourname.huddle`) | `ios/Signing.local.xcconfig` → `PRODUCT_BUNDLE_IDENTIFIER` | `--bundle-id`, `HUDDLE_IOS_BUNDLE_ID` |
+| Bundle identifier — `team.broken.app` is Broken's own id; if you sign with another Apple team, use your own (e.g. `com.yourname.broken`) | `ios/Signing.local.xcconfig` → `PRODUCT_BUNDLE_IDENTIFIER` | `--bundle-id`, `HUDDLE_IOS_BUNDLE_ID` |
 | Paid Apple Developer Program team? | free team → the entitlements file without Sign in with Apple and push | `--free-team` / `--paid-team`, `HUDDLE_IOS_FREE_TEAM=1` |
 
 It also writes `ios/.xcode.env.local` with the path of your `node`, because Xcode doesn't load your
@@ -77,7 +77,7 @@ pick a simulator in the toolbar and press **⌘R** (the *Huddle* scheme runs **D
 4. First launch with a free team: iOS says *Untrusted Developer* → Settings → General → VPN & Device
    Management → your Apple ID → **Trust**.
 
-### Point it at the Huddle server on your Mac (Docker)
+### Point it at the Broken server on your Mac (Docker)
 
 - The phone and the Mac must be on the **same Wi-Fi**. `localhost` only works in the Simulator.
 - The address is **baked in when the JavaScript is bundled**: change `apps/mobile/.env` (or run
@@ -85,8 +85,8 @@ pick a simulator in the toolbar and press **⌘R** (the *Huddle* scheme runs **D
   networks; give the Mac a fixed IP (DHCP reservation) or use `http://<your-mac>.local:8080`.
 - Plain `http://` is allowed **only for local network addresses** (App Transport Security
   `NSAllowsLocalNetworking`; arbitrary loads stay off). A real server must use `https://`.
-- The first time, iOS asks to let Huddle find devices on your **local network**: allow it (Settings
-  → Privacy & Security → Local Network → Huddle if you said no).
+- The first time, iOS asks to let Broken find devices on your **local network**: allow it (Settings
+  → Privacy & Security → Local Network → Broken if you said no).
 - macOS firewall: allow Docker to accept incoming connections (System Settings → Network →
   Firewall → Options), and port `HTTP_PORT` (8080) must be reachable: try
   `http://<LAN IP>:8080` in Safari on the phone.
@@ -115,7 +115,7 @@ need Metro. Expo Go is still possible (`pnpm --filter @huddle/mobile start:go`) 
 - **Release on a device:** `pnpm ios:build --device --release` (Release is the script's default).
   In Xcode: Product → Scheme → Edit Scheme → Run → Build Configuration → Release.
 - **TestFlight / App Store** (paid team): create the app in [App Store Connect](https://appstoreconnect.apple.com)
-  with your bundle id, set the server to your **https** address (`./scripts/ios-setup.sh --server https://chat.example.com`), then
+  with your bundle id, set the server to your **https** address (`./scripts/ios-setup.sh --server https://broken.team`), then
   ```bash
   pnpm ios:build --archive          # xcodebuild archive → opens Xcode's Organizer
   ```
@@ -194,7 +194,7 @@ server delivers through Expo's push service (`exp.host`), as Android does.
   build without Metro. Start `pnpm --filter @huddle/mobile start:dev`, or build Release
   (`pnpm ios:build`). On a phone, Mac and phone must share the Wi-Fi.
 - **The app can't reach the server**: check `apps/mobile/.env` (it's baked into Release builds:
-  rebuild after changing it), open the URL in Safari on the phone, allow Local Network for Huddle,
+  rebuild after changing it), open the URL in Safari on the phone, allow Local Network for Broken,
   and allow Docker through the macOS firewall. `http://` to a non-local host is blocked by iOS.
 - **Node not found in Xcode** (*"node: No such file or directory"*, `NODE_BINARY`): re-run the setup
   script or put `export NODE_BINARY=/opt/homebrew/bin/node` (your `which node`) in
@@ -220,7 +220,7 @@ pnpm. Gradle downloads the right NDK and SDK platform on the first build.
 
 ```bash
 pnpm install                                   # from the repo root
-echo 'EXPO_PUBLIC_API_URL=https://chat.example.com' > apps/mobile/.env
+echo 'EXPO_PUBLIC_API_URL=https://broken.team' > apps/mobile/.env
 cd apps/mobile/android
 ./gradlew assembleRelease                      # → app/build/outputs/apk/release/app-release.apk
 adb install -r app/build/outputs/apk/release/app-release.apk
@@ -235,8 +235,8 @@ loads JavaScript from Metro (`pnpm --filter @huddle/mobile start:dev`). Add
 
 | Environment variable | Gradle property | Default |
 | --- | --- | --- |
-| `HUDDLE_ANDROID_APPLICATION_ID` | `huddle.applicationId` | `com.huddle.app` (`expo.android.package`) |
-| `HUDDLE_APP_NAME` | `huddle.appName` | `Huddle` (`expo.name`) |
+| `HUDDLE_ANDROID_APPLICATION_ID` | `huddle.applicationId` | `team.broken.app` (`expo.android.package`) |
+| `HUDDLE_APP_NAME` | `huddle.appName` | `Broken` (`expo.name`) |
 | `HUDDLE_ANDROID_VERSION_CODE` / `_VERSION_NAME` | `huddle.versionCode` / `huddle.versionName` | `1` / `expo.version` |
 | `HUDDLE_ANDROID_KEYSTORE_FILE`, `HUDDLE_ANDROID_KEYSTORE_PASSWORD`, `HUDDLE_ANDROID_KEY_ALIAS`, `HUDDLE_ANDROID_KEY_PASSWORD` | `huddle.keystoreFile`, … | none: release builds are signed with the debug key |
 | `HUDDLE_ANDROID_ALLOW_CLEARTEXT=true` | `huddle.allowCleartext` | `false` |
@@ -286,10 +286,10 @@ minutes on GitHub Free. That's why the iOS workflow only runs when you start it.
 
 | Variable | What |
 | --- | --- |
-| `HUDDLE_API_URL` | Your Huddle server, e.g. `https://chat.example.com`. Baked into every build (the `api_url` input overrides it). Without it, builds point at `https://set-HUDDLE_API_URL.invalid` and can't sign in. |
+| `HUDDLE_API_URL` | Your Broken server, e.g. `https://broken.team`. Baked into every build (the `api_url` input overrides it). Without it, builds point at `https://set-HUDDLE_API_URL.invalid` and can't sign in. |
 | `HUDDLE_WEB_URL` | Optional: web app origin for shared links, if it differs from the API. |
-| `HUDDLE_ANDROID_APPLICATION_ID` | Optional: your own Android application id (default `com.huddle.app`). |
-| `HUDDLE_APP_NAME` | Optional: the name under the Android launcher icon (default `Huddle`). |
+| `HUDDLE_ANDROID_APPLICATION_ID` | Optional: your own Android application id (default `team.broken.app`). |
+| `HUDDLE_APP_NAME` | Optional: the name under the Android launcher icon (default `Broken`). |
 | `HUDDLE_BUILD_NUMBER_OFFSET` | Optional: added to the run number, e.g. if you already uploaded build 40 from Xcode. |
 | `APPLE_TEAM_ID`, `IOS_BUNDLE_ID` | May be variables instead of secrets (they aren't secret). |
 
@@ -309,8 +309,8 @@ You need a paid **Apple Developer Program** membership.
      `-----BEGIN PRIVATE KEY-----` lines (`pbcopy < AuthKey_XXXXXXXXXX.p8`).
 2. `APPLE_TEAM_ID`: [developer.apple.com/account](https://developer.apple.com/account) →
    Membership details → **Team ID** (10 characters).
-3. `IOS_BUNDLE_ID`: your own bundle id, e.g. `com.yourname.huddle` (`com.huddle.app` is probably
-   taken). Automatic signing registers it with its capabilities (Sign in with Apple, Push) on the
+3. `IOS_BUNDLE_ID`: `team.broken.app` (Broken's own App ID), or
+   your own bundle id, e.g. `com.yourname.broken`, if you build with a different team. Automatic signing registers it with its capabilities (Sign in with Apple, Push) on the
    first run, or register it yourself in Certificates, Identifiers & Profiles → Identifiers.
 4. **Create the app record once:** App Store Connect → **Apps** → ＋ → New App → iOS, pick that
    bundle id (it appears in the list once registered: run the workflow once, or register it as in
@@ -356,10 +356,10 @@ build must uninstall it before installing a release-signed one (different signat
   the branch and inputs.
 - **Command line** ([GitHub CLI](https://cli.github.com)):
   ```bash
-  gh workflow run mobile-android.yml -f build_type=release -f api_url=https://chat.example.com
+  gh workflow run mobile-android.yml -f build_type=release -f api_url=https://broken.team
   gh workflow run mobile-android.yml -f allow_cleartext=true -f api_url=http://192.168.1.20:8080   # LAN test
   gh workflow run mobile-ios.yml -f lane=simulator
-  gh workflow run mobile-ios.yml -f lane=testflight -f api_url=https://chat.example.com
+  gh workflow run mobile-ios.yml -f lane=testflight -f api_url=https://broken.team
   gh run watch                                         # follow it;  gh run view --log-failed
   gh run download <run-id>                             # fetch the artifacts
   ```
@@ -377,13 +377,13 @@ App Store Connect, not to Artifacts.
 
 ### Install the APK on an Android phone
 
-1. Download the `huddle-android-…-apk` artifact and unzip it (on the phone: open the run's page in
+1. Download the `broken-android-…-apk` artifact and unzip it (on the phone: open the run's page in
    the browser, or send the `.apk` to yourself).
 2. Open the `.apk` in the Files app. Android asks to allow **Install unknown apps** for that app
    (Settings → Apps → Special app access → Install unknown apps); allow it and tap **Install**.
    Play Protect may warn about an unknown developer: *More details → Install anyway*.
 3. Or with a cable: enable **Developer options** (tap *Build number* 7 times in Settings → About
-   phone) → **USB debugging**, then `adb install -r huddle-android-….apk`.
+   phone) → **USB debugging**, then `adb install -r broken-android-….apk`.
 
 Later builds signed with the same key install over the previous one and keep your sign-in.
 
@@ -535,7 +535,7 @@ screen; when the app is closed a push notification opens the conversation. Scree
 phones isn't supported yet (it needs an iOS broadcast extension / Android foreground service);
 you can watch other people's shared screens on the web.
 
-The server's LiveKit URL must be reachable from the phone (e.g. `wss://chat.example.com/livekit`,
+The server's LiveKit URL must be reachable from the phone (e.g. `wss://broken.team/livekit`,
 not `localhost`).
 
 ## Shipping builds with EAS (optional)
@@ -551,4 +551,4 @@ eas submit --platform ios
 ```
 
 Set `EXPO_PUBLIC_API_URL` for each build profile in `eas.json` (`"env": {...}`). Bundle ids are
-`com.huddle.app` in `app.json`; change them to your own before publishing.
+`team.broken.app` in `app.json`; change them if you publish under your own developer account.

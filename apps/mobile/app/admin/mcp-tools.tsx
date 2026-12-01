@@ -7,7 +7,7 @@ import { AdminOnly } from '../../src/components/AdminOnly';
 import { Empty, ErrorText, Icon, Notice, Tag, Text } from '../../src/components/ui';
 import { ManageOnWeb, useLoad } from '../../src/polish/bits';
 
-/** polish: Admin → AI → Connected tools (MCP servers Ask Huddle AI may use), read-only. */
+/** polish: Admin → AI → Connected tools (MCP servers Ask Broken AI may use), read-only. */
 function McpTools() {
   const t = useTheme();
   const { state } = useStore();
@@ -20,7 +20,7 @@ function McpTools() {
       keyExtractor={(s) => s.id}
       ListHeaderComponent={
         <View>
-          <Notice icon="tool">Tool servers that Ask Huddle AI can call for people in this workspace. Add, edit or limit their tools on the web.</Notice>
+          <Notice icon="tool">Tool servers that Ask Broken AI can call for people in this workspace. Add, edit or limit their tools on the web.</Notice>
           {error ? (
             <View style={{ paddingHorizontal: 16 }}>
               <ErrorText>{error}</ErrorText>
@@ -28,7 +28,7 @@ function McpTools() {
           ) : null}
         </View>
       }
-      ListEmptyComponent={data ? <Empty icon="tool" title="No connected tools" body="Connect an MCP server on the web to give Ask Huddle AI more abilities." /> : undefined}
+      ListEmptyComponent={data ? <Empty icon="tool" title="No connected tools" body="Connect an MCP server on the web to give Ask Broken AI more abilities." /> : undefined}
       ListFooterComponent={<ManageOnWeb path={`/w/${ws.id}/admin/ai`} title="Manage connected tools on the web" />}
       renderItem={({ item: s }) => (
         <View

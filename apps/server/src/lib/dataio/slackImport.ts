@@ -25,7 +25,7 @@ import { ZipReader } from './zip';
 import { checkCancel, dataioConfig, emitJob, localJobFile, progressReporter } from './core';
 
 /**
- * Slack export → Huddle.
+ * Slack export → Broken.
  *
  * Understands the standard "Export workspace data" ZIP (users.json, channels.json, groups.json,
  * dms.json, mpims.json and one folder per conversation with a JSON file per day) from Free/Pro and
@@ -331,7 +331,7 @@ async function mapSet(c: pg.PoolClient, ctx: Ctx, kind: string, slackId: string,
   );
 }
 
-/** A deactivated, sign-in-less account standing in for a Slack person (or bot) with no Huddle member. */
+/** A deactivated, sign-in-less account standing in for a Slack person (or bot) with no Broken member. */
 async function createPlaceholder(c: pg.PoolClient, ctx: Ctx, slackId: string, name: string, email: string | null, isBot: boolean) {
   const synthetic = `${slackId.toLowerCase().replace(/[^a-z0-9]/g, '')}.${ctx.team.toLowerCase().replace(/[^a-z0-9]/g, '')}.${ctx.w}@imported.huddle.invalid`;
   const u = await one(
@@ -470,7 +470,7 @@ function emojiFor(name: string) {
   return emojiByName(base) ?? `:${base.slice(0, 30)}:`;
 }
 
-/** Store one Slack file as a Huddle attachment: from the archive, or downloaded when allowed. */
+/** Store one Slack file as a Broken attachment: from the archive, or downloaded when allowed. */
 async function attachFile(ctx: Ctx, f: SlackFile): Promise<{ key: string; size: number } | null> {
   if (!ctx.filesAllowed || !f.id) return null;
   const inZip = ctx.x.uploads.get(f.id);
@@ -582,7 +582,7 @@ async function importDayTx(
         const created = tsDate(m.ts)!;
         const isReply = !!m.thread_ts && m.thread_ts !== m.ts;
         const parentId = isReply ? known.get(`${conv.id}:${m.thread_ts}`) ?? null : null;
-        // harden (P0-9): Slack "tombstones" (and Huddle's own exported placeholders) stay placeholders:
+        // harden (P0-9): Slack "tombstones" (and Broken's own exported placeholders) stay placeholders:
         // no content, kept for their replies.
         const tomb = m.subtype === 'tombstone' && !isReply;
         const text = tomb ? '' : body;

@@ -26,7 +26,7 @@ export function pushScheduled(userId: string, s: ScheduledMessage) {
 /**
  * Post one claimed scheduled message as its author, through the normal message route —
  * so membership, posting policy, archive state, deactivation and feature switches are all
- * re-checked at send time. On failure the row is marked failed and the author hears from Huddlebot.
+ * re-checked at send time. On failure the row is marked failed and the author hears from Brokenbot.
  */
 async function deliver(app: FastifyInstance, row: any): Promise<ScheduledMessage> {
   const r = await callAs(app, row.user_id, 'POST', `/w/${row.workspace_id}/channels/${row.channel_id}/messages`, {

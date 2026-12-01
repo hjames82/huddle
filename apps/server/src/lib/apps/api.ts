@@ -444,7 +444,7 @@ export const METHODS: MethodDef[] = [
   },
   {
     name: 'chat.getPermalink',
-    summary: 'A link to a message in the Huddle web app.',
+    summary: 'A link to a message in the Broken web app.',
     scopes: [],
     tier: 4,
     write: false,

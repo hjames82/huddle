@@ -211,7 +211,7 @@ describe('SAML', () => {
 
   it('JIT off: new people are refused; JIT on: account + membership are created', async () => {
     let r = await samlSignIn(conn, 'bob@acme.test');
-    expect(param(r.location, 'error')).toMatch(/don’t have a Huddle account/);
+    expect(param(r.location, 'error')).toMatch(/don’t have a Broken account/);
     expect(await one(`SELECT 1 FROM users WHERE email='bob@acme.test'`)).toBeNull();
 
     await owner.ok('PATCH', `/w/${wid}/sso/settings`, { jitProvisioning: true });
@@ -446,8 +446,8 @@ describe('OpenID Connect', () => {
     }
   });
 
-  it('trusting the IdP’s MFA skips Huddle 2FA (and satisfies require2fa); otherwise 2FA still applies', async () => {
-    // Frank turns on Huddle 2FA.
+  it('trusting the IdP’s MFA skips Broken 2FA (and satisfies require2fa); otherwise 2FA still applies', async () => {
+    // Frank turns on Broken 2FA.
     const loc = await oidcSignIn('frank@oidc.test');
     const frank = await ssoClient(loc);
     const { secret } = await frank.ok('POST', '/auth/2fa/setup');

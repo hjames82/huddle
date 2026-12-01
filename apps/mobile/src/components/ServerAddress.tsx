@@ -7,8 +7,8 @@ import { apiUrl, normalizeServerUrl, probeServer, saveServerUrl, serverMissing }
 import { Button, ErrorText, Field, Icon } from './ui';
 
 /**
- * Sign-in screen: which Huddle server this app talks to. Shown as a quiet row ("Server:
- * chat.acme.com · Change"), opened automatically when the build has no server baked in.
+ * Sign-in screen: which Broken server this app talks to. Shown as a quiet row ("Server:
+ * broken.team · Change"), opened automatically when the build has no server baked in.
  * The address is checked (GET /health) before it is saved.
  */
 export function ServerAddress({ onChanged }: { onChanged: () => void }) {
@@ -21,7 +21,7 @@ export function ServerAddress({ onChanged }: { onChanged: () => void }) {
 
   async function save() {
     const url = normalizeServerUrl(value);
-    if (!url) return setError('Enter a server address, like chat.acme.com or 192.168.1.20:8080');
+    if (!url) return setError('Enter a server address, like broken.team or 192.168.1.20:8080');
     setBusy(true);
     setError(null);
     const probe = await probeServer(url);
@@ -50,14 +50,14 @@ export function ServerAddress({ onChanged }: { onChanged: () => void }) {
 
   return (
     <View style={{ marginBottom: 20, padding: 14, borderRadius: 14, backgroundColor: t.accentSoft, gap: 8 }}>
-      <Text style={{ fontWeight: '700' }}>{missing ? 'Which Huddle server?' : 'Server'}</Text>
+      <Text style={{ fontWeight: '700' }}>{missing ? 'Which Broken server?' : 'Server'}</Text>
       <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18 }}>
-        The address you open Huddle at in a browser, for example chat.acme.com, or your computer’s address and port when it runs on your network (192.168.1.20:8080).
+        The address you open Broken at in a browser, for example broken.team, or your computer’s address and port when it runs on your network (192.168.1.20:8080).
       </Text>
       <Field
         value={value}
         onChangeText={setValue}
-        placeholder="chat.acme.com"
+        placeholder="broken.team"
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"

@@ -1,6 +1,6 @@
 /**
  * Plain-text helpers for content from outside (emails, feeds): HTML → readable text without ever
- * keeping markup, and XML entity decoding. Output is meant for Huddle's markup parser, which never
+ * keeping markup, and XML entity decoding. Output is meant for Broken's markup parser, which never
  * renders HTML, so the goal here is legibility — safety comes from never emitting HTML at all.
  */
 

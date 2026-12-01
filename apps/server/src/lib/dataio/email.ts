@@ -272,7 +272,7 @@ function messageBody(mail: InboundEmail) {
   return parts.join('\n').trim();
 }
 
-/** Deliver one email to every Huddle channel address it was sent to. */
+/** Deliver one email to every Broken channel address it was sent to. */
 export async function deliverInbound(mail: InboundEmail): Promise<InboundResult[]> {
   const results: InboundResult[] = [];
   const tokens = [...new Set(mail.to.map(tokenFor).filter((t): t is string => !!t))].slice(0, 5);

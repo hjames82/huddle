@@ -102,7 +102,7 @@ export function newClientSecret() {
 }
 
 /**
- * Each app has one bot user (users.is_bot, like Huddlebot); it can't sign in. harden (P0-7): it lives
+ * Each app has one bot user (users.is_bot, like Brokenbot); it can't sign in. harden (P0-7): it lives
  * on the reserved domain (nobody can register, switch to or sign in with such an address), has no
  * password and never holds a session (createSession refuses bots); it acts only through hdb_ API tokens.
  * A random address that already exists is never taken over (ON CONFLICT DO NOTHING + throw).

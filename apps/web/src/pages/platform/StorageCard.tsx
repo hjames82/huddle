@@ -86,7 +86,7 @@ export function StorageCard() {
       <SettingRow title="Region" description="Spaces: the region in the endpoint (nyc3, ams3…). AWS: the bucket’s region.">
         <TextSetting label="Region" value={s.regionSource === 'none' ? '' : s.region} source={s.regionSource} placeholder={s.region || 'us-east-1'} onSave={(v) => save({ region: v })} noneLabel="us-east-1" />
       </SettingRow>
-      <SettingRow title="Bucket" description="Keep it private (no public listing or reads): files are only served through Huddle or short-lived presigned links.">
+      <SettingRow title="Bucket" description="Keep it private (no public listing or reads): files are only served through Broken or short-lived presigned links.">
         <TextSetting label="Bucket" value={s.bucket} source={s.bucketSource} placeholder="huddle-files" onSave={(v) => save({ bucket: v })} />
       </SettingRow>
       <SettingRow title="Access key ID" description="Spaces: API → Spaces Keys. A key limited to this bucket is best.">
@@ -95,8 +95,8 @@ export function StorageCard() {
       <SettingRow title="Secret access key" description="Stored encrypted; never shown again.">
         <SecretField label="secret access key" status={s.secretAccessKey} onSave={(v) => save({ secretAccessKey: v })} />
       </SettingRow>
-      <SettingRow title="Path prefix" description="Optional folder inside the bucket, e.g. huddle/ (to share a bucket).">
-        <TextSetting label="Path prefix" value={s.prefix} source={s.prefixSource} placeholder="huddle/" onSave={(v) => save({ prefix: v })} noneLabel="None" />
+      <SettingRow title="Path prefix" description="Optional folder inside the bucket, e.g. broken/ (to share a bucket).">
+        <TextSetting label="Path prefix" value={s.prefix} source={s.prefixSource} placeholder="broken/" onSave={(v) => save({ prefix: v })} noneLabel="None" />
       </SettingRow>
       <SettingRow title="Path-style URLs" description="Bucket in the path instead of the host name. MinIO needs it; Spaces and AWS don’t.">
         <div className="wide-control">
@@ -104,7 +104,7 @@ export function StorageCard() {
           <SourceTag source={s.forcePathStyleSource} noneLabel="Automatic" />
         </div>
       </SettingRow>
-      <SettingRow title="Downloads straight from the bucket" description="After Huddle checks access, browsers get a 5-minute presigned link to the bucket instead of streaming through this server.">
+      <SettingRow title="Downloads straight from the bucket" description="After Broken checks access, browsers get a 5-minute presigned link to the bucket instead of streaming through this server.">
         <div className="wide-control">
           <Switch label="Presigned downloads" on={s.presignedDownloads} onChange={(v) => save({ presignedDownloads: v }).catch(() => {})} />
           <SourceTag source={s.presignedDownloadsSource} noneLabel="Off" />

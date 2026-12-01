@@ -393,7 +393,7 @@ export async function dataioPublicRoutes(app: FastifyInstance) {
     try {
       claims = jwt.verify(token, config.jwtSecret);
     } catch {
-      throw notFound('This download link has expired. Start it again from Huddle.');
+      throw notFound('This download link has expired. Start it again from Broken.');
     }
     if (claims?.p !== 'dataio-dl') throw notFound('Not found');
     const job = await loadJob(claims.j);
@@ -405,7 +405,7 @@ export async function dataioPublicRoutes(app: FastifyInstance) {
     if (job.expires_at && Date.parse(job.expires_at) < Date.now()) throw notFound('This export has expired');
     const ws = await one(`SELECT slug FROM workspaces WHERE id=$1`, [job.workspace_id]);
     const date = String(job.finished_at ?? job.created_at).slice(0, 10);
-    const name = job.kind === 'personal_export' ? `${ws?.slug ?? 'huddle'}-my-data-${date}.zip` : `${ws?.slug ?? 'huddle'}-export-${date}.zip`;
+    const name = job.kind === 'personal_export' ? `${ws?.slug ?? 'broken'}-my-data-${date}.zip` : `${ws?.slug ?? 'broken'}-export-${date}.zip`;
     await audit(job.workspace_id, claims.u, job.kind === 'personal_export' ? 'dataio.personal_export.downloaded' : 'dataio.export.downloaded', { type: 'export', id: job.id });
     reply
       .header('Content-Type', 'application/zip')

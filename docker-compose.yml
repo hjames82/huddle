@@ -1,4 +1,4 @@
-# Huddle — full stack in Docker. Same file for your laptop and for a DigitalOcean Droplet;
+# Broken — full stack in Docker. Same file for your laptop and for a DigitalOcean Droplet;
 # only .env changes. Start with:  ./scripts/setup.sh   (or see DEPLOY.md)
 name: huddle
 
@@ -40,7 +40,7 @@ services:
       # Email, GIF and Google keys can also be set in the Platform admin console (those win over these).
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
-      MAIL_FROM: ${MAIL_FROM:-Huddle <no-reply@localhost>}
+      MAIL_FROM: ${MAIL_FROM:-Broken <no-reply@localhost>}
       # Google sign-in (optional; the button only appears when both are set)
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}

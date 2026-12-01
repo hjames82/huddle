@@ -175,7 +175,7 @@ export async function notifyRoutes(app: FastifyInstance) {
         return { prefs };
       });
 
-      /** "Send test notification": goes to every enabled channel, even if you're looking at Huddle right now. */
+      /** "Send test notification": goes to every enabled channel, even if you're looking at Broken right now. */
       w.post('/notify/test', async (req) => {
         const t = req.tenant;
         const prefs = await loadPrefs(t.workspace.id, t.userId);
@@ -193,7 +193,7 @@ export async function notifyRoutes(app: FastifyInstance) {
           messageId: null,
           parentId: null,
           reason: 'test',
-          title: 'Huddle',
+          title: 'Broken',
           body: 'This is a test notification. If you can see it, notifications are working!',
           path: ch ? `/w/${t.workspace.id}/c/${ch.id}` : `/w/${t.workspace.id}`,
           sound: prefs.sounds,

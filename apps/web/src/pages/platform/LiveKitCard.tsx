@@ -29,7 +29,7 @@ export function LiveKitCard() {
       }
     >
       <SettingRow title="LiveKit URL" description="What apps connect to. With the bundled setup: wss://<your site>/livekit (Caddy forwards it).">
-        <TextSetting label="LiveKit URL" value={lk.url} source={lk.urlSource} placeholder="wss://chat.example.com/livekit" validate={liveKitUrlProblem} onSave={(v) => save({ url: v })} />
+        <TextSetting label="LiveKit URL" value={lk.url} source={lk.urlSource} placeholder="wss://broken.team/livekit" validate={liveKitUrlProblem} onSave={(v) => save({ url: v })} />
       </SettingRow>
       <SettingRow title="API URL (server → LiveKit)" description="Where this server calls LiveKit. Empty: the URL above. In Docker it’s http://livekit:7880.">
         <TextSetting label="API URL" noneLabel="Same as URL" value={lk.apiUrlSource === 'none' ? '' : lk.apiUrl} source={lk.apiUrlSource} placeholder={lk.apiUrl || 'http://livekit:7880'} onSave={(v) => save({ apiUrl: v })} />

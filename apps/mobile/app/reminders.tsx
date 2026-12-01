@@ -132,7 +132,7 @@ export default function RemindersScreen() {
           <Button title="Add reminder" onPress={add} disabled={!text.trim() || !parsed} loading={busy} />
           <Text style={{ color: t.muted, fontSize: 13 }}>Tip: type /remind me to … in any conversation, or long-press a message.</Text>
         </View>
-        {cx.reminders.length === 0 ? <Empty icon="clock" title="No reminders" body="Huddlebot will message you when a reminder is due." /> : null}
+        {cx.reminders.length === 0 ? <Empty icon="clock" title="No reminders" body="Brokenbot will message you when a reminder is due." /> : null}
         {due.length ? <SectionTitle>Due</SectionTitle> : null}
         {due.map(row)}
         {upcoming.length ? <SectionTitle>Upcoming</SectionTitle> : null}

@@ -1,5 +1,5 @@
 /**
- * Platform administration: the people who run a Huddle install (not workspace admins).
+ * Platform administration: the people who run a Broken install (not workspace admins).
  *
  * Shared by the server (validation) and the web console. Secrets are write-only: the API only
  * ever returns a SecretStatus for them, never the value.
@@ -75,7 +75,7 @@ export const EMAIL_PROVIDERS: { id: EmailProvider; label: string; hint: string }
 /** `Name <email@example.com>` or a bare address. null when valid, else a message. */
 export function mailFromProblem(v: string): string | null {
   const s = v.trim();
-  if (!s) return 'Enter a sender, like Huddle <no-reply@example.com>';
+  if (!s) return 'Enter a sender, like Broken <no-reply@example.com>';
   if (s.length > 200) return 'Too long';
   const m = /^(?:"?([^"<>\r\n]*?)"?\s*<([^<>\s]+)>|([^<>\s]+))$/.exec(s);
   const email = m ? (m[2] ?? m[3]) : null;

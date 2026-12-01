@@ -42,7 +42,7 @@ export function protectedResourceMetadata() {
     authorization_servers: [issuer()],
     scopes_supported: [...MCP_SCOPES, ...MCP_OPTIONAL_SCOPES],
     bearer_methods_supported: ['header'],
-    resource_name: 'Huddle',
+    resource_name: 'Broken',
     resource_documentation: `${config.appUrl}/developers`,
   };
 }

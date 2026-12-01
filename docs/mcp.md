@@ -1,12 +1,12 @@
-# MCP in Huddle
+# MCP in Broken
 
-Huddle speaks the [Model Context Protocol](https://modelcontextprotocol.io) in both directions:
+Broken speaks the [Model Context Protocol](https://modelcontextprotocol.io) in both directions:
 
-- **A. Huddle as an MCP server.** Claude Desktop, claude.ai, Claude Code and other MCP clients can
+- **A. Broken as an MCP server.** Claude Desktop, claude.ai, Claude Code and other MCP clients can
   read and act in a workspace as the signed-in person: search, read channels and threads, post,
   react, see their Today inbox and action items, set their status and create reminders.
-- **B. MCP inside Huddle.** *Ask Huddle AI* (`/ask` and the **Ask AI** panel) answers questions with
-  Claude, using what the asker can see in Huddle plus remote MCP servers an admin connected
+- **B. MCP inside Broken.** *Ask Broken AI* (`/ask` and the **Ask AI** panel) answers questions with
+  Claude, using what the asker can see in Broken plus remote MCP servers an admin connected
   (**Admin → AI → Connected tools**).
 
 Code: `apps/server/src/routes/mcp.ts`, `apps/server/src/lib/mcp/*` (server, OAuth, tools, remote
@@ -17,26 +17,26 @@ migration `apps/server/migrations/009_mcp.sql`, tests `apps/server/test/mcp.test
 
 ---
 
-## A. Connect an MCP client to Huddle
+## A. Connect an MCP client to Broken
 
-The server URL is your Huddle address plus `/mcp`, e.g. `https://chat.example.com/mcp` (it is shown in
-**Account & security → Connected apps → Connect an app** and in **Admin → AI → Huddle MCP server**).
+The server URL is your Broken address plus `/mcp`, e.g. `https://broken.team/mcp` (it is shown in
+**Account & security → Connected apps → Connect an app** and in **Admin → AI → Broken MCP server**).
 Locally (no Caddy) it is the API port: `http://localhost:4000/mcp`.
 
 ### Claude Code
 
 ```bash
-claude mcp add --transport http huddle https://chat.example.com/mcp
+claude mcp add --transport http broken https://broken.team/mcp
 ```
 
-Then run `/mcp` in Claude Code and choose **Authenticate**: a browser opens Huddle's consent page
+Then run `/mcp` in Claude Code and choose **Authenticate**: a browser opens Broken's consent page
 ("Claude Code wants to access Acme as you"), you pick the workspace, untick anything you don't
 want to allow, and click **Allow**.
 
 ### Claude Desktop / claude.ai
 
-Settings → **Connectors** → **Add custom connector** → paste `https://chat.example.com/mcp` →
-**Connect**, and allow it on Huddle's consent page.
+Settings → **Connectors** → **Add custom connector** → paste `https://broken.team/mcp` →
+**Connect**, and allow it on Broken's consent page.
 
 ### Other clients (config file)
 
@@ -45,7 +45,7 @@ Clients that support remote servers with OAuth:
 ```json
 {
   "mcpServers": {
-    "huddle": { "type": "http", "url": "https://chat.example.com/mcp" }
+    "broken": { "type": "http", "url": "https://broken.team/mcp" }
   }
 }
 ```
@@ -56,9 +56,9 @@ API tokens) as a bearer token — it acts as you with the permissions you picked
 ```json
 {
   "mcpServers": {
-    "huddle": {
+    "broken": {
       "type": "http",
-      "url": "https://chat.example.com/mcp",
+      "url": "https://broken.team/mcp",
       "headers": { "Authorization": "Bearer hdp_…" }
     }
   }
@@ -102,7 +102,7 @@ up on #channel" with the transcript attached.
 - **Scopes**: the token's scopes are checked per tool; a missing scope returns a tool error naming it.
 - **Rate limits**: each tool call counts against the apps platform's per-token tiers (e.g. search is
   Tier 2 = 20/min, posting 60/min per conversation), plus 300 requests/min per token to `/mcp`.
-- **Workspace setting** `mcpAccess` (**Admin → AI → Huddle MCP server**): `members` (default — guests
+- **Workspace setting** `mcpAccess` (**Admin → AI → Broken MCP server**): `members` (default — guests
   can't), `everyone`, or `off`. Off refuses every token at once (403).
 - **Audit log**: `mcp.authorized` (consent), `mcp.connected` (a client initialised a session; once an
   hour per token, with client name, version and IP), `mcp.disconnected`.
@@ -112,10 +112,10 @@ up on #channel" with the transcript attached.
 Discovery follows the MCP authorization spec:
 
 1. `POST /mcp` without a token → `401` with
-   `WWW-Authenticate: Bearer resource_metadata="https://chat.example.com/.well-known/oauth-protected-resource/mcp"`.
+   `WWW-Authenticate: Bearer resource_metadata="https://broken.team/.well-known/oauth-protected-resource/mcp"`.
 2. `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728) names the authorization server;
    `GET /.well-known/oauth-authorization-server` (RFC 8414) lists the endpoints:
-   - authorization: `https://chat.example.com/oauth/mcp` (the web app's consent page)
+   - authorization: `https://broken.team/oauth/mcp` (the web app's consent page)
    - token: `/api/mcp/oauth/token` · registration: `/api/mcp/oauth/register` · revocation: `/api/mcp/oauth/revoke`
 3. **Dynamic client registration** (RFC 7591): public clients only (`token_endpoint_auth_method: none`).
    Redirect URIs must be https, `http://localhost`/`127.0.0.1` (native apps) or a private-use scheme
@@ -144,8 +144,8 @@ available when asked for.
 - **Same permissions as the person, nothing more.** Every tool runs an `/api/v1` method or the real
   workspace route as the token, so channel visibility, guest isolation (guests only see — and only get
   the names of — people who share a conversation with them), `showEmailTo` redaction and archived
-  channels all apply. Deleted accounts appear as "Deleted user". The same holds for Ask Huddle AI's
-  Huddle tools.
+  channels all apply. Deleted accounts appear as "Deleted user". The same holds for Ask Broken AI's
+  Broken tools.
 - **Bot tokens are refused** at `/mcp`.
 - **Token lifetime.** OAuth tokens issued to MCP clients and personal tokens are API tokens, not device
   sessions: an admin's per-workspace "sign out everywhere" doesn't end them (disconnect the app in
@@ -154,18 +154,18 @@ available when asked for.
   is suspended.
 - MCP and `/api/v1` share one per-token rate budget.
 
-## B. Ask Huddle AI (MCP inside Huddle)
+## B. Ask Broken AI (MCP inside Broken)
 
 **Needs** a workspace Anthropic key (Admin → AI). Without one, `/ask` and the Ask AI button are hidden.
 
 - **Use it**: type `/ask what did we decide about the launch?` in any conversation (the answer appears
   in place, only for you, and grows as Claude writes), or click **Ask AI** in the top bar (web) /
-  **You → Ask Huddle AI** (mobile). **Share to channel** posts the answer as you, through the normal
+  **You → Ask Broken AI** (mobile). **Share to channel** posts the answer as you, through the normal
   message route (so you can only share where you can post).
-- **What Claude can use**: (a) Huddle tools run *as you* on the server — `search_messages`,
+- **What Claude can use**: (a) Broken tools run *as you* on the server — `search_messages`,
   `list_channels`, `read_channel`, `read_thread` (read-only, through the same API methods as the MCP
   server); (b) the remote MCP servers in **Admin → AI → Connected tools** (members only, not guests).
-- **Admin → AI**: turn Ask Huddle AI on/off, set questions per person per hour (default 20), and
+- **Admin → AI**: turn Ask Broken AI on/off, set questions per person per hour (default 20), and
   connect tool servers: name (what Claude calls it), https URL, optional bearer token (stored
   encrypted in `workspace_secrets`; write-only — only `•••• abcd` comes back), and an allow-list of
   tool names (empty = all the server's tools). Changes are audited (`ai.mcp_server_added|updated|removed`).
@@ -194,7 +194,7 @@ never call the API.
 - The MCP server is stateless: no server-to-client notifications or resource subscriptions yet
   (`onAppEvent` from the apps platform is the hook for them).
 - Rate-limit counters are per instance (like the rest of the apps platform).
-- Ask Huddle AI has no "test connection" for tool servers (Anthropic connects to them, not Huddle);
+- Ask Broken AI has no "test connection" for tool servers (Anthropic connects to them, not Broken);
   a misconfigured server shows up as an error on the next answer.
 - Remote tool servers can have side effects; the system prompt tells Claude to change things only when
   the person asked, but admins should allow-list read-only tools where possible.

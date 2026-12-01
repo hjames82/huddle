@@ -1,7 +1,7 @@
 # Workflow Builder
 
 Automate routine work without code: welcome people who join a channel, collect requests with a
-form, ask someone to approve, post a daily standup, or connect Huddle to other tools (Zapier, Make,
+form, ask someone to approve, post a daily standup, or connect Broken to other tools (Zapier, Make,
 n8n, your own scripts) with webhooks in and HTTP requests out.
 
 - **Web**: More → **Workflows** (`/w/:wid/workflows`), ⚡ in a channel’s header and in the composer, **Admin → Workflows**.
@@ -97,7 +97,7 @@ variables that aren’t available yet.
 curl -X POST -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: deploy-512' \
   -d '{"title":"Deploy #512 finished","url":"https://ci.example.com/runs/512"}' \
-  https://chat.example.com/api/workflows/hooks/hdwf_…
+  https://broken.team/api/workflows/hooks/hdwf_…
 # 202 {"ok":true,"runId":"…","duplicate":false}
 ```
 

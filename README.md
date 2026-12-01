@@ -1,4 +1,4 @@
-# Huddle
+# Broken
 
 A multi-tenant team chat app — channels, DMs, threads, reactions, files, search — built to be
 **simpler to use than Slack** and to give **workspace admins far more control**.
@@ -25,7 +25,7 @@ button is only shown when the server will actually allow the action.
 - **Mentions:** @people, @user groups (`@design`), and `@here`/`@channel`.
 - **Message actions:** edit and delete, pins, saved items, message links, share/forward, and mark as unread with a "New messages" line.
 - **Media:** link previews (protected against SSRF), file and image uploads with an image viewer, and a Files browser.
-- **Writing:** drafts synced across devices, scheduled messages, reminders from Huddlebot, and a `/` command menu (`/remind`, `/status`, `/dnd`, `/invite`, `/msg`, `/shrug`…).
+- **Writing:** drafts synced across devices, scheduled messages, reminders from Brokenbot, and a `/` command menu (`/remind`, `/status`, `/dnd`, `/invite`, `/msg`, `/shrug`…).
 - **Search:** Slack-style filters (`from:`, `in:`, `has:link`, `before:`, `during:`…) across messages, files, channels and people.
 - **Feeds and email into channels:** `/feed subscribe <url>` posts new RSS/Atom items to a channel; admins can give a channel its own email address (Brevo inbound parsing or any JSON/MIME webhook), limited to sender domains if they like.
 - **GIFs:** search GIPHY from the composer or preview with `/giphy cats` (Send / Shuffle / Cancel, only you see it). The key stays on the server; admins choose on/off and the content rating; reduced motion and an "Autoplay GIFs" preference are respected.
@@ -43,7 +43,7 @@ button is only shown when the server will actually allow the action.
 - **Public REST API v1:** Slack-style methods (`chat.postMessage`, `conversations.history`, `users.list`, `files.upload`, `search.messages`…) with plain JSON, cursors, tiered rate limits, idempotency keys and an OpenAPI 3.1 document. Personal tokens (`hdp_…`) for scripts: scoped, expiring, revocable.
 - **Data in and out:** incoming webhooks per channel, the Events API (signed, retried, SSRF-protected), app slash commands in the `/` menu, and interactive messages with buttons and menus on web and mobile.
 - **Control:** Admin → Apps (scopes, who installed, last activity, turn off, uninstall, everyone's tokens, who can build/install apps), and a platform-wide "Allow third-party apps" switch.
-- **MCP** ([docs/mcp.md](docs/mcp.md)): Huddle is an MCP server at `/mcp` (OAuth 2.1 + PKCE with dynamic client registration, or a personal token) so Claude Desktop, Claude Code and other MCP apps can search, read, post, react, see Today and action items, set status and create reminders as you; Account & security → Connected apps. *Ask Huddle AI* (`/ask`, the Ask AI panel, mobile screen) answers questions with Claude from what you can see plus admin-connected remote MCP servers (Admin → AI → Connected tools).
+- **MCP** ([docs/mcp.md](docs/mcp.md)): Broken is an MCP server at `/mcp` (OAuth 2.1 + PKCE with dynamic client registration, or a personal token) so Claude Desktop, Claude Code and other MCP apps can search, read, post, react, see Today and action items, set status and create reminders as you; Account & security → Connected apps. *Ask Broken AI* (`/ask`, the Ask AI panel, mobile screen) answers questions with Claude from what you can see plus admin-connected remote MCP servers (Admin → AI → Connected tools).
 **Collaboration** (collab)
 - **Polls:** `/poll "Question" "Option A" "Option B"` or *+ → Create a poll* (2–10 options, single or multiple choice, anonymous, optional closing time). Vote and change your vote with one tap, live result bars and voters (never for anonymous polls — not even for the creator or admins); the creator or an admin can close and reopen. Works in channels, threads and DMs, on web and mobile.
 - **Canvases:** a *Canvas* tab on every channel and DM, plus standalone canvases you share with people, channels or the whole workspace (*Can view* / *Can edit*; guests read-only). Real-time co-editing (Yjs over the existing Socket.IO connection) with live cursors, headings, lists, checklists, quotes, code, tables, images, links, @mentions and #channels. Version history with restore, *Download as Markdown*. Mobile renders canvases natively and lets you tick checklists.
@@ -91,7 +91,7 @@ button is only shown when the server will actually allow the action.
 | Files | On/off, plus a per-file size limit. |
 | Visibility | Audit log of admin actions, a 14-day activity chart, and a full JSON export (owners only). |
 | Import & export | Import a Slack export ZIP (preview first, live progress, re-import never duplicates, people matched by email and imported history claimed when they join), a Slack-compatible ZIP export for owners (dates, channels, CSV, files, optionally DMs) with an emailed download that's deleted after 7 days, per-channel CSV (public channels: admins; private channels and DMs: owners), and "Download my data" for everyone. |
-| AI | The workspace's own Anthropic API key (write-only, verify button), AI summaries on/off, summaries per person per hour; Ask Huddle AI on/off and hourly limit, connected MCP tool servers, who may connect MCP apps (and everyone's connections). |
+| AI | The workspace's own Anthropic API key (write-only, verify button), AI summaries on/off, summaries per person per hour; Ask Broken AI on/off and hourly limit, connected MCP tool servers, who may connect MCP apps (and everyone's connections). |
 
 **Platform control** (Platform admin console at `/platform`, for the people who run the server)
 
@@ -152,7 +152,7 @@ pnpm dev:mobile    # Expo dev server (see apps/mobile/README.md)
 ```
 
 **iOS app on your Mac (Xcode, no Expo Go or EAS):** the Xcode project is committed in
-`apps/mobile/ios`. `./scripts/ios-setup.sh` installs everything and points the app at your Huddle
+`apps/mobile/ios`. `./scripts/ios-setup.sh` installs everything and points the app at your Broken
 server, then `pnpm ios:build` (Simulator), `pnpm ios:build --device` (your iPhone) or
 `pnpm ios:build --archive` (TestFlight). See [apps/mobile/README.md → iOS app](apps/mobile/README.md#ios-app-xcode-on-your-mac).
 
@@ -169,7 +169,7 @@ pnpm typecheck && pnpm test
 ```
 
 Updates the code, rebuilds and restarts the web app in Docker, builds the Android APK
-(`dist/huddle-android.apk`) and installs it on a phone plugged in by USB, and builds the iOS app
+(`dist/broken-android.apk`) and installs it on a phone plugged in by USB, and builds the iOS app
 and launches it in the Simulator (`--ios-device` for a connected iPhone). The phone apps point at
 this Mac (`http://<Wi-Fi IP>:<web port>`; override with `--server`). The first run installs Java 17
 and the Android SDK with Homebrew and takes a while; Xcode must already be installed for iOS.
@@ -182,7 +182,7 @@ and the Android SDK with Homebrew and takes a while; Xcode must already be insta
 ```
 
 ```bash
-./scripts/setup.sh chat.example.com      # server with a domain: automatic HTTPS
+./scripts/setup.sh broken.team      # server with a domain: automatic HTTPS
 ```
 
 This starts three containers: Postgres, the API server, and Caddy (which serves the web app and

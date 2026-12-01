@@ -66,7 +66,7 @@ function Requests() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
       >
         <Text style={{ color: t.muted, fontSize: 14, lineHeight: 20 }}>
-          Members can ask for a channel or an invite when they can’t do it themselves. Approving does it for them; Huddlebot tells them either way.
+          Members can ask for a channel or an invite when they can’t do it themselves. Approving does it for them; Brokenbot tells them either way.
         </Text>
         <Segmented
           value={filter}
@@ -119,7 +119,7 @@ function Requests() {
       <Sheet visible={!!denying} onClose={() => setDenying(null)} title="Deny request">
         <View style={{ padding: 16 }}>
           <Text style={{ color: t.muted, marginBottom: 10 }}>{denying ? describeRequest(denying) : ''}</Text>
-          <Field label="Note (optional)" value={note} onChangeText={setNote} multiline placeholder="Huddlebot sends them this" />
+          <Field label="Note (optional)" value={note} onChangeText={setNote} multiline placeholder="Brokenbot sends them this" />
           <Button kind="danger" title="Deny request" loading={!!denying && busy === denying.id} onPress={() => denying && decide(denying, false)} />
         </View>
       </Sheet>

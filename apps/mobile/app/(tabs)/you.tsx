@@ -63,7 +63,7 @@ export default function You() {
   }
 
   function signOut() {
-    Alert.alert('Sign out of Huddle?', undefined, [
+    Alert.alert('Sign out of Broken?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => void actions.signOut().then(() => router.replace('/sign-in')) },
     ]);

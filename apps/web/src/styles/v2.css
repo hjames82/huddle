@@ -1,5 +1,5 @@
 /*
- * Huddle v2 identity (docs/design/v2/V2Desktop.dc.html): soft rounded surfaces, pill buttons,
+ * Broken v2 identity (docs/design/v2/V2Desktop.dc.html): soft rounded surfaces, pill buttons,
  * round avatars, grouped posts with an inline action cluster, tagged messages as cards and a
  * floating composer. Loaded after the area stylesheets so the shared components read the same
  * everywhere; colours come only from the palette tokens (tokens.css).

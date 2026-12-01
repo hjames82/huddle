@@ -9,7 +9,7 @@ import type { ZipWriter } from './zip';
  *
  * Workspace export (owners): standalone canvases and every list, plus the canvases of the channels
  * being exported (DM canvases only when DMs are included). Personal export: the canvases and lists
- * the person created. Huddle's Slack importer doesn't read these folders back (Slack has no such
+ * the person created. Broken's Slack importer doesn't read these folders back (Slack has no such
  * objects); they're for keeping and for other tools.
  */
 const safe = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_').slice(0, 80) || 'untitled';

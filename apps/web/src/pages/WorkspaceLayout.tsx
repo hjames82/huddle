@@ -78,7 +78,7 @@ function ShellInner() {
   // Document title shows total unread mentions.
   const mentions = channels.reduce((n, c) => n + (c.muted ? 0 : c.mentionCount ?? 0), 0);
   useEffect(() => {
-    document.title = mentions ? `(${mentions}) Huddle` : 'Huddle';
+    document.title = mentions ? `(${mentions}) Broken` : 'Broken';
   }, [mentions]);
 
   return (

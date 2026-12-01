@@ -392,7 +392,7 @@ export function RemindersPage() {
         </p>
         {reminders.length === 0 && (
           <Empty icon="alarm" title="No reminders">
-            Huddlebot will message you when a reminder is due.
+            Brokenbot will message you when a reminder is due.
           </Empty>
         )}
         {due.length > 0 && (

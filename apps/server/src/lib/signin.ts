@@ -71,7 +71,7 @@ export async function upsertExternalUser(id: ExternalIdentity): Promise<{ user: 
     if (byEmail) {
       if (byEmail.is_bot) throw new HttpError(403, 'cannot_sign_in', 'This account cannot sign in');
       if (byEmail[col] && byEmail[col] !== id.sub)
-        throw new HttpError(409, 'provider_conflict', `This email’s Huddle account is linked to a different ${PROVIDER_LABEL[id.provider]} account.`);
+        throw new HttpError(409, 'provider_conflict', `This email’s Broken account is linked to a different ${PROVIDER_LABEL[id.provider]} account.`);
       if (!byEmail.email_verified_at) {
         await q(`UPDATE users SET password_hash=NULL WHERE id=$1`, [byEmail.id], c);
         await revokeSessions(byEmail.id, {}, c);
@@ -101,7 +101,7 @@ export async function linkExternalIdentity(userId: string, id: ExternalIdentity)
   await tx(async (c) => {
     const other = await one(`SELECT id FROM users WHERE ${col}=$1`, [id.sub], c);
     if (other && other.id !== userId)
-      throw new HttpError(409, 'provider_in_use', `That ${PROVIDER_LABEL[id.provider]} account is already linked to another Huddle account.`);
+      throw new HttpError(409, 'provider_in_use', `That ${PROVIDER_LABEL[id.provider]} account is already linked to another Broken account.`);
     const me = await one(`SELECT * FROM users WHERE id=$1 FOR UPDATE`, [userId], c);
     if (!me || me.disabled_at) throw new HttpError(401, 'unauthorized', 'Please sign in again');
     if (me[col] && me[col] !== id.sub)

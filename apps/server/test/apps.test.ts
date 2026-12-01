@@ -511,7 +511,7 @@ describe('Events API', () => {
       expect(await runAppDeliveries(new Date(t2 + 3600_000))).toBe(0);
       expect(hits.filter((h) => h.json?.event?.text === 'will fail')).toHaveLength(3);
 
-      // disableAfter reached: events off, an audit entry, and a Huddlebot DM to the developer.
+      // disableAfter reached: events off, an audit entry, and a Brokenbot DM to the developer.
       const appRow = await one(`SELECT events_disabled_at FROM apps WHERE id=$1`, [a.appId]);
       expect(appRow.events_disabled_at).not.toBeNull();
       expect((await q(`SELECT 1 FROM audit_log WHERE workspace_id=$1 AND action='app.events_disabled'`, [w])).length).toBe(1);

@@ -65,7 +65,7 @@ export function postJson(url: string, body: string, headers: Record<string, stri
         method: 'POST',
         agent: false,
         lookup: guardedLookup(allowAny) as unknown as net.LookupFunction,
-        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'User-Agent': 'Huddle-Apps/1.0', ...headers },
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'User-Agent': 'Broken-Apps/1.0', ...headers },
       },
       (res) => {
         const chunks: Buffer[] = [];

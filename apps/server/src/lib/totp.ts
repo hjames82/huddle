@@ -80,7 +80,7 @@ export function verifyTotp(secret: string, code: string, at = Date.now()): numbe
   return null;
 }
 
-export function otpauthUrl(secret: string, account: string, issuer = 'Huddle'): string {
+export function otpauthUrl(secret: string, account: string, issuer = 'Broken'): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${DIGITS}&period=${STEP}`;
 }

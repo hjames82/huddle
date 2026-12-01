@@ -47,7 +47,7 @@ function InvitePeople() {
         return;
       }
       const r = await api.createInvite(ws.id, { email: email.trim() || undefined, role, channelIds: role === 'guest' ? channels : [], ...(role === 'guest' ? { guestExpiresAt, guestKind } : {}) });
-      await Share.share({ message: `Join ${ws.name} on Huddle: ${r.url}` });
+      await Share.share({ message: `Join ${ws.name} on Broken: ${r.url}` });
       router.back();
     } catch (e) {
       Alert.alert(asRequest ? 'Could not send request' : 'Could not create invite', errorMessage(e));

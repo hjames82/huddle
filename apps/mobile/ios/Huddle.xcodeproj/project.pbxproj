@@ -324,6 +324,7 @@ fi
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
 				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_ENTITLEMENTS = Huddle/Huddle.entitlements;
 			};
 			name = Debug;
 		};
@@ -352,6 +353,7 @@ fi
 				VERSIONING_SYSTEM = "apple-generic";
 				ENABLE_BITCODE = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_ENTITLEMENTS = Huddle/Huddle.entitlements;
 			};
 			name = Release;
 		};

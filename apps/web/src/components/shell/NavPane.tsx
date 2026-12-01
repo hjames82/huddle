@@ -298,7 +298,7 @@ export function NavPane() {
                     <Icon name="bot" size={13} strokeWidth={2.2} />
                   </span>
                 </span>
-                <span className="side-label">Huddlebot</span>
+                <span className="side-label">Brokenbot</span>
                 {!!botDm?.mentionCount && <span className="side-badge">{botDm.mentionCount}</span>}
               </button>
             </li>

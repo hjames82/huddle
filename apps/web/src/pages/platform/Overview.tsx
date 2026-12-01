@@ -17,7 +17,7 @@ export function PlatformOverview() {
       <div className="stat-row">
         <Stat label="Workspaces" value={t.workspaces} sub={t.suspendedWorkspaces ? `${t.suspendedWorkspaces} suspended` : 'None suspended'} />
         <Stat label="People" value={t.users} sub={t.disabledUsers ? `${t.disabledUsers} disabled` : 'None disabled'} />
-        <Stat label="Active in 7 days" value={t.activeUsers7d} sub="Used Huddle on any device" />
+        <Stat label="Active in 7 days" value={t.activeUsers7d} sub="Used Broken on any device" />
         <Stat label="Messages, 24 hours" value={t.messages24h} sub={`${t.messages7d.toLocaleString()} in 7 days`} />
         <Stat label="Storage used" text={formatBytes(o.storageBytes)} sub="Uploaded files on this server" />
       </div>

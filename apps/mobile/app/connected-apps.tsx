@@ -34,13 +34,13 @@ export default function ConnectedAppsScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[{ padding: 16, gap: 12 }, readable()]}>
-      <Text style={{ color: t.muted }}>AI apps that use Huddle through MCP act as you in this workspace, with the permissions you allowed.</Text>
+      <Text style={{ color: t.muted }}>AI apps that use Broken through MCP act as you in this workspace, with the permissions you allowed.</Text>
       <ErrorText>{error}</ErrorText>
       {info && !info.allowed ? <Notice icon="info">{info.access === 'off' ? 'An admin turned off MCP connections here.' : 'Guests can’t connect MCP apps here.'}</Notice> : null}
       {info?.allowed ? (
         <View style={{ gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
           <Text style={{ fontWeight: '900' }}>Connect an app</Text>
-          <Text style={{ color: t.muted, fontSize: 14 }}>Add this server URL in Claude (Settings → Connectors) or another MCP app, then sign in to Huddle.</Text>
+          <Text style={{ color: t.muted, fontSize: 14 }}>Add this server URL in Claude (Settings → Connectors) or another MCP app, then sign in to Broken.</Text>
           <Text selectable style={{ fontFamily: 'monospace', fontSize: 13 }}>{info.url}</Text>
           <Button size="sm" kind="secondary" icon="share" title="Share URL" onPress={() => Share.share({ message: info.url })} />
         </View>

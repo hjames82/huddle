@@ -146,7 +146,7 @@ export async function deliver(
       });
     }
   }
-  // Browsers get a push only when no Huddle tab is open (an open tab shows the in-tab notification).
+  // Browsers get a push only when no Broken tab is open (an open tab shows the in-tab notification).
   if (prefs.webPush && (opts.force || !hasOpenWebTab(clients))) web = await sendWebPush(userId, payload);
   return { inApp: !!io, mobile, web };
 }

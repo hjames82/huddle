@@ -333,7 +333,7 @@ function SignIn({ onServerChanged }: { onServerChanged: () => void }) {
         <View style={[readable(), { paddingHorizontal: 24 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <BrandMark size={46} />
-            <Text style={{ color: t.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.6 }}>Huddle</Text>
+            <Text style={{ color: t.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.6 }}>Broken</Text>
           </View>
           <Text style={{ color: t.muted, fontSize: 16, marginTop: 14, lineHeight: 23 }}>See what needs you, decide together, get things done.</Text>
         </View>

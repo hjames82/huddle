@@ -53,7 +53,7 @@ export function workflowRequest(method: string, url: string, headers: Record<str
         agent: false,
         lookup: guardedLookup(allowListed(host)) as unknown as net.LookupFunction,
         headers: {
-          'User-Agent': 'Huddle-Workflows/1.0',
+          'User-Agent': 'Broken-Workflows/1.0',
           Accept: 'application/json, text/plain;q=0.9, */*;q=0.5',
           ...(body !== null ? { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': String(Buffer.byteLength(body)) } : {}),
           ...headers,

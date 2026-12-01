@@ -12,7 +12,7 @@ import { Menu, type MenuEntry } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
 
 /**
- * "Ask Huddle AI" on the web: a button in the top bar that opens a side panel (ask, watch the
+ * "Ask Broken AI" on the web: a button in the top bar that opens a side panel (ask, watch the
  * answer appear, share it), and the answer card for `/ask` replies in a conversation. Answers are
  * private to the asker; "Share to channel" posts them as you.
  */
@@ -51,7 +51,7 @@ export function AskAiButton() {
   if (!info?.available) return null;
   return (
     <>
-      <button type="button" className={`tb-btn tb-ask ${open ? 'is-open' : ''}`} aria-label="Ask Huddle AI" aria-expanded={open} data-tooltip="Ask Huddle AI" data-tooltip-below onClick={() => setOpen((v) => !v)}>
+      <button type="button" className={`tb-btn tb-ask ${open ? 'is-open' : ''}`} aria-label="Ask Broken AI" aria-expanded={open} data-tooltip="Ask Broken AI" data-tooltip-below onClick={() => setOpen((v) => !v)}>
         <Icon name="bot" size={17} />
         <span className="tb-ask-label">Ask AI</span>
       </button>
@@ -171,10 +171,10 @@ function AskPanel({ info, onClose }: { info: AssistantInfo; onClose: () => void 
   }
 
   return (
-    <aside className="ask-panel" role="dialog" aria-label="Ask Huddle AI">
+    <aside className="ask-panel" role="dialog" aria-label="Ask Broken AI">
       <div className="panel-head">
         <div className="panel-title">
-          <h2>Ask Huddle AI</h2>
+          <h2>Ask Broken AI</h2>
           <span className="panel-sub">Only you see answers</span>
         </div>
         <div className="panel-actions">
@@ -190,7 +190,7 @@ function AskPanel({ info, onClose }: { info: AssistantInfo; onClose: () => void 
             <h3>Ask about your conversations</h3>
             <p className="muted">“What did we decide about the launch?” · “Summarize #design this week” · “Who’s working on onboarding?”</p>
             <p className="muted small">
-              Huddle AI only sees conversations you can see{info.remote.length ? `, plus ${info.remote.map((r) => r.name).join(', ')}` : ''}. You can also type <code>/ask</code> in any conversation.
+              Broken AI only sees conversations you can see{info.remote.length ? `, plus ${info.remote.map((r) => r.name).join(', ')}` : ''}. You can also type <code>/ask</code> in any conversation.
             </p>
           </div>
         )}
@@ -231,7 +231,7 @@ function AskPanel({ info, onClose }: { info: AssistantInfo; onClose: () => void 
           rows={2}
           maxLength={ASK_MAX_QUESTION}
           placeholder="Ask a question…"
-          aria-label="Question for Huddle AI"
+          aria-label="Question for Broken AI"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {

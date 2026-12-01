@@ -8,7 +8,7 @@ import { EMAIL_REASONS } from './decide';
 import { isActiveSomewhere, userClients } from './presence';
 
 /**
- * Missed-activity emails. When someone has unread DMs/mentions and hasn't used Huddle for
+ * Missed-activity emails. When someone has unread DMs/mentions and hasn't used Broken for
  * their chosen delay, send ONE email summarizing them (at most one per window). Runs every
  * tick on every instance: each person is claimed with FOR UPDATE SKIP LOCKED, so nobody is
  * emailed twice, and the email is sent before the transaction commits — a failed send is retried.

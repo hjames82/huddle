@@ -126,7 +126,7 @@ export function NewChannelModal({ onClose }: { onClose: () => void }) {
             </span>
           </label>
           {(!canPublic || !canPrivate) && <p className="hint">Your admins limited who can create some kinds of channels.</p>}
-          {asRequest && <p className="hint-box">An admin approves new {kind} channels here. We’ll send them your request, and Huddlebot lets you know when it’s decided.</p>}
+          {asRequest && <p className="hint-box">An admin approves new {kind} channels here. We’ll send them your request, and Brokenbot lets you know when it’s decided.</p>}
         </fieldset>
         {err && <div className="error-box">{err}</div>}
         <div className="form-actions">

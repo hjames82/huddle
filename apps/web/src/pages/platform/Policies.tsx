@@ -162,13 +162,13 @@ export function PlatformPoliciesPage({ twoFactorEnabled }: { twoFactorEnabled: b
 
       <section className="card policy-group">
         <h3>Announcement banner</h3>
-        <p className="muted small">Shown at the top of Huddle to everyone who is signed in, on web and mobile. People can dismiss it; they see it again when you change it. Leave empty for no banner.</p>
+        <p className="muted small">Shown at the top of Broken to everyone who is signed in, on web and mobile. People can dismiss it; they see it again when you change it. Leave empty for no banner.</p>
         <div className="announcement-editor">
           <textarea
             rows={2}
             maxLength={ANNOUNCEMENT_MAX}
             aria-label="Announcement text"
-            placeholder="e.g. Huddle will be down for maintenance on Sunday from 22:00 to 23:00 UTC."
+            placeholder="e.g. Broken will be down for maintenance on Sunday from 22:00 to 23:00 UTC."
             value={d.announcementText}
             onChange={(e) => set('announcementText', e.target.value)}
           />

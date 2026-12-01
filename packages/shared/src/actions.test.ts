@@ -22,7 +22,7 @@ import { DEFAULT_WORKSPACE_SETTINGS } from './types';
 const intent = (o: Partial<MessageIntent> = {}): MessageIntent => ({ kind: 'action', dueAt: null, closedAt: null, closedBy: null, targets: [], ...o });
 
 describe('intent tags', () => {
-  it('parses /fyi, /action and /needs-reply shortcuts (/ask is Huddle AI)', () => {
+  it('parses /fyi, /action and /needs-reply shortcuts (/ask is Broken AI)', () => {
     expect(parseIntentShortcut('/fyi deploy is done')).toEqual({ intent: 'fyi', rest: 'deploy is done' });
     expect(parseIntentShortcut('/action <@u1> please review')).toEqual({ intent: 'action', rest: '<@u1> please review' });
     expect(parseIntentShortcut('/needs-reply thoughts?')).toEqual({ intent: 'reply', rest: 'thoughts?' });
@@ -165,7 +165,7 @@ describe('respectful delivery', () => {
       berlin,
       { userId: 'g', displayName: 'Grace Hopper', timezone: 'America/New_York' },
       { userId: 'k', displayName: 'Ken', timezone: 'Asia/Tokyo' },
-      { userId: 'bot', displayName: 'Huddlebot', timezone: 'UTC', isBot: true },
+      { userId: 'bot', displayName: 'Brokenbot', timezone: 'UTC', isBot: true },
     ];
     const plan = deliveryPlan(people, now);
     expect(plan.offline.map((o) => o.userId)).toEqual(['l', 'g']);

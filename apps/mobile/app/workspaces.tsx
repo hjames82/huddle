@@ -44,7 +44,7 @@ export default function Workspaces() {
       if (code === 'two_factor_setup_required') return router.push(`/two-factor-setup?wid=${id}`);
       // platform: suspended by the people who run the server.
       if (code === 'workspace_suspended')
-        return Alert.alert('This workspace is suspended', 'The people who run this Huddle server have paused it. Nothing has been deleted. Ask your workspace owner for details.');
+        return Alert.alert('This workspace is suspended', 'The people who run this Broken server have paused it. Nothing has been deleted. Ask your workspace owner for details.');
       // harden: an admin signed you out of this workspace; signing in again restores access.
       if (code === 'session_ended')
         return Alert.alert('Sign in again', errorMessage(e), [

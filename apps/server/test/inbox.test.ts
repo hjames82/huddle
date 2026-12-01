@@ -103,7 +103,7 @@ describe('Today inbox', () => {
     await runReminders();
     const withRem = await inbox(a, w);
     expect(withRem.items[0]).toMatchObject({ key: `reminder:${reminder.id}`, title: 'Reminder', preview: 'water plants' });
-    // Huddlebot's DM isn't listed separately.
+    // Brokenbot's DM isn't listed separately.
     expect(withRem.items.filter((i: any) => i.kind === 'dm')).toHaveLength(1);
     await a.ok('POST', `/w/${w}/inbox/done`, { keys: [`reminder:${reminder.id}`] });
     expect((await a.ok('GET', `/w/${w}/reminders`)).reminders.find((x: any) => x.id === reminder.id).status).toBe('completed');

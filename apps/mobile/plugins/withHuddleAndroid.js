@@ -1,4 +1,4 @@
-// Huddle's Android project customisations, applied by `expo prebuild` so they survive
+// Broken's Android project customisations, applied by `expo prebuild` so they survive
 // regenerating android/ (pnpm --filter @huddle/mobile android:prebuild). Keep native changes
 // here rather than as hand edits. What it does:
 //
@@ -60,10 +60,10 @@ if (huddleKeystore != null && !file(huddleKeystore).exists()) {
 }
 if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }) {
     if (huddleKeystore == null) {
-        logger.warn("Huddle: no release keystore (HUDDLE_ANDROID_KEYSTORE_FILE); the release build is signed with the DEBUG key. Fine for testing, not for Google Play.")
+        logger.warn("Broken: no release keystore (HUDDLE_ANDROID_KEYSTORE_FILE); the release build is signed with the DEBUG key. Fine for testing, not for Google Play.")
     }
     if (huddleAllowCleartext) {
-        logger.warn("Huddle: HUDDLE_ANDROID_ALLOW_CLEARTEXT is set; this release build allows plain http://.")
+        logger.warn("Broken: HUDDLE_ANDROID_ALLOW_CLEARTEXT is set; this release build allows plain http://.")
     }
 }
 `;
@@ -136,6 +136,10 @@ function patchManifest(text) {
   if (!text.includes('android:networkSecurityConfig=')) {
     text = text.replace(/<application /, '<application android:networkSecurityConfig="@xml/network_security_config" ');
   }
+  // broken:// opens the app too (huddle:// stays the scheme the app and server use).
+  if (!text.includes('android:scheme="broken"')) {
+    text = text.replace(/( *)<data android:scheme="huddle"\/>\n/, '$&$1<data android:scheme="broken"/>\n');
+  }
   return text;
 }
 
@@ -164,8 +168,8 @@ module.exports = function withHuddleAndroid(config) {
       const root = cfg.modRequest.platformProjectRoot;
       const app = path.join(root, 'app');
       const opts = {
-        appId: cfg.android?.package ?? 'com.huddle.app',
-        appName: cfg.name ?? 'Huddle',
+        appId: cfg.android?.package ?? 'team.broken.app',
+        appName: cfg.name ?? 'Broken',
         versionName: cfg.version ?? '1.0.0',
       };
 
@@ -180,7 +184,7 @@ module.exports = function withHuddleAndroid(config) {
       for (const variant of ['debug', 'debugOptimized']) {
         write(
           path.join(app, `src/${variant}/res/xml/network_security_config.xml`),
-          nsc(true, 'Debug builds: plain http allowed (Metro, emulator 10.0.2.2, a Huddle server on your LAN).'),
+          nsc(true, 'Debug builds: plain http allowed (Metro, emulator 10.0.2.2, a Broken server on your LAN).'),
         );
       }
       write(
@@ -198,7 +202,7 @@ module.exports = function withHuddleAndroid(config) {
       let text = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
       const extra = ['*.keystore', '*.jks', '!app/debug.keystore', 'keystore.properties'].filter((l) => !text.split('\n').includes(l));
       if (extra.length) {
-        text = `${text.trimEnd()}\n\n# Huddle: release keystores and signing secrets never go in git (debug.keystore is the public debug key)\n${extra.join('\n')}\n`;
+        text = `${text.trimEnd()}\n\n# Broken: release keystores and signing secrets never go in git (debug.keystore is the public debug key)\n${extra.join('\n')}\n`;
         fs.writeFileSync(gi, text);
       }
       return cfg;

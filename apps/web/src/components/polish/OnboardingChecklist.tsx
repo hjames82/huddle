@@ -61,8 +61,8 @@ export function OnboardingChecklist({ onTryToday }: { onTryToday?: () => void })
     }
   };
   const hint = (id: OnboardingStepId, fallback: string) => {
-    if (id === 'email' && !user?.isPlatformAdmin) return 'Ask whoever runs your Huddle server to connect Brevo or SMTP (Platform → Integrations).';
-    if (id === 'mobile') return `Install Huddle on your phone and sign in as ${user?.email ?? 'you'}. It ticks itself once your phone is signed in.`;
+    if (id === 'email' && !user?.isPlatformAdmin) return 'Ask whoever runs your Broken server to connect Brevo or SMTP (Platform → Integrations).';
+    if (id === 'mobile') return `Install Broken on your phone and sign in as ${user?.email ?? 'you'}. It ticks itself once your phone is signed in.`;
     return fallback;
   };
 

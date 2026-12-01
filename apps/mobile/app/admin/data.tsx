@@ -27,7 +27,7 @@ function Data() {
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 16, fontWeight: '900' }}>Your data stays on your server</Text>
           <Text style={{ fontSize: 14, lineHeight: 20, marginTop: 4 }}>
-            {`${ws.name} runs on a self-hosted Huddle server. Messages, files and member details live only in your own database and disk.`}
+            {`${ws.name} runs on a self-hosted Broken server. Messages, files and member details live only in your own database and disk.`}
           </Text>
         </View>
       </View>

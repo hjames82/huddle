@@ -61,12 +61,12 @@ async function enable2fa(c: Client) {
 describe('sessions', () => {
   it('lists devices, revokes one or all others, and sign out really revokes', async () => {
     const a = await signup(app, 'sess@a.test');
-    const phone = await login('sess@a.test', 'password123', 'Huddle for iOS');
+    const phone = await login('sess@a.test', 'password123', 'Broken for iOS');
     const laptop = await login('sess@a.test');
     const { sessions } = await a.ok('GET', '/auth/sessions');
     expect(sessions).toHaveLength(3);
     expect(sessions.filter((s: any) => s.current)).toHaveLength(1);
-    expect(sessions.map((s: any) => s.label)).toContain('Huddle for iOS');
+    expect(sessions.map((s: any) => s.label)).toContain('Broken for iOS');
 
     // Revoke the phone from the first device.
     const phoneId = (await phone.ok('GET', '/auth/sessions')).sessions.find((s: any) => s.current).id;
@@ -319,7 +319,7 @@ describe('invite emails', () => {
     const w = await workspaceWith(app, owner);
     const { url: link } = await owner.ok('POST', `/w/${w}/invites`, { email: 'friend@inv.test' });
     const mail = lastMailTo('friend@inv.test')!;
-    expect(mail.subject).toBe('Ada <Admin> invited you to Acme on Huddle');
+    expect(mail.subject).toBe('Ada <Admin> invited you to Acme on Broken');
     expect(mail.text).toContain(link);
     expect(mail.html).toContain('Ada &lt;Admin&gt;');
     expect(mail.html).not.toContain('Ada <Admin>');

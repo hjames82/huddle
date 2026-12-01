@@ -90,7 +90,7 @@ export function remainingSignInWays(
 // ---------------------------------------------------------------- platform console
 
 export interface AppleIntegration {
-  /** Services ID (the web client_id), e.g. com.example.huddle.web. */
+  /** Services ID (the web client_id), e.g. team.broken.web. */
   servicesId: string;
   servicesIdSource: ValueSource;
   teamId: string;

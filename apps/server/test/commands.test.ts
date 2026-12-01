@@ -96,7 +96,7 @@ describe('scheduled messages', () => {
     expect((await a.ok('GET', `/w/${w}/scheduled`)).scheduled).toEqual([]);
   });
 
-  it('re-checks permissions at send time and tells the author via Huddlebot', async () => {
+  it('re-checks permissions at send time and tells the author via Brokenbot', async () => {
     const a = await signup(app, 'a@sched2.test');
     const owner = await signup(app, 'o@sched2.test');
     const w = await workspaceWith(app, owner, [a]);
@@ -113,11 +113,11 @@ describe('scheduled messages', () => {
     const [s] = (await a.ok('GET', `/w/${w}/scheduled`)).scheduled;
     expect(s.status).toBe('failed');
     expect(s.error).toMatch(/admins/i);
-    // Huddlebot DM shows up in the sidebar with the explanation
+    // Brokenbot DM shows up in the sidebar with the explanation
     const chans = (await a.ok('GET', `/w/${w}/channels`)).channels;
     const members = (await a.ok('GET', `/w/${w}/members`)).members;
     const bot = members.find((m: any) => m.isBot);
-    expect(bot.displayName).toBe('Huddlebot');
+    expect(bot.displayName).toBe('Brokenbot');
     const dm = chans.find((c: any) => c.kind === 'dm' && c.memberIds.includes(bot.userId));
     const { messages } = await a.ok('GET', `/w/${w}/channels/${dm.id}/messages`);
     expect(messages.at(-1).body).toMatch(/couldn't be sent/);
@@ -129,7 +129,7 @@ describe('scheduled messages', () => {
 });
 
 describe('reminders', () => {
-  it('/remind, firing via Huddlebot (+Activity), snooze and complete', async () => {
+  it('/remind, firing via Brokenbot (+Activity), snooze and complete', async () => {
     const a = await signup(app, 'a@rem.test');
     const w = await workspaceWith(app, a);
     const gen = await general(a, w);
@@ -281,7 +281,7 @@ describe('realtime for commands', () => {
     for (const n of ['a1', 'a2']) expect(seen[n].sort()).toEqual(['command.ephemeral', 'draft.updated', 'reminder.updated']);
     expect(seen.b1).toEqual([]);
 
-    // A fired reminder arrives as a Huddlebot DM on the person's devices only.
+    // A fired reminder arrives as a Brokenbot DM on the person's devices only.
     await q(`UPDATE reminders SET remind_at=now() WHERE user_id=$1`, [a.userId]);
     await runReminders();
     await new Promise((r) => setTimeout(r, 300));

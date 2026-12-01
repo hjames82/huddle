@@ -34,7 +34,7 @@ export function render(c: EmailContent): Mail {
     ...(c.button ? [`${c.button.label}: ${c.button.url}`, ''] : []),
     ...(c.secondary ? [`${c.secondary.label}: ${c.secondary.url}`, ''] : []),
     ...(c.footer ? [c.footer, ''] : []),
-    '— Huddle',
+    '— Broken',
   ].join('\n');
 
   const p = (t: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#2b2f36">${esc(t)}</p>`;
@@ -46,7 +46,7 @@ export function render(c: EmailContent): Mail {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <tr><td>
-<div style="font-weight:800;font-size:18px;color:#3b5bdb;margin-bottom:24px">Huddle</div>
+<div style="font-weight:800;font-size:18px;color:#3b5bdb;margin-bottom:24px">Broken</div>
 <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#111827">${esc(c.heading)}</h1>
 ${c.paragraphs.map(p).join('\n')}
 ${c.code ? `<p style="margin:8px 0 4px;font-size:13px;color:#6b7280">${esc(c.code.label)}</p><p style="margin:0 0 8px;font-size:30px;letter-spacing:6px;font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;color:#111827">${esc(c.code.value)}</p>` : ''}

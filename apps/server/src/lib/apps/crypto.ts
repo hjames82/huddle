@@ -33,7 +33,7 @@ export function signRequest(secret: string, body: string, timestamp = Math.floor
   return { 'X-Huddle-Request-Timestamp': String(timestamp), 'X-Huddle-Signature': sig };
 }
 
-/** What an app (or a test) does to check a request really came from Huddle. */
+/** What an app (or a test) does to check a request really came from Broken. */
 export function verifyRequest(secret: string, headers: { timestamp?: string | null; signature?: string | null }, body: string, nowS = Math.floor(Date.now() / 1000)): boolean {
   const ts = Number(headers.timestamp);
   if (!headers.signature || !Number.isInteger(ts)) return false;

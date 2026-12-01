@@ -695,7 +695,7 @@ export function definitionProblems(def: WorkflowDefinition): DefinitionProblem[]
           if (!/^[A-Za-z0-9-]{1,64}$/.test(h.name)) p(s.id, `Header “${h.name}” is not a valid name`);
           if (hn.has(h.name.toLowerCase())) p(s.id, `Header “${h.name}” is listed twice`);
           hn.add(h.name.toLowerCase());
-          if (['host', 'content-length', 'connection', 'transfer-encoding'].includes(h.name.toLowerCase())) p(s.id, `Header “${h.name}” is set by Huddle`);
+          if (['host', 'content-length', 'connection', 'transfer-encoding'].includes(h.name.toLowerCase())) p(s.id, `Header “${h.name}” is set by Broken`);
           if (!h.secret) check(h.value, `Header ${h.name}`);
         }
         check(s.url, 'URL');

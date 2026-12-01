@@ -26,7 +26,7 @@ try {
        VALUES (NULL, NULL, 'platform_admin.granted_by_cli', 'user', $1, $2, $3)`,
       [u.id, email, { reenabled: !!u.disabled_at }],
     );
-    console.log(`${email} is now a platform admin${u.disabled_at ? ' (the account was disabled and has been re-enabled)' : ''}. Open /platform in Huddle.`);
+    console.log(`${email} is now a platform admin${u.disabled_at ? ' (the account was disabled and has been re-enabled)' : ''}. Open /platform in Broken.`);
   }
 } finally {
   await pool.end();

@@ -37,7 +37,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
           )}
           <div className="ephemeral-main">
             <div className="ephemeral-head">
-              <span className="ephemeral-who">{e.ask ? 'Huddle AI' : (e.app?.name ?? 'Huddlebot')}</span>
+              <span className="ephemeral-who">{e.ask ? 'Broken AI' : (e.app?.name ?? 'Brokenbot')}</span>
               <span className="tag">App</span>
               <span className="ephemeral-only">
                 <Icon name="eye" size={13} /> Only visible to you
@@ -52,7 +52,7 @@ export function EphemeralNotes({ channelId, parentId = null }: { channelId: stri
   );
 }
 
-/** "Mark complete / Snooze" under Huddlebot's reminder messages. */
+/** "Mark complete / Snooze" under Brokenbot's reminder messages. */
 export function ReminderActions({ messageId }: { messageId: string }) {
   const cx = useOptionalCommands();
   const { wid } = useWorkspace();

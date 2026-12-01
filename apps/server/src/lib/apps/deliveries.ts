@@ -13,7 +13,7 @@ import { signingSecretOf } from './model';
  * Events API: queued. A delivery is tried right away and, when the app doesn't answer 2xx within
  * 3 seconds, retried with exponential backoff (1 min, then 4 min): 3 attempts in all, like Slack.
  * Retries carry X-Huddle-Retry-Num / X-Huddle-Retry-Reason. After DISABLE_AFTER deliveries in a row
- * fail every attempt, the app's events are switched off and its developers get a Huddlebot DM;
+ * fail every attempt, the app's events are switched off and its developers get a Brokenbot DM;
  * saving the Request URL again (which re-verifies it) switches them back on.
  *
  * URL verification, slash commands and interactions are sent once (people are waiting) and logged.

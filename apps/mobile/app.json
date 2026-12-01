@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Huddle",
+    "name": "Broken",
     "slug": "huddle",
     "scheme": "huddle",
     "version": "0.1.0",
@@ -8,16 +8,16 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.huddle.app",
+      "bundleIdentifier": "team.broken.app",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "Huddle uses the camera for video in huddles and to record video clips.",
-        "NSMicrophoneUsageDescription": "Huddle uses the microphone for huddles and to record clips.",
+        "NSCameraUsageDescription": "Broken uses the camera for video in huddles and to record video clips.",
+        "NSMicrophoneUsageDescription": "Broken uses the microphone for huddles and to record clips.",
         "UIBackgroundModes": [
           "audio",
           "voip"
         ],
-        "NSLocalNetworkUsageDescription": "Huddle connects to your Huddle server and development tools on your local network.",
+        "NSLocalNetworkUsageDescription": "Broken connects to your Broken server and development tools on your local network.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
           "NSAllowsLocalNetworking": true
@@ -28,7 +28,7 @@
       }
     },
     "android": {
-      "package": "com.huddle.app",
+      "package": "team.broken.app",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -49,7 +49,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Huddle needs access to your photos so you can share them in conversations."
+          "photosPermission": "Broken needs access to your photos so you can share them in conversations."
         }
       ],
       "expo-notifications",
@@ -66,15 +66,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Huddle uses the camera for video in huddles and to record video clips.",
-          "microphonePermission": "Huddle uses the microphone for huddles and to record clips.",
+          "cameraPermission": "Broken uses the camera for video in huddles and to record video clips.",
+          "microphonePermission": "Broken uses the microphone for huddles and to record clips.",
           "recordAudioAndroid": true
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "Huddle uses the microphone for huddles and to record clips."
+          "microphonePermission": "Broken uses the microphone for huddles and to record clips."
         }
       ],
       "expo-video",

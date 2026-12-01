@@ -49,7 +49,7 @@ export async function botPost(workspaceId: string, channelId: string, key: BotKe
 }
 
 /**
- * Make outside text inert in Huddle markup: "<@…>", "<#…>" and "<!…>" tokens can't form, and
+ * Make outside text inert in Broken markup: "<@…>", "<#…>" and "<!…>" tokens can't form, and
  * @here/@channel/@everyone don't ping anyone (a zero-width space after the "@").
  */
 export function defuseTokens(s: string): string {

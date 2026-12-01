@@ -8,7 +8,7 @@
 #   ./scripts/mac-build-all.sh --skip-ios      # (also --skip-web, --skip-android)
 #   ./scripts/mac-build-all.sh --server http://192.168.1.59:8080
 #
-# The phone apps talk to this Mac's Huddle (http://<this Mac's Wi-Fi IP>:<web port>) unless you
+# The phone apps talk to this Mac's Broken (http://<this Mac's Wi-Fi IP>:<web port>) unless you
 # pass --server. Phones must be on the same Wi-Fi. First run installs what's missing (Java 17 and
 # the Android SDK via Homebrew; Xcode must already be installed for iOS) and takes a while.
 set -euo pipefail
@@ -63,11 +63,11 @@ if [[ -z "$SERVER" ]]; then
   SERVER="http://$IP:$PORT"
 fi
 SERVER="${SERVER%/}"
-info "Phone apps will use the Huddle server at $SERVER"
+info "Phone apps will use the Broken server at $SERVER"
 
 # ---------------------------------------------------------------- web (Docker)
 if [[ $DO_WEB == 1 ]]; then
-  bold "Web app: rebuilding and restarting Huddle in Docker"
+  bold "Web app: rebuilding and restarting Broken in Docker"
   docker info >/dev/null 2>&1 || die "Docker isn't running. Open Docker Desktop, wait until it says it's running, then run this again."
   ./scripts/setup.sh
   ok "Web app: http://localhost:$PORT (on your phone: $SERVER)"
@@ -121,7 +121,7 @@ if [[ $DO_ANDROID == 1 ]]; then
   APK_SRC="$MOBILE/android/app/build/outputs/apk/release/app-release.apk"
   [[ -f "$APK_SRC" ]] || die "The build finished but $APK_SRC is missing."
   mkdir -p "$DIST"
-  APK="$DIST/huddle-android.apk"
+  APK="$DIST/broken-android.apk"
   cp "$APK_SRC" "$APK"
   ok "APK: $APK"
 
@@ -153,6 +153,6 @@ fi
 
 bold "Done"
 [[ $DO_WEB == 1 ]] && info "Web:     http://localhost:$PORT  (from your phone: $SERVER)"
-[[ $DO_ANDROID == 1 ]] && info "Android: $DIST/huddle-android.apk"
+[[ $DO_ANDROID == 1 ]] && info "Android: $DIST/broken-android.apk"
 [[ $DO_IOS == 1 ]] && info "iOS:     $([[ $IOS_DEVICE == 1 ]] && echo 'installed on your iPhone' || echo 'running in the Simulator')"
 exit 0

@@ -23,8 +23,8 @@ import { useToast } from '../../components/ui/Toast';
 import { CopyButton, ScopeChips } from '../../components/apps/bits';
 
 /**
- * Admin → AI, below the key and summaries: "Ask Huddle AI" (on/off, hourly limit), Connected tools
- * (remote MCP servers the assistant may use; tokens are write-only) and Huddle's own MCP server
+ * Admin → AI, below the key and summaries: "Ask Broken AI" (on/off, hourly limit), Connected tools
+ * (remote MCP servers the assistant may use; tokens are write-only) and Broken's own MCP server
  * (who may connect MCP clients, and everyone's connections).
  */
 export function McpAdmin({ configured }: { configured: boolean }) {
@@ -55,14 +55,14 @@ export function McpAdmin({ configured }: { configured: boolean }) {
           <span className="integration-icon" aria-hidden>
             <Icon name="bot" size={18} />
           </span>
-          <h3 className="grow">Ask Huddle AI</h3>
+          <h3 className="grow">Ask Broken AI</h3>
           {configured && assistantAllowed(s) ? <Tag tone="accent">On</Tag> : <Tag>Off</Tag>}
         </div>
         <p className="muted small">
           <code>/ask</code> and the Ask AI panel answer questions using conversations the person asking can see, plus the connected tools below. Answers are private until they share them.
         </p>
-        <SettingRow title="Ask Huddle AI" description={configured ? 'Available to everyone in this workspace.' : 'Add an API key first.'}>
-          <Switch label="Ask Huddle AI" on={assistantAllowed(s)} disabled={!configured} onChange={(v) => save({ aiAssistant: v })} />
+        <SettingRow title="Ask Broken AI" description={configured ? 'Available to everyone in this workspace.' : 'Add an API key first.'}>
+          <Switch label="Ask Broken AI" on={assistantAllowed(s)} disabled={!configured} onChange={(v) => save({ aiAssistant: v })} />
         </SettingRow>
         <SettingRow title="Questions per person per hour">
           <form
@@ -155,7 +155,7 @@ function ConnectedTools() {
         )}
       </div>
       <p className="muted small">
-        Remote MCP servers (https) that Huddle AI may use when answering members’ questions — for example your issue tracker or docs. Claude connects to them directly; limit them to read-only tools where you can. Guests never get these tools.
+        Remote MCP servers (https) that Broken AI may use when answering members’ questions — for example your issue tracker or docs. Claude connects to them directly; limit them to read-only tools where you can. Guests never get these tools.
       </p>
       {err && <div className="error-box">{err}</div>}
       {editing !== null && (
@@ -211,7 +211,7 @@ function ConnectedTools() {
                 size="sm"
                 variant="danger-ghost"
                 onClick={async () => {
-                  if (await ask({ title: `Remove ${srv.name}?`, body: 'Huddle AI stops using its tools, and its saved token is deleted.', confirmLabel: 'Remove', danger: true }))
+                  if (await ask({ title: `Remove ${srv.name}?`, body: 'Broken AI stops using its tools, and its saved token is deleted.', confirmLabel: 'Remove', danger: true }))
                     api.deleteRemoteMcpServer(wid, srv.id).then(load).catch((e) => setErr(errMsg(e)));
                 }}
               >
@@ -225,7 +225,7 @@ function ConnectedTools() {
   );
 }
 
-// ---------------------------------------------------------------- Huddle's MCP server
+// ---------------------------------------------------------------- Broken's MCP server
 
 function McpServerCard({ access, onAccess }: { access: McpAccess; onAccess: (v: McpAccess) => void }) {
   const { wid } = useWorkspace();
@@ -248,10 +248,10 @@ function McpServerCard({ access, onAccess }: { access: McpAccess; onAccess: (v: 
         <span className="integration-icon" aria-hidden>
           <Icon name="link" size={18} />
         </span>
-        <h3 className="grow">Huddle MCP server</h3>
+        <h3 className="grow">Broken MCP server</h3>
         {access === 'off' ? <Tag>Off</Tag> : <Tag tone="accent">On</Tag>}
       </div>
-      <p className="muted small">Lets people use Huddle from Claude Desktop, Claude Code and other MCP apps. Each connection acts as that person, with the permissions they allowed.</p>
+      <p className="muted small">Lets people use Broken from Claude Desktop, Claude Code and other MCP apps. Each connection acts as that person, with the permissions they allowed.</p>
       {err && <div className="error-box">{err}</div>}
       <SettingRow title="Who can connect MCP apps">
         <span className="select">

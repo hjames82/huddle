@@ -81,7 +81,7 @@ export function OAuthAuthorizePage() {
             <div className="oauth-head">
               <AppIcon emoji={info.app.iconEmoji} color={info.app.iconColor} size={48} />
               <div>
-                <h1>{info.app.name} wants to access your Huddle workspace</h1>
+                <h1>{info.app.name} wants to access your Broken workspace</h1>
                 <p className="muted small">Built in {info.app.workspaceName}. {info.app.description}</p>
               </div>
             </div>

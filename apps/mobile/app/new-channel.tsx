@@ -81,7 +81,7 @@ function NewChannel() {
       </View>
       {asRequest ? (
         <View style={{ marginBottom: 16 }}>
-          <Notice>{`An admin approves new ${kind} channels here. We’ll send them your request; Huddlebot lets you know when it’s decided.`}</Notice>
+          <Notice>{`An admin approves new ${kind} channels here. We’ll send them your request; Brokenbot lets you know when it’s decided.`}</Notice>
         </View>
       ) : null}
       <ErrorText>{error}</ErrorText>

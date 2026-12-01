@@ -182,7 +182,7 @@ export function registerAppCommands() {
             const out = await applyAppResponse(fastify, { appId: app.id, workspaceId: ctx.t.workspace.id, channelId: ctx.channel.id, userId: ctx.t.userId, parentId: ctx.parentId, messageId: null, ephemeralId: null }, answer);
             return { ok: true, messageId: (out as any).messageId };
           } catch (e) {
-            return { ok: true, reply: `**${app.name}** sent an answer Huddle couldn’t show: ${(e as Error).message}` };
+            return { ok: true, reply: `**${app.name}** sent an answer Broken couldn’t show: ${(e as Error).message}` };
           }
         },
       }));

@@ -11,7 +11,7 @@ import type { Tenant } from '../tenant';
 import { connectorServers } from './remote';
 
 /**
- * "Ask Huddle AI" runs: stored per asker (ai_ask_runs), answered in the background, streamed to
+ * "Ask Broken AI" runs: stored per asker (ai_ask_runs), answered in the background, streamed to
  * the asker's own devices only ('ask.updated'; for /ask also as an updating ephemeral in the
  * conversation). Nobody else can read a run; "Share to channel" posts it as the asker.
  */
@@ -48,8 +48,8 @@ export async function assistantInfo(t: Tenant): Promise<AssistantInfo> {
 
 export async function requireAssistant(t: Tenant) {
   const info = await assistantInfo(t);
-  if (info.reason === 'no_key') throw new HttpError(404, 'ai_unavailable', 'Huddle AI is not available in this workspace');
-  if (info.reason === 'disabled') throw new HttpError(403, 'ai_disabled', 'Huddle AI is turned off in this workspace');
+  if (info.reason === 'no_key') throw new HttpError(404, 'ai_unavailable', 'Broken AI is not available in this workspace');
+  if (info.reason === 'disabled') throw new HttpError(403, 'ai_disabled', 'Broken AI is turned off in this workspace');
   return info;
 }
 
@@ -84,7 +84,7 @@ function push(t: Tenant, run: AskRun, ephemeral: boolean) {
 export async function startAsk(app: FastifyInstance, t: Tenant, o: { question: string; channel?: { id: string; name: string } | null; parentId?: string | null; ephemeral?: boolean }): Promise<AskRun> {
   const info = await requireAssistant(t);
   const busy = await one(`SELECT 1 FROM ai_ask_runs WHERE workspace_id=$1 AND user_id=$2 AND status='running' AND created_at > now() - make_interval(mins => $3)`, [t.workspace.id, t.userId, STALE_MIN]);
-  if (busy) throw new HttpError(409, 'ask_in_progress', 'Huddle AI is still answering your last question');
+  if (busy) throw new HttpError(409, 'ask_in_progress', 'Broken AI is still answering your last question');
   hit(`ask:${t.workspace.id}:${t.userId}`, { max: info.perHour, windowMs: 3600_000 });
 
   const row = await one(

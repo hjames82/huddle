@@ -129,7 +129,7 @@ describe('pagination for chan / polish lists', () => {
     } while (cursor);
     expect(seen).toEqual(all.map((g: any) => g.channel.id));
 
-    // Members: a bot (Huddlebot in the workspace) is left out with bots=0.
+    // Members: a bot (Brokenbot in the workspace) is left out with bots=0.
     const bot = await one(`INSERT INTO users (email, password_hash, display_name, is_bot) VALUES ($1, NULL, 'Some bot', true) RETURNING id`, [`bot${k}@bots.huddle.invalid`]);
     await q(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1,$2,'member')`, [w, bot.id]);
     const full = (await owner.ok('GET', `/w/${w}/members`)).members;

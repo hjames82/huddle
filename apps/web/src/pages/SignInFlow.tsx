@@ -126,7 +126,7 @@ export function NameStep({ onDone }: { onDone: () => void }) {
       }}
     >
       <Brand />
-      <h1>Welcome to Huddle</h1>
+      <h1>Welcome to Broken</h1>
       <p className="muted">Your account is ready. What should your teammates call you?</p>
       <label>
         Your name
@@ -267,7 +267,7 @@ export function SignInPage() {
         <Brand />
         {step === 'email' && (
           <form className="auth-step" onSubmit={onContinue}>
-            <h1>Sign in to Huddle</h1>
+            <h1>Sign in to Broken</h1>
             <p className="muted">Pick up where your team left off.</p>
             <label>
               Email
@@ -433,17 +433,17 @@ export function EmailLinkPage() {
         <div className="auth-sent-icon" aria-hidden>
           <Icon name="key" size={24} />
         </div>
-        <h1>Sign in to Huddle</h1>
+        <h1>Sign in to Broken</h1>
         <p className="muted">You opened a one-time sign-in link. Continue to sign in on this device.</p>
         {err && <div className="error-box" role="alert">{err}</div>}
         {token && (
           <Button variant="primary" block onClick={go} disabled={busy}>
-            {busy ? 'Signing in…' : 'Continue to Huddle'}
+            {busy ? 'Signing in…' : 'Continue to Broken'}
           </Button>
         )}
         {token && isPhone() && (
           <a className="btn block" href={`huddle://auth/email?token=${encodeURIComponent(token)}`}>
-            <Icon name="mobile" size={16} /> Open in the Huddle app
+            <Icon name="mobile" size={16} /> Open in the Broken app
           </a>
         )}
         <Link className="btn ghost block" to="/signin">
@@ -491,7 +491,7 @@ export function OAuthCallbackPage({ provider }: { provider: 'google' | 'apple' |
               <Icon name="checkCircle" size={24} />
             </div>
             <h1>{label} is linked</h1>
-            <p className="muted">You can now sign in to Huddle with your {label} account too.</p>
+            <p className="muted">You can now sign in to Broken with your {label} account too.</p>
             <Button variant="primary" block onClick={() => nav(user ? next : '/signin', { replace: true })}>
               Continue
             </Button>
@@ -503,7 +503,7 @@ export function OAuthCallbackPage({ provider }: { provider: 'google' | 'apple' |
               <>
                 <div className="error-box" role="alert">{err}</div>
                 <Link className="btn block" to={user ? next : '/signin'}>
-                  {user ? 'Back to Huddle' : 'Back to sign in'}
+                  {user ? 'Back to Broken' : 'Back to sign in'}
                 </Link>
               </>
             ) : (

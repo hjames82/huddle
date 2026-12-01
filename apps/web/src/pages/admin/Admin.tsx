@@ -186,7 +186,7 @@ function Members() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wid]);
 
-  // polish: built-in and app bots (Huddlebot, Workflows, Email, Feeds, app bot users) aren't people —
+  // polish: built-in and app bots (Brokenbot, Workflows, Email, Feeds, app bot users) aren't people —
   // they only show under "Apps & bots".
   const botCount = members.filter((m) => m.isBot).length;
   const shown = members.filter((m) => {
@@ -309,7 +309,7 @@ function Members() {
           </tbody>
         </table>
         {shown.length === 0 && <p className="muted pad">No one matches.</p>}
-        {filter === 'bots' && shown.length > 0 && <p className="muted small pad">Bots post for Huddle features and installed apps. Manage apps in Admin → Apps.</p>}
+        {filter === 'bots' && shown.length > 0 && <p className="muted small pad">Bots post for Broken features and installed apps. Manage apps in Admin → Apps.</p>}
       </div>
       {demoting && <DemoteToGuestDialog member={demoting} onClose={() => setDemoting(null)} onDone={() => void refreshMembers()} />}
       <dl className="role-legend">

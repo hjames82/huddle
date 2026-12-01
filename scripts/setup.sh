@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# One-command install of Huddle in Docker.
+# One-command install of Broken in Docker.
 #   ./scripts/setup.sh                      → local machine, http://localhost:8080
-#   ./scripts/setup.sh chat.example.com     → server with a domain, automatic HTTPS
+#   ./scripts/setup.sh broken.team     → server with a domain, automatic HTTPS
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -68,7 +68,7 @@ fi
 
 docker compose up -d --build
 echo
-echo "Waiting for Huddle to become healthy..."
+echo "Waiting for Broken to become healthy..."
 for _ in $(seq 1 60); do
   if docker compose ps server --format '{{.Health}}' 2>/dev/null | grep -q healthy; then break; fi
   sleep 2
@@ -76,7 +76,7 @@ done
 docker compose ps
 URL=$(grep '^APP_URL=' .env | cut -d= -f2-)
 echo
-echo "Huddle is running at: $URL"
+echo "Broken is running at: $URL"
 echo "Create your account there, then create your workspace."
 echo "To manage the whole server (keys, workspaces, accounts): ./scripts/make-platform-admin.sh <your email>, then open $URL/platform"
 grep -q '^COMPOSE_PROFILES=mail' .env && echo "Emails (invites, password resets) arrive at: http://localhost:8025"

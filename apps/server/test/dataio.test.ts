@@ -220,7 +220,7 @@ beforeEach(() => resetRateLimits());
 
 describe('mrkdwn conversion', () => {
   const r = { user: (id: string) => ({ U1: 'u1-uuid', U2: 'u2-uuid' })[id], channel: (id: string) => ({ C1: 'c1-uuid' })[id] };
-  it('converts Slack tokens and entities to Huddle markup', () => {
+  it('converts Slack tokens and entities to Broken markup', () => {
     expect(slackToHuddle('Hi <@U1> and <@U9|zed> in <#C1|general> / <#C9|other>', r)).toBe('Hi <@u1-uuid> and @zed in <#c1-uuid> / #other');
     expect(slackToHuddle('<https://x.com/a?b=1&amp;c=2|Docs> <https://y.com> <mailto:a@b.co|a@b.co>', r)).toBe('[Docs](https://x.com/a?b=1&c=2) https://y.com a@b.co');
     expect(slackToHuddle('<!here> <!channel> <!subteam^S1|@design> <!date^1|Jan 1>', r)).toBe('@here @channel @design Jan 1');
@@ -228,7 +228,7 @@ describe('mrkdwn conversion', () => {
     // A typed (escaped) token can't become a mention.
     expect(slackToHuddle('&lt;@u1-uuid&gt;', r)).toBe('<\u200b@u1-uuid>');
   });
-  it('converts Huddle markup to Slack mrkdwn for exports', () => {
+  it('converts Broken markup to Slack mrkdwn for exports', () => {
     const id = '11111111-1111-1111-1111-111111111111';
     expect(huddleToSlack(`Hi <@${id}> in <#${id}> see [Docs](https://x.com) 1 < 2 & @here`, { channelName: () => 'general' })).toBe(
       `Hi <@${id}> in <#${id}|general> see <https://x.com|Docs> 1 &lt; 2 &amp; <!here>`,

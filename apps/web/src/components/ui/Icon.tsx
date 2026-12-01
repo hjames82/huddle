@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 /**
- * Huddle's one icon set: 24×24 stroke icons drawn with `currentColor`.
+ * Broken's one icon set: 24×24 stroke icons drawn with `currentColor`.
  * Use these for every UI affordance (never emoji). Decorative by default (aria-hidden);
  * the surrounding button or link carries the accessible name.
  */

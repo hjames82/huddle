@@ -25,19 +25,19 @@ afterAll(() => server.close());
 
 describe('Brevo mailer', () => {
   it('parses MAIL_FROM', () => {
-    expect(parseFrom('Huddle <no-reply@acme.com>')).toEqual({ name: 'Huddle', email: 'no-reply@acme.com' });
+    expect(parseFrom('Broken <no-reply@acme.com>')).toEqual({ name: 'Broken', email: 'no-reply@acme.com' });
     expect(parseFrom('"Acme Chat" <hi@acme.com>')).toEqual({ name: 'Acme Chat', email: 'hi@acme.com' });
     expect(parseFrom('hi@acme.com')).toEqual({ email: 'hi@acme.com' });
   });
 
   it('sends the documented Brevo request', async () => {
-    const m = brevoMailer('test-key', 'Huddle <no-reply@acme.com>', url);
+    const m = brevoMailer('test-key', 'Broken <no-reply@acme.com>', url);
     await m.send({ to: 'ada@acme.com', subject: 'Hello', text: 'plain', html: '<p>html</p>' });
     const r = received.at(-1)!;
     expect(r.headers['api-key']).toBe('test-key');
     expect(r.headers['content-type']).toBe('application/json');
     expect(r.body).toEqual({
-      sender: { name: 'Huddle', email: 'no-reply@acme.com' },
+      sender: { name: 'Broken', email: 'no-reply@acme.com' },
       to: [{ email: 'ada@acme.com' }],
       subject: 'Hello',
       textContent: 'plain',

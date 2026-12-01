@@ -262,7 +262,7 @@ export function samlErrorMessage(e: unknown): string {
   if (/signature/i.test(m)) return 'The response isn’t signed by the configured certificate (a signed assertion is required)';
   if (/audience/i.test(m)) return `The assertion is for a different audience. Set the Audience / SP entity ID to this connection’s entity ID.`;
   if (/expired|NotOnOrAfter|NotBefore|not yet valid|subject confirmation/i.test(m)) return 'The assertion has expired or isn’t valid yet (check the clocks of the identity provider and this server)';
-  if (/InResponseTo|request id/i.test(m)) return 'This response doesn’t answer a sign-in we started (or it was already used). Start the sign-in again from Huddle.';
+  if (/InResponseTo|request id/i.test(m)) return 'This response doesn’t answer a sign-in we started (or it was already used). Start the sign-in again from Broken.';
   if (/replay|already/i.test(m)) return 'This assertion was already used';
   if (/issuer/i.test(m)) return 'The response comes from a different identity provider (issuer / entity ID mismatch)';
   return m.slice(0, 300);
@@ -276,7 +276,7 @@ export async function validateSamlResponse(c: SamlConnectionRow, samlResponse: s
   if (loggedOut || !profile) throw new SamlError('That wasn’t a sign-in response');
   assertRecipient(profile, spAcsUrl(c.id));
   const inResponseTo = typeof (profile as any).inResponseTo === 'string' ? ((profile as any).inResponseTo as string) : null;
-  if (!inResponseTo && !c.idp_initiated) throw new SamlError('Sign-ins started from the identity provider are turned off for this connection. Start from Huddle’s sign-in page.');
+  if (!inResponseTo && !c.idp_initiated) throw new SamlError('Sign-ins started from the identity provider are turned off for this connection. Start from Broken’s sign-in page.');
   if (!profile.nameID) throw new SamlError('The assertion has no NameID');
   const attributes = plainAttributes(profile);
   return { profile: samlProfile(profile.nameID, profile.nameIDFormat ?? null, attributes, c.attribute_map ?? {}), attributes, inResponseTo };

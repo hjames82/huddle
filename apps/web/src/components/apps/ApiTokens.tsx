@@ -53,7 +53,7 @@ export function ApiTokensSection() {
         )
       }
     >
-      <p className="hint">For scripts and tools using the Huddle API in this workspace. A token can do what you can, limited to the permissions you pick.</p>
+      <p className="hint">For scripts and tools using the Broken API in this workspace. A token can do what you can, limited to the permissions you pick.</p>
       {err && <div className="error-box">{err}</div>}
       {created && <SecretOnce label="Your new token" value={created} />}
       {creating && (

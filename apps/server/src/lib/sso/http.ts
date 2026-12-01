@@ -65,7 +65,7 @@ function send(method: 'GET' | 'POST', url: string, headers: Record<string, strin
         timeout: TIMEOUT_MS,
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'Huddle-SSO/1.0',
+          'User-Agent': 'Broken-SSO/1.0',
           ...(body !== undefined ? { 'Content-Length': String(Buffer.byteLength(body)) } : {}),
           ...headers,
         },

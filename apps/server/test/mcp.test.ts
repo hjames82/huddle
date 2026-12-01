@@ -103,7 +103,7 @@ async function rpc(token: string | null, body: unknown, method: 'POST' | 'GET' =
 }
 const call = (token: string, name: string, args: Record<string, unknown>, id = 1) => rpc(token, { jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
 
-// =================================================================== A. Huddle as an MCP server
+// =================================================================== A. Broken as an MCP server
 
 describe('MCP server: discovery and auth', () => {
   it('publishes protected resource and authorization server metadata', async () => {
@@ -454,7 +454,7 @@ describe('MCP OAuth (dynamic registration, PKCE, refresh, revocation)', () => {
   });
 });
 
-// =================================================================== B. Ask Huddle AI
+// =================================================================== B. Ask Broken AI
 
 type Msg = Anthropic.Beta.BetaMessage;
 const msg = (content: any[], stop: string): Msg => ({ id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content, stop_reason: stop, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }) as unknown as Msg;
@@ -497,7 +497,7 @@ const lastToolResult = (params: any) => {
   return (last.content as any[]).find((b) => b.type === 'tool_result');
 };
 
-describe('Ask Huddle AI', () => {
+describe('Ask Broken AI', () => {
   const input = (wd: World, who: Client, question: string, remote: any[] = []) => ({
     app,
     workspaceId: wd.w,

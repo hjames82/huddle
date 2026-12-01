@@ -1,4 +1,4 @@
-/* Huddle web styles: tokens → base → shared components → app areas → responsive. */
+/* Broken web styles: tokens → base → shared components → app areas → responsive. */
 @import './tokens.css';
 @import './base.css';
 @import './ui.css';

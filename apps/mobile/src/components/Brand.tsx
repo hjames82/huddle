@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useTheme } from '../theme';
 
 /**
- * Huddle's v2 mark: two arcs over a dot (people tuning in) in white on the look's accent,
+ * Broken's v2 mark: two arcs over a dot (people tuning in) in white on the look's accent,
  * on a rounded square — as in the approved desktop mockup.
  */
 export function BrandMark({ size = 44 }: { size?: number }) {

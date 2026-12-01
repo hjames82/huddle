@@ -8,7 +8,7 @@ import { takeShared, TIER_LIMITS } from '../apps/ratelimit';
 import type { ApiCaller } from '../apps/tokens';
 
 /**
- * The operations behind Huddle's MCP tools (and the assistant's Huddle tools). Each one runs an
+ * The operations behind Broken's MCP tools (and the assistant's Broken tools). Each one runs an
  * /api/v1 method with runMethod() as the token, or — for the few things the REST API has no method
  * for (Today, action items, status, reminders) — the real workspace route with callAs() and the
  * token's actor, after a scope check. So permissions, channel visibility, guest isolation, profile

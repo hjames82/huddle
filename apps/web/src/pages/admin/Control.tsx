@@ -189,7 +189,7 @@ export function RequestsAdmin() {
   return (
     <>
       <p className="muted">
-        When members aren’t allowed to create a channel or invite someone themselves, they can ask here instead. Approving does it for them; they hear back from Huddlebot either way.
+        When members aren’t allowed to create a channel or invite someone themselves, they can ask here instead. Approving does it for them; they hear back from Brokenbot either way.
       </p>
       {!approvalOn && (
         <div className="hint-box">
@@ -332,7 +332,7 @@ function DenyModal({ request, onClose, onDone }: { request: ApprovalRequest; onC
           Note to {request.requesterName ?? 'them'} <span className="hint">(optional)</span>
           <textarea autoFocus rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Let’s use #design for this instead" />
         </label>
-        <p className="hint">Huddlebot sends them your note.</p>
+        <p className="hint">Brokenbot sends them your note.</p>
         {err && <div className="error-box">{err}</div>}
         <div className="form-actions">
           <Button variant="ghost" onClick={onClose}>
@@ -546,7 +546,7 @@ export function DataPage() {
         <div>
           <h3>Your data stays on your server</h3>
           <p>
-            {workspace.name} runs on a self-hosted Huddle server. Messages, files and member details are stored only in your own database and on your own disk. Nothing is sent to Huddle;
+            {workspace.name} runs on a self-hosted Broken server. Messages, files and member details are stored only in your own database and on your own disk. Nothing is sent to Broken;
             the only things that leave your server are the emails and push notifications you set up.
           </p>
         </div>

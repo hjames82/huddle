@@ -98,7 +98,7 @@ export function openApiDocument(): Json {
   cached = {
     openapi: '3.1.0',
     info: {
-      title: 'Huddle Web API',
+      title: 'Broken Web API',
       version: '1.0.0',
       description:
         'Slack-style methods with plain JSON. Authenticate with `Authorization: Bearer <token>` (bot tokens start with hdb_, personal tokens with hdp_). Every response has `ok`; errors add `error` (a stable code) and `message`. Lists page with `cursor` → `responseMetadata.nextCursor` (empty when done).',

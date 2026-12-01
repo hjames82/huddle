@@ -19,7 +19,7 @@ export const config = {
   brevoApiKey: process.env.BREVO_API_KEY || null,
   /** Override for tests only. */
   brevoApiUrl: process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email',
-  mailFrom: process.env.MAIL_FROM || 'Huddle <no-reply@localhost>',
+  mailFrom: process.env.MAIL_FROM || 'Broken <no-reply@localhost>',
   /** Public URL of this API (used for the Google OAuth redirect URI). Defaults to APP_URL in production. */
   apiPublicUrl: (process.env.API_PUBLIC_URL || (process.env.NODE_ENV === 'production' ? process.env.APP_URL : '') || `http://localhost:${process.env.PORT ?? 4000}`).replace(/\/$/, ''),
   google: {

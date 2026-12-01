@@ -23,7 +23,7 @@ export interface DndSchedule {
 declare module './types' {
   // Availability fields added by the `commands` feature (all optional so older payloads still type-check).
   interface Member {
-    /** Built-in bots (e.g. Huddlebot) — not real people. */
+    /** Built-in bots (e.g. Brokenbot) — not real people. */
     isBot?: boolean;
     /** Manually set to away. */
     manualAway?: boolean;
@@ -76,7 +76,7 @@ export interface Reminder {
   /** Message this reminder is about ("Remind me about this"). */
   messageId: string | null;
   channelId: string | null;
-  /** Huddlebot's DM message for the latest firing — clients show actions under it. */
+  /** Brokenbot's DM message for the latest firing — clients show actions under it. */
   botMessageId: string | null;
   firedAt: string | null;
   completedAt: string | null;

@@ -135,7 +135,7 @@ export function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: 
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
         <Button kind="secondary" title="Copy" style={{ flex: 1 }} onPress={() => Clipboard.setStringAsync(text).then(() => Alert.alert('Copied'))} />
-        <Button kind="secondary" title="Share" style={{ flex: 1 }} onPress={() => Share.share({ message: `Huddle recovery codes (each works once):\n${text}` })} />
+        <Button kind="secondary" title="Share" style={{ flex: 1 }} onPress={() => Share.share({ message: `Broken recovery codes (each works once):\n${text}` })} />
       </View>
       <Button title="I’ve saved them" onPress={onDone} />
     </View>

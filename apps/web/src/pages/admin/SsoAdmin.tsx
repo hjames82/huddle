@@ -324,7 +324,7 @@ function PolicyCard({ s, owner, onChange }: { s: SsoAdminState; owner: boolean; 
       <SettingRow title="Create accounts on first sign-in" description="People on your verified domains who sign in with SSO get an account and join this workspace as members (just-in-time provisioning).">
         {owner ? <Switch label="Create accounts on first sign-in" on={s.settings.jitProvisioning} disabled={a.busy !== null} onChange={(v) => save({ jitProvisioning: v })} /> : <OwnerOnlyTag />}
       </SettingRow>
-      <SettingRow title="Trust the identity provider’s multi-factor sign-in" description="SSO sign-ins skip Huddle’s own two-factor step and meet the workspace’s 2FA requirement. Turn on only if your identity provider enforces MFA.">
+      <SettingRow title="Trust the identity provider’s multi-factor sign-in" description="SSO sign-ins skip Broken’s own two-factor step and meet the workspace’s 2FA requirement. Turn on only if your identity provider enforces MFA.">
         {owner ? <Switch label="Trust the identity provider’s MFA" on={s.settings.trustIdpMfa} disabled={a.busy !== null} onChange={(v) => save({ trustIdpMfa: v })} /> : <OwnerOnlyTag />}
       </SettingRow>
       {a.error && <div className="error-box">{a.error}</div>}
@@ -578,7 +578,7 @@ function DetailsStep({ c, busy, onSave, discoveryError, onNext }: { c: SsoConnec
               <Icon name="lock" size={12} /> {x.subject} · SHA-256 {x.fingerprint.slice(0, 23)}… · {x.expired ? 'expired' : 'valid until'} {new Date(x.notAfter).toLocaleDateString()}
             </p>
           ))}
-          <SettingRow title="Allow sign-in from the identity provider’s dashboard" description="IdP-initiated sign-in. Off is safer: every sign-in then starts in Huddle.">
+          <SettingRow title="Allow sign-in from the identity provider’s dashboard" description="IdP-initiated sign-in. Off is safer: every sign-in then starts in Broken.">
             <Switch label="Allow IdP-initiated sign-in" on={idpInitiated} onChange={setIdpInitiated} />
           </SettingRow>
         </>

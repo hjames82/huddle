@@ -1,6 +1,6 @@
-# Installing Huddle with Docker
+# Installing Broken with Docker
 
-The same `docker-compose.yml` runs Huddle on your own computer and on a DigitalOcean Droplet.
+The same `docker-compose.yml` runs Broken on your own computer and on a DigitalOcean Droplet.
 Only the `.env` file changes between them.
 
 ```
@@ -93,12 +93,12 @@ This setup runs on one server.
      curl -fsSL https://get.docker.com | sh
      ```
    - Add your SSH key.
-2. **Point a domain at it.** Create an `A` record, e.g. `chat.yourcompany.com`, with the Droplet's IP.
-   Wait until `ping chat.yourcompany.com` shows that IP.
+2. **Point a domain at it.** Create an `A` record, e.g. `broken.team`, with the Droplet's IP.
+   Wait until `ping broken.team` shows that IP.
 3. **Open the firewall.** In Networking → Firewalls (or with `ufw`), allow **22, 80 and 443**, plus
    **7881/tcp and 50000–50100/udp** for huddle audio/video (see [Huddles](#6c-huddles-audio--video-calls)).
    Nothing else.
-4. **Install Huddle:**
+4. **Install Broken:**
    ```bash
    ssh root@<droplet-ip>
    ```
@@ -106,12 +106,12 @@ This setup runs on one server.
    git clone https://github.com/hjames82/huddle.git && cd huddle
    ```
    ```bash
-   ./scripts/setup.sh chat.yourcompany.com
+   ./scripts/setup.sh broken.team
    ```
    With a domain, the script serves on ports 80/443. Caddy gets a Let's Encrypt certificate
    automatically on first start and renews it on its own.
-5. Open **https://chat.yourcompany.com**.
-6. **Mobile app:** set `EXPO_PUBLIC_API_URL=https://chat.yourcompany.com` and build with EAS
+5. Open **https://broken.team**.
+6. **Mobile app:** set `EXPO_PUBLIC_API_URL=https://broken.team` and build with EAS
    (see `apps/mobile/README.md`).
 
 **Moving your local data across:**
@@ -141,7 +141,7 @@ This setup runs on one server.
 
 ## 4. Email, Google / Apple sign-in and account security
 
-Everything here is optional. Without it Huddle works the same, emails are printed to the
+Everything here is optional. Without it Broken works the same, emails are printed to the
 server log (`docker compose logs server`), and the Google and Apple buttons are hidden.
 
 ### Email
@@ -150,20 +150,20 @@ server log (`docker compose logs server`), and the Google and Apple buttons are 
 > Integrations** (no restart, keys stored encrypted). Values set there win over `.env`; `.env` keeps
 > working as the fallback. See [Platform admin console](#7-platform-admin-console).
 
-Huddle sends invites (when you invite someone by email), password-reset links, email
+Broken sends invites (when you invite someone by email), password-reset links, email
 confirmation links, security notices and missed-activity emails (see section 5).
 
-**Brevo (recommended).** Huddle sends through Brevo's HTTPS API, which also works on DigitalOcean
+**Brevo (recommended).** Broken sends through Brevo's HTTPS API, which also works on DigitalOcean
 (Droplets block outgoing SMTP ports by default).
 1. In Brevo: **Senders, Domains & Dedicated IPs → Domains**, add your domain and the DNS records Brevo
    shows (DKIM, DMARC), then add the sender address you'll use.
 2. **SMTP & API → API keys → Generate a new API key.**
-3. In `.env` on the machine that runs Huddle (never commit it):
+3. In `.env` on the machine that runs Broken (never commit it):
 
    | Setting | Example |
    | --- | --- |
    | `BREVO_API_KEY` | `xkeysib-…` |
-   | `MAIL_FROM` | `Huddle <no-reply@chat.yourcompany.com>` (must be a verified Brevo sender) |
+   | `MAIL_FROM` | `Broken <no-reply@broken.team>` (must be a verified Brevo sender) |
 
 4. Run `docker compose up -d`. Check delivery in Brevo under **Transactional → Logs**.
 
@@ -177,7 +177,7 @@ password (`@` becomes `%40`). After changing `.env`, run `docker compose up -d`.
 **Trying it locally with Mailpit** (a fake inbox; nothing leaves your computer):
 1. Start it: `docker compose --profile mail up -d`
 2. In `.env`, set `SMTP_URL=smtp://mailpit:1025`, then run `docker compose up -d` again.
-3. Open **http://localhost:8025**. Every email Huddle sends shows up there.
+3. Open **http://localhost:8025**. Every email Broken sends shows up there.
 
 Running the server outside Docker (`pnpm dev:server`)? Start Mailpit the same way, publish its SMTP port
 with `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`, and use `SMTP_URL=smtp://localhost:1025`.
@@ -193,7 +193,7 @@ or 2525, because Droplets block outgoing SMTP on port 25.
    `openid`, `email` and `profile`.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type *Web application*.
 4. Under **Authorized redirect URIs** add your server's callback:
-   - DigitalOcean: `https://chat.yourcompany.com/api/auth/google/callback`
+   - DigitalOcean: `https://broken.team/api/auth/google/callback`
    - Local Docker: `http://localhost:8080/api/auth/google/callback`
    - Dev server: `http://localhost:4000/api/auth/google/callback`
 5. Copy the client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then run
@@ -206,7 +206,7 @@ it opens Google in a browser sheet and comes back through the `huddle://auth` li
 Expo Go, add `MOBILE_AUTH_REDIRECTS=huddle://,exp://` to `.env`.
 
 Google accounts are matched by Google id, then by email: signing in with Google for an email that
-already has a Huddle account links the two. Huddle only accepts Google accounts whose email Google has
+already has a Broken account links the two. Broken only accepts Google accounts whose email Google has
 verified.
 
 ### Sign in with Apple
@@ -218,28 +218,28 @@ flow can't be tested on `http://localhost` — see *Testing* below.
 1. **Find your Team ID:** [developer.apple.com/account](https://developer.apple.com/account) → Membership
    details (10 characters, e.g. `A1B2C3D4E5`).
 2. **App ID (needed for the iOS app, and as the primary App ID for the web):** Certificates, IDs &
-   Profiles → **Identifiers → +** → *App IDs* → *App*. Bundle ID e.g. `com.yourcompany.huddle` (the iOS
-   app's bundle identifier: `com.huddle.app`, or the one you gave `scripts/ios-setup.sh`). Under
+   Profiles → **Identifiers → +** → *App IDs* → *App*. Bundle ID `team.broken.app` (the iOS
+   app's bundle identifier, or the one you gave `scripts/ios-setup.sh`). Under
    *Capabilities* tick **Sign in with Apple** (and **Push Notifications** for direct APNs push). Building
    the app in Xcode with automatic signing registers this App ID for you.
 3. **Services ID (the web "client ID"):** **Identifiers → +** → *Services IDs*. Identifier e.g.
-   `com.yourcompany.huddle.web`. Save, open it, tick **Sign in with Apple → Configure**:
+   `team.broken.web`. Save, open it, tick **Sign in with Apple → Configure**:
    - *Primary App ID*: the App ID from step 2.
-   - *Domains and Subdomains*: your domain, e.g. `chat.yourcompany.com`.
-   - *Return URLs*: `https://chat.yourcompany.com/api/auth/apple/callback`
+   - *Domains and Subdomains*: your domain, e.g. `broken.team`.
+   - *Return URLs*: `https://broken.team/api/auth/apple/callback`
      (Platform admin → Integrations → Sign in with Apple shows the exact value to copy).
 4. **Key:** **Keys → +**, name it, tick **Sign in with Apple → Configure** → choose the App ID from step 2.
    Register, note the **Key ID**, and **download the `.p8` file** (Apple lets you download it once).
-5. **Give the values to Huddle** — either **Platform admin console → Integrations → Sign in with Apple**
+5. **Give the values to Broken** — either **Platform admin console → Integrations → Sign in with Apple**
    (paste the whole `.p8` file; it's stored encrypted and never shown again), or `.env`:
 
    | Setting | Example |
    | --- | --- |
-   | `APPLE_SERVICES_ID` | `com.yourcompany.huddle.web` |
+   | `APPLE_SERVICES_ID` | `team.broken.web` |
    | `APPLE_TEAM_ID` | `A1B2C3D4E5` |
    | `APPLE_KEY_ID` | `ABC123DEFG` |
    | `APPLE_PRIVATE_KEY` | the `.p8` contents, on one line with `\n` for the line breaks |
-   | `APPLE_BUNDLE_IDS` | `com.yourcompany.huddle` (comma-separated; for native iOS sign-in) |
+   | `APPLE_BUNDLE_IDS` | `team.broken.app` (comma-separated; for native iOS sign-in) |
 
    The web button ("Sign in with Apple") appears once the first four are set; the native iOS button
    once a bundle ID is listed. The card shows where each value comes from (console / `.env` / not set).
@@ -256,7 +256,7 @@ in a browser sheet and comes back through `huddle://auth`, like Google.
 
 Accounts are matched by Apple id, then by verified email (linking an existing account), else created
 (subject to *Open sign-up* and invites). Apple sends the person's **name only the first time** they
-authorize your app; Huddle stores it then. People who choose **Hide My Email** get a
+authorize your app; Broken stores it then. People who choose **Hide My Email** get a
 `…@privaterelay.appleid.com` address; it works like any other address, but Apple only forwards email to
 it from domains you register under **Certificates, IDs & Profiles → Services → Sign in with Apple for
 Email Communication** (add your `MAIL_FROM` domain there, with SPF/DKIM, or invites and sign-in emails
@@ -273,7 +273,7 @@ domain and return URL on the Services ID.
 (Google) must also offer Sign in with Apple. If you publish the iOS app with Google enabled, set up
 Apple too (bundle ID at least).
 
-People can link or unlink Google and Apple under **Account & security → Ways to sign in**. Huddle never
+People can link or unlink Google and Apple under **Account & security → Ways to sign in**. Broken never
 lets someone remove their last way to sign in (a password, a linked provider, or email sign-in when it's
 on).
 
@@ -288,7 +288,7 @@ gets a short "no account here" email instead. Two-factor authentication still ap
 counts as confirmed afterwards.
 
 The link opens the web app (`/auth/email`) and asks for one click before using it, so email link
-scanners can't spend it. On phones that page offers **Open in the Huddle app**
+scanners can't spend it. On phones that page offers **Open in the Broken app**
 (`huddle://auth/email?token=…`); in the app people can also just type the code without leaving it.
 Email sign-in needs working email delivery (section above) — without it the email only reaches the
 server log.
@@ -338,7 +338,7 @@ reachable at `API_PUBLIC_URL` (the IdP posts to it) and the web app at `APP_URL`
    (only once you've signed in with SSO yourself). People signed in another way are asked to sign in
    with SSO before they can use the workspace. **Create accounts on first sign-in** (just-in-time
    provisioning) adds new people from your verified domains as members — even on servers where
-   sign-up is invite-only. **Trust the identity provider's MFA** lets SSO sign-ins skip Huddle's own
+   sign-up is invite-only. **Trust the identity provider's MFA** lets SSO sign-ins skip Broken's own
    2FA step and count as two-factor for *Require two-factor authentication*.
 
 On the sign-in page (web and mobile) people type their email first; a verified SSO domain gets
@@ -347,7 +347,7 @@ the `huddle://auth` deep link, like Google sign-in. Disabled accounts, deactivat
 platform's sign-in method policy (Platform policies → *Single sign-on*) still apply.
 `PLATFORM_ADMIN_EMAILS` works for SSO accounts too (SSO confirms the address).
 
-What Huddle checks: SAML responses must carry an assertion signed by the configured certificate
+What Broken checks: SAML responses must carry an assertion signed by the configured certificate
 (`@node-saml/node-saml` + `xml-crypto`; a signed Response alone is not enough), for our entity ID
 (audience) and ACS URL (Recipient), within NotBefore/NotOnOrAfter (3 minutes of clock skew), in
 answer to a request we sent (InResponseTo) unless you allow IdP-initiated sign-in, and each assertion
@@ -385,13 +385,13 @@ authentication mode **HTTP Header**, token = a token from **Generate token** (sh
 *Enterprise applications → New application → Create your own → Non-gallery*, then *Single sign-on → SAML*:
 - **Identifier (Entity ID)**: the wizard's entity ID. **Reply URL (ACS URL)**: the wizard's ACS URL.
 - **Attributes & Claims**: keep the defaults (Entra sends `…/claims/emailaddress`, `givenname`,
-  `surname`, which Huddle reads without mapping); set *Unique User Identifier* to `user.mail` or
+  `surname`, which Broken reads without mapping); set *Unique User Identifier* to `user.mail` or
   `user.userprincipalname` if your UPNs are email addresses on the verified domain.
 - **SAML Certificates**: signing option *Sign SAML assertion* (default) with SHA-256; download
   **Federation Metadata XML** and upload it in the wizard.
 
 **SCIM (Entra)**: *Provisioning → Automatic*; Tenant URL = the SCIM base URL, Secret Token = a
-Huddle SCIM token; *Test Connection*, then map `userPrincipalName` (or `mail`) → `userName`,
+Broken SCIM token; *Test Connection*, then map `userPrincipalName` (or `mail`) → `userName`,
 `Switch([IsSoftDeleted]…)` → `active`, and turn provisioning on. Entra's PATCH shapes (capitalised
 operations, string booleans, `emails[type eq "work"].value`) are supported.
 
@@ -408,7 +408,7 @@ operations, string booleans, `emails[type eq "work"].value`) are supported.
 
 `/scim/v2/<workspace id>/` serves `Users` (list with `filter=userName eq "…"`, `externalId eq`,
 `emails.value eq`; `startIndex`/`count` paging; get, create, replace, patch, delete),
-`Groups` (Huddle user groups: create, replace, patch members, rename, delete; `excludedAttributes=members`),
+`Groups` (Broken user groups: create, replace, patch members, rename, delete; `excludedAttributes=members`),
 `ServiceProviderConfig`, `ResourceTypes` and `Schemas`, with `application/scim+json` errors as
 RFC 7644 describes. `active=false` (and `DELETE`) deactivates the member and signs them out of the
 workspace on every device; their messages stay. Owners can't be deactivated through SCIM. Each token
@@ -419,7 +419,7 @@ sync time and the last error appear in Admin, and every change is in the audit l
 
 ## 5. Notifications
 
-Huddle notifies people about DMs, @mentions, @user-group mentions, @channel/@here, their
+Broken notifies people about DMs, @mentions, @user-group mentions, @channel/@here, their
 highlight keywords and replies in threads they follow — according to each person's
 **Notification preferences** (global level, per-conversation overrides, Do Not Disturb and
 notification schedule). One decision engine on the server drives every channel below.
@@ -438,7 +438,7 @@ auth). You need a paid Apple Developer Program team (free Personal Teams can't u
    tick **Apple Push Notifications service (APNs)**, Register, note the **Key ID** and download the `.p8`
    (once). One key works for all your apps; it can be the same key as Sign in with Apple's.
 2. **Platform admin → Integrations → Push notifications (APNs)**: Team ID, Key ID, the whole `.p8`
-   (stored encrypted, never shown again) and the app's **bundle ID** (`com.huddle.app`, or the one you
+   (stored encrypted, never shown again) and the app's **bundle ID** (`team.broken.app`, or the one you
    gave `scripts/ios-setup.sh`). Or set `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_BUNDLE_ID` and
    `APNS_PRIVATE_KEY` in `.env`.
 3. Build the app with a paid team (`./scripts/ios-setup.sh --paid-team`), open it on an iPhone and allow
@@ -484,7 +484,7 @@ usage is billed to that workspace's Anthropic account and one workspace's key is
 another:
 
 1. A workspace owner or admin creates an API key at https://platform.claude.com (Settings → API keys).
-2. In Huddle: **Admin → AI → Add key** (web), or **Admin → Policies → AI** (mobile). **Verify** checks
+2. In Broken: **Admin → AI → Add key** (web), or **Admin → Policies → AI** (mobile). **Verify** checks
    the key with a free Models API call. The key is stored encrypted and never shown again — only
    `•••• abcd`. Members never see it.
 3. On the same page, admins can switch summaries off and set how many summaries each person may ask
@@ -509,37 +509,37 @@ one person can spend is about $2 an hour. Watch usage, and set a monthly spend l
 Console. If the key is wrong or the API is unavailable, people see a friendly error and nothing else
 is affected.
 
-### Ask Huddle AI and connected tools
+### Ask Broken AI and connected tools
 
 With a workspace key, people can also ask questions: `/ask what did we decide about the launch?` in any
-conversation, or **Ask AI** in the top bar (mobile: **You → Ask Huddle AI**). Claude reads only what the
+conversation, or **Ask AI** in the top bar (mobile: **You → Ask Broken AI**). Claude reads only what the
 asker can see (it searches and reads conversations as them), answers privately, and **Share to channel**
 posts the answer as the person. Admins can switch it off and set questions per person per hour in
-**Admin → AI → Ask Huddle AI** (default 20). Under **Connected tools** admins can add remote MCP servers
+**Admin → AI → Ask Broken AI** (default 20). Under **Connected tools** admins can add remote MCP servers
 (https only; optional bearer token, stored encrypted and never shown again; optional allow-list of tool
 names) that Claude may use for members' questions — Anthropic connects to them, so they must be reachable
 from the internet. A question with a few tool calls is typically $0.02–0.10 at medium effort.
 
 ---
 
-## 6a. MCP: use Huddle from Claude and other AI apps
+## 6a. MCP: use Broken from Claude and other AI apps
 
-Huddle is an MCP server at **`https://chat.example.com/mcp`** (your address + `/mcp`). People connect
+Broken is an MCP server at **`https://broken.team/mcp`** (your address + `/mcp`). People connect
 their own AI apps; each connection acts as that person in one workspace with the permissions they allow:
 
-- **Claude Code**: `claude mcp add --transport http huddle https://chat.example.com/mcp`, then `/mcp` →
+- **Claude Code**: `claude mcp add --transport http broken https://broken.team/mcp`, then `/mcp` →
   Authenticate.
 - **Claude Desktop / claude.ai**: Settings → Connectors → Add custom connector → paste the URL.
-- Others: `{"mcpServers": {"huddle": {"type": "http", "url": "https://chat.example.com/mcp"}}}`, or with a
+- Others: `{"mcpServers": {"broken": {"type": "http", "url": "https://broken.team/mcp"}}}`, or with a
   personal access token: add `"headers": {"Authorization": "Bearer hdp_…"}`.
 
 Sign-in uses OAuth 2.1 with PKCE and dynamic client registration, so there is nothing to configure — but
-the server must know its public address: set `APP_URL=https://chat.example.com` (and `API_PUBLIC_URL` if
+the server must know its public address: set `APP_URL=https://broken.team` (and `API_PUBLIC_URL` if
 the API lives elsewhere) in `.env`. The included Caddyfile already routes `/mcp` and
 `/.well-known/oauth-*` to the server without buffering. If you run your own proxy, forward those paths to
 the API too and don't buffer responses.
 
-Admins choose who may connect in **Admin → AI → Huddle MCP server** (members, everyone including guests,
+Admins choose who may connect in **Admin → AI → Broken MCP server** (members, everyone including guests,
 or off) and can see and disconnect everyone's connections there; people manage theirs in **Account &
 security → Connected apps**. Connections are in the audit log (`mcp.authorized`, `mcp.connected`,
 `mcp.disconnected`). Details, tools and security notes: `docs/mcp.md`.
@@ -550,7 +550,7 @@ security → Connected apps**. Connections are in the audit log (`mcp.authorized
 
 GIF search (the **GIF** button in the composer and the `/giphy cats` command) is powered by GIPHY and
 appears only when the server has a GIPHY API key. The key stays on the server: apps search through
-Huddle's own `/api/w/:wid/gifs/*` proxy, so it is never sent to a browser or phone.
+Broken's own `/api/w/:wid/gifs/*` proxy, so it is never sent to a browser or phone.
 
 1. Go to **https://developers.giphy.com**, sign in (free) and choose **Create an App → API**.
 2. Give it a name and description, accept the terms and copy the **API key**.
@@ -606,7 +606,7 @@ card shows when the last webhook arrived.
 
 **TURN (strict networks).** Most people connect over UDP or 7881/tcp. For networks that only
 allow TLS on 443 (some corporate proxies), enable LiveKit's built-in TURN/TLS: give it its own
-name (e.g. `turn.chat.example.com` → same IP), a certificate for that name (e.g. from certbot,
+name (e.g. `turn.broken.team` → same IP), a certificate for that name (e.g. from certbot,
 mounted into the container), uncomment the `turn:` block in `deploy/livekit.yaml` with
 `tls_port: 5349` and `udp_port: 3478`, publish those ports in `docker-compose.yml`, and open
 5349/tcp and 3478/udp. TURN on 443 itself needs a second IP (Caddy already uses 443) or a
@@ -627,7 +627,7 @@ Everything here runs on your own server; none of it needs an outside service exc
 
 Workspace admins open **Admin → Import & export** and upload the ZIP from Slack's *Tools & settings →
 Workspace settings → Import/Export data → Export* (Free/Pro exports and Business+ full exports with DMs
-both work). Huddle checks the archive first and shows a preview — message, thread and file counts, who
+both work). Broken checks the archive first and shows a preview — message, thread and file counts, who
 matches an existing member by email, who doesn't, and which channels are new or merge into one of the
 same name. Nothing is imported until an admin presses **Import**. The import runs in the background with
 live progress; a restart resumes it, and importing the same (or a newer) export again only adds what's new.
@@ -655,7 +655,7 @@ Archives with unsafe file names (`../`, absolute paths, backslashes) or encrypti
 ### Exports
 
 **Admin → Import & export → Export the workspace** builds a ZIP in Slack's export layout (so it can be
-imported into Huddle or anything that reads Slack exports), optionally with a CSV per channel and the
+imported into Broken or anything that reads Slack exports), optionally with a CSV per channel and the
 files, for all or selected channels and a date range. Workspace exports are **owner-only** (like every
 export policy since harden P0-15): admins see the section with a note that only owners can export, and
 can't start, see or download workspace exports. Owners can also include direct messages. The owner gets
@@ -667,7 +667,7 @@ with the author "Deleted user"; deleted messages kept as thread placeholders are
 `tombstone` messages (no content), and re-importing such an export keeps them as placeholders.
 
 Workspace exports also contain canvases (`canvases/*.md` plus a `.json` copy: standalone canvases and
-those of the exported channels) and lists (`lists/*.csv` plus `.json`). Huddle's importer doesn't read
+those of the exported channels) and lists (`lists/*.csv` plus `.json`). Broken's importer doesn't read
 these back (Slack exports have no such objects).
 
 Anyone can download their own data from **Preferences → Your data** (web) or **You → Your data**
@@ -693,30 +693,30 @@ only — private and cloud metadata addresses are refused). Admins can switch fe
 
 ### Email into channels
 
-Each channel can get its own address like `support.k3j9x2m4p7@in.chat.example.com`. Emails sent to it
+Each channel can get its own address like `support.k3j9x2m4p7@in.broken.team`. Emails sent to it
 are posted by the *Email* app with the sender and subject; HTML is turned into plain text, attachments
 follow the workspace's file rules, and admins can limit a channel to sender domains.
 
-1. **Pick a subdomain for incoming mail**, e.g. `in.chat.example.com` (don't use your main domain — its
+1. **Pick a subdomain for incoming mail**, e.g. `in.broken.team` (don't use your main domain — its
    MX records point at your normal mailbox).
 2. **Point the subdomain's MX records at Brevo's inbound servers.** Brevo's *Inbound parsing* guide lists
    them; at the time of writing they are:
 
    ```
-   in.chat.example.com.  MX  10  inbound1.sendinblue.com.
-   in.chat.example.com.  MX  20  inbound2.sendinblue.com.
+   in.broken.team.  MX  10  inbound1.sendinblue.com.
+   in.broken.team.  MX  20  inbound2.sendinblue.com.
    ```
 
    Check Brevo's documentation for the current host names — DNS changes can take a while to spread.
 3. **Choose a long random secret** (`openssl rand -hex 24`) and create the inbound webhook in Brevo,
-   pointing at `https://chat.example.com/api/inbound/email/<secret>` (Brevo creates inbound webhooks
+   pointing at `https://broken.team/api/inbound/email/<secret>` (Brevo creates inbound webhooks
    through its API):
 
    ```bash
    curl -X POST https://api.brevo.com/v3/webhooks \
      -H "api-key: $BREVO_API_KEY" -H 'Content-Type: application/json' \
-     -d '{"type":"inbound","events":["inboundEmailProcessed"],"domain":"in.chat.example.com",
-          "url":"https://chat.example.com/api/inbound/email/<secret>","description":"Huddle channels"}'
+     -d '{"type":"inbound","events":["inboundEmailProcessed"],"domain":"in.broken.team",
+          "url":"https://broken.team/api/inbound/email/<secret>","description":"Broken channels"}'
    ```
 
    Brevo then posts each email there as JSON. With `BREVO_API_KEY` set (or the key in Platform admin →
@@ -724,7 +724,7 @@ follow the workspace's file rules, and admins can limit a channel to sender doma
 4. In `.env`:
 
    ```bash
-   INBOUND_EMAIL_DOMAIN=in.chat.example.com
+   INBOUND_EMAIL_DOMAIN=in.broken.team
    INBOUND_EMAIL_SECRET=<the same secret>
    ```
 
@@ -767,8 +767,8 @@ and import/export ZIPs live on the server's disk (the `uploads` Docker volume, `
 fine for one Droplet. A bucket is better when you want file storage that outlives the Droplet, or
 several API servers: every server then reads and writes the same files.
 
-Huddle speaks the S3 API (AWS SDK v3), so **DigitalOcean Spaces**, **AWS S3** and **MinIO** all work.
-Files are never public: the bucket stays private and every download goes through Huddle's permission
+Broken speaks the S3 API (AWS SDK v3), so **DigitalOcean Spaces**, **AWS S3** and **MinIO** all work.
+Files are never public: the bucket stays private and every download goes through Broken's permission
 checks (optionally followed by a 5-minute presigned link straight to the bucket).
 
 ### Step by step: DigitalOcean Spaces
@@ -779,7 +779,7 @@ checks (optionally followed by a 5-minute presigned link straight to the bucket)
 2. **Create a key.** *Spaces Object Storage* → *Access Keys* → *Create Access Key*. Choose **Limited
    access**, select only your new bucket with **Read/Write/Delete**, and copy the *Access Key ID* and
    *Secret Key* (the secret is shown once).
-3. **Enter it in Huddle.** Open **`/platform` → Integrations → File storage** as a platform admin and
+3. **Enter it in Broken.** Open **`/platform` → Integrations → File storage** as a platform admin and
    click **Fill in for: DigitalOcean Spaces**. Then set:
    - **Endpoint**: `https://<region>.digitaloceanspaces.com` (e.g. `https://nyc3.digitaloceanspaces.com`)
    - **Region**: the same region (`nyc3`)
@@ -801,11 +801,11 @@ checks (optionally followed by a 5-minute presigned link straight to the bucket)
    uploaded meanwhile. When you're happy, you can remove the old files from the `uploads` volume.
    (Instead of `--switch` you can flip **Driver → S3-compatible** in the console.)
 5. *(Optional)* **Downloads straight from the bucket.** Turn on *Downloads straight from the bucket* to
-   send browsers a 5-minute presigned link after Huddle has checked access, instead of streaming the
-   bytes through the server. Apps and API tokens always get the bytes from Huddle.
+   send browsers a 5-minute presigned link after Broken has checked access, instead of streaming the
+   bytes through the server. Apps and API tokens always get the bytes from Broken.
 
 Spaces costs a flat monthly fee for 250 GB plus transfer; check *Spaces → Settings* for the current
-price. Spaces doesn't need CORS rules for Huddle (browsers never upload to it directly).
+price. Spaces doesn't need CORS rules for Broken (browsers never upload to it directly).
 
 **The same settings in `.env`** (console values win over these):
 
@@ -864,7 +864,7 @@ One API server keeps rate limits, account lockouts and "who's online" in memory.
 3. Put **files in Spaces** (6e): servers can't see each other's disks.
 4. Set `TRUST_PROXY=2` (Load Balancer + Caddy) so rate limits see real client IPs.
 
-With `REDIS_URL` set, Huddle shares realtime events (Socket.IO adapter), rate limits (sign-in,
+With `REDIS_URL` set, Broken shares realtime events (Socket.IO adapter), rate limits (sign-in,
 password reset, 2FA, uploads, the public API and MCP), account lockouts and presence across every
 instance. If Redis is unreachable, each server falls back to its own memory and keeps working; it
 reconnects on its own. To try it locally: `docker compose --profile redis up -d` and
@@ -911,7 +911,7 @@ Nothing to configure on the server: migration `014_clients.sql` adds everything.
 
 Workspace admins run *their* workspace (Admin in the app). **Platform admins** run the whole install:
 every workspace and account, the email / GIF / Google keys and server-wide policies. The console is at
-**`/platform`** (e.g. `https://chat.yourcompany.com/platform`; also *Platform admin* in your account
+**`/platform`** (e.g. `https://broken.team/platform`; also *Platform admin* in your account
 menu). To everyone else it doesn't exist: every `/api/platform/*` request answers *404 Not found*.
 
 ### Becoming a platform admin

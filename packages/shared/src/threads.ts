@@ -69,7 +69,7 @@ export interface ChannelUnreadPayload {
 // ---- permalinks
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-/** Matches Huddle message links on any host, or the huddle:// app scheme. */
+/** Matches Broken message links on any host, or the huddle:// app scheme. */
 export const PERMALINK_RE = new RegExp(`(?:https?://[^\\s/<>]+|huddle:/)/w/(${UUID})/c/(${UUID})/m/(${UUID})`, 'gi');
 
 export interface Permalink {

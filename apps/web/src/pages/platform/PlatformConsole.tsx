@@ -23,7 +23,7 @@ const SECTIONS: [string, string, IconName][] = [
 ];
 
 /**
- * /platform: the console for the people who run this Huddle install. Its own frame (no workspace),
+ * /platform: the console for the people who run this Broken install. Its own frame (no workspace),
  * built from the same design system as workspace Admin. The server answers 404 to everyone else,
  * so this page just sends them home.
  */
@@ -38,10 +38,10 @@ export function PlatformConsole() {
       .then(setSession)
       .catch((e) => (e?.status === 404 ? setSession(null) : setErr(errMsg(e))));
   useEffect(() => {
-    document.title = 'Platform admin · Huddle';
+    document.title = 'Platform admin · Broken';
     check();
     return () => {
-      document.title = 'Huddle';
+      document.title = 'Broken';
     };
   }, []);
 
@@ -57,7 +57,7 @@ export function PlatformConsole() {
         <span className="platform-top-sub">Every workspace on this server</span>
         <div className="grow" />
         <Link to="/" className="btn sm on-frame">
-          <Icon name="back" size={14} /> Back to Huddle
+          <Icon name="back" size={14} /> Back to Broken
         </Link>
       </header>
       <div className="platform-body">

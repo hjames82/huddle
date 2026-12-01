@@ -100,7 +100,7 @@ export interface ServerToClientEvents {
   /** A channel's bookmarks bar changed. */
   'bookmarks.updated': (p: { workspaceId: string; channelId: string; bookmarks: Bookmark[]; policy: BookmarksPolicy }) => void;
   // ---- mcp (sent only to the asker's own devices)
-  /** An "Ask Huddle AI" answer started, grew or finished. */
+  /** An "Ask Broken AI" answer started, grew or finished. */
   'ask.updated': (p: { workspaceId: string; run: AskRun }) => void;
   // ---- workflows (sent to the workflow's owner, collaborators and whoever started the run)
   'workflow.run': (p: { workspaceId: string; workflowId: string; run: WorkflowRunInfo }) => void;

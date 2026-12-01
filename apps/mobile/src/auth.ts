@@ -7,8 +7,8 @@ import type { LinkableProvider, LoginResult } from '@huddle/shared';
 
 /** Shown in "Your sessions" so people can tell their devices apart. */
 export function deviceLabel(): string | undefined {
-  if (Platform.OS === 'ios') return `Huddle for iOS${Platform.isPad ? ' · iPad' : ''}`;
-  if (Platform.OS === 'android') return 'Huddle for Android';
+  if (Platform.OS === 'ios') return `Broken for iOS${Platform.isPad ? ' · iPad' : ''}`;
+  if (Platform.OS === 'android') return 'Broken for Android';
   return undefined; // web: the server describes the browser from its user agent
 }
 
