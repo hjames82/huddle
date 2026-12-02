@@ -4,6 +4,7 @@
  * link in step, and handles the back button. Links to the web app (/signin, /w/…) load normally.
  */
 import { isSitePath } from '../src/lib/sitePaths';
+import { COMPARE_CHECKED, compareApp } from './compare-core';
 
 export interface Route {
   view: string;
@@ -21,6 +22,7 @@ const STATIC: Record<string, Omit<Route, 'anchor' | 'slug'>> = {
   '/': { view: 'home', title: 'Broken: every team is a little broken. Here’s the fix.', description: 'Every team is a little broken: pings at 11pm, 47 unreads, asks nobody owns. Broken is team chat that fixes the habits, with a Today inbox, messages that wait for working hours and a name on every ask. Free for small teams.' },
   '/features': { view: 'features', title: T('Features'), description: 'Every fix in Broken, in plain words: channels and client channels, the Today inbox, respectful delivery, action messages, huddles, canvases, lists, workflows, apps and admin controls.' },
   '/pricing': { view: 'pricing', title: T('Pricing'), description: 'Team chat that doesn’t break the budget: simple per-member pricing, free for small teams, guests and clients always free, cancel any time.' },
+  '/compare': { view: 'compare', title: T('Broken vs the rest: how we’re different'), description: `How Broken compares with Slack, Microsoft Teams, Google Chat, Discord, Mattermost, Rocket.Chat, Zulip and Element: pricing, guests and clients, quiet hours, self-hosting, SSO and AI, with sources. Last checked ${COMPARE_CHECKED}.` },
   '/apps': { view: 'apps', title: T('App Directory') },
   '/for-developers': { view: 'developers', title: T('Developers'), description: 'Build apps for Broken with the REST API, events, slash commands and MCP.' },
   '/security': { view: 'security', title: T('Security'), description: 'SSO, SCIM, two-factor authentication, isolated workspaces and data controls.' },
@@ -61,6 +63,14 @@ export function resolve(pathname: string, findArticle: (slug: string) => { title
   const [, top, sub] = p.split('/');
   if (top === 'features' && sub) return { ...STATIC['/features'], anchor: `features-${sub}` };
   if (top === 'docs' && sub) return { ...STATIC['/docs'], anchor: `docs-${sub}` };
+  const app = top === 'compare' && sub && p.split('/').length === 3 ? compareApp(sub) : null;
+  if (app)
+    return {
+      view: 'compare-app',
+      slug: app.slug,
+      title: T(`Broken vs ${app.name}`),
+      description: `Broken vs ${app.name}, honestly: who each is for, where ${app.name} is stronger, what a 25-person team pays, guests and clients, notifications, SSO, AI, exports and moving over. Sources linked; last checked ${COMPARE_CHECKED}.`,
+    };
   if (top === 'help' && sub) {
     const a = findArticle(sub);
     if (a) return { view: 'article', slug: sub, title: T(a.title), description: a.summary };
@@ -116,7 +126,7 @@ export function initRouter(opts: {
   function render() {
     const r = resolve(location.pathname, opts.findArticle);
     document.querySelectorAll<HTMLElement>('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === r.view));
-    const navKey = r.view === 'article' ? 'help' : r.view;
+    const navKey = r.view === 'article' ? 'help' : r.view === 'compare-app' ? 'compare' : r.view;
     document.querySelectorAll<HTMLAnchorElement>('[data-nav]').forEach((a) => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');

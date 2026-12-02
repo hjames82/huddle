@@ -76,6 +76,7 @@ export function fillConfig() {
   document.querySelectorAll<HTMLElement>('[data-cfg="competitorNote"]').forEach((el) => {
     el.textContent = `${COMPETITOR.name} prices are its published list prices as of ${COMPETITOR.asOf}.`;
   });
+  document.querySelectorAll<HTMLElement>('[data-cfg="compareChecked"]').forEach((el) => (el.textContent = COMPETITOR.asOf));
 }
 
 export function initPricing() {

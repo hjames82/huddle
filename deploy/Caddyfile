@@ -28,7 +28,7 @@
 
 	# The public website (apps/web/home, built to /home/index.html) owns these clean URLs; keep the list in
 	# step with packages/shared/src/site.ts (a test checks it). Everything else is the web app.
-	@site path / /features /features/* /pricing /apps /for-developers /security /docs /docs/* /help /help/* /download /start /checkout /checkout/* /contact /about /terms /privacy /acceptable-use /delete-account
+	@site path / /features /features/* /pricing /compare /compare/* /apps /for-developers /security /docs /docs/* /help /help/* /download /start /checkout /checkout/* /contact /about /terms /privacy /acceptable-use /delete-account
 
 	# comingsoon: while the website is offline (COMING_SOON in the server env, or Platform → Overview → Website),
 	# the server decides what each website request gets (apps/server/src/lib/siteGate.ts). Caddy asks

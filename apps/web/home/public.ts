@@ -14,9 +14,11 @@ import { initRouter } from './router';
 import { findArticle, renderArticle, renderHelp } from './help';
 import { fillConfig } from './config';
 import { isPublicSitePath } from '../src/lib/sitePaths';
+import { initBackToTop } from './backtotop';
 
 initAppearance();
 fillConfig();
+initBackToTop();
 
 // Opened as /home/public.html (not through a public address): show the Help Center.
 if (!isPublicSitePath(location.pathname)) history.replaceState(null, '', '/help' + location.search + location.hash);

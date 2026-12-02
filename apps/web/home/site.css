@@ -25,7 +25,17 @@
     color-scheme: dark;
   }
 }
-:root[data-mode="dark"] { color-scheme: dark; --ink: #0b0e11; --ink-2: #15191e; }
+/* Dark chosen on a light device: the same Calm dark values, so the first paint is already dark (the head
+   script sets data-mode before anything renders; main.ts then writes the visitor's own look). */
+:root[data-mode="dark"] {
+  --p-bg: #0f1216; --p-surface: #15191e; --p-nav: #0b0e11; --p-navText: #e8eaed; --p-navLine: #2a3038;
+  --p-navField: #171b21; --p-navActive: #1e242b; --p-navSoft: #181d23; --p-text: #e8eaed; --p-muted: #9aa3ad;
+  --p-line: #262c33; --p-chip: #1c2127; --p-field: #1a1f25; --p-accent: #3db39e; --p-accentSoft: #16302b;
+  --p-accentText: #7fe0cb; --p-hot: #ff7a45; --p-hotSoft: #3a2219; --p-hotText: #ffb08f;
+  --p-onAccent: #0f1216; --p-onHot: #0f1216;
+  --ink: #0b0e11; --ink-2: #15191e;
+  color-scheme: dark;
+}
 
 :root {
   /* Names the website's components use, mapped onto the palette. */
@@ -424,7 +434,7 @@ footer.site { border-top: 1px solid var(--line); padding-block: 56px 40px; backg
 .reveal { transition: opacity .6s ease, transform .6s ease; }
 .reveal.pre { opacity: .25; transform: translateY(18px); }
 .swatches { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 14px; font-size: 13px; color: var(--frame-muted); flex-wrap: wrap; }
-.swatches button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--p-surface); box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; padding: 0; transition: transform .15s; }
+.swatches button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--p-surface); box-shadow: 0 0 0 1px var(--p-muted); cursor: pointer; padding: 0; transition: transform .15s; }
 .swatches button:hover { transform: scale(1.1); }
 .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--p-text); }
 .app { --t-side: var(--p-nav); --t-active: var(--p-navActive); --t-accent: var(--p-accent); transition: none; }
@@ -843,3 +853,40 @@ html.has-session .mobile-menu .signed-in { display: grid; }
 /* ---------------------------------------------------------------- 404: the mark, broken a little too far */
 .nf-mark { width: 88px; height: 88px; fill: var(--p-accent); overflow: visible; margin-bottom: 8px; }
 .nf-mark .p2 { transform: translate(7px, -7px) rotate(9deg); transform-origin: 44px 24px; transform-box: view-box; }
+
+/* ---------------------------------------------------------------- colour-mode menu in the header (appearance.ts) */
+.theme-menu { position: relative; margin-left: auto; margin-right: -8px; }
+.nav-cta { margin-left: 0; }
+.theme-btn { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--text-2); cursor: pointer; transition: background .15s, color .15s; }
+.theme-btn:hover, .theme-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+.theme-btn .ti { display: none; }
+:root:not([data-mode-pref="light"]):not([data-mode-pref="dark"]) .theme-btn .ti-system,
+:root[data-mode-pref="light"] .theme-btn .ti-light,
+:root[data-mode-pref="dark"] .theme-btn .ti-dark { display: block; }
+.theme-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 70; min-width: 210px; padding: 6px; display: grid; gap: 2px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); }
+.theme-pop[hidden] { display: none; }
+.theme-pop button { display: grid; grid-template-columns: 18px minmax(0, 1fr) 16px; align-items: center; column-gap: 10px; width: 100%; text-align: left;
+  padding: 9px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: 700 14px/1.2 var(--body); cursor: pointer; }
+.theme-pop button svg { color: var(--muted); }
+.theme-pop button:hover, .theme-pop button:focus-visible { background: var(--surface-2); outline: none; }
+.theme-pop button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.theme-pop button[aria-checked="true"]::after { content: ""; grid-column: 3; grid-row: 1; width: 9px; height: 5px; border: solid var(--p-accentText); border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); }
+.theme-pop button[aria-checked="true"] svg { color: var(--p-accentText); }
+.theme-sub { grid-column: 2; font-weight: 500; font-size: 12px; color: var(--muted); margin-top: 2px; }
+@media (max-width: 1040px) { .theme-menu { margin-right: 0; } .nav-toggle { margin-left: 4px; } }
+
+/* the mobile menu's Auto / Light / Dark row */
+.menu-mode { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); font-weight: 700; }
+
+/* ---------------------------------------------------------------- back to top (backtotop.ts) */
+.to-top { position: fixed; z-index: 45; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 48px; height: 48px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+  background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); box-shadow: var(--shadow);
+  opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .2s, transform .2s, visibility 0s linear .2s, background .15s; }
+.to-top.show { opacity: 1; visibility: visible; transform: none; transition: opacity .2s, transform .2s, visibility 0s, background .15s; }
+.to-top:hover { background: var(--surface-2); color: var(--p-accentText); }
+.to-top:focus-visible { outline-offset: 3px; border-radius: 999px; }
+@media (min-width: 720px) { .to-top { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); } }
+/* Above the preview banner (preview.ts), which sits centred at the bottom. */
+body:has(.preview-bar) .to-top { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }

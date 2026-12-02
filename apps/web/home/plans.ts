@@ -4,6 +4,7 @@
  * while the website is offline) don't carry it.
  */
 import { PLAN_PRICES, type BillingInterval, type BillingPlan } from './config';
+import { COMPARE_CHECKED, SLACK_PRICES } from './compare-core';
 
 export type PaidPlan = Exclude<BillingPlan, 'free'>;
 
@@ -42,14 +43,13 @@ export const PLAN_COPY: PlanCopy[] = [
 ];
 
 /**
- * Slack's published per-member list prices (USD per month) used on the pricing page's comparison.
- * [billed yearly, billed monthly]. Check them before publishing; they change.
+ * Slack's per-member list prices (USD per month, billed yearly / monthly) for the pricing page's comparison.
+ * The numbers live in compare-core.ts, the same data the /compare pages use, so the two always agree.
  */
 export const COMPETITOR = {
   name: 'Slack',
-  asOf: 'November 2026',
-  pro: { label: 'Slack Pro', year: 7.25, month: 8.75 },
-  business: { label: 'Slack Business+', year: 15, month: 18 },
+  asOf: COMPARE_CHECKED,
+  ...SLACK_PRICES,
 };
 
 /** "$2" or "$2.50". */

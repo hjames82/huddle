@@ -19,6 +19,7 @@ import { currentUser } from './api';
 import { initDemos } from './demos.js';
 import { initPreviewBanner } from './preview';
 import { initHeroBreak } from './hero';
+import { initBackToTop } from './backtotop';
 
 initAppearance();
 fillConfig();
@@ -38,6 +39,11 @@ if (SITE.testFlightUrl) document.getElementById('iosBeta')?.setAttribute('href',
 
 initHeroBreak();
 initCheckLoader();
+initBackToTop();
+
+/** The comparison pages (/compare, /compare/<slug>) and their data load only when one opens. */
+let compareMod: Promise<typeof import('./home-compare')> | null = null;
+const loadCompare = () => (compareMod ??= import('./home-compare'));
 
 let demos: { armReveal: () => void } | null = null;
 try {
@@ -56,6 +62,11 @@ initRouter({
     else if (route.view === 'checkout') void checkoutEntered(params);
     else if (route.view === 'checkout-success') void successEntered(params);
     else if (route.view === 'checkout-cancel') cancelEntered(params);
+    else if (route.view === 'compare') void loadCompare().then((m) => m.renderCompareHub());
+    else if (route.view === 'compare-app' && route.slug) {
+      const slug = route.slug;
+      void loadCompare().then((m) => m.renderCompareApp(slug));
+    }
   },
   afterRender: () => demos?.armReveal(),
 });

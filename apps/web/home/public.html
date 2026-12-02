@@ -34,6 +34,7 @@
     try {
       var m = (JSON.parse(localStorage.getItem('huddle.ui') || 'null') || {}).colorMode;
       if (m === 'dark' || m === 'light') r.setAttribute('data-mode', m);
+      r.setAttribute('data-mode-pref', m === 'dark' || m === 'light' ? m : 'system');
     } catch (e) {}
   })();
 </script>
@@ -58,6 +59,7 @@
         <a href="/privacy" data-nav="privacy">Privacy</a>
         <a href="/terms" data-nav="terms">Terms</a>
       </div>
+      <!-- include:theme-menu -->
       <div class="nav-cta">
         <a class="btn btn-ghost btn-sm signed-out" href="/signin">Sign in</a>
         <a class="btn btn-primary btn-sm signed-in" href="/workspaces">Open Broken</a>
@@ -71,6 +73,7 @@
       <a class="link" href="/privacy">Privacy Policy</a>
       <a class="link" href="/terms">Terms of Service</a>
       <a class="link" href="/delete-account">Delete your account</a>
+      <!-- include:mode-row -->
       <div class="row signed-out">
         <a class="btn btn-ghost" href="/signin" style="grid-column:1/-1">Sign in</a>
       </div>

@@ -9,6 +9,7 @@ export const SITE_PATHS = [
   '/',
   '/features',
   '/pricing',
+  '/compare',
   '/apps',
   '/for-developers',
   '/security',
@@ -25,8 +26,8 @@ export const SITE_PATHS = [
   '/delete-account', // App Store / Google Play account-deletion page
 ] as const;
 
-/** Paths whose sub-paths are website pages too (/help/huddles, /checkout/success, /features/huddles). */
-const WITH_CHILDREN = new Set(['/features', '/docs', '/help', '/checkout']);
+/** Paths whose sub-paths are website pages too (/help/huddles, /checkout/success, /features/huddles, /compare/slack). */
+const WITH_CHILDREN = new Set(['/features', '/docs', '/help', '/checkout', '/compare']);
 
 const trimSlash = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
 

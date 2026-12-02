@@ -55,7 +55,7 @@ beforeEach(async () => {
 describe('gate decisions', () => {
   it('masks only the website, keeps the legal and help pages public, and lets passes through', () => {
     const d = (path: string | null, pass = false, offline = true) => gateDecision({ offline, pass, path });
-    for (const p of ['/', '/pricing', '/features/huddles', '/start', '/checkout', '/home/index.html', '/home', '/assets/home-abc.js', '/help/a/b', '/nonsense']) expect(d(p)).toBe('closed');
+    for (const p of ['/', '/pricing', '/features/huddles', '/compare', '/compare/slack', '/start', '/checkout', '/home/index.html', '/home', '/assets/home-abc.js', '/assets/home-compare-abc.js', '/help/a/b', '/nonsense']) expect(d(p)).toBe('closed');
     for (const p of ['/privacy', '/terms', '/acceptable-use', '/delete-account', '/help', '/help/huddles', '/privacy/']) expect(d(p)).toBe('public');
     expect(d(null)).toBe('closed'); // no address: fail closed
     for (const p of ['/', '/pricing', '/privacy', '/assets/home-abc.js']) {
@@ -82,7 +82,7 @@ describe('coming soon gate', () => {
   });
 
   it('answers visitors with the Coming Soon page for website pages and the website bundle', async () => {
-    for (const uri of ['/', '/pricing', '/features', '/start?plan=pro', '/home/index.html', '/assets/home-abc.js', '/PRICING', null]) {
+    for (const uri of ['/', '/pricing', '/features', '/compare', '/compare/microsoft-teams', '/start?plan=pro', '/home/index.html', '/assets/home-abc.js', '/PRICING', null]) {
       const r = await gate(uri);
       expect(r.status, String(uri)).toBe(503);
       expect(r.headers['x-site-page']).toBeUndefined();

@@ -7,13 +7,13 @@ const caddyLine = (start: string) => caddy.split('\n').find((l) => l.trim().star
 
 describe('website paths', () => {
   it('knows the website pages and leaves the app alone', () => {
-    for (const p of ['/', '/pricing', '/pricing/', '/help', '/help/huddles', '/checkout/success', '/features/huddles', '/terms', '/privacy', '/delete-account']) expect(isSitePath(p)).toBe(true);
+    for (const p of ['/', '/pricing', '/pricing/', '/help', '/help/huddles', '/checkout/success', '/features/huddles', '/terms', '/privacy', '/delete-account', '/compare', '/compare/slack', '/compare/microsoft-teams']) expect(isSitePath(p)).toBe(true);
     for (const p of ['/signin', '/signup', '/developers', '/workspaces', '/account', '/w/abc', '/w/abc/admin/billing', '/pricing/extra', '/terms/x', '/invite/t', '/home/index.html']) expect(isSitePath(p)).toBe(false);
   });
 
   it('keeps only the legal and help pages public while the website is offline', () => {
     for (const p of ['/privacy', '/terms', '/terms/', '/acceptable-use', '/delete-account', '/help', '/help/huddles']) expect(isPublicSitePath(p)).toBe(true);
-    for (const p of ['/', '/pricing', '/features', '/start', '/checkout', '/contact', '/about', '/docs', '/help/a/b', '/home/index.html', '/assets/home-x.js', '/signin'])
+    for (const p of ['/', '/pricing', '/features', '/start', '/checkout', '/contact', '/about', '/docs', '/compare', '/compare/slack', '/help/a/b', '/home/index.html', '/assets/home-x.js', '/signin'])
       expect(isPublicSitePath(p)).toBe(false);
     for (const p of PUBLIC_SITE_PATHS) expect(isSitePath(p)).toBe(true);
   });
@@ -21,7 +21,7 @@ describe('website paths', () => {
   it('matches the paths deploy/Caddyfile serves the website at', () => {
     const served = caddyLine('@site path').split(/\s+/).slice(2);
     for (const p of SITE_PATHS) expect(served).toContain(p);
-    for (const p of ['/features/*', '/docs/*', '/help/*', '/checkout/*']) expect(served).toContain(p);
+    for (const p of ['/features/*', '/docs/*', '/help/*', '/checkout/*', '/compare/*']) expect(served).toContain(p);
   });
 
   it('gates only the website in deploy/Caddyfile (Coming Soon)', () => {
